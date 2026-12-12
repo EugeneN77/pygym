@@ -1,0 +1,2 @@
+# pygym
+Python trainer app
