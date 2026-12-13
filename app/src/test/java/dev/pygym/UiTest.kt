@@ -10,7 +10,6 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -118,7 +117,7 @@ class UiTest {
         onboard()
         rule.onNodeWithTag("nav-Playground").performClick()
         rule.onNodeWithTag("new-project").performClick()
-        rule.onNodeWithTag("project-name").performTextInput("Scratch")
+        rule.onNodeWithTag("project-name").performTextReplacement("Scratch")
         rule.onNodeWithTag("create").performClick()
         waitFor("stdin")
         rule.onNodeWithTag("stdin").performTextReplacement("Ada")
