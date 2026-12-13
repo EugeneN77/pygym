@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A green summit with a dumbbell-shaped "py" bar: practice that climbs. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FF1E2B47" android:pathData="M18,78 L42,44 L56,60 L66,48 L90,78 Z" />
+    <path android:fillColor="#FF46D39A" android:pathData="M30,78 L50,52 L60,64 L68,56 L82,78 Z" />
+    <path android:fillColor="#FFFFB547" android:pathData="M42,44 L42,30 L52,34 L42,38 Z" />
+    <path android:fillColor="#FFE3E8F4" android:pathData="M34,84 h40 v4 h-40 Z" />
+    <path android:fillColor="#FFE3E8F4" android:pathData="M30,80 h6 v12 h-6 Z M72,80 h6 v12 h-6 Z" />
+</vector>

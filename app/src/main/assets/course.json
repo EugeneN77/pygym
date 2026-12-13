@@ -1,0 +1,707 @@
+{
+ "version": 1,
+ "topics": [
+  {
+   "id": "basics",
+   "level": 0,
+   "title": {
+    "en": "Python basics",
+    "es": "Fundamentos de Python"
+   },
+   "blurb": {
+    "en": "print, variables, types and input",
+    "es": "print, variables, tipos y entrada"
+   },
+   "lessons": [
+    {
+     "id": "hello",
+     "title": {
+      "en": "Hello, World!",
+      "es": "¡Hola, mundo!"
+     },
+     "task": {
+      "en": "Print exactly `Hello, World!` — capital letters, comma and exclamation mark included.",
+      "es": "Imprime exactamente `Hello, World!`, con mayúsculas, coma y signo de exclamación."
+     },
+     "hint": {
+      "en": "Compare your output with the target character by character. Punctuation counts.",
+      "es": "Compara tu salida con el objetivo carácter por carácter. La puntuación cuenta."
+     },
+     "main": "print(\"Hello World\")\n",
+     "utils": "# Helper code for this lesson can live here.\n",
+     "input": "",
+     "expected": "Hello, World!",
+     "checks": []
+    },
+    {
+     "id": "variables",
+     "title": {
+      "en": "Mixing types",
+      "es": "Mezclar tipos"
+     },
+     "task": {
+      "en": "The program should print `Ada is 36`. Fix the line that joins a string and a number.",
+      "es": "El programa debe imprimir `Ada is 36`. Corrige la línea que une un texto y un número."
+     },
+     "hint": {
+      "en": "`+` cannot join `str` and `int`. Convert with `str(age)` or use an f-string.",
+      "es": "`+` no puede unir `str` e `int`. Convierte con `str(age)` o usa una f-string."
+     },
+     "main": "name = \"Ada\"\nage = 36\nprint(name + \" is \" + age)\n",
+     "utils": "# Helper code for this lesson can live here.\n",
+     "input": "",
+     "expected": "Ada is 36",
+     "checks": []
+    },
+    {
+     "id": "greet",
+     "title": {
+      "en": "Reading input",
+      "es": "Leer la entrada"
+     },
+     "task": {
+      "en": "Read a name with `input()` and print `Hi, <name>!`.",
+      "es": "Lee un nombre con `input()` e imprime `Hi, <nombre>!`."
+     },
+     "hint": {
+      "en": "The starter prints the word *name*, not the variable. Try an f-string: `f\"Hi, {name}!\"`.",
+      "es": "El código inicial imprime la palabra *name*, no la variable. Prueba `f\"Hi, {name}!\"`."
+     },
+     "main": "name = input()\nprint(\"Hi, name!\")\n",
+     "utils": "# Helper code for this lesson can live here.\n",
+     "input": "Sam",
+     "expected": "Hi, Sam!",
+     "checks": [
+      {
+       "input": "Lea",
+       "expected": "Hi, Lea!"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "control",
+   "level": 0,
+   "title": {
+    "en": "Control flow",
+    "es": "Control de flujo"
+   },
+   "blurb": {
+    "en": "if, loops and conditions",
+    "es": "if, bucles y condiciones"
+   },
+   "lessons": [
+    {
+     "id": "parity",
+     "title": {
+      "en": "Even or odd",
+      "es": "Par o impar"
+     },
+     "task": {
+      "en": "Read a whole number and print `even` or `odd`.",
+      "es": "Lee un número entero e imprime `even` u `odd`."
+     },
+     "hint": {
+      "en": "Every `if` and `else` line ends with a colon.",
+      "es": "Cada línea `if` y `else` termina con dos puntos."
+     },
+     "main": "n = int(input())\nif n % 2 == 0\n    print(\"even\")\nelse:\n    print(\"odd\")\n",
+     "utils": "# Helper code for this lesson can live here.\n",
+     "input": "7",
+     "expected": "odd",
+     "checks": [
+      {
+       "input": "10",
+       "expected": "even"
+      }
+     ]
+    },
+    {
+     "id": "countdown",
+     "title": {
+      "en": "Countdown",
+      "es": "Cuenta atrás"
+     },
+     "task": {
+      "en": "Read `n`, print the numbers from `n` down to 1, one per line, then `Liftoff!`.",
+      "es": "Lee `n`, imprime los números desde `n` hasta 1, uno por línea, y luego `Liftoff!`."
+     },
+     "hint": {
+      "en": "`range(start, stop, step)` needs a negative step to count down, and stops before `stop`.",
+      "es": "`range(inicio, fin, paso)` necesita un paso negativo para contar hacia atrás y se detiene antes de `fin`."
+     },
+     "main": "n = int(input())\nfor i in range(n, 0):\n    print(i)\nprint(\"Liftoff!\")\n",
+     "utils": "# Helper code for this lesson can live here.\n",
+     "input": "3",
+     "expected": "3\n2\n1\nLiftoff!",
+     "checks": [
+      {
+       "input": "1",
+       "expected": "1\nLiftoff!"
+      }
+     ]
+    },
+    {
+     "id": "fizzbuzz",
+     "title": {
+      "en": "FizzBuzz",
+      "es": "FizzBuzz"
+     },
+     "task": {
+      "en": "For 1 to `n`, print `FizzBuzz` for multiples of 15, `Fizz` for 3, `Buzz` for 5, otherwise the number.",
+      "es": "Del 1 a `n`, imprime `FizzBuzz` para múltiplos de 15, `Fizz` para 3, `Buzz` para 5 y, si no, el número."
+     },
+     "hint": {
+      "en": "Conditions are checked in order. Test the most specific case first.",
+      "es": "Las condiciones se comprueban en orden. Pon primero el caso más específico."
+     },
+     "main": "n = int(input())\nfor i in range(1, n + 1):\n    if i % 3 == 0:\n        print(\"Fizz\")\n    elif i % 5 == 0:\n        print(\"Buzz\")\n    elif i % 15 == 0:\n        print(\"FizzBuzz\")\n    else:\n        print(i)\n",
+     "utils": "# Helper code for this lesson can live here.\n",
+     "input": "15",
+     "expected": "1\n2\nFizz\n4\nBuzz\nFizz\n7\n8\nFizz\nBuzz\n11\nFizz\n13\n14\nFizzBuzz",
+     "checks": [
+      {
+       "input": "5",
+       "expected": "1\n2\nFizz\n4\nBuzz"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "data",
+   "level": 0,
+   "title": {
+    "en": "Data structures",
+    "es": "Estructuras de datos"
+   },
+   "blurb": {
+    "en": "lists, dictionaries and sets",
+    "es": "listas, diccionarios y conjuntos"
+   },
+   "lessons": [
+    {
+     "id": "totals",
+     "title": {
+      "en": "Sum and maximum",
+      "es": "Suma y máximo"
+     },
+     "task": {
+      "en": "Read numbers separated by spaces and print `sum=<total> max=<largest>`.",
+      "es": "Lee números separados por espacios e imprime `sum=<total> max=<mayor>`."
+     },
+     "hint": {
+      "en": "`split()` gives strings. Convert them: `[int(x) for x in input().split()]`.",
+      "es": "`split()` devuelve textos. Conviértelos: `[int(x) for x in input().split()]`."
+     },
+     "main": "numbers = input().split()\nprint(f\"sum={sum(numbers)} max={max(numbers)}\")\n",
+     "utils": "# Helper code for this lesson can live here.\n",
+     "input": "4 8 15",
+     "expected": "sum=27 max=15",
+     "checks": [
+      {
+       "input": "3 -2 9 1",
+       "expected": "sum=11 max=9"
+      }
+     ]
+    },
+    {
+     "id": "counts",
+     "title": {
+      "en": "Word counts",
+      "es": "Contar palabras"
+     },
+     "task": {
+      "en": "Count each word and print `word: count` lines in order of first appearance.",
+      "es": "Cuenta cada palabra e imprime líneas `palabra: cantidad` en orden de primera aparición."
+     },
+     "hint": {
+      "en": "A missing key raises `KeyError`. Use `counts.get(word, 0) + 1`.",
+      "es": "Una clave inexistente lanza `KeyError`. Usa `counts.get(word, 0) + 1`."
+     },
+     "main": "counts = {}\nfor word in input().split():\n    counts[word] += 1\nfor word, n in counts.items():\n    print(f\"{word}: {n}\")\n",
+     "utils": "# Helper code for this lesson can live here.\n",
+     "input": "red blue red",
+     "expected": "red: 2\nblue: 1",
+     "checks": [
+      {
+       "input": "a b c b a b",
+       "expected": "a: 2\nb: 3\nc: 1"
+      }
+     ]
+    },
+    {
+     "id": "unique",
+     "title": {
+      "en": "Unique and sorted",
+      "es": "Únicos y ordenados"
+     },
+     "task": {
+      "en": "Print the distinct words in alphabetical order, joined by `, `.",
+      "es": "Imprime las palabras distintas en orden alfabético, unidas por `, `."
+     },
+     "hint": {
+      "en": "A set removes duplicates, `sorted()` orders it and `\", \".join(...)` formats it.",
+      "es": "Un conjunto quita duplicados, `sorted()` lo ordena y `\", \".join(...)` le da formato."
+     },
+     "main": "words = input().split()\nprint(set(words))\n",
+     "utils": "# Helper code for this lesson can live here.\n",
+     "input": "pear apple pear fig",
+     "expected": "apple, fig, pear",
+     "checks": [
+      {
+       "input": "b a b",
+       "expected": "a, b"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "functions",
+   "level": 1,
+   "title": {
+    "en": "Functions",
+    "es": "Funciones"
+   },
+   "blurb": {
+    "en": "return values, defaults and debugging",
+    "es": "retorno, valores por defecto y depuración"
+   },
+   "lessons": [
+    {
+     "id": "area",
+     "title": {
+      "en": "Return, don't print",
+      "es": "Devolver, no imprimir"
+     },
+     "task": {
+      "en": "`area(w, h)` must **return** the area. `main.py` prints it. Input: width and height.",
+      "es": "`area(w, h)` debe **devolver** el área. `main.py` la imprime. Entrada: ancho y alto."
+     },
+     "hint": {
+      "en": "A function without `return` gives back `None`, which is why `None` appears.",
+      "es": "Una función sin `return` devuelve `None`; por eso aparece `None`."
+     },
+     "main": "def area(w, h):\n    print(w * h)\n\nw, h = map(int, input().split())\nprint(area(w, h))\n",
+     "utils": "# Helper code for this lesson can live here.\n",
+     "input": "3 4",
+     "expected": "12",
+     "checks": [
+      {
+       "input": "5 6",
+       "expected": "30"
+      }
+     ]
+    },
+    {
+     "id": "defaults",
+     "title": {
+      "en": "Default arguments",
+      "es": "Argumentos por defecto"
+     },
+     "task": {
+      "en": "Make `greeting` default to `\"Hello\"` so both calls work.",
+      "es": "Haz que `greeting` valga `\"Hello\"` por defecto para que ambas llamadas funcionen."
+     },
+     "hint": {
+      "en": "Write `greeting=\"Hello\"` in the parameter list.",
+      "es": "Escribe `greeting=\"Hello\"` en la lista de parámetros."
+     },
+     "main": "def greet(name, greeting):\n    return f\"{greeting}, {name}!\"\n\nname = input()\nprint(greet(name))\nprint(greet(name, \"Hola\"))\n",
+     "utils": "# Helper code for this lesson can live here.\n",
+     "input": "Kim",
+     "expected": "Hello, Kim!\nHola, Kim!",
+     "checks": [
+      {
+       "input": "Ana",
+       "expected": "Hello, Ana!\nHola, Ana!"
+      }
+     ]
+    },
+    {
+     "id": "debug",
+     "title": {
+      "en": "Catch the bug",
+      "es": "Atrapa el error"
+     },
+     "task": {
+      "en": "`average` in `utils.py` returns the wrong value. Press **Debug** and step through the loop to find out why.",
+      "es": "`average` en `utils.py` devuelve un valor incorrecto. Pulsa **Depurar** y recorre el bucle para descubrir por qué."
+     },
+     "hint": {
+      "en": "Watch where `return` sits. It ends the function during the first iteration.",
+      "es": "Fíjate en dónde está `return`. Termina la función en la primera vuelta."
+     },
+     "main": "from utils import average\n\nvalues = [int(x) for x in input().split()]\nprint(f\"{average(values):.2f}\")\n",
+     "utils": "def average(values):\n    total = 0\n    for v in values:\n        total += v\n        return total / len(values)\n",
+     "input": "2 4 9",
+     "expected": "5.00",
+     "checks": [
+      {
+       "input": "10 20",
+       "expected": "15.00"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "modules",
+   "level": 1,
+   "title": {
+    "en": "Modules & libraries",
+    "es": "Módulos y bibliotecas"
+   },
+   "blurb": {
+    "en": "your own modules and the standard library",
+    "es": "módulos propios y la biblioteca estándar"
+   },
+   "lessons": [
+    {
+     "id": "helper",
+     "title": {
+      "en": "A second file",
+      "es": "Un segundo archivo"
+     },
+     "task": {
+      "en": "`main.py` imports `to_meters` from `utils.py`. Make it convert kilometers to meters.",
+      "es": "`main.py` importa `to_meters` de `utils.py`. Haz que convierta kilómetros a metros."
+     },
+     "hint": {
+      "en": "One kilometer is 1000 meters. Open the `utils.py` tab.",
+      "es": "Un kilómetro son 1000 metros. Abre la pestaña `utils.py`."
+     },
+     "main": "from utils import to_meters\nprint(to_meters(int(input())))\n",
+     "utils": "def to_meters(km):\n    return km * 100\n",
+     "input": "3",
+     "expected": "3000",
+     "checks": [
+      {
+       "input": "12",
+       "expected": "12000"
+      }
+     ]
+    },
+    {
+     "id": "circle",
+     "title": {
+      "en": "The math module",
+      "es": "El módulo math"
+     },
+     "task": {
+      "en": "Read a radius and print the circle's area rounded to two decimals.",
+      "es": "Lee un radio e imprime el área del círculo con dos decimales."
+     },
+     "hint": {
+      "en": "`pi` lives in the `math` module: `import math`, then `math.pi`.",
+      "es": "`pi` está en el módulo `math`: `import math` y luego `math.pi`."
+     },
+     "main": "r = float(input())\nprint(f\"{pi * r * r:.2f}\")\n",
+     "utils": "# Helper code for this lesson can live here.\n",
+     "input": "2",
+     "expected": "12.57",
+     "checks": [
+      {
+       "input": "1.5",
+       "expected": "7.07"
+      }
+     ]
+    },
+    {
+     "id": "common",
+     "title": {
+      "en": "Most common word",
+      "es": "Palabra más frecuente"
+     },
+     "task": {
+      "en": "Use `collections.Counter` to print the most common word and its count, like `go 3`.",
+      "es": "Usa `collections.Counter` para imprimir la palabra más frecuente y su cantidad, como `go 3`."
+     },
+     "hint": {
+      "en": "`import collections` gives you `collections.Counter`, not a bare `Counter`.",
+      "es": "`import collections` te da `collections.Counter`, no `Counter` a secas."
+     },
+     "main": "import collections\n\ncounter = Counter(input().split())\nword, n = counter.most_common(1)[0]\nprint(word, n)\n",
+     "utils": "# Helper code for this lesson can live here.\n",
+     "input": "go stop go go stop",
+     "expected": "go 3",
+     "checks": [
+      {
+       "input": "x y y",
+       "expected": "y 2"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "files",
+   "level": 1,
+   "title": {
+    "en": "Files & exceptions",
+    "es": "Archivos y excepciones"
+   },
+   "blurb": {
+    "en": "reading, writing and handling errors",
+    "es": "leer, escribir y manejar errores"
+   },
+   "lessons": [
+    {
+     "id": "notes",
+     "title": {
+      "en": "Write, then read",
+      "es": "Escribir y luego leer"
+     },
+     "task": {
+      "en": "Write each comma-separated item to `notes.txt` on its own line, read it back and print `lines=<n> last=<item>`.",
+      "es": "Escribe cada elemento separado por comas en `notes.txt`, uno por línea; léelo y muestra `lines=<n> last=<elemento>`."
+     },
+     "hint": {
+      "en": "A file must exist before you open it with `\"r\"`. Write it first with mode `\"w\"`.",
+      "es": "El archivo debe existir antes de abrirlo con `\"r\"`. Escríbelo primero con el modo `\"w\"`."
+     },
+     "main": "items = input().split(\",\")\nwith open(\"notes.txt\") as f:\n    lines = f.read().splitlines()\nwith open(\"notes.txt\", \"w\") as f:\n    f.write(\"\\n\".join(items))\nprint(f\"lines={len(lines)} last={lines[-1]}\")\n",
+     "utils": "# Helper code for this lesson can live here.\n",
+     "input": "milk,eggs,bread",
+     "expected": "lines=3 last=bread",
+     "checks": [
+      {
+       "input": "tea",
+       "expected": "lines=1 last=tea"
+      }
+     ]
+    },
+    {
+     "id": "safeint",
+     "title": {
+      "en": "Handle bad input",
+      "es": "Manejar entradas erróneas"
+     },
+     "task": {
+      "en": "Print double the number, or `not a number` when the input is not a whole number.",
+      "es": "Imprime el doble del número, o `not a number` si la entrada no es un número entero."
+     },
+     "hint": {
+      "en": "Wrap `int(...)` in `try:` and catch `ValueError`.",
+      "es": "Envuelve `int(...)` en `try:` y captura `ValueError`."
+     },
+     "main": "value = int(input())\nprint(value * 2)\n",
+     "utils": "# Helper code for this lesson can live here.\n",
+     "input": "abc",
+     "expected": "not a number",
+     "checks": [
+      {
+       "input": "21",
+       "expected": "42"
+      }
+     ]
+    },
+    {
+     "id": "scores",
+     "title": {
+      "en": "CSV totals",
+      "es": "Totales en CSV"
+     },
+     "task": {
+      "en": "`main.py` saves the input as `scores.csv`. Add up the `score` column and print the total.",
+      "es": "`main.py` guarda la entrada como `scores.csv`. Suma la columna `score` e imprime el total."
+     },
+     "hint": {
+      "en": "The first row is a header. Skip it with `next(reader)`.",
+      "es": "La primera fila es un encabezado. Sáltala con `next(reader)`."
+     },
+     "main": "import csv, sys\n\nwith open(\"scores.csv\", \"w\") as f:\n    f.write(sys.stdin.read())\n\ntotal = 0\nwith open(\"scores.csv\", newline=\"\") as f:\n    reader = csv.reader(f)\n    for name, score in reader:\n        total += int(score)\nprint(total)\n",
+     "utils": "# Helper code for this lesson can live here.\n",
+     "input": "name,score\nana,7\nbo,5",
+     "expected": "12",
+     "checks": [
+      {
+       "input": "name,score\nx,1",
+       "expected": "1"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "oop",
+   "level": 2,
+   "title": {
+    "en": "Object-oriented Python",
+    "es": "Python orientado a objetos"
+   },
+   "blurb": {
+    "en": "classes, inheritance and special methods",
+    "es": "clases, herencia y métodos especiales"
+   },
+   "lessons": [
+    {
+     "id": "account",
+     "title": {
+      "en": "A bank account",
+      "es": "Una cuenta bancaria"
+     },
+     "task": {
+      "en": "Process operations like `d 50 w 20`. Refuse withdrawals larger than the balance with `Insufficient funds`, then print the balance.",
+      "es": "Procesa operaciones como `d 50 w 20`. Rechaza retiradas mayores que el saldo con `Insufficient funds` y luego imprime el saldo."
+     },
+     "hint": {
+      "en": "Every method receives the instance first. Add `self` to `withdraw`.",
+      "es": "Todo método recibe primero la instancia. Añade `self` a `withdraw`."
+     },
+     "main": "class Account:\n    def __init__(self):\n        self.balance = 0\n\n    def deposit(self, amount):\n        self.balance += amount\n\n    def withdraw(amount):\n        if amount > self.balance:\n            print(\"Insufficient funds\")\n        else:\n            self.balance -= amount\n\nacct = Account()\nparts = input().split()\nfor op, amount in zip(parts[::2], parts[1::2]):\n    if op == \"d\":\n        acct.deposit(int(amount))\n    else:\n        acct.withdraw(int(amount))\nprint(acct.balance)\n",
+     "utils": "# Helper code for this lesson can live here.\n",
+     "input": "d 50 w 20 d 5",
+     "expected": "35",
+     "checks": [
+      {
+       "input": "d 10 w 30",
+       "expected": "Insufficient funds\n10"
+      }
+     ]
+    },
+    {
+     "id": "shapes",
+     "title": {
+      "en": "Inheritance",
+      "es": "Herencia"
+     },
+     "task": {
+      "en": "Input is `w h s`. Print the rectangle's area, then the square's. `Square` reuses `Rect`.",
+      "es": "La entrada es `w h s`. Imprime el área del rectángulo y luego la del cuadrado. `Square` reutiliza `Rect`."
+     },
+     "hint": {
+      "en": "`Square.__init__` must call `super().__init__(side, side)` so `w` and `h` exist.",
+      "es": "`Square.__init__` debe llamar a `super().__init__(side, side)` para que existan `w` y `h`."
+     },
+     "main": "class Rect:\n    def __init__(self, w, h):\n        self.w = w\n        self.h = h\n\n    def area(self):\n        return self.w * self.h\n\n\nclass Square(Rect):\n    def __init__(self, side):\n        self.side = side\n\n\nw, h, s = map(int, input().split())\nprint(Rect(w, h).area())\nprint(Square(s).area())\n",
+     "utils": "# Helper code for this lesson can live here.\n",
+     "input": "2 3 4",
+     "expected": "6\n16",
+     "checks": [
+      {
+       "input": "1 5 3",
+       "expected": "5\n9"
+      }
+     ]
+    },
+    {
+     "id": "vector",
+     "title": {
+      "en": "Special methods",
+      "es": "Métodos especiales"
+     },
+     "task": {
+      "en": "Add two vectors and print `Vector(x, y)`. Implement `__str__`.",
+      "es": "Suma dos vectores e imprime `Vector(x, y)`. Implementa `__str__`."
+     },
+     "hint": {
+      "en": "`print` calls `__str__`. Return `f\"Vector({self.x}, {self.y})\"`.",
+      "es": "`print` llama a `__str__`. Devuelve `f\"Vector({self.x}, {self.y})\"`."
+     },
+     "main": "class Vector:\n    def __init__(self, x, y):\n        self.x = x\n        self.y = y\n\n    def __add__(self, other):\n        return Vector(self.x + other.x, self.y + other.y)\n\n\na, b, c, d = map(int, input().split())\nprint(Vector(a, b) + Vector(c, d))\n",
+     "utils": "# Helper code for this lesson can live here.\n",
+     "input": "1 2 3 4",
+     "expected": "Vector(4, 6)",
+     "checks": [
+      {
+       "input": "0 -1 5 5",
+       "expected": "Vector(5, 4)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scraping",
+   "level": 2,
+   "title": {
+    "en": "Web scraping",
+    "es": "Web scraping"
+   },
+   "blurb": {
+    "en": "parse HTML with html.parser",
+    "es": "analizar HTML con html.parser"
+   },
+   "lessons": [
+    {
+     "id": "title",
+     "title": {
+      "en": "Page title",
+      "es": "Título de la página"
+     },
+     "task": {
+      "en": "The input is one line of HTML. Print only the text inside `<title>`.",
+      "es": "La entrada es una línea de HTML. Imprime solo el texto dentro de `<title>`."
+     },
+     "hint": {
+      "en": "Set a flag in `handle_starttag` when the tag is `title` and clear it in `handle_endtag`.",
+      "es": "Activa una bandera en `handle_starttag` cuando la etiqueta sea `title` y desactívala en `handle_endtag`."
+     },
+     "main": "from html.parser import HTMLParser\n\n\nclass TitleParser(HTMLParser):\n    def handle_data(self, data):\n        print(data)\n\n\nTitleParser().feed(input())\n",
+     "utils": "# Helper code for this lesson can live here.\n",
+     "input": "<html><head><title>Trail news</title></head><body><p>Hello</p></body></html>",
+     "expected": "Trail news",
+     "checks": [
+      {
+       "input": "<title>Gym</title><h1>Welcome</h1>",
+       "expected": "Gym"
+      }
+     ]
+    },
+    {
+     "id": "links",
+     "title": {
+      "en": "Collect links",
+      "es": "Reunir enlaces"
+     },
+     "task": {
+      "en": "Print the `href` of every `<a>` tag that has one, one per line.",
+      "es": "Imprime el `href` de cada etiqueta `<a>` que lo tenga, uno por línea."
+     },
+     "hint": {
+      "en": "`attrs` is a list of `(name, value)` pairs. `dict(attrs).get(\"href\")` makes it easy.",
+      "es": "`attrs` es una lista de pares `(nombre, valor)`. `dict(attrs).get(\"href\")` lo facilita."
+     },
+     "main": "from html.parser import HTMLParser\n\n\nclass LinkParser(HTMLParser):\n    def handle_starttag(self, tag, attrs):\n        if tag == \"a\":\n            print(attrs[\"href\"])\n\n\nLinkParser().feed(input())\n",
+     "utils": "# Helper code for this lesson can live here.\n",
+     "input": "<p><a href=\"/start\">Start</a> and <a href=\"https://example.org/docs\">docs</a></p>",
+     "expected": "/start\nhttps://example.org/docs",
+     "checks": [
+      {
+       "input": "<a name=\"top\">Top</a><a href=\"/faq\">FAQ</a>",
+       "expected": "/faq"
+      }
+     ]
+    },
+    {
+     "id": "prices",
+     "title": {
+      "en": "Sum the prices",
+      "es": "Sumar los precios"
+     },
+     "task": {
+      "en": "Add up the text of every `<li class=\"price\">` and print `total=<sum>` with two decimals.",
+      "es": "Suma el texto de cada `<li class=\"price\">` e imprime `total=<suma>` con dos decimales."
+     },
+     "hint": {
+      "en": "Only list items whose `class` is `price` hold numbers. Track that in `handle_starttag`.",
+      "es": "Solo los elementos con `class` igual a `price` contienen números. Contrólalo en `handle_starttag`."
+     },
+     "main": "from html.parser import HTMLParser\n\n\nclass PriceParser(HTMLParser):\n    total = 0.0\n    inside = False\n\n    def handle_starttag(self, tag, attrs):\n        self.inside = tag == \"li\"\n\n    def handle_endtag(self, tag):\n        self.inside = False\n\n    def handle_data(self, data):\n        if self.inside:\n            self.total += float(data)\n\n\nparser = PriceParser()\nparser.feed(input())\nprint(f\"total={parser.total:.2f}\")\n",
+     "utils": "# Helper code for this lesson can live here.\n",
+     "input": "<ul><li class=\"name\">Tea</li><li class=\"price\">3.50</li><li class=\"name\">Bun</li><li class=\"price\">2.25</li></ul>",
+     "expected": "total=5.75",
+     "checks": [
+      {
+       "input": "<ul><li class=\"price\">10</li><li>free</li></ul>",
+       "expected": "total=10.00"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

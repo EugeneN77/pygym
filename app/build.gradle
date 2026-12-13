@@ -1,0 +1,156 @@
+import java.security.MessageDigest
+
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+    id 'org.jetbrains.kotlin.plugin.compose'
+}
+
+// ---------------------------------------------------------------------------
+// Offline Python runtime.
+// The five Pyodide files are fetched once from the npm registry, checked
+// against a pinned SHA-256 and packaged as assets next to the app's own
+// runtime files (index.html, host.js, worker.js, runner.py). The installed
+// app never downloads anything.
+// ---------------------------------------------------------------------------
+def pyodideVersion = '0.27.7'
+def pyodideSha256 = '89d5d952675eb08e11286e52c7238f1248ce71726e896db9703e73bef23dc343'
+def pyodideFiles = ['pyodide.js', 'pyodide.asm.js', 'pyodide.asm.wasm', 'python_stdlib.zip', 'pyodide-lock.json']
+def pyodideAssets = layout.buildDirectory.dir('generated/pyodide/assets')
+
+def fetchPyodide = tasks.register('fetchPyodide') {
+    description = 'Downloads and verifies the Pyodide runtime bundled in the APK.'
+    def outDir = pyodideAssets
+    inputs.property('version', pyodideVersion)
+    inputs.property('sha256', pyodideSha256)
+    outputs.dir(outDir)
+    doLast {
+        def cache = new File(gradle.gradleUserHomeDir, "caches/pygym/pyodide-${pyodideVersion}.tgz")
+        def digest = { File f ->
+            def md = MessageDigest.getInstance('SHA-256')
+            f.withInputStream { s -> byte[] b = new byte[65536]; int n; while ((n = s.read(b)) > 0) md.update(b, 0, n) }
+            md.digest().encodeHex().toString()
+        }
+        if (!cache.exists() || digest(cache) != pyodideSha256) {
+            cache.parentFile.mkdirs()
+            def url = "https://registry.npmjs.org/pyodide/-/pyodide-${pyodideVersion}.tgz"
+            logger.lifecycle("Downloading $url")
+            new URL(url).withInputStream { i -> cache.withOutputStream { o -> o << i } }
+        }
+        def actual = digest(cache)
+        if (actual != pyodideSha256) {
+            cache.delete()
+            throw new GradleException("Pyodide archive checksum mismatch: $actual")
+        }
+        def runtime = outDir.get().dir('runtime').asFile
+        project.delete(runtime)
+        runtime.mkdirs()
+        project.copy {
+            from(project.tarTree(project.resources.gzip(cache))) {
+                include pyodideFiles.collect { "package/$it" }
+                eachFile { it.path = it.name }
+                includeEmptyDirs = false
+            }
+            into runtime
+        }
+        pyodideFiles.each { name ->
+            if (!new File(runtime, name).exists()) throw new GradleException("Missing $name in Pyodide archive")
+        }
+    }
+}
+
+android {
+    namespace 'dev.pygym'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'dev.pygym'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    sourceSets {
+        main.assets.srcDirs += pyodideAssets
+    }
+
+    androidResources {
+        // WebAssembly and the stdlib archive are served straight from the APK.
+        noCompress += ['wasm', 'zip']
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+    buildFeatures {
+        compose true
+        buildConfig false
+    }
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            all {
+                systemProperty 'robolectric.logging', 'stdout'
+            }
+        }
+    }
+    packaging {
+        resources {
+            excludes += ['/META-INF/{AL2.0,LGPL2.1}', '/META-INF/LICENSE*']
+        }
+    }
+    lint {
+        abortOnError true
+        disable += ['GradleDependency', 'NewerVersionAvailable', 'AndroidGradlePluginVersion', 'OldTargetApi']
+    }
+}
+
+// Every task that reads merged assets needs the runtime first.
+tasks.matching { it.name ==~ /(merge|generate|package).*Assets.*/ || it.name ==~ /lint.*/ }.configureEach {
+    dependsOn fetchPyodide
+}
+preBuild.dependsOn fetchPyodide
+
+dependencies {
+    def composeBom = platform('androidx.compose:compose-bom:2025.04.01')
+    implementation composeBom
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.foundation:foundation'
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.compose.material:material-icons-core'
+    implementation 'androidx.compose.ui:ui-tooling-preview'
+    debugImplementation 'androidx.compose.ui:ui-tooling'
+    debugImplementation 'androidx.compose.ui:ui-test-manifest'
+
+    implementation 'androidx.core:core-ktx:1.16.0'
+    implementation 'androidx.activity:activity-compose:1.10.1'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7'
+    implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.8.7'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.1'
+
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+    testImplementation 'org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.1'
+    testImplementation composeBom
+    testImplementation 'androidx.compose.ui:ui-test-junit4'
+    testImplementation 'androidx.test:core-ktx:1.6.1'
+
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    androidTestImplementation 'org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.1'
+}
