@@ -105,6 +105,8 @@ android {
             includeAndroidResources = true
             all {
                 systemProperty 'robolectric.logging', 'stdout'
+                // Robolectric keeps native text-layout objects for the whole JVM; Compose UI tests need room.
+                maxHeapSize = '3g'
             }
         }
     }
