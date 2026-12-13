@@ -5,7 +5,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -169,6 +169,7 @@ fun CodeField(
 
     BoxWithConstraints(modifier.background(colors.background)) {
         val viewport = maxWidth
+        val viewportHeight = maxHeight
         Row(Modifier.fillMaxSize().verticalScroll(vertical)) {
             Text(
                 (1..lineCount).joinToString("\n"),
@@ -193,7 +194,7 @@ fun CodeField(
                     ),
                     modifier = Modifier
                         .widthIn(min = viewport - 44.dp)
-                        .fillMaxHeight()
+                        .heightIn(min = viewportHeight)
                         .testTag("code-$fileName")
                         .semantics { contentDescription = fileName }
                         .onFocusChanged { onFocus(it.isFocused) }
