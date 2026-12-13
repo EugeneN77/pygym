@@ -6,6 +6,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -39,8 +41,12 @@ class UiTest {
         GymModel.today = { LocalDate.now() }
     }
 
-    private fun waitFor(tag: String) = rule.waitUntil(10_000) {
-        rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+    private fun waitFor(tag: String) = try {
+        rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty() }
+    } catch (e: Throwable) {
+        val tree = runCatching { rule.onRoot(useUnmergedTree = true).printToString() }.getOrElse { it.toString() }
+        val vm = runCatching { androidx.lifecycle.ViewModelProvider(rule.activity)[GymModel::class.java].let { "loaded=${it.loaded} screen=${it.screen}" } }.getOrElse { it.toString() }
+        throw AssertionError("Timed out waiting for $tag; $vm\n$tree", e)
     }
 
     private fun waitForText(text: String) = rule.waitUntil(10_000) {

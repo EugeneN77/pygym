@@ -4,6 +4,8 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Rule
@@ -26,7 +28,11 @@ class ActivityTest {
     fun sessionSurvivesRecreation() {
         rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("start")).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("start").performClick()
-        rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("resume")).fetchSemanticsNodes().isNotEmpty() }
+        try {
+            rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("resume")).fetchSemanticsNodes().isNotEmpty() }
+        } catch (e: Throwable) {
+            throw AssertionError(rule.onRoot(useUnmergedTree = true).printToString(), e)
+        }
         rule.onNodeWithTag("resume").performClick()
         rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("code-main.py")).fetchSemanticsNodes().isNotEmpty() }
         rule.activityRule.scenario.recreate()
