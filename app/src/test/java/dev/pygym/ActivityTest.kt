@@ -4,6 +4,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import org.junit.Assert.assertEquals
@@ -19,6 +20,13 @@ import org.robolectric.annotation.Config
 class ActivityTest {
     init {
         GymModel.engineFactory = { FakeEngine() }
+        GymModel.storeName = null   // fresh in-memory database; the ViewModel keeps it across recreation
+    }
+
+    @org.junit.After
+    fun reset() {
+        GymModel.engineFactory = { PythonEngine(it) }
+        GymModel.storeName = "gym.db"
     }
 
     @get:Rule
@@ -27,7 +35,7 @@ class ActivityTest {
     @Test
     fun sessionSurvivesRecreation() {
         rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("start")).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithTag("start").performClick()
+        rule.onNodeWithTag("start").performScrollTo().performClick()
         try {
             rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("resume")).fetchSemanticsNodes().isNotEmpty() }
         } catch (e: Throwable) {

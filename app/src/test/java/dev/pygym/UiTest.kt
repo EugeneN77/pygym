@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import org.junit.After
@@ -29,6 +30,7 @@ class UiTest {
 
     init {
         GymModel.engineFactory = { engine }
+        GymModel.storeName = null   // fresh in-memory database per test
         GymModel.today = { LocalDate.of(2026, 12, 7) }
     }
 
@@ -38,6 +40,7 @@ class UiTest {
     @After
     fun reset() {
         GymModel.engineFactory = { PythonEngine(it) }
+        GymModel.storeName = "gym.db"
         GymModel.today = { LocalDate.now() }
     }
 
@@ -55,7 +58,7 @@ class UiTest {
 
     private fun onboard() {
         waitFor("welcome")
-        rule.onNodeWithTag("start").performClick()
+        rule.onNodeWithTag("start").performScrollTo().performClick()
         waitFor("learn")
     }
 
@@ -63,7 +66,7 @@ class UiTest {
     fun onboardingLeadsToLearnAndPersists() {
         waitFor("welcome")
         rule.onNodeWithText("Español").performClick()
-        rule.onNodeWithText("Empezar").performClick()
+        rule.onNodeWithText("Empezar").performScrollTo().performClick()
         waitFor("learn")
         rule.onNodeWithText("Seguir").assertIsDisplayed()
         rule.onNodeWithText("¡Hola, mundo!").assertIsDisplayed()
