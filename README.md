@@ -54,8 +54,7 @@ Results recorded for the first build (debug APK 23,166,700 bytes, signed with a 
 |---|---|
 | `assembleDebug`, `assembleDebugAndroidTest` | Passed |
 | Android lint | No issues |
-| JVM unit tests (`ModelsTest`, `EditorTest`) | 12 passed |
-| Robolectric tests (`StoreTest`, `UiTest`, `ActivityTest`) | Compiled but **not run** in the build container: Maven Central refused (HTTP 429) to serve two large Robolectric runtime jars. The CI workflow runs them. |
+| Unit tests (`ModelsTest`, `EditorTest`, plus Robolectric `StoreTest`, `UiTest`, `ActivityTest`) | 22 passed in GitHub Actions. The New project dialog is not exercised there: Compose dialogs never go idle under Robolectric, so the test creates the project through the model. |
 | Host CPython suite, `tests/test_course.py` | 15 passed |
 | Chromium + real Pyodide worker, `tests/test_worker.py` | 5 passed: all 24 solutions with extra cases, two-file trace, syntax error, input, timeout and recovery, Stop |
 | Android WebView device test, `DeviceTest.kt` | **Not run**: no device or hardware-accelerated emulator was available |
