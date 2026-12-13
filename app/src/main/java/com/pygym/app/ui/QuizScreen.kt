@@ -143,6 +143,7 @@ fun QuizScreen(
             Card(
                 colors = CardDefaults.cardColors(containerColor = (if (right) Success else Danger).copy(alpha = 0.1f)),
                 shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(Modifier.padding(14.dp)) {
                     Text(if (right) "Correct!" else "Not quite", fontWeight = FontWeight.Bold,

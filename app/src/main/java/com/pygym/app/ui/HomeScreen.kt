@@ -57,7 +57,7 @@ fun HomeScreen(course: Course, progress: Progress, onModule: (Int) -> Unit, onLe
                         Text("$done / $total lessons", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                     }
                     ProgressRing(done.toFloat() / total, 84.dp, 9.dp, color = PyYellow) {
-                        Text("${done * 100 / total}%", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text("${percent(done, total)}%", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                     }
                 }
                 Spacer(Modifier.height(16.dp))
@@ -77,7 +77,7 @@ fun HomeScreen(course: Course, progress: Progress, onModule: (Int) -> Unit, onLe
                 ) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(if (done == 0) "START HERE" else "CONTINUE LEARNING", fontSize = 11.sp,
+                            Text(if (done == 0 && progress.lastLessonId == null) "START HERE" else "CONTINUE LEARNING", fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f))
                             Text("Lesson ${nextLesson.number}: ${nextLesson.title}",

@@ -48,7 +48,7 @@ fun ProgressScreen(course: Course, progress: Progress, onLesson: (Int) -> Unit, 
             Card(shape = RoundedCornerShape(16.dp)) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     ProgressRing(done.toFloat() / total, 96.dp, 10.dp) {
-                        Text("${done * 100 / total}%", fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                        Text("${percent(done, total)}%", fontWeight = FontWeight.Bold, fontSize = 20.sp)
                     }
                     Spacer(Modifier.width(20.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

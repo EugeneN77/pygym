@@ -37,12 +37,8 @@ fun LevelChip(level: Level, modifier: Modifier = Modifier) {
 fun ProgressRing(fraction: Float, size: Dp, stroke: Dp, color: Color = MaterialTheme.colorScheme.primary, content: @Composable () -> Unit) {
     Box(contentAlignment = Alignment.Center) {
         CircularProgressIndicator(
-            progress = { 1f }, modifier = Modifier.size(size), strokeWidth = stroke,
-            color = color.copy(alpha = 0.15f),
-        )
-        CircularProgressIndicator(
             progress = { fraction.coerceIn(0f, 1f) }, modifier = Modifier.size(size), strokeWidth = stroke,
-            color = color, trackColor = Color.Transparent,
+            color = color, trackColor = color.copy(alpha = 0.18f), gapSize = 0.dp,
         )
         content()
     }
@@ -55,4 +51,11 @@ fun NumberBadge(n: Int, done: Boolean, modifier: Modifier = Modifier) {
     Box(modifier.size(36.dp).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
         Text(if (done) "✓" else "$n", color = fg, fontWeight = FontWeight.Bold, fontSize = if (done) 16.sp else 13.sp)
     }
+}
+
+/** Whole-number percentage that never shows 0% once something is done, nor 100% before everything is. */
+fun percent(done: Int, total: Int): Int = when {
+    total == 0 || done == 0 -> 0
+    done >= total -> 100
+    else -> (done * 100 / total).coerceIn(1, 99)
 }
