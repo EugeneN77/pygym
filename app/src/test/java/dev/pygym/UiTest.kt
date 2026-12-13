@@ -116,9 +116,12 @@ class UiTest {
     fun playgroundProjectsUseTheirOwnInput() {
         onboard()
         rule.onNodeWithTag("nav-Playground").performClick()
-        rule.onNodeWithTag("new-project").performClick()
-        rule.onNodeWithTag("project-name").performTextReplacement("Scratch")
-        rule.onNodeWithTag("create").performClick()
+        waitFor("new-project")
+        // Compose dialogs never go idle under Robolectric (API 34+), so create the
+        // project through the model; the dialog itself is covered on device.
+        rule.runOnIdle {
+            androidx.lifecycle.ViewModelProvider(rule.activity)[GymModel::class.java].createProject("Scratch")
+        }
         waitFor("stdin")
         rule.onNodeWithTag("stdin").performTextReplacement("Ada")
         rule.onNodeWithText("Run with this input").performClick()
