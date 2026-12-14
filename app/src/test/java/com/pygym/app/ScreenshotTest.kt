@@ -126,4 +126,18 @@ class ScreenshotTest {
         rule.onNodeWithText("Input").performClick()
         shot("12_playground")
     }
+
+    @Test
+    fun securityModule() {
+        waitForText("Course modules")
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("Defensive Security with Python"))
+        rule.onNodeWithText("Defensive Security with Python").performClick()
+        waitForText("The Security Mindset")
+        shot("13_security_module")
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("Preventing SQL Injection"))
+        rule.onNodeWithText("Preventing SQL Injection").performClick()
+        waitForText("Practice quiz")
+        rule.onNodeWithTag("lessonScroll").performScrollToNode(hasText("Examples"))
+        shot("14_security_lesson")
+    }
 }

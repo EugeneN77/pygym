@@ -79,8 +79,8 @@ def main():
     with ThreadPoolExecutor(8) as ex:
         errors += [e for e in ex.map(do, jobs) if e]
 
-    if lesson_id != 150:
-        errors.append(f"expected 150 lessons, found {lesson_id}")
+    if lesson_id != 165:
+        errors.append(f"expected 165 lessons, found {lesson_id}")
     if errors:
         print("\n".join(errors))
         print(f"\n{len(errors)} problem(s)")

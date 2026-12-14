@@ -20,10 +20,10 @@ class CourseTest {
     private val course = Course.parse(ctx.assets.open("lessons.json").bufferedReader().readText())
 
     @Test
-    fun courseHas150LessonsInTenModules() {
-        assertEquals(10, course.modules.size)
-        assertEquals(150, course.lessons.size)
-        assertEquals((1..150).toList(), course.lessons.map { it.id })
+    fun courseHas165LessonsInElevenModules() {
+        assertEquals(11, course.modules.size)
+        assertEquals(165, course.lessons.size)
+        assertEquals((1..165).toList(), course.lessons.map { it.id })
         course.modules.forEach { assertEquals(15, it.lessons.size) }
     }
 
@@ -40,15 +40,18 @@ class CourseTest {
     @Test
     fun levelsProgressFromBeginnerToAdvanced() {
         assertEquals(Level.BEGINNER, course.lessons.first().level)
-        assertEquals(Level.ADVANCED, course.lessons.last().level)
-        val order = course.lessons.map { it.level.ordinal }
+        // The core path (modules 1-10) goes beginner -> advanced; module 11 is a security elective.
+        val core = course.lessons.take(150)
+        assertEquals(Level.ADVANCED, core.last().level)
+        val order = core.map { it.level.ordinal }
         assertEquals(order.sorted(), order)
     }
 
     @Test
     fun navigationHelpers() {
         assertEquals(2, course.next(1)?.id)
-        assertEquals(null, course.next(150))
+        assertEquals(151, course.next(150)?.id)
+        assertEquals(null, course.next(165))
         assertEquals(null, course.previous(1))
     }
 
@@ -71,3 +74,4 @@ class CourseTest {
         assertEquals(77, reloaded.accuracy)
     }
 }
+
