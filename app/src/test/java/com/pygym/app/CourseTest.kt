@@ -73,5 +73,41 @@ class CourseTest {
         assertEquals(1, reloaded.currentStreak)
         assertEquals(77, reloaded.accuracy)
     }
-}
 
+    @Test
+    fun challengesCoverEveryModule() {
+        assertEquals(22, course.challenges.size)
+        course.modules.forEach { m ->
+            assertEquals("module ${m.id}", 2, course.challenges.count { it.moduleId == m.id })
+        }
+        course.challenges.forEach { c ->
+            assertTrue(c.testLabels.size >= 3)
+            assertTrue(c.starter.isNotBlank() && c.solution.isNotBlank() && c.hint.isNotBlank())
+        }
+        assertTrue(course.items.size >= 300)
+        assertEquals(course.lessons.sumOf { it.quiz.size }, course.items.size)
+    }
+
+    @Test
+    fun mistakesExamsAndChallengesAreTracked() {
+        val store = ProgressStore(ctx)
+        store.reset()
+        store.recordAnswer("1:0", right = false)
+        store.recordAnswer("2:1", right = false)
+        store.recordAnswer("1:0", right = true)
+        assertEquals(setOf("2:1"), store.state.value.missed)
+
+        assertEquals(ProgressStore.CHALLENGE_XP, store.recordChallenge(3))
+        assertEquals(0, store.recordChallenge(3)) // XP only once
+
+        assertEquals(14 * 5 + 200, store.recordExam(1, correct = 14, total = 20)) // 70%: passed, first-pass bonus
+        assertEquals(10 * 5, store.recordExam(1, correct = 10, total = 20))       // no bonus again, best kept
+        assertEquals(ProgressStore.CHALLENGE_XP + 14 * 5 + 200 + 10 * 5, ProgressStore(ctx).state.value.xp)
+
+        val reloaded = ProgressStore(ctx).state.value
+        assertTrue(reloaded.examPassed(1))
+        assertEquals(70, reloaded.examScores[1])
+        assertEquals(setOf(3), reloaded.solvedChallenges)
+        assertEquals(setOf("2:1"), reloaded.missed)
+    }
+}

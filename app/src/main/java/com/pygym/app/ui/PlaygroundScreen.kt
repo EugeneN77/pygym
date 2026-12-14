@@ -53,6 +53,7 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pygym.app.data.RunResult
@@ -108,53 +109,7 @@ fun PlaygroundScreen(
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // Editor with line numbers
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 260.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(CodeBg)
-                .padding(vertical = 10.dp)
-        ) {
-            val lines = value.text.count { it == '\n' } + 1
-            Text(
-                (1..lines).joinToString("\n"),
-                color = Color(0xFF5C6773), fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 20.sp,
-                modifier = Modifier.padding(start = 8.dp, end = 8.dp),
-            )
-            BasicTextField(
-                value = value,
-                onValueChange = { update(autoIndent(value, it)) },
-                textStyle = TextStyle(color = CodeFg, fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 20.sp),
-                cursorBrush = SolidColor(PyYellow),
-                visualTransformation = PythonHighlighting,
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii,
-                ),
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 240.dp)
-                    .horizontalScroll(rememberScrollState())
-                    .padding(end = 12.dp)
-                    .testTag("codeEditor"),
-            )
-        }
-
-        // Symbol bar: characters that are awkward to reach on phone keyboards
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            SYMBOLS.forEach { s ->
-                Text(
-                    s, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 16.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .clickable { update(insertAtCursor(value, if (s == "⇥") "    " else s)) }
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                )
-            }
-        }
+        CodeEditor(value, ::update)
 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
@@ -216,5 +171,59 @@ fun PlaygroundScreen(
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+/** Python code editor with line numbers, syntax highlighting, auto-indent and a symbol bar. */
+@Composable
+fun CodeEditor(value: TextFieldValue, onChange: (TextFieldValue) -> Unit, minHeight: Dp = 240.dp) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Editor with line numbers
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = minHeight + 20.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(CodeBg)
+                .padding(vertical = 10.dp)
+        ) {
+            val lines = value.text.count { it == '\n' } + 1
+            Text(
+                (1..lines).joinToString("\n"),
+                color = Color(0xFF5C6773), fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 20.sp,
+                modifier = Modifier.padding(start = 8.dp, end = 8.dp),
+            )
+            BasicTextField(
+                value = value,
+                onValueChange = { onChange(autoIndent(value, it)) },
+                textStyle = TextStyle(color = CodeFg, fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 20.sp),
+                cursorBrush = SolidColor(PyYellow),
+                visualTransformation = PythonHighlighting,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii,
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = minHeight)
+                    .horizontalScroll(rememberScrollState())
+                    .padding(end = 12.dp)
+                    .testTag("codeEditor"),
+            )
+        }
+
+        // Symbol bar: characters that are awkward to reach on phone keyboards
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            SYMBOLS.forEach { s ->
+                Text(
+                    s, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 16.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .clickable { onChange(insertAtCursor(value, if (s == "⇥") "    " else s)) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+            }
+        }
     }
 }

@@ -140,4 +140,38 @@ class ScreenshotTest {
         rule.onNodeWithTag("lessonScroll").performScrollToNode(hasText("Examples"))
         shot("14_security_lesson")
     }
+
+    @Test
+    fun practiceTab() {
+        waitForText("Course modules")
+        rule.onNodeWithText("Practice").performClick()
+        waitForText("Review your mistakes")
+        shot("15_practice")
+
+        rule.onNodeWithText("Temperature Converter").performClick()
+        waitForText("Run tests")
+        shot("16_challenge")
+        rule.onNodeWithContentDescription("Back").performClick()
+
+        rule.onNodeWithTag("practiceList").performScrollToNode(hasText("1. Getting Started"))
+        shot("17_exams")
+        rule.onAllNodesWithText("Not taken").onFirst().performClick()
+        waitForText("Question 1 of 20")
+        shot("18_exam")
+    }
+
+    @Test
+    fun missedQuestionsAppearInReview() {
+        waitForText("Course modules")
+        rule.activityRule.scenario.onActivity {
+            val store = ViewModelProvider(it)[AppViewModel::class.java].store
+            store.recordAnswer("1:0", right = false)
+            store.recordAnswer("5:2", right = false)
+        }
+        rule.onNodeWithText("Practice").performClick()
+        waitForText("2 questions to master")
+        rule.onNodeWithText("Review your mistakes").performClick()
+        waitForText("Question 1 of 2")
+        shot("19_review")
+    }
 }

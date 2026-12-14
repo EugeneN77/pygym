@@ -1,6 +1,7 @@
 package com.pygym.app.data
 
 import android.app.Application
+import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -21,7 +22,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setPlaygroundCode(code: String) {
         _code.value = code
-        prefs.edit().putString("code", code).apply()
+        prefs.edit { putString("code", code) }
     }
 
     init {

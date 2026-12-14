@@ -28,6 +28,24 @@ def run(code):
     return out.rstrip("\n"), p.returncode, p.stderr
 
 
+def check_challenges(errors):
+    """Every challenge's reference solution must pass its tests, and its starter must not."""
+    sys.path.insert(0, str(ROOT / "app/src/main/python"))
+    sys.path.insert(0, str(CONTENT))
+    import runner
+    from challenges import CHALLENGES
+    out = []
+    for i, c in enumerate(CHALLENGES, 1):
+        tests = json.dumps(c["tests"])
+        sol = json.loads(runner.grade(c["solution"], tests, 10.0, "/tmp"))
+        if not sol["ok"]:
+            errors.append(f"challenge '{c['title']}': solution fails: {sol}")
+        if json.loads(runner.grade(c["starter"], tests, 10.0, "/tmp"))["ok"]:
+            errors.append(f"challenge '{c['title']}': starter code already passes")
+        out.append(dict(id=i, **c))
+    return out
+
+
 def main():
     modules, errors, jobs = [], [], []
     files = sorted(CONTENT.glob("m[0-9][0-9]_*.py"))
@@ -79,6 +97,7 @@ def main():
     with ThreadPoolExecutor(8) as ex:
         errors += [e for e in ex.map(do, jobs) if e]
 
+    challenges = check_challenges(errors)
     if lesson_id != 165:
         errors.append(f"expected 165 lessons, found {lesson_id}")
     if errors:
@@ -92,10 +111,10 @@ def main():
                 if q["code"] is None:
                     q.pop("code")
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(dict(modules=modules), ensure_ascii=False, indent=1))
+    OUT.write_text(json.dumps(dict(modules=modules, challenges=challenges), ensure_ascii=False, indent=1))
     nq = sum(len(l["quiz"]) for m in modules for l in m["lessons"])
     ne = sum(len(l["examples"]) for m in modules for l in m["lessons"])
-    print(f"OK: {len(modules)} modules, {lesson_id} lessons, {ne} examples, {nq} questions -> {OUT.relative_to(ROOT)}")
+    print(f"OK: {len(modules)} modules, {lesson_id} lessons, {ne} examples, {nq} questions, {len(challenges)} challenges -> {OUT.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

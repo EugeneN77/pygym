@@ -56,6 +56,8 @@ fun ProgressScreen(course: Course, progress: Progress, onLesson: (Int) -> Unit, 
                         Text("⭐ ${progress.xp} XP earned")
                         Text("🔥 ${progress.currentStreak}-day streak (best ${progress.longestStreak})")
                         Text("🧠 ${progress.quizzesTaken} quizzes · ${progress.accuracy}% accuracy")
+                        Text("🧩 ${progress.solvedChallenges.size}/${course.challenges.size} challenges · " +
+                            "🏅 ${course.modules.count { progress.examPassed(it.id) }}/${course.modules.size} exams")
                     }
                 }
             }

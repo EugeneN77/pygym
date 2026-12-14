@@ -1551,7 +1551,7 @@
       {
        "title": "Placeholders",
        "code": "def not_ready_yet():\n    pass\n\nclass Empty:\n    pass\n\ndef stub(): ...\n\nprint(not_ready_yet())\nprint(Empty())\nprint(\"Program still runs\")",
-       "output": "None\n<__main__.Empty object at 0x7fa13a4cf380>\nProgram still runs",
+       "output": "None\n<__main__.Empty object at 0x7f76d5137380>\nProgram still runs",
        "runnable": true
       }
      ],
@@ -9153,6 +9153,550 @@
      ]
     }
    ]
+  }
+ ],
+ "challenges": [
+  {
+   "id": 1,
+   "module": 1,
+   "title": "Temperature Converter",
+   "prompt": "Write a function `to_fahrenheit(celsius)` that converts Celsius to Fahrenheit\nusing the formula `F = C × 9/5 + 32`.",
+   "starter": "def to_fahrenheit(celsius):\n    # your code here\n    pass\n",
+   "tests": [
+    [
+     "to_fahrenheit(0) == 32",
+     "to_fahrenheit(0) == 32"
+    ],
+    [
+     "to_fahrenheit(100) == 212",
+     "to_fahrenheit(100) == 212"
+    ],
+    [
+     "to_fahrenheit(-40) == -40",
+     "to_fahrenheit(-40) == -40"
+    ],
+    [
+     "to_fahrenheit(37) ≈ 98.6",
+     "abs(to_fahrenheit(37) - 98.6) < 1e-9"
+    ]
+   ],
+   "hint": "Multiply by 9, divide by 5, then add 32 — and `return` the result.",
+   "solution": "def to_fahrenheit(celsius):\n    return celsius * 9 / 5 + 32\n"
+  },
+  {
+   "id": 2,
+   "module": 1,
+   "title": "Initials",
+   "prompt": "Write `initials(full_name)` that returns the uppercase initials of a name,\nseparated by dots. `initials(\"ada lovelace\")` → `\"A.L.\"`",
+   "starter": "def initials(full_name):\n    pass\n",
+   "tests": [
+    [
+     "initials(\"ada lovelace\") == \"A.L.\"",
+     "initials(\"ada lovelace\") == \"A.L.\""
+    ],
+    [
+     "initials(\"Guido van Rossum\") == \"G.V.R.\"",
+     "initials(\"Guido van Rossum\") == \"G.V.R.\""
+    ],
+    [
+     "initials(\"  grace   hopper \") == \"G.H.\"",
+     "initials(\"  grace   hopper \") == \"G.H.\""
+    ]
+   ],
+   "hint": "`split()` with no arguments handles extra spaces. Take `word[0].upper()` for each word.",
+   "solution": "def initials(full_name):\n    return \"\".join(word[0].upper() + \".\" for word in full_name.split())\n"
+  },
+  {
+   "id": 3,
+   "module": 2,
+   "title": "FizzBuzz Function",
+   "prompt": "Write `fizzbuzz(n)` that returns `\"Fizz\"` for multiples of 3, `\"Buzz\"` for multiples of 5,\n`\"FizzBuzz\"` for multiples of both, and otherwise the number as a string.",
+   "starter": "def fizzbuzz(n):\n    pass\n",
+   "tests": [
+    [
+     "fizzbuzz(3) == \"Fizz\"",
+     "fizzbuzz(3) == \"Fizz\""
+    ],
+    [
+     "fizzbuzz(10) == \"Buzz\"",
+     "fizzbuzz(10) == \"Buzz\""
+    ],
+    [
+     "fizzbuzz(30) == \"FizzBuzz\"",
+     "fizzbuzz(30) == \"FizzBuzz\""
+    ],
+    [
+     "fizzbuzz(7) == \"7\"",
+     "fizzbuzz(7) == \"7\""
+    ]
+   ],
+   "hint": "Check the 'both' case first, or build the string piece by piece.",
+   "solution": "def fizzbuzz(n):\n    out = \"\"\n    if n % 3 == 0:\n        out += \"Fizz\"\n    if n % 5 == 0:\n        out += \"Buzz\"\n    return out or str(n)\n"
+  },
+  {
+   "id": 4,
+   "module": 2,
+   "title": "Collatz Steps",
+   "prompt": "The Collatz rule: if n is even, halve it; if odd, make it `3n + 1`. Write `collatz_steps(n)`\nreturning how many steps it takes to reach 1. `collatz_steps(1)` is 0.",
+   "starter": "def collatz_steps(n):\n    pass\n",
+   "tests": [
+    [
+     "collatz_steps(1) == 0",
+     "collatz_steps(1) == 0"
+    ],
+    [
+     "collatz_steps(6) == 8",
+     "collatz_steps(6) == 8"
+    ],
+    [
+     "collatz_steps(27) == 111",
+     "collatz_steps(27) == 111"
+    ]
+   ],
+   "hint": "Use a `while n != 1:` loop with a counter.",
+   "solution": "def collatz_steps(n):\n    steps = 0\n    while n != 1:\n        n = n // 2 if n % 2 == 0 else 3 * n + 1\n        steps += 1\n    return steps\n"
+  },
+  {
+   "id": 5,
+   "module": 3,
+   "title": "Word Frequencies",
+   "prompt": "Write `word_counts(text)` returning a dict mapping each lowercase word to how often it appears.\nIgnore case. `word_counts(\"The cat the\")` → `{\"the\": 2, \"cat\": 1}`",
+   "starter": "def word_counts(text):\n    pass\n",
+   "tests": [
+    [
+     "word_counts(\"The cat the\") == {\"the\": 2, \"cat\": 1}",
+     "word_counts(\"The cat the\") == {\"the\": 2, \"cat\": 1}"
+    ],
+    [
+     "word_counts(\"\") == {}",
+     "word_counts(\"\") == {}"
+    ],
+    [
+     "word_counts(\"a A a b\")[\"a\"] == 3",
+     "word_counts(\"a A a b\")[\"a\"] == 3"
+    ]
+   ],
+   "hint": "Loop over `text.lower().split()` and use `counts.get(word, 0) + 1`.",
+   "solution": "def word_counts(text):\n    counts = {}\n    for word in text.lower().split():\n        counts[word] = counts.get(word, 0) + 1\n    return counts\n"
+  },
+  {
+   "id": 6,
+   "module": 3,
+   "title": "Remove Duplicates, Keep Order",
+   "prompt": "Write `unique(items)` returning a new list without duplicates, keeping the\n**first** occurrence order. `unique([3, 1, 3, 2, 1])` → `[3, 1, 2]`",
+   "starter": "def unique(items):\n    pass\n",
+   "tests": [
+    [
+     "unique([3, 1, 3, 2, 1]) == [3, 1, 2]",
+     "unique([3, 1, 3, 2, 1]) == [3, 1, 2]"
+    ],
+    [
+     "unique([]) == []",
+     "unique([]) == []"
+    ],
+    [
+     "unique(list(\"banana\")) == [\"b\", \"a\", \"n\"]",
+     "unique(list(\"banana\")) == [\"b\", \"a\", \"n\"]"
+    ]
+   ],
+   "hint": "Track what you've seen in a set, and append only unseen items.",
+   "solution": "def unique(items):\n    seen, result = set(), []\n    for x in items:\n        if x not in seen:\n            seen.add(x)\n            result.append(x)\n    return result\n"
+  },
+  {
+   "id": 7,
+   "module": 4,
+   "title": "Flexible Average",
+   "prompt": "Write `average(*numbers, ndigits=None)` that returns the mean of any number of arguments.\nReturn `0` when called with no numbers. If `ndigits` is given, round the result.",
+   "starter": "def average(*numbers, ndigits=None):\n    pass\n",
+   "tests": [
+    [
+     "average(1, 2, 3) == 2",
+     "average(1, 2, 3) == 2"
+    ],
+    [
+     "average() == 0",
+     "average() == 0"
+    ],
+    [
+     "average(1, 2, ndigits=0) == 2",
+     "average(1, 2, ndigits=0) == 2"
+    ],
+    [
+     "average(1, 2, 2, ndigits=2) == 1.67",
+     "average(1, 2, 2, ndigits=2) == 1.67"
+    ]
+   ],
+   "hint": "`numbers` is a tuple. Compute `sum(numbers) / len(numbers)` and use `round(x, ndigits)` when needed.",
+   "solution": "def average(*numbers, ndigits=None):\n    if not numbers:\n        return 0\n    mean = sum(numbers) / len(numbers)\n    return round(mean, ndigits) if ndigits is not None else mean\n"
+  },
+  {
+   "id": 8,
+   "module": 4,
+   "title": "Recursive Flatten",
+   "prompt": "Write a **recursive** function `flatten(items)` that turns arbitrarily nested lists into a flat list.\n`flatten([1, [2, [3, [4]]]])` → `[1, 2, 3, 4]`",
+   "starter": "def flatten(items):\n    pass\n",
+   "tests": [
+    [
+     "flatten([1, [2, [3, [4]]]]) == [1, 2, 3, 4]",
+     "flatten([1, [2, [3, [4]]]]) == [1, 2, 3, 4]"
+    ],
+    [
+     "flatten([]) == []",
+     "flatten([]) == []"
+    ],
+    [
+     "flatten([[], [[]], 5]) == [5]",
+     "flatten([[], [[]], 5]) == [5]"
+    ]
+   ],
+   "hint": "For each item: if it's a list, extend the result with `flatten(item)`; otherwise append it.",
+   "solution": "def flatten(items):\n    result = []\n    for x in items:\n        if isinstance(x, list):\n            result.extend(flatten(x))\n        else:\n            result.append(x)\n    return result\n"
+  },
+  {
+   "id": 9,
+   "module": 5,
+   "title": "Safe Integer Parsing",
+   "prompt": "Write `parse_ints(strings)` that converts each string to an int and **skips** any that\naren't valid integers. `parse_ints([\"1\", \"x\", \" 7 \", \"2.5\"])` → `[1, 7]`",
+   "starter": "def parse_ints(strings):\n    pass\n",
+   "tests": [
+    [
+     "parse_ints([\"1\", \"x\", \" 7 \", \"2.5\"]) == [1, 7]",
+     "parse_ints([\"1\", \"x\", \" 7 \", \"2.5\"]) == [1, 7]"
+    ],
+    [
+     "parse_ints([]) == []",
+     "parse_ints([]) == []"
+    ],
+    [
+     "parse_ints([\"-3\", \"0\"]) == [-3, 0]",
+     "parse_ints([\"-3\", \"0\"]) == [-3, 0]"
+    ]
+   ],
+   "hint": "Wrap `int(s)` in `try` / `except ValueError` and `continue` on failure.",
+   "solution": "def parse_ints(strings):\n    result = []\n    for s in strings:\n        try:\n            result.append(int(s))\n        except ValueError:\n            continue\n    return result\n"
+  },
+  {
+   "id": 10,
+   "module": 5,
+   "title": "Comprehension Matrix",
+   "prompt": "Using comprehensions, write `transpose(matrix)` that swaps rows and columns.\n`transpose([[1, 2, 3], [4, 5, 6]])` → `[[1, 4], [2, 5], [3, 6]]`",
+   "starter": "def transpose(matrix):\n    pass\n",
+   "tests": [
+    [
+     "transpose([[1, 2, 3], [4, 5, 6]]) == [[1, 4], [2, 5], [3, 6]]",
+     "transpose([[1, 2, 3], [4, 5, 6]]) == [[1, 4], [2, 5], [3, 6]]"
+    ],
+    [
+     "transpose([[1]]) == [[1]]",
+     "transpose([[1]]) == [[1]]"
+    ],
+    [
+     "transpose([]) == []",
+     "transpose([]) == []"
+    ]
+   ],
+   "hint": "`[[row[i] for row in matrix] for i in range(len(matrix[0]))]` — or try `zip(*matrix)`.",
+   "solution": "def transpose(matrix):\n    return [list(col) for col in zip(*matrix)]\n"
+  },
+  {
+   "id": 11,
+   "module": 6,
+   "title": "Bank Account Class",
+   "prompt": "Create a class `Account` with:\n- `__init__(self, owner, balance=0)`\n- `deposit(amount)` — raises `ValueError` if amount ≤ 0\n- `withdraw(amount)` — raises `ValueError` if amount exceeds the balance\n- a `balance` attribute",
+   "starter": "class Account:\n    pass\n",
+   "tests": [
+    [
+     "Account('ada').balance == 0",
+     "Account('ada').balance == 0"
+    ],
+    [
+     "deposit then withdraw",
+     "(lambda a: (a.deposit(50), a.withdraw(20), a.balance)[-1])(Account('ada')) == 30"
+    ],
+    [
+     "overdraft raises ValueError",
+     "_raises(lambda: Account('a', 10).withdraw(20), ValueError)"
+    ],
+    [
+     "negative deposit raises ValueError",
+     "_raises(lambda: Account('a').deposit(-5), ValueError)"
+    ]
+   ],
+   "hint": "Check the amount first and `raise ValueError(...)`; otherwise update `self.balance`.",
+   "solution": "class Account:\n    def __init__(self, owner, balance=0):\n        self.owner = owner\n        self.balance = balance\n\n    def deposit(self, amount):\n        if amount <= 0:\n            raise ValueError(\"deposit must be positive\")\n        self.balance += amount\n\n    def withdraw(self, amount):\n        if amount > self.balance:\n            raise ValueError(\"insufficient funds\")\n        self.balance -= amount\n"
+  },
+  {
+   "id": 12,
+   "module": 6,
+   "title": "Vector with Operators",
+   "prompt": "Create a class `Vector(x, y)` supporting `v1 + v2`, `v * number`, equality (`==`)\nand `abs(v)` (its length).",
+   "starter": "class Vector:\n    def __init__(self, x, y):\n        self.x, self.y = x, y\n",
+   "tests": [
+    [
+     "Vector(1, 2) + Vector(3, 4) == Vector(4, 6)",
+     "Vector(1, 2) + Vector(3, 4) == Vector(4, 6)"
+    ],
+    [
+     "Vector(1, 2) * 3 == Vector(3, 6)",
+     "Vector(1, 2) * 3 == Vector(3, 6)"
+    ],
+    [
+     "abs(Vector(3, 4)) == 5",
+     "abs(Vector(3, 4)) == 5"
+    ],
+    [
+     "Vector(1, 1) != Vector(1, 2)",
+     "Vector(1, 1) != Vector(1, 2)"
+    ]
+   ],
+   "hint": "Implement `__add__`, `__mul__`, `__eq__` and `__abs__`.",
+   "solution": "class Vector:\n    def __init__(self, x, y):\n        self.x, self.y = x, y\n\n    def __add__(self, other):\n        return Vector(self.x + other.x, self.y + other.y)\n\n    def __mul__(self, k):\n        return Vector(self.x * k, self.y * k)\n\n    def __eq__(self, other):\n        return isinstance(other, Vector) and (self.x, self.y) == (other.x, other.y)\n\n    def __abs__(self):\n        return (self.x ** 2 + self.y ** 2) ** 0.5\n"
+  },
+  {
+   "id": 13,
+   "module": 7,
+   "title": "Top Words",
+   "prompt": "Write `top_words(text, n)` returning the `n` most common lowercase words as a list of\n`(word, count)` tuples. Use `collections.Counter`.",
+   "starter": "from collections import Counter\n\ndef top_words(text, n):\n    pass\n",
+   "tests": [
+    [
+     "top_words(\"a b a c a b\", 2) == [(\"a\", 3), (\"b\", 2)]",
+     "top_words(\"a b a c a b\", 2) == [(\"a\", 3), (\"b\", 2)]"
+    ],
+    [
+     "top_words(\"Hi hi HI\", 1) == [(\"hi\", 3)]",
+     "top_words(\"Hi hi HI\", 1) == [(\"hi\", 3)]"
+    ],
+    [
+     "top_words(\"\", 3) == []",
+     "top_words(\"\", 3) == []"
+    ]
+   ],
+   "hint": "`Counter(text.lower().split()).most_common(n)`",
+   "solution": "from collections import Counter\n\ndef top_words(text, n):\n    return Counter(text.lower().split()).most_common(n)\n"
+  },
+  {
+   "id": 14,
+   "module": 7,
+   "title": "Extract Dates",
+   "prompt": "Write `find_dates(text)` that returns all dates in `YYYY-MM-DD` format found in the text,\nas `datetime.date` objects. Use the `re` and `datetime` modules.",
+   "starter": "import re\nfrom datetime import date\n\ndef find_dates(text):\n    pass\n",
+   "tests": [
+    [
+     "two dates found",
+     "find_dates(\"Due 2026-03-14, paid 2026-04-01.\") == [date(2026, 3, 14), date(2026, 4, 1)]"
+    ],
+    [
+     "no dates",
+     "find_dates(\"nothing here\") == []"
+    ],
+    [
+     "returns date objects",
+     "all(isinstance(d, date) for d in find_dates(\"2020-01-02\"))"
+    ]
+   ],
+   "hint": "Use `re.findall(r'\\d{4}-\\d{2}-\\d{2}', text)` and `date.fromisoformat`.",
+   "solution": "import re\nfrom datetime import date\n\ndef find_dates(text):\n    return [date.fromisoformat(s) for s in re.findall(r\"\\d{4}-\\d{2}-\\d{2}\", text)]\n"
+  },
+  {
+   "id": 15,
+   "module": 8,
+   "title": "Chunking Generator",
+   "prompt": "Write a **generator** `chunks(items, size)` that yields consecutive lists of length `size`\n(the last may be shorter). `list(chunks([1,2,3,4,5], 2))` → `[[1, 2], [3, 4], [5]]`",
+   "starter": "def chunks(items, size):\n    pass\n",
+   "tests": [
+    [
+     "list(chunks([1, 2, 3, 4, 5], 2)) == [[1, 2], [3, 4], [5]]",
+     "list(chunks([1, 2, 3, 4, 5], 2)) == [[1, 2], [3, 4], [5]]"
+    ],
+    [
+     "is a generator",
+     "__import__('inspect').isgeneratorfunction(chunks)"
+    ],
+    [
+     "list(chunks([], 3)) == []",
+     "list(chunks([], 3)) == []"
+    ]
+   ],
+   "hint": "Loop `for i in range(0, len(items), size):` and `yield items[i:i + size]`.",
+   "solution": "def chunks(items, size):\n    for i in range(0, len(items), size):\n        yield items[i:i + size]\n"
+  },
+  {
+   "id": 16,
+   "module": 8,
+   "title": "Call-Counting Decorator",
+   "prompt": "Write a decorator `count_calls` that adds a `.calls` attribute to the wrapped function,\ncounting how many times it's been called. Preserve the function's `__name__`.",
+   "starter": "from functools import wraps\n\ndef count_calls(func):\n    pass\n",
+   "tests": [
+    [
+     "counts calls",
+     "(lambda f: (f(), f(), f.calls)[-1])(count_calls(lambda: None)) == 2"
+    ],
+    [
+     "returns the result",
+     "count_calls(lambda x: x * 2)(21) == 42"
+    ],
+    [
+     "keeps __name__",
+     "count_calls(len).__name__ == 'len'"
+    ]
+   ],
+   "hint": "Inside the decorator define `wrapper(*args, **kwargs)`, increment `wrapper.calls`, and use `@wraps(func)`.",
+   "solution": "from functools import wraps\n\ndef count_calls(func):\n    @wraps(func)\n    def wrapper(*args, **kwargs):\n        wrapper.calls += 1\n        return func(*args, **kwargs)\n    wrapper.calls = 0\n    return wrapper\n"
+  },
+  {
+   "id": 17,
+   "module": 9,
+   "title": "Deep Merge",
+   "prompt": "Write `deep_merge(a, b)` returning a **new** dict where nested dicts are merged recursively\nand values from `b` win otherwise. Don't modify the inputs.",
+   "starter": "def deep_merge(a, b):\n    pass\n",
+   "tests": [
+    [
+     "merges nested",
+     "deep_merge({\"x\": {\"a\": 1}}, {\"x\": {\"b\": 2}}) == {\"x\": {\"a\": 1, \"b\": 2}}"
+    ],
+    [
+     "b wins",
+     "deep_merge({\"k\": 1}, {\"k\": 2}) == {\"k\": 2}"
+    ],
+    [
+     "inputs unchanged",
+     "(lambda a: (deep_merge(a, {\"x\": {\"y\": 9}}), a)[1])({\"x\": {\"z\": 1}}) == {\"x\": {\"z\": 1}}"
+    ]
+   ],
+   "hint": "Start from `copy.deepcopy(a)`; for each key in b, recurse when both values are dicts.",
+   "solution": "import copy\n\ndef deep_merge(a, b):\n    result = copy.deepcopy(a)\n    for key, value in b.items():\n        if isinstance(value, dict) and isinstance(result.get(key), dict):\n            result[key] = deep_merge(result[key], value)\n        else:\n            result[key] = copy.deepcopy(value)\n    return result\n"
+  },
+  {
+   "id": 18,
+   "module": 9,
+   "title": "Pattern-Matching Calculator",
+   "prompt": "Write `calc(expr)` using a `match` statement on a tuple `(op, a, b)` where op is\n`\"add\"`, `\"sub\"`, `\"mul\"` or `\"div\"`. Return `None` for division by zero or unknown ops.",
+   "starter": "def calc(expr):\n    match expr:\n        case _:\n            return None\n",
+   "tests": [
+    [
+     "calc((\"add\", 2, 3)) == 5",
+     "calc((\"add\", 2, 3)) == 5"
+    ],
+    [
+     "calc((\"mul\", 4, 5)) == 20",
+     "calc((\"mul\", 4, 5)) == 20"
+    ],
+    [
+     "calc((\"div\", 1, 0)) is None",
+     "calc((\"div\", 1, 0)) is None and calc((\"div\", 9, 3)) == 3"
+    ],
+    [
+     "calc((\"pow\", 2, 3)) is None",
+     "calc((\"pow\", 2, 3)) is None and calc((\"sub\", 5, 8)) == -3"
+    ]
+   ],
+   "hint": "Use patterns like `case (\"add\", a, b):` and a guard `case (\"div\", a, b) if b != 0:`.",
+   "solution": "def calc(expr):\n    match expr:\n        case (\"add\", a, b):\n            return a + b\n        case (\"sub\", a, b):\n            return a - b\n        case (\"mul\", a, b):\n            return a * b\n        case (\"div\", a, b) if b != 0:\n            return a / b\n        case _:\n            return None\n"
+  },
+  {
+   "id": 19,
+   "module": 10,
+   "title": "Memoised Path Counter",
+   "prompt": "A robot moves only right or down on a grid. Write `paths(rows, cols)` returning the number of\nroutes from the top-left to the bottom-right corner. Make it fast with `functools.cache`.",
+   "starter": "from functools import cache\n\ndef paths(rows, cols):\n    pass\n",
+   "tests": [
+    [
+     "paths(1, 1) == 1",
+     "paths(1, 1) == 1"
+    ],
+    [
+     "paths(3, 3) == 6",
+     "paths(3, 3) == 6"
+    ],
+    [
+     "paths(18, 18) is fast and correct",
+     "paths(18, 18) == 2333606220"
+    ]
+   ],
+   "hint": "Base case: a single row or column has 1 path. Otherwise `paths(r - 1, c) + paths(r, c - 1)`.",
+   "solution": "from functools import cache\n\n@cache\ndef paths(rows, cols):\n    if rows == 1 or cols == 1:\n        return 1\n    return paths(rows - 1, cols) + paths(rows, cols - 1)\n"
+  },
+  {
+   "id": 20,
+   "module": 10,
+   "title": "CSV Report",
+   "prompt": "Write `totals_by_region(csv_text)` that parses CSV text with columns `region,amount`\n(with a header) and returns a dict of total amounts per region as floats. Use the `csv` module.",
+   "starter": "import csv, io\n\ndef totals_by_region(csv_text):\n    pass\n",
+   "tests": [
+    [
+     "sums per region",
+     "totals_by_region(\"region,amount\\nN,10\\nS,5\\nN,2.5\\n\") == {\"N\": 12.5, \"S\": 5.0}"
+    ],
+    [
+     "quoted region",
+     "totals_by_region('region,amount\\n\"East, Inc\",3\\n') == {\"East, Inc\": 3.0}"
+    ],
+    [
+     "header only",
+     "totals_by_region(\"region,amount\\n\") == {}"
+    ]
+   ],
+   "hint": "`csv.DictReader(io.StringIO(csv_text))`, then accumulate `float(row['amount'])`.",
+   "solution": "import csv, io\n\ndef totals_by_region(csv_text):\n    totals = {}\n    for row in csv.DictReader(io.StringIO(csv_text)):\n        totals[row[\"region\"]] = totals.get(row[\"region\"], 0.0) + float(row[\"amount\"])\n    return totals\n"
+  },
+  {
+   "id": 21,
+   "module": 11,
+   "title": "Password Hashing",
+   "prompt": "Write `hash_password(pw)` returning a string `\"salt_hex$hash_hex\"` using a random 16-byte salt and\n`hashlib.pbkdf2_hmac(\"sha256\", ..., 100_000)`, and `check_password(pw, stored)` that verifies it\nwith `hmac.compare_digest`.",
+   "starter": "import hashlib, hmac, os\n\ndef hash_password(pw):\n    pass\n\ndef check_password(pw, stored):\n    pass\n",
+   "tests": [
+    [
+     "correct password accepted",
+     "check_password(\"s3cret!\", hash_password(\"s3cret!\")) is True"
+    ],
+    [
+     "wrong password rejected",
+     "check_password(\"guess\", hash_password(\"s3cret!\")) is False"
+    ],
+    [
+     "salted: hashes differ",
+     "hash_password(\"same\") != hash_password(\"same\")"
+    ],
+    [
+     "not stored in plain text",
+     "\"s3cret!\" not in hash_password(\"s3cret!\")"
+    ]
+   ],
+   "hint": "Generate `salt = os.urandom(16)`; store `salt.hex() + '$' + key.hex()`; split on `$` to verify.",
+   "solution": "import hashlib, hmac, os\n\ndef hash_password(pw):\n    salt = os.urandom(16)\n    key = hashlib.pbkdf2_hmac(\"sha256\", pw.encode(), salt, 100_000)\n    return salt.hex() + \"$\" + key.hex()\n\ndef check_password(pw, stored):\n    salt_hex, key_hex = stored.split(\"$\")\n    key = hashlib.pbkdf2_hmac(\"sha256\", pw.encode(), bytes.fromhex(salt_hex), 100_000)\n    return hmac.compare_digest(key.hex(), key_hex)\n"
+  },
+  {
+   "id": 22,
+   "module": 11,
+   "title": "Username Validator",
+   "prompt": "Write `is_valid_username(name)` that returns True only if the name is 3–16 characters of\nlowercase letters, digits or underscores, and does not start with a digit. Use an allow-list\nregex with `re.fullmatch`.",
+   "starter": "import re\n\ndef is_valid_username(name):\n    pass\n",
+   "tests": [
+    [
+     "accepts ada_99",
+     "is_valid_username(\"ada_99\") is True"
+    ],
+    [
+     "rejects too short",
+     "is_valid_username(\"ab\") is False"
+    ],
+    [
+     "rejects injection attempt",
+     "is_valid_username(\"ada' OR 1=1\") is False"
+    ],
+    [
+     "rejects leading digit and uppercase",
+     "not is_valid_username(\"9lives\") and not is_valid_username(\"Ada\")"
+    ],
+    [
+     "rejects trailing newline",
+     "is_valid_username(\"ada\\n\") is False"
+    ]
+   ],
+   "hint": "`re.fullmatch(r'[a-z_][a-z0-9_]{2,15}', name)` — then convert the match to a bool.",
+   "solution": "import re\n\ndef is_valid_username(name):\n    return re.fullmatch(r\"[a-z_][a-z0-9_]{2,15}\", name) is not None\n"
   }
  ]
 }

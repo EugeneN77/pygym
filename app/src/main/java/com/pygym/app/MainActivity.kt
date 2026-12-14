@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
@@ -39,7 +40,11 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.pygym.app.data.AppViewModel
 import com.pygym.app.data.Course
+import com.pygym.app.data.ProgressStore
+import com.pygym.app.ui.ChallengeScreen
 import com.pygym.app.ui.HomeScreen
+import com.pygym.app.ui.PracticeScreen
+import com.pygym.app.ui.QuizFlow
 import com.pygym.app.ui.LessonScreen
 import com.pygym.app.ui.ModuleScreen
 import com.pygym.app.ui.PlaygroundScreen
@@ -59,6 +64,7 @@ class MainActivity : ComponentActivity() {
 private val tabs = listOf(
     Triple("home", "Learn", Icons.Filled.Home),
     Triple("search", "Search", Icons.Filled.Search),
+    Triple("practice", "Practice", Icons.Filled.CheckCircle),
     Triple("playground", "Code", Icons.Filled.Edit),
     Triple("progress", "Progress", Icons.Filled.Star),
 )
@@ -79,6 +85,10 @@ fun App(vm: AppViewModel = viewModel()) {
         route.startsWith("module") -> entry?.arguments?.getInt("id")?.let { c.module(it)?.title } ?: ""
         route.startsWith("lesson") -> entry?.arguments?.getInt("id")?.let { "Lesson $it" } ?: ""
         route.startsWith("quiz") -> "Quiz"
+        route == "practice" -> "Practice"
+        route == "review" -> "Review your mistakes"
+        route.startsWith("exam") -> entry?.arguments?.getInt("id")?.let { "Module $it exam" } ?: "Exam"
+        route.startsWith("challenge") -> "Coding challenge"
         route == "search" -> "Search"
         route == "playground" -> "Python Playground"
         route == "progress" -> "Your progress"
@@ -153,6 +163,58 @@ private fun Graph(nav: NavHostController, course: Course, vm: AppViewModel, modi
                 onReset = { vm.setPlaygroundCode(AppViewModel.WELCOME_CODE) },
             )
         }
+        composable("practice") {
+            PracticeScreen(
+                course, progress,
+                onReview = { nav.navigate("review") },
+                onExam = { nav.navigate("exam/$it") },
+                onChallenge = { nav.navigate("challenge/$it") },
+            )
+        }
+        composable("review") {
+            QuizFlow(
+                key = "review",
+                // Snapshot the queue when a session starts; answering right removes items for next time.
+                items = { vm.store.state.value.missed.mapNotNull { course.items[it] }.shuffled().take(REVIEW_SIZE) },
+                passPercent = 100,
+                passTitle = "All mastered!",
+                failText = "Questions you missed stay in your review queue. Try them again soon.",
+                onAnswer = vm.store::recordAnswer,
+                onFinish = vm.store::recordPractice,
+                primaryAction = null,
+                backLabel = "Back to practice",
+                onBack = { nav.popBackStack() },
+                showSource = { item -> course.lesson(item.lessonId)?.let { "From lesson ${it.id}: ${it.title}" }.orEmpty() },
+            )
+        }
+        composable("exam/{id}", idArg) { e ->
+            val moduleId = e.arguments!!.getInt("id")
+            QuizFlow(
+                key = "exam-$moduleId",
+                items = { course.moduleItems(moduleId).shuffled().take(ProgressStore.EXAM_SIZE) },
+                passPercent = ProgressStore.EXAM_PASS_PERCENT,
+                passTitle = "Exam passed! 🏅",
+                failText = "You need ${ProgressStore.EXAM_PASS_PERCENT}% to pass. Missed questions were added to your review queue.",
+                onAnswer = vm.store::recordAnswer,
+                onFinish = { correct, total -> vm.store.recordExam(moduleId, correct, total) },
+                primaryAction = null,
+                backLabel = "Back to practice",
+                onBack = { nav.popBackStack() },
+                showSource = { item -> "Lesson ${item.lessonId}" },
+            )
+        }
+        composable("challenge/{id}", idArg) { e ->
+            course.challenge(e.arguments!!.getInt("id"))?.let { ch ->
+                val next = course.challenges.firstOrNull { it.id > ch.id }
+                ChallengeScreen(
+                    challenge = ch,
+                    solved = ch.id in progress.solvedChallenges,
+                    onGrade = { code -> vm.runner.grade(code, ch.testsJson, ch.testLabels) },
+                    onSolved = { vm.store.recordChallenge(ch.id) },
+                    onNext = next?.let { n -> { nav.navigate("challenge/${n.id}") { popUpTo("challenge/{id}") { inclusive = true } } } },
+                )
+            }
+        }
         composable("progress") { ProgressScreen(course, progress, onLesson = ::openLesson, onReset = vm.store::reset) }
         composable("module/{id}", idArg) { e ->
             course.module(e.arguments!!.getInt("id"))?.let { ModuleScreen(it, progress, onLesson = ::openLesson) }
@@ -179,6 +241,7 @@ private fun Graph(nav: NavHostController, course: Course, vm: AppViewModel, modi
                 val next = course.next(l.id)
                 QuizScreen(
                     lesson = l,
+                    onAnswer = vm.store::recordAnswer,
                     onFinish = { correct, total -> vm.store.recordQuiz(l.id, correct, total) },
                     onBackToLesson = { nav.popBackStack() },
                     onNextLesson = next?.let { n ->
@@ -191,3 +254,5 @@ private fun Graph(nav: NavHostController, course: Course, vm: AppViewModel, modi
         }
     }
 }
+
+private const val REVIEW_SIZE = 15

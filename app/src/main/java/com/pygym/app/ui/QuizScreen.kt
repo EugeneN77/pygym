@@ -34,37 +34,88 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pygym.app.data.Lesson
+import com.pygym.app.data.QuizItem
 import com.pygym.app.data.ProgressStore
 
 @Composable
 fun QuizScreen(
     lesson: Lesson,
+    onAnswer: (key: String, right: Boolean) -> Unit,
     onFinish: (correct: Int, total: Int) -> Int,
     onBackToLesson: () -> Unit,
     onNextLesson: (() -> Unit)?,
 ) {
-    // Shuffle option order per attempt, keep mapping to the original answer index.
-    var attempt by rememberSaveable { mutableIntStateOf(0) }
-    val orders = remember(lesson.id, attempt) { lesson.quiz.map { q -> q.options.indices.shuffled() } }
-    var index by rememberSaveable(lesson.id, attempt) { mutableIntStateOf(0) }
-    var selected by rememberSaveable(lesson.id, attempt, index) { mutableStateOf<Int?>(null) }
-    var checked by rememberSaveable(lesson.id, attempt, index) { mutableStateOf(false) }
-    var correct by rememberSaveable(lesson.id, attempt) { mutableIntStateOf(0) }
-    var finished by rememberSaveable(lesson.id, attempt) { mutableStateOf(false) }
-    var earned by rememberSaveable(lesson.id, attempt) { mutableIntStateOf(0) }
-    val total = lesson.quiz.size
+    val items = remember(lesson.id) { lesson.quiz.mapIndexed { i, q -> QuizItem(lesson.id, i, q) } }
+    QuizFlow(
+        key = "lesson-${lesson.id}",
+        items = { items },
+        passPercent = ProgressStore.PASS_PERCENT,
+        passTitle = "Lesson complete!",
+        failText = "Review the lesson and try again. You need ${ProgressStore.PASS_PERCENT}% to complete it.",
+        onAnswer = onAnswer,
+        onFinish = onFinish,
+        primaryAction = onNextLesson?.let { "Next lesson →" to it },
+        backLabel = "Back to lesson",
+        onBack = onBackToLesson,
+    )
+}
 
-    if (finished) {
-        val pct = if (total == 0) 100 else correct * 100 / total
-        val passed = pct >= ProgressStore.PASS_PERCENT
+/**
+ * A reusable multiple-choice flow used by lesson quizzes, the mistakes review and module exams.
+ * [items] is called again for every new attempt, so exams can draw a fresh random set.
+ */
+@Composable
+fun QuizFlow(
+    key: String,
+    items: () -> List<QuizItem>,
+    passPercent: Int,
+    passTitle: String,
+    failText: String,
+    onAnswer: (key: String, right: Boolean) -> Unit,
+    onFinish: (correct: Int, total: Int) -> Int,
+    primaryAction: Pair<String, () -> Unit>?,
+    backLabel: String,
+    onBack: () -> Unit,
+    showSource: ((QuizItem) -> String)? = null,
+) {
+    // Shuffle option order per attempt, keep mapping to the original answer index.
+    var attempt by rememberSaveable(key) { mutableIntStateOf(0) }
+    val questions = remember(key, attempt) { items() }
+    val orders = remember(key, attempt) { questions.map { it.question.options.indices.shuffled() } }
+    var index by rememberSaveable(key, attempt) { mutableIntStateOf(0) }
+    var selected by rememberSaveable(key, attempt, index) { mutableStateOf<Int?>(null) }
+    var checked by rememberSaveable(key, attempt, index) { mutableStateOf(false) }
+    var correct by rememberSaveable(key, attempt) { mutableIntStateOf(0) }
+    var finished by rememberSaveable(key, attempt) { mutableStateOf(false) }
+    var earned by rememberSaveable(key, attempt) { mutableIntStateOf(0) }
+    val total = questions.size
+
+    if (total == 0) {
         Column(
             Modifier.fillMaxSize().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+        ) {
+            Text("✨", fontSize = 64.sp)
+            Text("Nothing to review", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text("Questions you get wrong will appear here so you can master them.",
+                textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+            Spacer(Modifier.height(24.dp))
+            OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(backLabel) }
+        }
+        return
+    }
+
+    if (finished) {
+        val pct = correct * 100 / total
+        val passed = pct >= passPercent
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
             Text(if (passed) "🎉" else "💪", fontSize = 64.sp)
             Spacer(Modifier.height(12.dp))
-            Text(if (passed) "Lesson complete!" else "Almost there", style = MaterialTheme.typography.headlineSmall,
+            Text(if (passed) passTitle else "Almost there", style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(12.dp))
             ProgressRing(pct / 100f, 120.dp, 10.dp, color = if (passed) Success else MaterialTheme.colorScheme.error) {
@@ -72,24 +123,24 @@ fun QuizScreen(
             }
             Spacer(Modifier.height(12.dp))
             Text("$correct of $total correct · +$earned XP", style = MaterialTheme.typography.titleMedium)
-            if (!passed) {
-                Text("Review the lesson and try again. You need ${ProgressStore.PASS_PERCENT}% to complete it.",
-                    textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
-            }
+            if (!passed) Text(failText, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
             Spacer(Modifier.height(24.dp))
-            if (passed && onNextLesson != null) {
-                Button(onClick = onNextLesson, modifier = Modifier.fillMaxWidth()) { Text("Next lesson →") }
+            if (passed && primaryAction != null) {
+                Button(onClick = primaryAction.second, modifier = Modifier.fillMaxWidth()) { Text(primaryAction.first) }
                 Spacer(Modifier.height(8.dp))
             }
-            OutlinedButton(onClick = { attempt++ }, modifier = Modifier.fillMaxWidth()) { Text("Retry quiz") }
+            OutlinedButton(onClick = { attempt++ }, modifier = Modifier.fillMaxWidth()) { Text("Try again") }
             Spacer(Modifier.height(8.dp))
-            OutlinedButton(onClick = onBackToLesson, modifier = Modifier.fillMaxWidth()) { Text("Back to lesson") }
+            OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(backLabel) }
         }
         return
     }
 
-    val q = lesson.quiz[index]
+    val item = questions[index]
+    val q = item.question
     val order = orders[index]
+    // When options differ only by surrounding spaces, quote them so the difference is visible.
+    val quote = q.options.any { it != it.trim() }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -104,9 +155,11 @@ fun QuizScreen(
             progress = { (index + if (checked) 1 else 0).toFloat() / total },
             modifier = Modifier.fillMaxWidth().height(6.dp), drawStopIndicator = {},
         )
+        showSource?.let {
+            Text(it(item), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Text(inline(q.prompt), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         q.code?.let { CodeBlock(it) }
-
         order.forEachIndexed { pos, original ->
             val isSel = selected == original
             val isAnswer = original == q.answer
@@ -131,7 +184,7 @@ fun QuizScreen(
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("${'A' + pos}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(12.dp))
-                    Text(inline(q.options[original]), modifier = Modifier.weight(1f))
+                    Text(inline(if (quote) "`'${q.options[original]}'`" else q.options[original]), modifier = Modifier.weight(1f))
                     if (checked && isAnswer) Text("✓", color = Success, fontWeight = FontWeight.Bold)
                     if (checked && isSel && !isAnswer) Text("✗", color = Danger, fontWeight = FontWeight.Bold)
                 }
@@ -158,7 +211,9 @@ fun QuizScreen(
             onClick = {
                 if (!checked) {
                     checked = true
-                    if (selected == q.answer) correct++
+                    val right = selected == q.answer
+                    if (right) correct++
+                    onAnswer(item.key, right)
                 } else if (index + 1 < total) {
                     index++
                 } else {

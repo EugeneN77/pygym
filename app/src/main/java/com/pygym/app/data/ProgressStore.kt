@@ -1,6 +1,7 @@
 package com.pygym.app.data
 
 import android.content.Context
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.time.LocalDate
@@ -15,7 +16,13 @@ data class Progress(
     val quizzesTaken: Int = 0,
     val questionsAnswered: Int = 0,
     val questionsCorrect: Int = 0,
+    val solvedChallenges: Set<Int> = emptySet(),
+    /** Questions answered wrong and not yet answered right since ("lessonId:index"). */
+    val missed: Set<String> = emptySet(),
+    val examScores: Map<Int, Int> = emptyMap(),
 ) {
+    fun examPassed(moduleId: Int) = (examScores[moduleId] ?: 0) >= ProgressStore.EXAM_PASS_PERCENT
+
     fun isDone(id: Int) = id in completed
 
     val currentStreak: Int
@@ -50,11 +57,7 @@ class ProgressStore(context: Context) {
 
     private fun load(): Progress = Progress(
         completed = prefs.ints("completed"),
-        bestScores = prefs.getStringSet("scores", emptySet())!!.mapNotNull {
-            val (k, v) = it.split(":").let { p -> p.getOrNull(0) to p.getOrNull(1) }
-            val key = k?.toIntOrNull(); val value = v?.toIntOrNull()
-            if (key != null && value != null) key to value else null
-        }.toMap(),
+        bestScores = prefs.intMap("scores"),
         bookmarks = prefs.ints("bookmarks"),
         xp = prefs.getInt("xp", 0),
         lastLessonId = prefs.getInt("last", -1).takeIf { it >= 0 },
@@ -62,20 +65,26 @@ class ProgressStore(context: Context) {
         quizzesTaken = prefs.getInt("quizzes", 0),
         questionsAnswered = prefs.getInt("answered", 0),
         questionsCorrect = prefs.getInt("correct", 0),
+        solvedChallenges = prefs.ints("challenges"),
+        missed = prefs.getStringSet("missed", emptySet())!!.toSet(),
+        examScores = prefs.intMap("exams"),
     )
 
     private fun save(p: Progress) {
-        prefs.edit()
-            .putStringSet("completed", p.completed.map(Int::toString).toSet())
-            .putStringSet("scores", p.bestScores.map { "${it.key}:${it.value}" }.toSet())
-            .putStringSet("bookmarks", p.bookmarks.map(Int::toString).toSet())
-            .putInt("xp", p.xp)
-            .putInt("last", p.lastLessonId ?: -1)
-            .putStringSet("days", p.activeDays)
-            .putInt("quizzes", p.quizzesTaken)
-            .putInt("answered", p.questionsAnswered)
-            .putInt("correct", p.questionsCorrect)
-            .apply()
+        prefs.edit {
+            putStringSet("completed", p.completed.map(Int::toString).toSet())
+            putStringSet("scores", p.bestScores.map { "${it.key}:${it.value}" }.toSet())
+            putStringSet("bookmarks", p.bookmarks.map(Int::toString).toSet())
+            putInt("xp", p.xp)
+            putInt("last", p.lastLessonId ?: -1)
+            putStringSet("days", p.activeDays)
+            putInt("quizzes", p.quizzesTaken)
+            putInt("answered", p.questionsAnswered)
+            putInt("correct", p.questionsCorrect)
+            putStringSet("challenges", p.solvedChallenges.map(Int::toString).toSet())
+            putStringSet("missed", p.missed)
+            putStringSet("exams", p.examScores.map { "${it.key}:${it.value}" }.toSet())
+        }
         _state.value = p
     }
 
@@ -109,17 +118,57 @@ class ProgressStore(context: Context) {
         return earned
     }
 
+    /** Remembers wrong answers for the review queue; a right answer clears the question. */
+    fun recordAnswer(key: String, right: Boolean) = update {
+        it.copy(missed = if (right) it.missed - key else it.missed + key)
+    }
+
+    /** Records a review session or exam's answers in the overall stats. Returns XP earned. */
+    fun recordPractice(correct: Int, total: Int): Int {
+        val earned = correct * 5
+        update { it.copy(xp = it.xp + earned, questionsAnswered = it.questionsAnswered + total,
+            questionsCorrect = it.questionsCorrect + correct).touch() }
+        return earned
+    }
+
+    /** Records a module exam. Returns XP earned (bonus the first time it is passed). */
+    fun recordExam(moduleId: Int, correct: Int, total: Int): Int {
+        val pct = if (total == 0) 100 else correct * 100 / total
+        val firstPass = pct >= EXAM_PASS_PERCENT && !_state.value.examPassed(moduleId)
+        val earned = recordPractice(correct, total) + if (firstPass) 200 else 0
+        update { it.copy(xp = it.xp + if (firstPass) 200 else 0,
+            examScores = it.examScores + (moduleId to maxOf(pct, it.examScores[moduleId] ?: 0))) }
+        return earned
+    }
+
+    /** Marks a coding challenge solved. Returns XP earned (only the first time). */
+    fun recordChallenge(id: Int): Int {
+        if (id in _state.value.solvedChallenges) return 0
+        update { it.copy(solvedChallenges = it.solvedChallenges + id, xp = it.xp + CHALLENGE_XP).touch() }
+        return CHALLENGE_XP
+    }
+
     fun markComplete(lessonId: Int) = update { it.copy(completed = it.completed + lessonId).touch() }
 
     fun reset() {
-        prefs.edit().clear().apply()
+        prefs.edit { clear() }
         _state.value = Progress()
     }
 
     private fun android.content.SharedPreferences.ints(key: String) =
         getStringSet(key, emptySet())!!.mapNotNull { it.toIntOrNull() }.toSet()
 
+    private fun android.content.SharedPreferences.intMap(key: String) =
+        getStringSet(key, emptySet())!!.mapNotNull {
+            val parts = it.split(":")
+            val k = parts.getOrNull(0)?.toIntOrNull(); val v = parts.getOrNull(1)?.toIntOrNull()
+            if (k != null && v != null) k to v else null
+        }.toMap()
+
     companion object {
         const val PASS_PERCENT = 60
+        const val EXAM_PASS_PERCENT = 70
+        const val EXAM_SIZE = 20
+        const val CHALLENGE_XP = 100
     }
 }
