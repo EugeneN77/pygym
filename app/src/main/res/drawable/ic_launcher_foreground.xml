@@ -1,0 +1,8 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- A dumbbell ("gym") whose bar is a pair of code brackets -->
+    <path android:fillColor="#FFFFD43B" android:pathData="M30,51h48v6H30z"/>
+    <path android:fillColor="#FF5BA4E6" android:pathData="M24,36h8v36h-8z M33,41h6v26h-6z M76,36h8v36h-8z M69,41h6v26h-6z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M47,44l-6,10l6,10h4l-6,-10l6,-10z M61,44l6,10l-6,10h-4l6,-10l-6,-10z"/>
+</vector>
