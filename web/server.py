@@ -17,6 +17,7 @@ import argparse
 import json
 import os
 import secrets
+import shutil
 import subprocess
 import sys
 import threading
@@ -153,6 +154,15 @@ class Handler(BaseHTTPRequestHandler):
         self._json(HTTPStatus.OK, result)
 
 
+def open_browser(url: str) -> None:
+    # Termux on Android has no desktop browser for the webbrowser module,
+    # but its termux-open-url command opens the phone's default browser.
+    if "com.termux" in os.environ.get("PREFIX", "") and shutil.which("termux-open-url"):
+        subprocess.run(["termux-open-url", url], check=False)
+    elif not webbrowser.open(url):
+        print(f"Open {url} in your browser.")
+
+
 def main():
     parser = argparse.ArgumentParser(description="PyGym AI local website")
     parser.add_argument("--port", type=int, default=8765)
@@ -178,7 +188,7 @@ def main():
     print(f"Files your programs create go to {SANDBOX}")
     print("Press Ctrl+C to stop.")
     if not args.no_browser:
-        threading.Timer(0.5, webbrowser.open, args=(url,)).start()
+        threading.Timer(0.5, open_browser, args=(url,)).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
