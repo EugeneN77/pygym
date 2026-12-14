@@ -124,7 +124,7 @@ private fun Bar(label: String, done: Int, total: Int, color: androidx.compose.ui
         }
         Spacer(Modifier.height(4.dp))
         LinearProgressIndicator(
-            progress = { done.toFloat() / total }, color = color, trackColor = color.copy(alpha = 0.15f),
+            progress = { done.toFloat() / total }, color = color, trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
             modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)), drawStopIndicator = {},
         )
     }

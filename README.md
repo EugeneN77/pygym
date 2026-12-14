@@ -11,10 +11,10 @@ An Android app that teaches Python from first steps to advanced topics: **165 le
 | 5. Intermediate Python | Intermediate | comprehensions, generators, exceptions, files, modules |
 | 6. Object-Oriented Programming | Intermediate | classes, inheritance, properties, dunder methods, ABCs |
 | 7. The Standard Library | Intermediate | math, random, datetime, collections, itertools, json, re |
-| 8. Iterators, Generators & Decorators | Advanced | iterator protocol, closures, decorators, context managers, dataclasses, descriptors |
-| 9. Advanced Python | Advanced | generics, protocols, pattern matching, memory, threads, multiprocessing, asyncio |
-| 10. Professional Python | Advanced | logging, testing, mocking, profiling, packaging, SQLite, APIs, design patterns |
-| 11. Defensive Security with Python | Intermediate | security mindset, hashing, password storage and strength, `secrets`, HMAC, why classical/XOR ciphers fail, authenticated encryption, input validation, SQL injection and path traversal prevention, dangerous functions, log analysis, secrets management |
+| 8. Defensive Security with Python | Intermediate | security mindset, hashing, password storage and strength, `secrets`, HMAC, why classical/XOR ciphers fail, authenticated encryption, input validation, SQL injection and path traversal prevention, dangerous functions, log analysis, secrets management |
+| 9. Iterators, Generators & Decorators | Advanced | iterator protocol, closures, decorators, context managers, dataclasses, descriptors |
+| 10. Advanced Python | Advanced | generics, protocols, pattern matching, memory, threads, multiprocessing, asyncio |
+| 11. Professional Python | Advanced | logging, testing, mocking, profiling, packaging, SQLite, APIs, design patterns |
 
 ## Features
 - 165 lessons, 258 code examples with syntax highlighting, 498 quiz questions
@@ -25,6 +25,7 @@ An Android app that teaches Python from first steps to advanced topics: **165 le
 - **Auto-graded coding challenges** (2 per module, 22 total): write a function or class, tap *Run tests*, and hidden tests check it instantly with a per-test report. Hints on demand; a model solution unlocks after two attempts.
 - **Review your mistakes**: every question answered wrong joins a review queue; answering it right later clears it.
 - **Module exams**: 20 random questions drawn from a module's lessons, pass at 70%, with a first-pass XP bonus and a badge.
+- **Colorblind-friendly**: an Okabe–Ito based palette that stays distinguishable with red-green and blue-yellow colorblindness, ≥ 4.5:1 text contrast in light and dark themes, and level/answer state is never shown by color alone (level bars ▮▯▯, ✓/✗ and words).
 - Works fully offline; light and dark theme; no ads, no accounts, no analytics
 
 ## Security and privacy

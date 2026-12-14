@@ -174,4 +174,19 @@ class ScreenshotTest {
         waitForText("Question 1 of 2")
         shot("19_review")
     }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun darkModeLevelsAreReadable() {
+        waitForText("Course modules")
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("Professional Python"))
+        shot("20_dark_modules")
+    }
+
+    @Test
+    fun lightModeLevels() {
+        waitForText("Course modules")
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("Advanced Python"))
+        shot("21_light_modules")
+    }
 }

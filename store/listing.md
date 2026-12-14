@@ -41,6 +41,7 @@ A full module on writing secure code: hashing, safe password storage, password s
 • Progress by level and by module
 • Bookmarks and full-text search across all lessons
 • Light and dark themes
+• Colorblind-friendly colors with high-contrast text — nothing relies on color alone
 
 🛡️ PRIVATE BY DESIGN
 • No ads. No account. No analytics. No tracking.

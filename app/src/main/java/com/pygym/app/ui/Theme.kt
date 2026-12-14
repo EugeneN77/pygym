@@ -5,19 +5,48 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import com.pygym.app.data.Level
 
 val PyBlue = Color(0xFF306998)
 val PyYellow = Color(0xFFFFD43B)
-val Success = Color(0xFF2E7D32)
-val Danger = Color(0xFFC62828)
+/*
+ * Colorblind-safe palette, based on Okabe & Ito's "Color Universal Design" set, which stays
+ * distinguishable with protanopia, deuteranopia and tritanopia. Every color has a light- and a
+ * dark-theme variant with at least 4.5:1 contrast for text, and color is never the only signal:
+ * levels also show 1-3 bars, right/wrong answers also show ✓/✗ and a word.
+ */
+private val dark: Boolean @Composable @ReadOnlyComposable get() = !MaterialTheme.colorScheme.isLight()
 
-fun levelColor(level: Level) = when (level) {
-    Level.BEGINNER -> Color(0xFF2E7D32)
-    Level.INTERMEDIATE -> Color(0xFFEF6C00)
-    Level.ADVANCED -> Color(0xFF6A1B9A)
+/** Right / passed: bluish green. */
+val Success: Color @Composable @ReadOnlyComposable get() = if (dark) Color(0xFF4FD1A8) else Color(0xFF007A5A)
+
+/** Wrong / failed: vermillion (orange-red), distinct from the bluish green for red-green colorblindness. */
+val Danger: Color @Composable @ReadOnlyComposable get() = if (dark) Color(0xFFFF9A5C) else Color(0xFFB34700)
+
+@Composable
+@ReadOnlyComposable
+fun levelColor(level: Level): Color = when (level) {
+    Level.BEGINNER -> if (dark) Color(0xFF56B4E9) else Color(0xFF0072B2)      // sky blue / blue
+    Level.INTERMEDIATE -> if (dark) Color(0xFFE69F00) else Color(0xFFA86400)  // orange
+    Level.ADVANCED -> if (dark) Color(0xFFCC79A7) else Color(0xFF9C4A7B)      // reddish purple
 }
+
+/** Text drawn on a solid [levelColor] fill. */
+@Composable
+@ReadOnlyComposable
+fun onLevelColor(): Color = if (dark) Color.Black else Color.White
+
+/** Number of bars shown next to a level, so levels can be told apart without color. */
+fun levelBars(level: Level) = when (level) {
+    Level.BEGINNER -> "▮▯▯"
+    Level.INTERMEDIATE -> "▮▮▯"
+    Level.ADVANCED -> "▮▮▮"
+}
+
+private fun androidx.compose.material3.ColorScheme.isLight() = background.luminance() > 0.5f
 
 private val Light = lightColorScheme(
     primary = PyBlue,

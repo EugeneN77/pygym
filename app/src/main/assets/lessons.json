@@ -1551,7 +1551,7 @@
       {
        "title": "Placeholders",
        "code": "def not_ready_yet():\n    pass\n\nclass Empty:\n    pass\n\ndef stub(): ...\n\nprint(not_ready_yet())\nprint(Empty())\nprint(\"Program still runs\")",
-       "output": "None\n<__main__.Empty object at 0x7f76d5137380>\nProgram still runs",
+       "output": "None\n<__main__.Empty object at 0x7fc28a0df380>\nProgram still runs",
        "runnable": true
       }
      ],
@@ -3576,7 +3576,7 @@
       {
        "title": "Set comprehension",
        "code": "words = [\"hi\", \"hello\", \"hey\", \"howdy\", \"yo\"]\nprint(sorted({len(w) for w in words}))\nprint({w[0] for w in words})",
-       "output": "[2, 3, 5]\n{'y', 'h'}",
+       "output": "[2, 3, 5]\n{'h', 'y'}",
        "runnable": true
       }
      ],
@@ -5960,13 +5960,798 @@
    ]
   },
   {
-   "title": "Iterators, Generators & Decorators",
-   "level": "Advanced",
-   "description": "Python's power tools: the iterator protocol, generators, closures, decorators, context managers and dataclasses.",
+   "title": "Defensive Security with Python",
+   "level": "Intermediate",
+   "description": "Protect your programs and data: hashing, safe passwords, secrets, encryption basics, input validation and spotting attacks in logs.",
    "id": 8,
    "lessons": [
     {
      "id": 106,
+     "title": "The Security Mindset",
+     "summary": "Think like a defender: what are you protecting, and from what?",
+     "level": "Intermediate",
+     "body": "Security is about protecting **things that matter** — data, accounts, money, privacy — from accidents and from people who want to misuse them. As a programmer, most security bugs you'll ever prevent are ordinary coding mistakes.\n\n## The CIA triad\nDefenders think about three goals:\n- **Confidentiality** — only the right people can read the data (encryption, access control).\n- **Integrity** — data isn't changed without detection (hashes, signatures).\n- **Availability** — the system keeps working (limits, backups, error handling).\n\n## Core principles\n- **Never trust input.** Anything from users, files, networks or URLs may be malformed or malicious.\n- **Least privilege.** Give code and people only the access they need.\n- **Defense in depth.** Use several layers, so one failure isn't fatal.\n- **Fail safely.** When something goes wrong, deny access rather than allow it.\n- **Don't invent your own crypto.** Use well-reviewed standard libraries.\n\n## Ethics\nOnly test systems you own or have written permission to test. Everything in this module is about protecting your own programs and data.",
+     "examples": [
+      {
+       "title": "Fail safely: deny by default",
+       "code": "ROLES = {\"ada\": \"admin\", \"bob\": \"viewer\"}\nPERMISSIONS = {\"admin\": {\"read\", \"write\", \"delete\"}, \"viewer\": {\"read\"}}\n\ndef can(user, action):\n    role = ROLES.get(user)                       # unknown user -> None\n    return action in PERMISSIONS.get(role, set())  # unknown role -> no permissions\n\nprint(can(\"ada\", \"delete\"))\nprint(can(\"bob\", \"write\"))\nprint(can(\"mallory\", \"read\"))",
+       "output": "True\nFalse\nFalse",
+       "runnable": true
+      }
+     ],
+     "quiz": [
+      {
+       "q": "Which goal of the CIA triad is about detecting unauthorised changes to data?",
+       "options": [
+        "Integrity",
+        "Confidentiality",
+        "Availability",
+        "Authentication"
+       ],
+       "answer": 0,
+       "explain": ""
+      },
+      {
+       "q": "What does 'least privilege' mean?",
+       "options": [
+        "Grant only the access that's needed",
+        "Give admins every permission",
+        "Use the fewest lines of code",
+        "Run as root for simplicity"
+       ],
+       "answer": 0,
+       "explain": ""
+      },
+      {
+       "q": "When an access check hits an unexpected situation, a secure program should…",
+       "options": [
+        "Deny access",
+        "Allow access",
+        "Crash silently",
+        "Retry forever"
+       ],
+       "answer": 0,
+       "explain": ""
+      }
+     ]
+    },
+    {
+     "id": 107,
+     "title": "Hashing and Data Integrity",
+     "summary": "Fingerprint data with hashlib to detect changes.",
+     "level": "Intermediate",
+     "body": "A **cryptographic hash function** turns any data into a fixed-size \"fingerprint\":\n\n```\nimport hashlib\nhashlib.sha256(b\"hello\").hexdigest()\n```\n\nGood hash functions are:\n- **Deterministic** — same input, same hash.\n- **One-way** — you can't recover the input from the hash.\n- **Collision-resistant** — it's infeasible to find two inputs with the same hash.\n- **Avalanche effect** — a tiny change produces a completely different hash.\n\n## Uses\n- Verifying downloads: compare a file's SHA-256 with the published value.\n- Detecting tampering or corruption.\n- Deduplicating files.\n\n## Which algorithm?\nUse **SHA-256** (or SHA-3, BLAKE2). **MD5 and SHA-1 are broken** for security purposes — fine only for non-security checksums.\n\nHashes work on **bytes**: encode text with `.encode(\"utf-8\")`. For big files, feed data in chunks with `update()`.",
+     "examples": [
+      {
+       "title": "Fingerprints and the avalanche effect",
+       "code": "import hashlib\nprint(hashlib.sha256(b\"Transfer $100 to Alice\").hexdigest())\nprint(hashlib.sha256(b\"Transfer $900 to Alice\").hexdigest())\nprint(len(hashlib.sha256(b\"x\" * 1_000_000).hexdigest()), \"hex chars, whatever the input size\")",
+       "output": "76aecfa667ee3b408c6cb64eaeca752a910330b17bc22981e77b86fcd914be7b\n9250560fd497ba42f5134ca5d3848e5a239e8dd7a85ac48bf155148d9975de4e\n64 hex chars, whatever the input size",
+       "runnable": true
+      },
+      {
+       "title": "Verifying a file's integrity",
+       "code": "import hashlib\nfrom pathlib import Path\n\ndef sha256_file(path, chunk=65536):\n    h = hashlib.sha256()\n    with open(path, \"rb\") as f:\n        while block := f.read(chunk):\n            h.update(block)\n    return h.hexdigest()\n\np = Path(\"installer.bin\")\np.write_bytes(b\"\\x00official build\\x01\" * 1000)\npublished = sha256_file(p)          # pretend this came from the vendor's website\n\nprint(\"verified:\", sha256_file(p) == published)\np.write_bytes(p.read_bytes() + b\"!\")  # one byte changed\nprint(\"verified:\", sha256_file(p) == published)",
+       "output": "verified: True\nverified: False",
+       "runnable": true
+      }
+     ],
+     "quiz": [
+      {
+       "q": "Can you recover the original data from a SHA-256 hash?",
+       "options": [
+        "No — hashes are one-way",
+        "Yes, with hashlib.unhash",
+        "Only for short strings",
+        "Only with the key"
+       ],
+       "answer": 0,
+       "explain": ""
+      },
+      {
+       "q": "Which hash should NOT be used for security today?",
+       "options": [
+        "MD5",
+        "SHA-256",
+        "SHA3-256",
+        "BLAKE2b"
+       ],
+       "answer": 0,
+       "explain": ""
+      },
+      {
+       "q": "What does this print?",
+       "options": [
+        "64",
+        "32",
+        "256",
+        "16"
+       ],
+       "answer": 0,
+       "explain": "SHA-256 is 32 bytes = 64 hex characters.",
+       "code": "import hashlib\nprint(len(hashlib.sha256(b\"hi\").hexdigest()))"
+      }
+     ]
+    },
+    {
+     "id": 108,
+     "title": "Storing Passwords Safely",
+     "summary": "Salted, slow hashing with pbkdf2 and scrypt.",
+     "level": "Intermediate",
+     "body": "Never store passwords as plain text — and never with a plain fast hash like `sha256(password)` either. If the database leaks, attackers can test billions of guesses per second against fast hashes, and identical passwords produce identical hashes.\n\n## The right recipe\n- A unique random **salt** per password, so equal passwords get different hashes.\n- A deliberately **slow key-derivation function**: `hashlib.scrypt`, `hashlib.pbkdf2_hmac` (with many iterations), or the `argon2`/`bcrypt` libraries.\n- Store the salt and parameters alongside the hash.\n- Compare with **`hmac.compare_digest`**, which takes the same time whether or not the values match, avoiding timing leaks.\n\n```\nsalt = os.urandom(16)\nkey = hashlib.pbkdf2_hmac(\"sha256\", password.encode(), salt, 600_000)\n```\n\nIn web frameworks, use the built-in password helpers (Django's `make_password`, Werkzeug's `generate_password_hash`) — they do all of this for you.",
+     "examples": [
+      {
+       "title": "Hash and verify passwords",
+       "code": "import hashlib, hmac, os\n\nITERATIONS = 600_000\n\ndef hash_password(password: str) -> str:\n    salt = os.urandom(16)\n    key = hashlib.pbkdf2_hmac(\"sha256\", password.encode(), salt, ITERATIONS)\n    return f\"pbkdf2_sha256${ITERATIONS}${salt.hex()}${key.hex()}\"\n\ndef verify_password(password: str, stored: str) -> bool:\n    _, iterations, salt_hex, key_hex = stored.split(\"$\")\n    key = hashlib.pbkdf2_hmac(\"sha256\", password.encode(), bytes.fromhex(salt_hex), int(iterations))\n    return hmac.compare_digest(key.hex(), key_hex)\n\na = hash_password(\"correct horse\")\nb = hash_password(\"correct horse\")\nprint(\"same password, different hashes:\", a != b)\nprint(verify_password(\"correct horse\", a))\nprint(verify_password(\"wrong guess\", a))",
+       "output": "same password, different hashes: True\nTrue\nFalse",
+       "runnable": true
+      }
+     ],
+     "quiz": [
+      {
+       "q": "Why add a random salt to each password before hashing?",
+       "options": [
+        "So identical passwords get different hashes",
+        "To make hashing faster",
+        "To encrypt the password",
+        "To shorten the hash"
+       ],
+       "answer": 0,
+       "explain": ""
+      },
+      {
+       "q": "Why use a deliberately slow function like scrypt or PBKDF2?",
+       "options": [
+        "To make guessing attacks expensive",
+        "To save memory",
+        "Because fast hashes are inaccurate",
+        "To support Unicode"
+       ],
+       "answer": 0,
+       "explain": ""
+      },
+      {
+       "q": "Which function compares secrets in constant time?",
+       "options": [
+        "`hmac.compare_digest`",
+        "`==`",
+        "`str.__eq__`",
+        "`hashlib.compare`"
+       ],
+       "answer": 0,
+       "explain": ""
+      }
+     ]
+    },
+    {
+     "id": 109,
+     "title": "Checking Password Strength",
+     "summary": "Estimate password strength and give helpful feedback.",
+     "level": "Intermediate",
+     "body": "Password rules like \"one uppercase, one digit, one symbol\" produce predictable passwords like `Password1!`. Modern guidance (e.g. NIST) recommends instead:\n\n- **Length first**: at least 12–15 characters; long passphrases are great.\n- **Block known-bad passwords**: common passwords, previously leaked ones, the user's name or the site name.\n- **No forced composition rules or regular forced changes.**\n- Allow all characters, including spaces, and paste (for password managers).\n\n## Estimating entropy\nA rough strength estimate for a *random* password is `length × log2(alphabet size)` bits. Human-chosen passwords are much weaker than that formula suggests, which is why checking against common patterns matters. Real projects use libraries like **zxcvbn**.\n\nThe checker below combines length, character variety, a small block list and repetition checks.",
+     "examples": [
+      {
+       "title": "A simple strength checker",
+       "code": "import math, string\n\nCOMMON = {\"password\", \"123456\", \"qwerty\", \"letmein\", \"iloveyou\", \"admin\", \"welcome\"}\n\ndef strength(pw: str) -> tuple[int, list[str]]:\n    tips = []\n    base = pw.lower().rstrip(string.digits + string.punctuation)\n    if base in COMMON or pw.lower() in COMMON:\n        return 0, [\"This is a very common password.\"]\n    pool = sum(size for chars, size in [\n        (string.ascii_lowercase, 26), (string.ascii_uppercase, 26),\n        (string.digits, 10), (string.punctuation + \" \", 33)] if any(c in chars for c in pw))\n    bits = len(pw) * math.log2(pool) if pool else 0\n    if len(set(pw)) <= len(pw) // 3:\n        bits /= 2\n        tips.append(\"Avoid repeated characters.\")\n    if len(pw) < 12:\n        tips.append(\"Use at least 12 characters - a passphrase works well.\")\n    return round(bits), tips\n\nfor pw in [\"Password1!\", \"aaaaaaaaaaaa\", \"Tr0ub4dor&3\", \"correct horse battery staple\"]:\n    bits, tips = strength(pw)\n    print(f\"{pw:<30} ~{bits:>3} bits  {' '.join(tips)}\")",
+       "output": "Password1!                     ~  0 bits  This is a very common password.\naaaaaaaaaaaa                   ~ 28 bits  Avoid repeated characters.\nTr0ub4dor&3                    ~ 72 bits  Use at least 12 characters - a passphrase works well.\ncorrect horse battery staple   ~165 bits  ",
+       "runnable": true
+      }
+     ],
+     "quiz": [
+      {
+       "q": "According to modern guidance, what matters most for password strength?",
+       "options": [
+        "Length",
+        "Having exactly one symbol",
+        "Changing it monthly",
+        "Starting with a capital letter"
+       ],
+       "answer": 0,
+       "explain": ""
+      },
+      {
+       "q": "Why is `Password1!` weak despite meeting composition rules?",
+       "options": [
+        "It's a common, predictable pattern",
+        "It's too long",
+        "Symbols are insecure",
+        "It has a digit"
+       ],
+       "answer": 0,
+       "explain": ""
+      },
+      {
+       "q": "What does this print?",
+       "options": [
+        "40",
+        "26",
+        "4",
+        "52"
+       ],
+       "answer": 0,
+       "explain": "8 characters × log2(32) = 8 × 5.",
+       "code": "import math\nprint(round(8 * math.log2(32)))"
+      }
+     ]
+    },
+    {
+     "id": 110,
+     "title": "Generating Secrets Safely",
+     "summary": "Use the secrets module for tokens, keys and passwords.",
+     "level": "Intermediate",
+     "body": "Security tokens — password reset links, API keys, session IDs — must be **unpredictable**. The `random` module is designed for simulations and is **predictable**: its output can be reconstructed from enough samples.\n\nUse the `secrets` module, which draws from the operating system's cryptographically secure generator:\n\n- `secrets.token_hex(32)` — 32 random bytes as 64 hex characters\n- `secrets.token_urlsafe(32)` — URL-safe text, great for links\n- `secrets.token_bytes(32)` — raw bytes for keys\n- `secrets.choice(seq)` — pick securely (e.g. for passwords)\n- `secrets.randbelow(n)` — a secure random integer\n\n## How long?\n32 bytes (256 bits) is a comfortable default for tokens and keys.\n\n## Passphrases\nPicking 5–6 words at random from a large word list gives memorable, strong passphrases. With a 7,776-word list (like the EFF list), each word adds about 12.9 bits.",
+     "examples": [
+      {
+       "title": "Tokens, passwords and passphrases",
+       "code": "import secrets, string\n\ntoken = secrets.token_urlsafe(32)\nprint(\"reset link token length:\", len(token))\n\nalphabet = string.ascii_letters + string.digits + \"-_!@#\"\npassword = \"\".join(secrets.choice(alphabet) for _ in range(20))\nprint(\"password length:\", len(password), \"| all from alphabet:\", all(c in alphabet for c in password))\n\nwords = [\"orbit\", \"maple\", \"violin\", \"cactus\", \"harbor\", \"pixel\", \"tundra\", \"falcon\", \"velvet\", \"quartz\"]\nphrase = \"-\".join(secrets.choice(words) for _ in range(5))\nprint(\"passphrase words:\", len(phrase.split(\"-\")))\nprint(\"two tokens equal?\", secrets.token_hex(16) == secrets.token_hex(16))",
+       "output": "reset link token length: 43\npassword length: 20 | all from alphabet: True\npassphrase words: 5\ntwo tokens equal? False",
+       "runnable": true
+      }
+     ],
+     "quiz": [
+      {
+       "q": "Which module should generate password-reset tokens?",
+       "options": [
+        "secrets",
+        "random",
+        "math",
+        "uuid1"
+       ],
+       "answer": 0,
+       "explain": ""
+      },
+      {
+       "q": "Why is `random` unsuitable for security tokens?",
+       "options": [
+        "Its output is predictable",
+        "It's too slow",
+        "It only makes integers",
+        "It needs a network"
+       ],
+       "answer": 0,
+       "explain": ""
+      },
+      {
+       "q": "What does this print?",
+       "options": [
+        "64",
+        "32",
+        "16",
+        "128"
+       ],
+       "answer": 0,
+       "explain": "Each byte becomes two hex characters.",
+       "code": "import secrets\nprint(len(secrets.token_hex(32)))"
+      }
+     ]
+    },
+    {
+     "id": 111,
+     "title": "Verifying Messages with HMAC",
+     "summary": "Prove a message came from someone who knows the secret key.",
+     "level": "Intermediate",
+     "body": "A hash detects accidental changes, but an attacker who modifies a message can simply recompute its hash. An **HMAC** (hash-based message authentication code) mixes in a **secret key**, so only someone with the key can produce a valid tag.\n\n```\nimport hmac, hashlib\ntag = hmac.new(key, message, hashlib.sha256).hexdigest()\n```\n\n## Where you'll see it\n- **Webhooks**: services like GitHub and Stripe sign each request; your server recomputes the HMAC and rejects mismatches.\n- Signed cookies and download links.\n- API request signing.\n\n## Verify correctly\n- Recompute the tag on the **exact bytes** received.\n- Compare with `hmac.compare_digest`.\n- Include a **timestamp** in what you sign and reject old messages, to stop replay attacks.\n- Keep the key secret (environment variable or secrets manager).",
+     "examples": [
+      {
+       "title": "Signing and verifying a webhook",
+       "code": "import hmac, hashlib, json, time\n\nSECRET = b\"whsec_demo_only_keep_real_keys_out_of_code\"\n\ndef sign(body: bytes, timestamp: int) -> str:\n    return hmac.new(SECRET, f\"{timestamp}.\".encode() + body, hashlib.sha256).hexdigest()\n\ndef verify(body: bytes, timestamp: int, signature: str, now: int, max_age=300) -> bool:\n    if abs(now - timestamp) > max_age:\n        return False                      # too old: possible replay\n    return hmac.compare_digest(sign(body, timestamp), signature)\n\nnow = int(time.time())\nbody = json.dumps({\"event\": \"payment\", \"amount\": 100}).encode()\nsig = sign(body, now)\n\nprint(\"genuine:\", verify(body, now, sig, now))\ntampered = body.replace(b\"100\", b\"999\")\nprint(\"tampered:\", verify(tampered, now, sig, now))\nprint(\"replayed an hour later:\", verify(body, now, sig, now + 3600))",
+       "output": "genuine: True\ntampered: False\nreplayed an hour later: False",
+       "runnable": true
+      }
+     ],
+     "quiz": [
+      {
+       "q": "What does HMAC add compared to a plain hash?",
+       "options": [
+        "A secret key, so only key holders can create valid tags",
+        "Encryption of the message",
+        "Compression",
+        "A longer output"
+       ],
+       "answer": 0,
+       "explain": ""
+      },
+      {
+       "q": "Why include a timestamp in a signed webhook?",
+       "options": [
+        "To reject replayed old messages",
+        "To make the hash shorter",
+        "For logging only",
+        "To encrypt the body"
+       ],
+       "answer": 0,
+       "explain": ""
+      },
+      {
+       "q": "What does this print?",
+       "options": [
+        "True",
+        "False",
+        "Error",
+        "None"
+       ],
+       "answer": 0,
+       "explain": "",
+       "code": "import hmac, hashlib\nk = b\"key\"\nt = hmac.new(k, b\"msg\", hashlib.sha256).hexdigest()\nprint(hmac.compare_digest(t, hmac.new(k, b\"msg\", hashlib.sha256).hexdigest()))"
+      }
+     ]
+    },
+    {
+     "id": 112,
+     "title": "Classical Ciphers and Why They Fail",
+     "summary": "Build a Caesar cipher, then see why it's insecure.",
+     "level": "Intermediate",
+     "body": "A **cipher** transforms readable **plaintext** into unreadable **ciphertext** using a **key**. The Caesar cipher shifts every letter by a fixed amount: with shift 3, `A→D`, `B→E`...\n\n## Why it fails\n- **Tiny key space**: only 25 possible shifts — trying them all takes microseconds.\n- **Patterns survive**: letter frequencies are preserved. In English, `E` is the most common letter, so the most common ciphertext letter probably maps to `E`.\n\nThis is **frequency analysis**, used for over 1,000 years. The lesson is the core principle of modern cryptography: a cipher must stay secure even when the attacker knows exactly how it works — only the **key** is secret (Kerckhoffs's principle) — and the key space must be enormous.\n\nClassical ciphers are great for learning, but never for protecting real data.",
+     "examples": [
+      {
+       "title": "Caesar cipher and automatic recovery of the shift",
+       "code": "from collections import Counter\nimport string\n\ndef caesar(text, shift):\n    out = []\n    for ch in text:\n        if ch.isalpha():\n            base = ord(\"A\") if ch.isupper() else ord(\"a\")\n            out.append(chr((ord(ch) - base + shift) % 26 + base))\n        else:\n            out.append(ch)\n    return \"\".join(out)\n\nsecret = caesar(\"Meet me at the old bridge at seven in the evening\", 11)\nprint(\"ciphertext:\", secret)\n\n# Frequency analysis: assume the most common letter is 'e'\nletters = [c for c in secret.lower() if c.isalpha()]\ntop = Counter(letters).most_common(1)[0][0]\nguess = (ord(top) - ord(\"e\")) % 26\nprint(\"guessed shift:\", guess)\nprint(\"recovered:\", caesar(secret, -guess))",
+       "output": "ciphertext: Xppe xp le esp zwo mctorp le dpgpy ty esp pgpytyr\nguessed shift: 11\nrecovered: Meet me at the old bridge at seven in the evening",
+       "runnable": true
+      }
+     ],
+     "quiz": [
+      {
+       "q": "How many meaningful keys does a Caesar cipher have?",
+       "options": [
+        "25",
+        "26!",
+        "2^128",
+        "1000"
+       ],
+       "answer": 0,
+       "explain": ""
+      },
+      {
+       "q": "What does Kerckhoffs's principle say?",
+       "options": [
+        "A cipher should be secure even if everything but the key is public",
+        "Keep the algorithm secret",
+        "Use longer messages",
+        "Change ciphers daily"
+       ],
+       "answer": 0,
+       "explain": ""
+      },
+      {
+       "q": "What does this print?",
+       "options": [
+        "Khoor",
+        "Hello",
+        "Ifmmp",
+        "Ebiil"
+       ],
+       "answer": 0,
+       "explain": "Shifting each letter of 'Hello' by 3.",
+       "code": "print(\"\".join(chr((ord(c) - 65 + 3) % 26 + 65) if c.isupper() else chr((ord(c) - 97 + 3) % 26 + 97) for c in \"Hello\"))"
+      }
+     ]
+    },
+    {
+     "id": 113,
+     "title": "XOR and the One-Time Pad",
+     "summary": "The perfect cipher — and how key reuse destroys it.",
+     "level": "Intermediate",
+     "body": "**XOR** (`^`) combines bits: the result is 1 when the bits differ. It has a magical property:\n\n```\n(data ^ key) ^ key == data\n```\n\nSo XOR with a key **encrypts**, and XOR with the same key **decrypts**.\n\n## The one-time pad\nIf the key is truly random, as long as the message, kept secret and **used only once**, XOR encryption is mathematically unbreakable.\n\n## Why it isn't used everywhere\n- Keys as long as all your data are impractical to share.\n- **Reusing a key is catastrophic**: `c1 ^ c2 == m1 ^ m2` — the key cancels out, and anyone who knows or guesses one message learns the other.\n\nModern stream ciphers (like ChaCha20) generate a long keystream from a short key plus a unique **nonce** — and reusing a nonce causes exactly this failure. Never reuse a key/nonce pair.",
+     "examples": [
+      {
+       "title": "XOR encryption and the key-reuse disaster",
+       "code": "import secrets\n\ndef xor(data: bytes, key: bytes) -> bytes:\n    return bytes(d ^ k for d, k in zip(data, key))\n\nm1 = b\"PAY ALICE $100\"\nm2 = b\"PAY BOB   $999\"\nkey = secrets.token_bytes(len(m1))\n\nc1 = xor(m1, key)\nprint(\"decrypts:\", xor(c1, key) == m1)\n\nc2 = xor(m2, key)                 # MISTAKE: key reused\n# Someone who sees c1, c2 and knows m1 recovers m2 without the key:\nprint(\"recovered:\", xor(xor(c1, c2), m1).decode())",
+       "output": "decrypts: True\nrecovered: PAY BOB   $999",
+       "runnable": true
+      }
+     ],
+     "quiz": [
+      {
+       "q": "What does this print?",
+       "options": [
+        "5",
+        "6",
+        "3",
+        "0"
+       ],
+       "answer": 0,
+       "explain": "0b110 ^ 0b011 = 0b101.",
+       "code": "print(6 ^ 3)"
+      },
+      {
+       "q": "What does this print?",
+       "options": [
+        "42",
+        "0",
+        "17",
+        "59"
+       ],
+       "answer": 0,
+       "explain": "XOR with the same key twice restores the value.",
+       "code": "print((42 ^ 17) ^ 17)"
+      },
+      {
+       "q": "What breaks the security of a one-time pad?",
+       "options": [
+        "Reusing the key",
+        "Using a long key",
+        "Random keys",
+        "Short messages"
+       ],
+       "answer": 0,
+       "explain": ""
+      }
+     ]
+    },
+    {
+     "id": 114,
+     "title": "Modern Encryption: Use Proven Libraries",
+     "summary": "Encrypt data correctly with authenticated encryption.",
+     "level": "Intermediate",
+     "body": "Real encryption must provide both **confidentiality** and **integrity** — this is called **authenticated encryption** (e.g. AES-GCM, ChaCha20-Poly1305). It detects any tampering with the ciphertext.\n\nPython's standard library doesn't include encryption algorithms. The standard choice is the **`cryptography`** package (`pip install cryptography`). Its **Fernet** recipe is designed to be hard to misuse:\n\n```\nfrom cryptography.fernet import Fernet\nkey = Fernet.generate_key()\nf = Fernet(key)\ntoken = f.encrypt(b\"secret data\")\nf.decrypt(token)\n```\n\nFernet handles the random IV, encryption, HMAC and timestamps for you.\n\n## Rules of thumb\n- **Never implement crypto algorithms yourself** for real use.\n- Encryption ≠ hashing: encrypt data you need back; hash passwords you only verify.\n- Protect keys more carefully than the data — store them in a secrets manager, never in source code.\n- Use **TLS (HTTPS)** for data in transit; don't disable certificate verification.\n\nThis example needs the `cryptography` package, so it shows a sample run.",
+     "examples": [
+      {
+       "title": "Encrypting with Fernet",
+       "code": "from cryptography.fernet import Fernet, InvalidToken\n\nkey = Fernet.generate_key()        # store this securely!\nf = Fernet(key)\n\ntoken = f.encrypt(b\"Patient record #4471: allergic to penicillin\")\nprint(token[:20], \"...\")\nprint(f.decrypt(token).decode())\n\ntampered = token[:-5] + b\"AAAAA\"\ntry:\n    f.decrypt(tampered)\nexcept InvalidToken:\n    print(\"Tampering detected - decryption refused\")",
+       "output": "b'gAAAAABpQ2Rk3vX1Tz9q' ...\nPatient record #4471: allergic to penicillin\nTampering detected - decryption refused",
+       "runnable": false
+      }
+     ],
+     "quiz": [
+      {
+       "q": "What does authenticated encryption add beyond secrecy?",
+       "options": [
+        "Detection of tampering",
+        "Compression",
+        "Faster decryption",
+        "Shorter keys"
+       ],
+       "answer": 0,
+       "explain": ""
+      },
+      {
+       "q": "Should you hash or encrypt user passwords?",
+       "options": [
+        "Hash (with a slow, salted function)",
+        "Encrypt with Fernet",
+        "Store as plain text",
+        "Base64-encode"
+       ],
+       "answer": 0,
+       "explain": ""
+      },
+      {
+       "q": "What's the safest approach to encryption in an application?",
+       "options": [
+        "Use a well-reviewed library like `cryptography`",
+        "Write your own algorithm",
+        "Use XOR with a fixed key",
+        "Use Base64"
+       ],
+       "answer": 0,
+       "explain": ""
+      }
+     ]
+    },
+    {
+     "id": 115,
+     "title": "Validating Input",
+     "summary": "Accept only what you expect with allow-lists.",
+     "level": "Intermediate",
+     "body": "Most vulnerabilities start with **untrusted input** being used in a dangerous place. The first defense is validation: check data **as it enters** your program.\n\n## Prefer allow-lists\n- **Allow-list**: accept only known-good values or formats (`^[a-z0-9_]{3,20}$`).\n- **Deny-list**: try to block known-bad values — attackers find what you forgot.\n\n## Techniques\n- Use `re.fullmatch` (not `search`) so the **whole** value must match.\n- Convert types and check ranges: `0 < quantity <= 100`.\n- Limit lengths to prevent resource abuse.\n- Normalise first (strip, lowercase, Unicode normalisation) and validate the normalised value.\n- Reject with a clear error rather than \"fixing\" input silently.\n\nLibraries like **Pydantic** turn these rules into declarative models.\n\nValidation reduces risk, but it doesn't replace safe handling at the point of use — you still need parameterised SQL, escaping in HTML, and so on.",
+     "examples": [
+      {
+       "title": "An allow-list validator",
+       "code": "import re\n\nUSERNAME = re.compile(r\"[a-z0-9_]{3,20}\")\nCOUNTRIES = {\"DE\", \"FR\", \"JP\", \"US\"}\n\ndef validate_signup(form: dict) -> dict:\n    errors = {}\n    name = form.get(\"username\", \"\").strip().lower()\n    if not USERNAME.fullmatch(name):\n        errors[\"username\"] = \"3-20 letters, digits or _\"\n    try:\n        age = int(form.get(\"age\", \"\"))\n        if not 13 <= age <= 120:\n            errors[\"age\"] = \"must be between 13 and 120\"\n    except ValueError:\n        errors[\"age\"] = \"must be a whole number\"\n    if form.get(\"country\") not in COUNTRIES:\n        errors[\"country\"] = \"unsupported country\"\n    return errors\n\nprint(validate_signup({\"username\": \"Ada_L\", \"age\": \"36\", \"country\": \"DE\"}))\nprint(validate_signup({\"username\": \"ada<script>\", \"age\": \"-5\", \"country\": \"XX\"}))\nprint(validate_signup({\"username\": \"bob\", \"age\": \"forty\"}))",
+       "output": "{}\n{'username': '3-20 letters, digits or _', 'age': 'must be between 13 and 120', 'country': 'unsupported country'}\n{'age': 'must be a whole number', 'country': 'unsupported country'}",
+       "runnable": true
+      }
+     ],
+     "quiz": [
+      {
+       "q": "Why prefer allow-lists over deny-lists?",
+       "options": [
+        "Attackers find inputs a deny-list forgot",
+        "They're shorter",
+        "They run faster",
+        "Deny-lists need regex"
+       ],
+       "answer": 0,
+       "explain": ""
+      },
+      {
+       "q": "What does this print?",
+       "options": [
+        "None",
+        "<re.Match object>",
+        "True",
+        "Error"
+       ],
+       "answer": 0,
+       "explain": "`fullmatch` requires the whole string to match; the space fails it.",
+       "code": "import re\nprint(re.fullmatch(r\"[a-z]+\", \"abc def\"))"
+      },
+      {
+       "q": "Does input validation remove the need for parameterised SQL queries?",
+       "options": [
+        "No — use both layers",
+        "Yes",
+        "Only for numbers",
+        "Only in Python 3.12+"
+       ],
+       "answer": 0,
+       "explain": ""
+      }
+     ]
+    },
+    {
+     "id": 116,
+     "title": "Preventing SQL Injection",
+     "summary": "Keep data and code separate with parameterised queries.",
+     "level": "Intermediate",
+     "body": "**SQL** is the language databases understand. Python ships with `sqlite3`, a small database you can open in memory: `con = sqlite3.connect(\":memory:\")`, then `con.execute(\"SELECT ...\")` runs a query and `.fetchall()` returns the matching rows as tuples. (Databases get a full lesson in the Professional Python module.)\n\n**SQL injection** happens when user input is pasted into SQL text. The input can then change the **meaning** of the query.\n\n```\n# VULNERABLE\nquery = f\"SELECT * FROM users WHERE name = '{name}'\"\n```\n\nIf `name` is `' OR '1'='1`, the condition becomes always true and the query returns every user.\n\n## The fix: parameters\nPass values separately with placeholders. The database treats them strictly as **data**, never as SQL:\n\n```\ncon.execute(\"SELECT * FROM users WHERE name = ?\", (name,))\n```\n\n## More layers\n- Use an ORM (SQLAlchemy, Django) — it parameterises for you.\n- Give the app's database account **least privilege** (no DROP permissions).\n- Placeholders can't be used for table or column names — pick those from an allow-list.\n\nThe example demonstrates the bug on a throwaway in-memory database you own, then fixes it.",
+     "examples": [
+      {
+       "title": "The bug and the fix",
+       "code": "import sqlite3\ncon = sqlite3.connect(\":memory:\")\ncon.execute(\"CREATE TABLE users (name TEXT, email TEXT)\")\ncon.executemany(\"INSERT INTO users VALUES (?, ?)\",\n                [(\"ada\", \"ada@example.com\"), (\"bob\", \"bob@example.com\")])\n\ndef find_unsafe(name):\n    return con.execute(f\"SELECT name FROM users WHERE name = '{name}'\").fetchall()\n\ndef find_safe(name):\n    return con.execute(\"SELECT name FROM users WHERE name = ?\", (name,)).fetchall()\n\ncrafted = \"' OR '1'='1\"\nprint(\"unsafe, normal input:  \", find_unsafe(\"ada\"))\nprint(\"unsafe, crafted input: \", find_unsafe(crafted), \"<- leaks every row\")\nprint(\"safe, crafted input:   \", find_safe(crafted))\n\nSORTABLE = {\"name\", \"email\"}\ncolumn = \"email\"\nif column in SORTABLE:        # identifiers come from an allow-list\n    print(con.execute(f\"SELECT name FROM users ORDER BY {column} DESC\").fetchall())",
+       "output": "unsafe, normal input:   [('ada',)]\nunsafe, crafted input:  [('ada',), ('bob',)] <- leaks every row\nsafe, crafted input:    []\n[('bob',), ('ada',)]",
+       "runnable": true
+      }
+     ],
+     "quiz": [
+      {
+       "q": "What causes SQL injection?",
+       "options": [
+        "Inserting untrusted input into SQL text",
+        "Using SQLite",
+        "Using too many tables",
+        "Parameterised queries"
+       ],
+       "answer": 0,
+       "explain": ""
+      },
+      {
+       "q": "Which is safe?",
+       "options": [
+        "`execute(\"... WHERE id = ?\", (uid,))`",
+        "`execute(f\"... WHERE id = {uid}\")`",
+        "`execute(\"... WHERE id = \" + uid)`",
+        "`execute(\"... WHERE id = %s\" % uid)`"
+       ],
+       "answer": 0,
+       "explain": ""
+      },
+      {
+       "q": "How should you handle a user-chosen column name for ORDER BY?",
+       "options": [
+        "Check it against an allow-list",
+        "Use a ? placeholder",
+        "Escape quotes",
+        "It can't be done"
+       ],
+       "answer": 0,
+       "explain": ""
+      }
+     ]
+    },
+    {
+     "id": 117,
+     "title": "Safe File Paths",
+     "summary": "Stop path traversal when users name files.",
+     "level": "Intermediate",
+     "body": "If users can choose file names — downloads, uploads, templates — an input like `../../etc/passwd` can escape the intended folder. This is **path traversal**.\n\n## Defend by resolving and checking\n```\nbase = Path(\"uploads\").resolve()\ntarget = (base / user_name).resolve()\nif not target.is_relative_to(base):\n    raise PermissionError(\"outside upload folder\")\n```\n\n`resolve()` collapses `..` and follows symlinks, so the check sees the **real** location. Then `is_relative_to` confirms it's still inside the base folder.\n\n## More good practice\n- Generate your own stored file names (e.g. `secrets.token_hex(16)`), keeping the original name only as metadata.\n- Allow-list file extensions, and check sizes.\n- Never pass file names to a shell.\n- Store uploads outside the folder that serves code or web pages.",
+     "examples": [
+      {
+       "title": "Blocking path traversal",
+       "code": "from pathlib import Path\nimport tempfile\n\nBASE = (Path(tempfile.mkdtemp()) / \"uploads\")\nBASE.mkdir()\n(BASE / \"report.txt\").write_text(\"quarterly numbers\")\n\ndef safe_open(user_path: str) -> str:\n    target = (BASE / user_path).resolve()\n    if not target.is_relative_to(BASE.resolve()):\n        raise PermissionError(f\"blocked: {user_path!r}\")\n    return target.read_text()\n\nfor request in [\"report.txt\", \"../../etc/passwd\", \"sub/../../secret.txt\"]:\n    try:\n        print(\"OK:\", safe_open(request))\n    except PermissionError as e:\n        print(e)",
+       "output": "OK: quarterly numbers\nblocked: '../../etc/passwd'\nblocked: 'sub/../../secret.txt'",
+       "runnable": true
+      }
+     ],
+     "quiz": [
+      {
+       "q": "What is path traversal?",
+       "options": [
+        "Using `..` and similar to reach files outside an allowed folder",
+        "Listing a directory",
+        "Renaming files",
+        "Following a URL"
+       ],
+       "answer": 0,
+       "explain": ""
+      },
+      {
+       "q": "Why call `.resolve()` before checking a path?",
+       "options": [
+        "It collapses `..` and symlinks to the real location",
+        "It creates the file",
+        "It makes the path shorter",
+        "It encrypts the path"
+       ],
+       "answer": 0,
+       "explain": ""
+      },
+      {
+       "q": "What does this print?",
+       "options": [
+        "False",
+        "True",
+        "Error",
+        "None"
+       ],
+       "answer": 0,
+       "explain": "",
+       "code": "from pathlib import Path\nbase = Path(\"/srv/uploads\")\nprint(Path(\"/srv/uploads/../secret\").resolve().is_relative_to(base))"
+      }
+     ]
+    },
+    {
+     "id": 118,
+     "title": "Dangerous Functions and Safer Alternatives",
+     "summary": "Avoid eval, unsafe pickle and shell injection.",
+     "level": "Intermediate",
+     "body": "Some Python features run **code**, not just data. Feeding them untrusted input hands control of your program to whoever wrote that input.\n\n## eval and exec\n`eval(user_text)` executes arbitrary Python. To parse literals (numbers, lists, dicts), use **`ast.literal_eval`**, which only accepts data. For data exchange, use `json`.\n\n## pickle\nLoading a pickle can execute code. **Never unpickle data from untrusted sources** — use JSON for anything that crosses a trust boundary.\n\n## subprocess and the shell\n`subprocess.run(f\"ping {host}\", shell=True)` lets input like `x; rm -rf ~` run extra commands. Instead:\n- pass a **list** of arguments with `shell=False` (the default),\n- validate the input too.\n\n## YAML\nUse `yaml.safe_load`, never plain `yaml.load` on untrusted files.\n\nLinters like **Bandit** (`bandit -r src/`) flag these patterns automatically.",
+     "examples": [
+      {
+       "title": "literal_eval instead of eval",
+       "code": "import ast, json\n\nprint(ast.literal_eval(\"[1, 2, {'a': 3}]\"))\ntry:\n    ast.literal_eval(\"__import__('os').getcwd()\")\nexcept ValueError as e:\n    print(\"rejected code:\", type(e).__name__)\nprint(json.loads('{\"theme\": \"dark\", \"size\": 12}'))",
+       "output": "[1, 2, {'a': 3}]\nrejected code: ValueError\n{'theme': 'dark', 'size': 12}",
+       "runnable": true
+      },
+      {
+       "title": "Running commands without a shell",
+       "code": "import subprocess, sys, re\n\ndef count_name_parts(filename: str) -> str:\n    if not re.fullmatch(r\"[\\w.-]+\", filename):\n        raise ValueError(\"invalid file name\")\n    # Argument list, no shell: the filename can never become a second command\n    result = subprocess.run([sys.executable, \"-c\",\n                             \"import sys; print(len(sys.argv[1].split('.')))\", filename],\n                            capture_output=True, text=True, check=True)\n    return result.stdout.strip()\n\nprint(count_name_parts(\"notes.v2.txt\"))\ntry:\n    count_name_parts(\"notes.txt; rm -rf ~\")\nexcept ValueError as e:\n    print(\"rejected:\", e)",
+       "output": "3\nrejected: invalid file name",
+       "runnable": true
+      }
+     ],
+     "quiz": [
+      {
+       "q": "Which function safely parses a string like \"[1, 2, 3]\" from a user?",
+       "options": [
+        "`ast.literal_eval`",
+        "`eval`",
+        "`exec`",
+        "`pickle.loads`"
+       ],
+       "answer": 0,
+       "explain": ""
+      },
+      {
+       "q": "Why is `pickle.loads` dangerous on untrusted data?",
+       "options": [
+        "Unpickling can execute arbitrary code",
+        "It's slow",
+        "It only supports lists",
+        "It corrupts files"
+       ],
+       "answer": 0,
+       "explain": ""
+      },
+      {
+       "q": "What's the safer way to call an external program with user input?",
+       "options": [
+        "Pass an argument list with shell=False",
+        "Use shell=True with quotes",
+        "Use os.system",
+        "Use eval"
+       ],
+       "answer": 0,
+       "explain": ""
+      }
+     ]
+    },
+    {
+     "id": 119,
+     "title": "Spotting Attacks in Logs",
+     "summary": "Analyse logs to detect brute-force logins.",
+     "level": "Intermediate",
+     "body": "Defenders watch **logs** for signs of attack. A classic pattern is a **brute-force** or **password-spraying** attempt: many failed logins from one address, or against many accounts.\n\nWith Python you can quickly:\n- **Parse** log lines with regular expressions.\n- **Count** failures per IP and per user with `Counter`.\n- **Window** events by time to find bursts.\n- Flag addresses that exceed a threshold, and successes that follow many failures (a possible compromised account).\n\n## Responses\nTypical defensive measures include rate limiting, temporary lockouts, CAPTCHAs, **multi-factor authentication** and alerting.\n\nReal deployments use tools like **fail2ban** or a SIEM, but the logic is the same as the script below.\n\nAlways handle logs carefully: they can contain personal data, and you should never log passwords or tokens.",
+     "examples": [
+      {
+       "title": "Detecting brute-force attempts",
+       "code": "import re\nfrom collections import Counter, defaultdict\nfrom datetime import datetime\n\nLOG = '''\n2026-03-14T10:00:01 FAIL user=admin ip=203.0.113.9\n2026-03-14T10:00:02 FAIL user=admin ip=203.0.113.9\n2026-03-14T10:00:03 FAIL user=root ip=203.0.113.9\n2026-03-14T10:00:04 FAIL user=admin ip=203.0.113.9\n2026-03-14T10:00:05 FAIL user=ada ip=203.0.113.9\n2026-03-14T10:00:06 OK user=ada ip=203.0.113.9\n2026-03-14T10:02:00 FAIL user=bob ip=198.51.100.4\n2026-03-14T10:02:30 OK user=bob ip=198.51.100.4\n'''\npattern = re.compile(r\"(\\S+) (FAIL|OK) user=(\\w+) ip=([\\d.]+)\")\nevents = [(datetime.fromisoformat(t), s, u, ip) for t, s, u, ip in pattern.findall(LOG)]\n\nfails = Counter(ip for _, s, _, ip in events if s == \"FAIL\")\nTHRESHOLD = 4\nfor ip, n in fails.items():\n    if n >= THRESHOLD:\n        targets = sorted({u for _, s, u, i in events if i == ip and s == \"FAIL\"})\n        print(f\"ALERT {ip}: {n} failures against {targets}\")\n\nstreak = defaultdict(int)\nfor t, s, u, ip in events:\n    if s == \"FAIL\":\n        streak[ip] += 1\n    elif streak[ip] >= THRESHOLD:\n        print(f\"WARNING success for {u!r} from {ip} after {streak[ip]} failures at {t:%H:%M:%S}\")\n    else:\n        streak[ip] = 0",
+       "output": "ALERT 203.0.113.9: 5 failures against ['ada', 'admin', 'root']\nWARNING success for 'ada' from 203.0.113.9 after 5 failures at 10:00:06",
+       "runnable": true
+      }
+     ],
+     "quiz": [
+      {
+       "q": "What pattern suggests a brute-force attack in login logs?",
+       "options": [
+        "Many failed logins from one source in a short time",
+        "One successful login per day",
+        "Logins from a known office",
+        "A password change"
+       ],
+       "answer": 0,
+       "explain": ""
+      },
+      {
+       "q": "Which defense directly limits password guessing?",
+       "options": [
+        "Rate limiting and lockouts",
+        "Longer log files",
+        "Disabling HTTPS",
+        "Larger fonts"
+       ],
+       "answer": 0,
+       "explain": ""
+      },
+      {
+       "q": "What should never be written to logs?",
+       "options": [
+        "Passwords and tokens",
+        "Timestamps",
+        "Error types",
+        "Request paths"
+       ],
+       "answer": 0,
+       "explain": ""
+      }
+     ]
+    },
+    {
+     "id": 120,
+     "title": "Secrets Management and a Secure Coding Checklist",
+     "summary": "Keep credentials out of code, and build a file integrity monitor.",
+     "level": "Intermediate",
+     "body": "## Keep secrets out of source code\nAPI keys and passwords committed to git are one of the most common real-world leaks — and git history keeps them even after you delete the line.\n- Read secrets from **environment variables** (`os.environ`) or a **secrets manager**.\n- For local development, use a `.env` file **listed in `.gitignore`**.\n- If a secret leaks, **rotate** (replace) it immediately.\n- Scanners like `gitleaks` or GitHub secret scanning catch mistakes.\n\n## Keep dependencies healthy\n- Pin versions and update regularly.\n- Audit with `pip-audit` for known vulnerabilities.\n\n## Checklist\n- Validate input; parameterise queries; avoid `eval`/`pickle`/`shell=True` on untrusted data\n- Hash passwords with a slow, salted function\n- Use `secrets` for tokens and proven libraries for encryption\n- Least privilege everywhere; fail safely\n- Log security events, never secrets\n- Run Bandit, pip-audit and tests in CI\n\nThe example combines several lessons: a tiny **file integrity monitor** that detects added, removed and modified files.",
+     "examples": [
+      {
+       "title": "Reading secrets from the environment",
+       "code": "import os\n\ndef get_api_key() -> str:\n    key = os.environ.get(\"WEATHER_API_KEY\")\n    if not key:\n        raise RuntimeError(\"WEATHER_API_KEY is not set - see README for setup\")\n    return key\n\nos.environ[\"WEATHER_API_KEY\"] = \"demo-key-123\"   # in real life: set outside the program\nkey = get_api_key()\nprint(\"loaded key ending in\", key[-3:])           # never print the whole secret",
+       "output": "loaded key ending in 123",
+       "runnable": true
+      },
+      {
+       "title": "A file integrity monitor",
+       "code": "import hashlib, json, tempfile\nfrom pathlib import Path\n\ndef snapshot(folder: Path) -> dict[str, str]:\n    return {str(p.relative_to(folder)): hashlib.sha256(p.read_bytes()).hexdigest()\n            for p in sorted(folder.rglob(\"*\")) if p.is_file()}\n\ndef compare(old: dict, new: dict) -> None:\n    for name in sorted(old.keys() | new.keys()):\n        if name not in new:\n            print(\"REMOVED \", name)\n        elif name not in old:\n            print(\"ADDED   \", name)\n        elif old[name] != new[name]:\n            print(\"MODIFIED\", name)\n\nsite = Path(tempfile.mkdtemp())\n(site / \"index.html\").write_text(\"<h1>Welcome</h1>\")\n(site / \"app.py\").write_text(\"print('hi')\")\n(site / \"config.json\").write_text('{\"debug\": false}')\nbaseline = json.loads(json.dumps(snapshot(site)))   # saved somewhere safe\n\n(site / \"config.json\").write_text('{\"debug\": true}')\n(site / \"app.py\").unlink()\n(site / \"extra.php\").write_text(\"unexpected file\")\ncompare(baseline, snapshot(site))",
+       "output": "REMOVED  app.py\nMODIFIED config.json\nADDED    extra.php",
+       "runnable": true
+      }
+     ],
+     "quiz": [
+      {
+       "q": "Where should an application read its API keys from?",
+       "options": [
+        "Environment variables or a secrets manager",
+        "Hard-coded constants",
+        "Comments in the code",
+        "The README"
+       ],
+       "answer": 0,
+       "explain": ""
+      },
+      {
+       "q": "A secret was committed to git and then deleted in the next commit. What should you do?",
+       "options": [
+        "Rotate the secret — it's still in history",
+        "Nothing, it's deleted",
+        "Rename the file",
+        "Make the repo private and continue"
+       ],
+       "answer": 0,
+       "explain": ""
+      },
+      {
+       "q": "Which tool checks installed packages for known vulnerabilities?",
+       "options": [
+        "pip-audit",
+        "black",
+        "timeit",
+        "venv"
+       ],
+       "answer": 0,
+       "explain": ""
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Iterators, Generators & Decorators",
+   "level": "Advanced",
+   "description": "Python's power tools: the iterator protocol, generators, closures, decorators, context managers and dataclasses.",
+   "id": 9,
+   "lessons": [
+    {
+     "id": 121,
      "title": "The Iterator Protocol",
      "summary": "Understand what makes a for loop work.",
      "level": "Advanced",
@@ -6024,7 +6809,7 @@
      ]
     },
     {
-     "id": 107,
+     "id": 122,
      "title": "Generator Functions",
      "summary": "Create iterators easily with yield.",
      "level": "Advanced",
@@ -6082,7 +6867,7 @@
      ]
     },
     {
-     "id": 108,
+     "id": 123,
      "title": "yield from and Generator Methods",
      "summary": "Delegate to sub-generators and send values in.",
      "level": "Advanced",
@@ -6139,7 +6924,7 @@
      ]
     },
     {
-     "id": 109,
+     "id": 124,
      "title": "Closures",
      "summary": "Functions that remember their enclosing scope.",
      "level": "Advanced",
@@ -6197,7 +6982,7 @@
      ]
     },
     {
-     "id": 110,
+     "id": 125,
      "title": "Decorators",
      "summary": "Wrap functions to add behaviour.",
      "level": "Advanced",
@@ -6254,7 +7039,7 @@
      ]
     },
     {
-     "id": 111,
+     "id": 126,
      "title": "functools.wraps and Decorators with Arguments",
      "summary": "Write production-quality decorators.",
      "level": "Advanced",
@@ -6311,7 +7096,7 @@
      ]
     },
     {
-     "id": 112,
+     "id": 127,
      "title": "Context Managers: Writing Your Own",
      "summary": "Implement __enter__ and __exit__.",
      "level": "Advanced",
@@ -6362,7 +7147,7 @@
      ]
     },
     {
-     "id": 113,
+     "id": 128,
      "title": "contextlib",
      "summary": "Build context managers from generators.",
      "level": "Advanced",
@@ -6413,7 +7198,7 @@
      ]
     },
     {
-     "id": 114,
+     "id": 129,
      "title": "Dataclasses",
      "summary": "Generate boilerplate for data-holding classes.",
      "level": "Advanced",
@@ -6470,7 +7255,7 @@
      ]
     },
     {
-     "id": 115,
+     "id": 130,
      "title": "__slots__ and Memory",
      "summary": "Restrict attributes and save memory.",
      "level": "Advanced",
@@ -6520,7 +7305,7 @@
      ]
     },
     {
-     "id": 116,
+     "id": 131,
      "title": "Custom Iterables and Sequences",
      "summary": "Make your classes work with for, len, [] and in.",
      "level": "Advanced",
@@ -6577,7 +7362,7 @@
      ]
     },
     {
-     "id": 117,
+     "id": 132,
      "title": "Callable Objects",
      "summary": "Make instances callable with __call__.",
      "level": "Advanced",
@@ -6629,7 +7414,7 @@
      ]
     },
     {
-     "id": 118,
+     "id": 133,
      "title": "Descriptors",
      "summary": "The mechanism behind properties and methods.",
      "level": "Advanced",
@@ -6679,7 +7464,7 @@
      ]
     },
     {
-     "id": 119,
+     "id": 134,
      "title": "Metaclasses and __init_subclass__",
      "summary": "Customise class creation itself.",
      "level": "Advanced",
@@ -6736,7 +7521,7 @@
      ]
     },
     {
-     "id": 120,
+     "id": 135,
      "title": "Advanced Unpacking and the Walrus Operator",
      "summary": "Write concise code with *, ** and :=.",
      "level": "Advanced",
@@ -6800,10 +7585,10 @@
    "title": "Advanced Python",
    "level": "Advanced",
    "description": "Advanced typing, pattern matching, object model internals, concurrency and asyncio.",
-   "id": 9,
+   "id": 10,
    "lessons": [
     {
-     "id": 121,
+     "id": 136,
      "title": "Generics and TypeVar",
      "summary": "Write type-safe functions and classes that work with any type.",
      "level": "Advanced",
@@ -6853,7 +7638,7 @@
      ]
     },
     {
-     "id": 122,
+     "id": 137,
      "title": "Protocols and Structural Typing",
      "summary": "Type-check duck typing with typing.Protocol.",
      "level": "Advanced",
@@ -6903,7 +7688,7 @@
      ]
     },
     {
-     "id": 123,
+     "id": 138,
      "title": "Advanced Type Hints",
      "summary": "TypedDict, Literal, Final, overload and more.",
      "level": "Advanced",
@@ -6953,7 +7738,7 @@
      ]
     },
     {
-     "id": 124,
+     "id": 139,
      "title": "Advanced Pattern Matching",
      "summary": "Match classes, mappings and use guards.",
      "level": "Advanced",
@@ -7005,7 +7790,7 @@
      ]
     },
     {
-     "id": 125,
+     "id": 140,
      "title": "Shallow and Deep Copies",
      "summary": "Copy nested data correctly with the copy module.",
      "level": "Advanced",
@@ -7057,7 +7842,7 @@
      ]
     },
     {
-     "id": 126,
+     "id": 141,
      "title": "Identity, Mutability and Interning",
      "summary": "How Python's object model really works.",
      "level": "Advanced",
@@ -7115,7 +7900,7 @@
      ]
     },
     {
-     "id": 127,
+     "id": 142,
      "title": "Memory Management and weakref",
      "summary": "Reference counting, garbage collection and weak references.",
      "level": "Advanced",
@@ -7171,7 +7956,7 @@
      ]
     },
     {
-     "id": 128,
+     "id": 143,
      "title": "Threads and the GIL",
      "summary": "Run tasks concurrently with threading.",
      "level": "Advanced",
@@ -7221,7 +8006,7 @@
      ]
     },
     {
-     "id": 129,
+     "id": 144,
      "title": "multiprocessing",
      "summary": "Use multiple CPU cores for CPU-bound work.",
      "level": "Advanced",
@@ -7271,7 +8056,7 @@
      ]
     },
     {
-     "id": 130,
+     "id": 145,
      "title": "concurrent.futures",
      "summary": "A simple, unified API for threads and processes.",
      "level": "Advanced",
@@ -7321,7 +8106,7 @@
      ]
     },
     {
-     "id": 131,
+     "id": 146,
      "title": "asyncio Basics",
      "summary": "Write concurrent I/O code with async and await.",
      "level": "Advanced",
@@ -7371,7 +8156,7 @@
      ]
     },
     {
-     "id": 132,
+     "id": 147,
      "title": "asyncio Tasks and gather",
      "summary": "Run many coroutines concurrently.",
      "level": "Advanced",
@@ -7422,7 +8207,7 @@
      ]
     },
     {
-     "id": 133,
+     "id": 148,
      "title": "Async Iteration, Timeouts and Queues",
      "summary": "async for, async with, timeouts and producer/consumer.",
      "level": "Advanced",
@@ -7472,7 +8257,7 @@
      ]
     },
     {
-     "id": 134,
+     "id": 149,
      "title": "singledispatch and cached_property",
      "summary": "Type-based function overloading and lazy attributes.",
      "level": "Advanced",
@@ -7529,7 +8314,7 @@
      ]
     },
     {
-     "id": 135,
+     "id": 150,
      "title": "__new__ and Object Creation",
      "summary": "Control instance creation itself.",
      "level": "Advanced",
@@ -7591,10 +8376,10 @@
    "title": "Professional Python",
    "level": "Advanced",
    "description": "Testing, debugging, performance, packaging, data, databases, APIs and design — writing Python like a pro.",
-   "id": 10,
+   "id": 11,
    "lessons": [
     {
-     "id": 136,
+     "id": 151,
      "title": "Logging",
      "summary": "Replace print statements with configurable logging.",
      "level": "Advanced",
@@ -7644,7 +8429,7 @@
      ]
     },
     {
-     "id": 137,
+     "id": 152,
      "title": "Unit Testing with unittest",
      "summary": "Verify your code automatically.",
      "level": "Advanced",
@@ -7694,7 +8479,7 @@
      ]
     },
     {
-     "id": 138,
+     "id": 153,
      "title": "Testing with pytest",
      "summary": "Write concise tests with plain assert.",
      "level": "Advanced",
@@ -7744,7 +8529,7 @@
      ]
     },
     {
-     "id": 139,
+     "id": 154,
      "title": "Mocking",
      "summary": "Isolate code from slow or external dependencies.",
      "level": "Advanced",
@@ -7794,7 +8579,7 @@
      ]
     },
     {
-     "id": 140,
+     "id": 155,
      "title": "Debugging",
      "summary": "Find bugs with tracebacks, breakpoint() and pdb.",
      "level": "Advanced",
@@ -7850,7 +8635,7 @@
      ]
     },
     {
-     "id": 141,
+     "id": 156,
      "title": "Profiling and timeit",
      "summary": "Measure before you optimise.",
      "level": "Advanced",
@@ -7906,7 +8691,7 @@
      ]
     },
     {
-     "id": 142,
+     "id": 157,
      "title": "Writing Fast Python",
      "summary": "Practical performance techniques.",
      "level": "Advanced",
@@ -7956,7 +8741,7 @@
      ]
     },
     {
-     "id": 143,
+     "id": 158,
      "title": "Virtual Environments and pip",
      "summary": "Isolate project dependencies.",
      "level": "Advanced",
@@ -8006,7 +8791,7 @@
      ]
     },
     {
-     "id": 144,
+     "id": 159,
      "title": "Packaging and Project Structure",
      "summary": "Organise and publish Python projects.",
      "level": "Advanced",
@@ -8056,7 +8841,7 @@
      ]
     },
     {
-     "id": 145,
+     "id": 160,
      "title": "Code Quality Tools",
      "summary": "Linters, formatters and type checkers.",
      "level": "Advanced",
@@ -8106,7 +8891,7 @@
      ]
     },
     {
-     "id": 146,
+     "id": 161,
      "title": "Working with CSV Data",
      "summary": "Read and write spreadsheet-style data.",
      "level": "Advanced",
@@ -8156,7 +8941,7 @@
      ]
     },
     {
-     "id": 147,
+     "id": 162,
      "title": "Databases with sqlite3",
      "summary": "Store and query data with SQL.",
      "level": "Advanced",
@@ -8206,7 +8991,7 @@
      ]
     },
     {
-     "id": 148,
+     "id": 163,
      "title": "Working with HTTP and APIs",
      "summary": "Fetch data from web APIs.",
      "level": "Advanced",
@@ -8262,7 +9047,7 @@
      ]
     },
     {
-     "id": 149,
+     "id": 164,
      "title": "Pythonic Design Patterns",
      "summary": "Classic patterns, the Python way.",
      "level": "Advanced",
@@ -8318,7 +9103,7 @@
      ]
     },
     {
-     "id": 150,
+     "id": 165,
      "title": "Capstone: Building a Complete Program",
      "summary": "Bring it all together in a tested CLI app.",
      "level": "Advanced",
@@ -8361,791 +9146,6 @@
         "Memorise the standard library",
         "Only read books",
         "Avoid making mistakes"
-       ],
-       "answer": 0,
-       "explain": ""
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "title": "Defensive Security with Python",
-   "level": "Intermediate",
-   "description": "Protect your programs and data: hashing, safe passwords, secrets, encryption basics, input validation and spotting attacks in logs.",
-   "id": 11,
-   "lessons": [
-    {
-     "id": 151,
-     "title": "The Security Mindset",
-     "summary": "Think like a defender: what are you protecting, and from what?",
-     "level": "Intermediate",
-     "body": "Security is about protecting **things that matter** — data, accounts, money, privacy — from accidents and from people who want to misuse them. As a programmer, most security bugs you'll ever prevent are ordinary coding mistakes.\n\n## The CIA triad\nDefenders think about three goals:\n- **Confidentiality** — only the right people can read the data (encryption, access control).\n- **Integrity** — data isn't changed without detection (hashes, signatures).\n- **Availability** — the system keeps working (limits, backups, error handling).\n\n## Core principles\n- **Never trust input.** Anything from users, files, networks or URLs may be malformed or malicious.\n- **Least privilege.** Give code and people only the access they need.\n- **Defense in depth.** Use several layers, so one failure isn't fatal.\n- **Fail safely.** When something goes wrong, deny access rather than allow it.\n- **Don't invent your own crypto.** Use well-reviewed standard libraries.\n\n## Ethics\nOnly test systems you own or have written permission to test. Everything in this module is about protecting your own programs and data.",
-     "examples": [
-      {
-       "title": "Fail safely: deny by default",
-       "code": "ROLES = {\"ada\": \"admin\", \"bob\": \"viewer\"}\nPERMISSIONS = {\"admin\": {\"read\", \"write\", \"delete\"}, \"viewer\": {\"read\"}}\n\ndef can(user, action):\n    role = ROLES.get(user)                       # unknown user -> None\n    return action in PERMISSIONS.get(role, set())  # unknown role -> no permissions\n\nprint(can(\"ada\", \"delete\"))\nprint(can(\"bob\", \"write\"))\nprint(can(\"mallory\", \"read\"))",
-       "output": "True\nFalse\nFalse",
-       "runnable": true
-      }
-     ],
-     "quiz": [
-      {
-       "q": "Which goal of the CIA triad is about detecting unauthorised changes to data?",
-       "options": [
-        "Integrity",
-        "Confidentiality",
-        "Availability",
-        "Authentication"
-       ],
-       "answer": 0,
-       "explain": ""
-      },
-      {
-       "q": "What does 'least privilege' mean?",
-       "options": [
-        "Grant only the access that's needed",
-        "Give admins every permission",
-        "Use the fewest lines of code",
-        "Run as root for simplicity"
-       ],
-       "answer": 0,
-       "explain": ""
-      },
-      {
-       "q": "When an access check hits an unexpected situation, a secure program should…",
-       "options": [
-        "Deny access",
-        "Allow access",
-        "Crash silently",
-        "Retry forever"
-       ],
-       "answer": 0,
-       "explain": ""
-      }
-     ]
-    },
-    {
-     "id": 152,
-     "title": "Hashing and Data Integrity",
-     "summary": "Fingerprint data with hashlib to detect changes.",
-     "level": "Intermediate",
-     "body": "A **cryptographic hash function** turns any data into a fixed-size \"fingerprint\":\n\n```\nimport hashlib\nhashlib.sha256(b\"hello\").hexdigest()\n```\n\nGood hash functions are:\n- **Deterministic** — same input, same hash.\n- **One-way** — you can't recover the input from the hash.\n- **Collision-resistant** — it's infeasible to find two inputs with the same hash.\n- **Avalanche effect** — a tiny change produces a completely different hash.\n\n## Uses\n- Verifying downloads: compare a file's SHA-256 with the published value.\n- Detecting tampering or corruption.\n- Deduplicating files.\n\n## Which algorithm?\nUse **SHA-256** (or SHA-3, BLAKE2). **MD5 and SHA-1 are broken** for security purposes — fine only for non-security checksums.\n\nHashes work on **bytes**: encode text with `.encode(\"utf-8\")`. For big files, feed data in chunks with `update()`.",
-     "examples": [
-      {
-       "title": "Fingerprints and the avalanche effect",
-       "code": "import hashlib\nprint(hashlib.sha256(b\"Transfer $100 to Alice\").hexdigest())\nprint(hashlib.sha256(b\"Transfer $900 to Alice\").hexdigest())\nprint(len(hashlib.sha256(b\"x\" * 1_000_000).hexdigest()), \"hex chars, whatever the input size\")",
-       "output": "76aecfa667ee3b408c6cb64eaeca752a910330b17bc22981e77b86fcd914be7b\n9250560fd497ba42f5134ca5d3848e5a239e8dd7a85ac48bf155148d9975de4e\n64 hex chars, whatever the input size",
-       "runnable": true
-      },
-      {
-       "title": "Verifying a file's integrity",
-       "code": "import hashlib\nfrom pathlib import Path\n\ndef sha256_file(path, chunk=65536):\n    h = hashlib.sha256()\n    with open(path, \"rb\") as f:\n        while block := f.read(chunk):\n            h.update(block)\n    return h.hexdigest()\n\np = Path(\"installer.bin\")\np.write_bytes(b\"\\x00official build\\x01\" * 1000)\npublished = sha256_file(p)          # pretend this came from the vendor's website\n\nprint(\"verified:\", sha256_file(p) == published)\np.write_bytes(p.read_bytes() + b\"!\")  # one byte changed\nprint(\"verified:\", sha256_file(p) == published)",
-       "output": "verified: True\nverified: False",
-       "runnable": true
-      }
-     ],
-     "quiz": [
-      {
-       "q": "Can you recover the original data from a SHA-256 hash?",
-       "options": [
-        "No — hashes are one-way",
-        "Yes, with hashlib.unhash",
-        "Only for short strings",
-        "Only with the key"
-       ],
-       "answer": 0,
-       "explain": ""
-      },
-      {
-       "q": "Which hash should NOT be used for security today?",
-       "options": [
-        "MD5",
-        "SHA-256",
-        "SHA3-256",
-        "BLAKE2b"
-       ],
-       "answer": 0,
-       "explain": ""
-      },
-      {
-       "q": "What does this print?",
-       "options": [
-        "64",
-        "32",
-        "256",
-        "16"
-       ],
-       "answer": 0,
-       "explain": "SHA-256 is 32 bytes = 64 hex characters.",
-       "code": "import hashlib\nprint(len(hashlib.sha256(b\"hi\").hexdigest()))"
-      }
-     ]
-    },
-    {
-     "id": 153,
-     "title": "Storing Passwords Safely",
-     "summary": "Salted, slow hashing with pbkdf2 and scrypt.",
-     "level": "Intermediate",
-     "body": "Never store passwords as plain text — and never with a plain fast hash like `sha256(password)` either. If the database leaks, attackers can test billions of guesses per second against fast hashes, and identical passwords produce identical hashes.\n\n## The right recipe\n- A unique random **salt** per password, so equal passwords get different hashes.\n- A deliberately **slow key-derivation function**: `hashlib.scrypt`, `hashlib.pbkdf2_hmac` (with many iterations), or the `argon2`/`bcrypt` libraries.\n- Store the salt and parameters alongside the hash.\n- Compare with **`hmac.compare_digest`**, which takes the same time whether or not the values match, avoiding timing leaks.\n\n```\nsalt = os.urandom(16)\nkey = hashlib.pbkdf2_hmac(\"sha256\", password.encode(), salt, 600_000)\n```\n\nIn web frameworks, use the built-in password helpers (Django's `make_password`, Werkzeug's `generate_password_hash`) — they do all of this for you.",
-     "examples": [
-      {
-       "title": "Hash and verify passwords",
-       "code": "import hashlib, hmac, os\n\nITERATIONS = 600_000\n\ndef hash_password(password: str) -> str:\n    salt = os.urandom(16)\n    key = hashlib.pbkdf2_hmac(\"sha256\", password.encode(), salt, ITERATIONS)\n    return f\"pbkdf2_sha256${ITERATIONS}${salt.hex()}${key.hex()}\"\n\ndef verify_password(password: str, stored: str) -> bool:\n    _, iterations, salt_hex, key_hex = stored.split(\"$\")\n    key = hashlib.pbkdf2_hmac(\"sha256\", password.encode(), bytes.fromhex(salt_hex), int(iterations))\n    return hmac.compare_digest(key.hex(), key_hex)\n\na = hash_password(\"correct horse\")\nb = hash_password(\"correct horse\")\nprint(\"same password, different hashes:\", a != b)\nprint(verify_password(\"correct horse\", a))\nprint(verify_password(\"wrong guess\", a))",
-       "output": "same password, different hashes: True\nTrue\nFalse",
-       "runnable": true
-      }
-     ],
-     "quiz": [
-      {
-       "q": "Why add a random salt to each password before hashing?",
-       "options": [
-        "So identical passwords get different hashes",
-        "To make hashing faster",
-        "To encrypt the password",
-        "To shorten the hash"
-       ],
-       "answer": 0,
-       "explain": ""
-      },
-      {
-       "q": "Why use a deliberately slow function like scrypt or PBKDF2?",
-       "options": [
-        "To make guessing attacks expensive",
-        "To save memory",
-        "Because fast hashes are inaccurate",
-        "To support Unicode"
-       ],
-       "answer": 0,
-       "explain": ""
-      },
-      {
-       "q": "Which function compares secrets in constant time?",
-       "options": [
-        "`hmac.compare_digest`",
-        "`==`",
-        "`str.__eq__`",
-        "`hashlib.compare`"
-       ],
-       "answer": 0,
-       "explain": ""
-      }
-     ]
-    },
-    {
-     "id": 154,
-     "title": "Checking Password Strength",
-     "summary": "Estimate password strength and give helpful feedback.",
-     "level": "Intermediate",
-     "body": "Password rules like \"one uppercase, one digit, one symbol\" produce predictable passwords like `Password1!`. Modern guidance (e.g. NIST) recommends instead:\n\n- **Length first**: at least 12–15 characters; long passphrases are great.\n- **Block known-bad passwords**: common passwords, previously leaked ones, the user's name or the site name.\n- **No forced composition rules or regular forced changes.**\n- Allow all characters, including spaces, and paste (for password managers).\n\n## Estimating entropy\nA rough strength estimate for a *random* password is `length × log2(alphabet size)` bits. Human-chosen passwords are much weaker than that formula suggests, which is why checking against common patterns matters. Real projects use libraries like **zxcvbn**.\n\nThe checker below combines length, character variety, a small block list and repetition checks.",
-     "examples": [
-      {
-       "title": "A simple strength checker",
-       "code": "import math, string\n\nCOMMON = {\"password\", \"123456\", \"qwerty\", \"letmein\", \"iloveyou\", \"admin\", \"welcome\"}\n\ndef strength(pw: str) -> tuple[int, list[str]]:\n    tips = []\n    base = pw.lower().rstrip(string.digits + string.punctuation)\n    if base in COMMON or pw.lower() in COMMON:\n        return 0, [\"This is a very common password.\"]\n    pool = sum(size for chars, size in [\n        (string.ascii_lowercase, 26), (string.ascii_uppercase, 26),\n        (string.digits, 10), (string.punctuation + \" \", 33)] if any(c in chars for c in pw))\n    bits = len(pw) * math.log2(pool) if pool else 0\n    if len(set(pw)) <= len(pw) // 3:\n        bits /= 2\n        tips.append(\"Avoid repeated characters.\")\n    if len(pw) < 12:\n        tips.append(\"Use at least 12 characters - a passphrase works well.\")\n    return round(bits), tips\n\nfor pw in [\"Password1!\", \"aaaaaaaaaaaa\", \"Tr0ub4dor&3\", \"correct horse battery staple\"]:\n    bits, tips = strength(pw)\n    print(f\"{pw:<30} ~{bits:>3} bits  {' '.join(tips)}\")",
-       "output": "Password1!                     ~  0 bits  This is a very common password.\naaaaaaaaaaaa                   ~ 28 bits  Avoid repeated characters.\nTr0ub4dor&3                    ~ 72 bits  Use at least 12 characters - a passphrase works well.\ncorrect horse battery staple   ~165 bits  ",
-       "runnable": true
-      }
-     ],
-     "quiz": [
-      {
-       "q": "According to modern guidance, what matters most for password strength?",
-       "options": [
-        "Length",
-        "Having exactly one symbol",
-        "Changing it monthly",
-        "Starting with a capital letter"
-       ],
-       "answer": 0,
-       "explain": ""
-      },
-      {
-       "q": "Why is `Password1!` weak despite meeting composition rules?",
-       "options": [
-        "It's a common, predictable pattern",
-        "It's too long",
-        "Symbols are insecure",
-        "It has a digit"
-       ],
-       "answer": 0,
-       "explain": ""
-      },
-      {
-       "q": "What does this print?",
-       "options": [
-        "40",
-        "26",
-        "4",
-        "52"
-       ],
-       "answer": 0,
-       "explain": "8 characters × log2(32) = 8 × 5.",
-       "code": "import math\nprint(round(8 * math.log2(32)))"
-      }
-     ]
-    },
-    {
-     "id": 155,
-     "title": "Generating Secrets Safely",
-     "summary": "Use the secrets module for tokens, keys and passwords.",
-     "level": "Intermediate",
-     "body": "Security tokens — password reset links, API keys, session IDs — must be **unpredictable**. The `random` module is designed for simulations and is **predictable**: its output can be reconstructed from enough samples.\n\nUse the `secrets` module, which draws from the operating system's cryptographically secure generator:\n\n- `secrets.token_hex(32)` — 32 random bytes as 64 hex characters\n- `secrets.token_urlsafe(32)` — URL-safe text, great for links\n- `secrets.token_bytes(32)` — raw bytes for keys\n- `secrets.choice(seq)` — pick securely (e.g. for passwords)\n- `secrets.randbelow(n)` — a secure random integer\n\n## How long?\n32 bytes (256 bits) is a comfortable default for tokens and keys.\n\n## Passphrases\nPicking 5–6 words at random from a large word list gives memorable, strong passphrases. With a 7,776-word list (like the EFF list), each word adds about 12.9 bits.",
-     "examples": [
-      {
-       "title": "Tokens, passwords and passphrases",
-       "code": "import secrets, string\n\ntoken = secrets.token_urlsafe(32)\nprint(\"reset link token length:\", len(token))\n\nalphabet = string.ascii_letters + string.digits + \"-_!@#\"\npassword = \"\".join(secrets.choice(alphabet) for _ in range(20))\nprint(\"password length:\", len(password), \"| all from alphabet:\", all(c in alphabet for c in password))\n\nwords = [\"orbit\", \"maple\", \"violin\", \"cactus\", \"harbor\", \"pixel\", \"tundra\", \"falcon\", \"velvet\", \"quartz\"]\nphrase = \"-\".join(secrets.choice(words) for _ in range(5))\nprint(\"passphrase words:\", len(phrase.split(\"-\")))\nprint(\"two tokens equal?\", secrets.token_hex(16) == secrets.token_hex(16))",
-       "output": "reset link token length: 43\npassword length: 20 | all from alphabet: True\npassphrase words: 5\ntwo tokens equal? False",
-       "runnable": true
-      }
-     ],
-     "quiz": [
-      {
-       "q": "Which module should generate password-reset tokens?",
-       "options": [
-        "secrets",
-        "random",
-        "math",
-        "uuid1"
-       ],
-       "answer": 0,
-       "explain": ""
-      },
-      {
-       "q": "Why is `random` unsuitable for security tokens?",
-       "options": [
-        "Its output is predictable",
-        "It's too slow",
-        "It only makes integers",
-        "It needs a network"
-       ],
-       "answer": 0,
-       "explain": ""
-      },
-      {
-       "q": "What does this print?",
-       "options": [
-        "64",
-        "32",
-        "16",
-        "128"
-       ],
-       "answer": 0,
-       "explain": "Each byte becomes two hex characters.",
-       "code": "import secrets\nprint(len(secrets.token_hex(32)))"
-      }
-     ]
-    },
-    {
-     "id": 156,
-     "title": "Verifying Messages with HMAC",
-     "summary": "Prove a message came from someone who knows the secret key.",
-     "level": "Intermediate",
-     "body": "A hash detects accidental changes, but an attacker who modifies a message can simply recompute its hash. An **HMAC** (hash-based message authentication code) mixes in a **secret key**, so only someone with the key can produce a valid tag.\n\n```\nimport hmac, hashlib\ntag = hmac.new(key, message, hashlib.sha256).hexdigest()\n```\n\n## Where you'll see it\n- **Webhooks**: services like GitHub and Stripe sign each request; your server recomputes the HMAC and rejects mismatches.\n- Signed cookies and download links.\n- API request signing.\n\n## Verify correctly\n- Recompute the tag on the **exact bytes** received.\n- Compare with `hmac.compare_digest`.\n- Include a **timestamp** in what you sign and reject old messages, to stop replay attacks.\n- Keep the key secret (environment variable or secrets manager).",
-     "examples": [
-      {
-       "title": "Signing and verifying a webhook",
-       "code": "import hmac, hashlib, json, time\n\nSECRET = b\"whsec_demo_only_keep_real_keys_out_of_code\"\n\ndef sign(body: bytes, timestamp: int) -> str:\n    return hmac.new(SECRET, f\"{timestamp}.\".encode() + body, hashlib.sha256).hexdigest()\n\ndef verify(body: bytes, timestamp: int, signature: str, now: int, max_age=300) -> bool:\n    if abs(now - timestamp) > max_age:\n        return False                      # too old: possible replay\n    return hmac.compare_digest(sign(body, timestamp), signature)\n\nnow = int(time.time())\nbody = json.dumps({\"event\": \"payment\", \"amount\": 100}).encode()\nsig = sign(body, now)\n\nprint(\"genuine:\", verify(body, now, sig, now))\ntampered = body.replace(b\"100\", b\"999\")\nprint(\"tampered:\", verify(tampered, now, sig, now))\nprint(\"replayed an hour later:\", verify(body, now, sig, now + 3600))",
-       "output": "genuine: True\ntampered: False\nreplayed an hour later: False",
-       "runnable": true
-      }
-     ],
-     "quiz": [
-      {
-       "q": "What does HMAC add compared to a plain hash?",
-       "options": [
-        "A secret key, so only key holders can create valid tags",
-        "Encryption of the message",
-        "Compression",
-        "A longer output"
-       ],
-       "answer": 0,
-       "explain": ""
-      },
-      {
-       "q": "Why include a timestamp in a signed webhook?",
-       "options": [
-        "To reject replayed old messages",
-        "To make the hash shorter",
-        "For logging only",
-        "To encrypt the body"
-       ],
-       "answer": 0,
-       "explain": ""
-      },
-      {
-       "q": "What does this print?",
-       "options": [
-        "True",
-        "False",
-        "Error",
-        "None"
-       ],
-       "answer": 0,
-       "explain": "",
-       "code": "import hmac, hashlib\nk = b\"key\"\nt = hmac.new(k, b\"msg\", hashlib.sha256).hexdigest()\nprint(hmac.compare_digest(t, hmac.new(k, b\"msg\", hashlib.sha256).hexdigest()))"
-      }
-     ]
-    },
-    {
-     "id": 157,
-     "title": "Classical Ciphers and Why They Fail",
-     "summary": "Build a Caesar cipher, then see why it's insecure.",
-     "level": "Intermediate",
-     "body": "A **cipher** transforms readable **plaintext** into unreadable **ciphertext** using a **key**. The Caesar cipher shifts every letter by a fixed amount: with shift 3, `A→D`, `B→E`...\n\n## Why it fails\n- **Tiny key space**: only 25 possible shifts — trying them all takes microseconds.\n- **Patterns survive**: letter frequencies are preserved. In English, `E` is the most common letter, so the most common ciphertext letter probably maps to `E`.\n\nThis is **frequency analysis**, used for over 1,000 years. The lesson is the core principle of modern cryptography: a cipher must stay secure even when the attacker knows exactly how it works — only the **key** is secret (Kerckhoffs's principle) — and the key space must be enormous.\n\nClassical ciphers are great for learning, but never for protecting real data.",
-     "examples": [
-      {
-       "title": "Caesar cipher and automatic recovery of the shift",
-       "code": "from collections import Counter\nimport string\n\ndef caesar(text, shift):\n    out = []\n    for ch in text:\n        if ch.isalpha():\n            base = ord(\"A\") if ch.isupper() else ord(\"a\")\n            out.append(chr((ord(ch) - base + shift) % 26 + base))\n        else:\n            out.append(ch)\n    return \"\".join(out)\n\nsecret = caesar(\"Meet me at the old bridge at seven in the evening\", 11)\nprint(\"ciphertext:\", secret)\n\n# Frequency analysis: assume the most common letter is 'e'\nletters = [c for c in secret.lower() if c.isalpha()]\ntop = Counter(letters).most_common(1)[0][0]\nguess = (ord(top) - ord(\"e\")) % 26\nprint(\"guessed shift:\", guess)\nprint(\"recovered:\", caesar(secret, -guess))",
-       "output": "ciphertext: Xppe xp le esp zwo mctorp le dpgpy ty esp pgpytyr\nguessed shift: 11\nrecovered: Meet me at the old bridge at seven in the evening",
-       "runnable": true
-      }
-     ],
-     "quiz": [
-      {
-       "q": "How many meaningful keys does a Caesar cipher have?",
-       "options": [
-        "25",
-        "26!",
-        "2^128",
-        "1000"
-       ],
-       "answer": 0,
-       "explain": ""
-      },
-      {
-       "q": "What does Kerckhoffs's principle say?",
-       "options": [
-        "A cipher should be secure even if everything but the key is public",
-        "Keep the algorithm secret",
-        "Use longer messages",
-        "Change ciphers daily"
-       ],
-       "answer": 0,
-       "explain": ""
-      },
-      {
-       "q": "What does this print?",
-       "options": [
-        "Khoor",
-        "Hello",
-        "Ifmmp",
-        "Ebiil"
-       ],
-       "answer": 0,
-       "explain": "Shifting each letter of 'Hello' by 3.",
-       "code": "print(\"\".join(chr((ord(c) - 65 + 3) % 26 + 65) if c.isupper() else chr((ord(c) - 97 + 3) % 26 + 97) for c in \"Hello\"))"
-      }
-     ]
-    },
-    {
-     "id": 158,
-     "title": "XOR and the One-Time Pad",
-     "summary": "The perfect cipher — and how key reuse destroys it.",
-     "level": "Intermediate",
-     "body": "**XOR** (`^`) combines bits: the result is 1 when the bits differ. It has a magical property:\n\n```\n(data ^ key) ^ key == data\n```\n\nSo XOR with a key **encrypts**, and XOR with the same key **decrypts**.\n\n## The one-time pad\nIf the key is truly random, as long as the message, kept secret and **used only once**, XOR encryption is mathematically unbreakable.\n\n## Why it isn't used everywhere\n- Keys as long as all your data are impractical to share.\n- **Reusing a key is catastrophic**: `c1 ^ c2 == m1 ^ m2` — the key cancels out, and anyone who knows or guesses one message learns the other.\n\nModern stream ciphers (like ChaCha20) generate a long keystream from a short key plus a unique **nonce** — and reusing a nonce causes exactly this failure. Never reuse a key/nonce pair.",
-     "examples": [
-      {
-       "title": "XOR encryption and the key-reuse disaster",
-       "code": "import secrets\n\ndef xor(data: bytes, key: bytes) -> bytes:\n    return bytes(d ^ k for d, k in zip(data, key))\n\nm1 = b\"PAY ALICE $100\"\nm2 = b\"PAY BOB   $999\"\nkey = secrets.token_bytes(len(m1))\n\nc1 = xor(m1, key)\nprint(\"decrypts:\", xor(c1, key) == m1)\n\nc2 = xor(m2, key)                 # MISTAKE: key reused\n# Someone who sees c1, c2 and knows m1 recovers m2 without the key:\nprint(\"recovered:\", xor(xor(c1, c2), m1).decode())",
-       "output": "decrypts: True\nrecovered: PAY BOB   $999",
-       "runnable": true
-      }
-     ],
-     "quiz": [
-      {
-       "q": "What does this print?",
-       "options": [
-        "5",
-        "6",
-        "3",
-        "0"
-       ],
-       "answer": 0,
-       "explain": "0b110 ^ 0b011 = 0b101.",
-       "code": "print(6 ^ 3)"
-      },
-      {
-       "q": "What does this print?",
-       "options": [
-        "42",
-        "0",
-        "17",
-        "59"
-       ],
-       "answer": 0,
-       "explain": "XOR with the same key twice restores the value.",
-       "code": "print((42 ^ 17) ^ 17)"
-      },
-      {
-       "q": "What breaks the security of a one-time pad?",
-       "options": [
-        "Reusing the key",
-        "Using a long key",
-        "Random keys",
-        "Short messages"
-       ],
-       "answer": 0,
-       "explain": ""
-      }
-     ]
-    },
-    {
-     "id": 159,
-     "title": "Modern Encryption: Use Proven Libraries",
-     "summary": "Encrypt data correctly with authenticated encryption.",
-     "level": "Intermediate",
-     "body": "Real encryption must provide both **confidentiality** and **integrity** — this is called **authenticated encryption** (e.g. AES-GCM, ChaCha20-Poly1305). It detects any tampering with the ciphertext.\n\nPython's standard library doesn't include encryption algorithms. The standard choice is the **`cryptography`** package (`pip install cryptography`). Its **Fernet** recipe is designed to be hard to misuse:\n\n```\nfrom cryptography.fernet import Fernet\nkey = Fernet.generate_key()\nf = Fernet(key)\ntoken = f.encrypt(b\"secret data\")\nf.decrypt(token)\n```\n\nFernet handles the random IV, encryption, HMAC and timestamps for you.\n\n## Rules of thumb\n- **Never implement crypto algorithms yourself** for real use.\n- Encryption ≠ hashing: encrypt data you need back; hash passwords you only verify.\n- Protect keys more carefully than the data — store them in a secrets manager, never in source code.\n- Use **TLS (HTTPS)** for data in transit; don't disable certificate verification.\n\nThis example needs the `cryptography` package, so it shows a sample run.",
-     "examples": [
-      {
-       "title": "Encrypting with Fernet",
-       "code": "from cryptography.fernet import Fernet, InvalidToken\n\nkey = Fernet.generate_key()        # store this securely!\nf = Fernet(key)\n\ntoken = f.encrypt(b\"Patient record #4471: allergic to penicillin\")\nprint(token[:20], \"...\")\nprint(f.decrypt(token).decode())\n\ntampered = token[:-5] + b\"AAAAA\"\ntry:\n    f.decrypt(tampered)\nexcept InvalidToken:\n    print(\"Tampering detected - decryption refused\")",
-       "output": "b'gAAAAABpQ2Rk3vX1Tz9q' ...\nPatient record #4471: allergic to penicillin\nTampering detected - decryption refused",
-       "runnable": false
-      }
-     ],
-     "quiz": [
-      {
-       "q": "What does authenticated encryption add beyond secrecy?",
-       "options": [
-        "Detection of tampering",
-        "Compression",
-        "Faster decryption",
-        "Shorter keys"
-       ],
-       "answer": 0,
-       "explain": ""
-      },
-      {
-       "q": "Should you hash or encrypt user passwords?",
-       "options": [
-        "Hash (with a slow, salted function)",
-        "Encrypt with Fernet",
-        "Store as plain text",
-        "Base64-encode"
-       ],
-       "answer": 0,
-       "explain": ""
-      },
-      {
-       "q": "What's the safest approach to encryption in an application?",
-       "options": [
-        "Use a well-reviewed library like `cryptography`",
-        "Write your own algorithm",
-        "Use XOR with a fixed key",
-        "Use Base64"
-       ],
-       "answer": 0,
-       "explain": ""
-      }
-     ]
-    },
-    {
-     "id": 160,
-     "title": "Validating Input",
-     "summary": "Accept only what you expect with allow-lists.",
-     "level": "Intermediate",
-     "body": "Most vulnerabilities start with **untrusted input** being used in a dangerous place. The first defense is validation: check data **as it enters** your program.\n\n## Prefer allow-lists\n- **Allow-list**: accept only known-good values or formats (`^[a-z0-9_]{3,20}$`).\n- **Deny-list**: try to block known-bad values — attackers find what you forgot.\n\n## Techniques\n- Use `re.fullmatch` (not `search`) so the **whole** value must match.\n- Convert types and check ranges: `0 < quantity <= 100`.\n- Limit lengths to prevent resource abuse.\n- Normalise first (strip, lowercase, Unicode normalisation) and validate the normalised value.\n- Reject with a clear error rather than \"fixing\" input silently.\n\nLibraries like **Pydantic** turn these rules into declarative models.\n\nValidation reduces risk, but it doesn't replace safe handling at the point of use — you still need parameterised SQL, escaping in HTML, and so on.",
-     "examples": [
-      {
-       "title": "An allow-list validator",
-       "code": "import re\n\nUSERNAME = re.compile(r\"[a-z0-9_]{3,20}\")\nCOUNTRIES = {\"DE\", \"FR\", \"JP\", \"US\"}\n\ndef validate_signup(form: dict) -> dict:\n    errors = {}\n    name = form.get(\"username\", \"\").strip().lower()\n    if not USERNAME.fullmatch(name):\n        errors[\"username\"] = \"3-20 letters, digits or _\"\n    try:\n        age = int(form.get(\"age\", \"\"))\n        if not 13 <= age <= 120:\n            errors[\"age\"] = \"must be between 13 and 120\"\n    except ValueError:\n        errors[\"age\"] = \"must be a whole number\"\n    if form.get(\"country\") not in COUNTRIES:\n        errors[\"country\"] = \"unsupported country\"\n    return errors\n\nprint(validate_signup({\"username\": \"Ada_L\", \"age\": \"36\", \"country\": \"DE\"}))\nprint(validate_signup({\"username\": \"ada<script>\", \"age\": \"-5\", \"country\": \"XX\"}))\nprint(validate_signup({\"username\": \"bob\", \"age\": \"forty\"}))",
-       "output": "{}\n{'username': '3-20 letters, digits or _', 'age': 'must be between 13 and 120', 'country': 'unsupported country'}\n{'age': 'must be a whole number', 'country': 'unsupported country'}",
-       "runnable": true
-      }
-     ],
-     "quiz": [
-      {
-       "q": "Why prefer allow-lists over deny-lists?",
-       "options": [
-        "Attackers find inputs a deny-list forgot",
-        "They're shorter",
-        "They run faster",
-        "Deny-lists need regex"
-       ],
-       "answer": 0,
-       "explain": ""
-      },
-      {
-       "q": "What does this print?",
-       "options": [
-        "None",
-        "<re.Match object>",
-        "True",
-        "Error"
-       ],
-       "answer": 0,
-       "explain": "`fullmatch` requires the whole string to match; the space fails it.",
-       "code": "import re\nprint(re.fullmatch(r\"[a-z]+\", \"abc def\"))"
-      },
-      {
-       "q": "Does input validation remove the need for parameterised SQL queries?",
-       "options": [
-        "No — use both layers",
-        "Yes",
-        "Only for numbers",
-        "Only in Python 3.12+"
-       ],
-       "answer": 0,
-       "explain": ""
-      }
-     ]
-    },
-    {
-     "id": 161,
-     "title": "Preventing SQL Injection",
-     "summary": "Keep data and code separate with parameterised queries.",
-     "level": "Intermediate",
-     "body": "**SQL injection** happens when user input is pasted into SQL text. The input can then change the **meaning** of the query.\n\n```\n# VULNERABLE\nquery = f\"SELECT * FROM users WHERE name = '{name}'\"\n```\n\nIf `name` is `' OR '1'='1`, the condition becomes always true and the query returns every user.\n\n## The fix: parameters\nPass values separately with placeholders. The database treats them strictly as **data**, never as SQL:\n\n```\ncon.execute(\"SELECT * FROM users WHERE name = ?\", (name,))\n```\n\n## More layers\n- Use an ORM (SQLAlchemy, Django) — it parameterises for you.\n- Give the app's database account **least privilege** (no DROP permissions).\n- Placeholders can't be used for table or column names — pick those from an allow-list.\n\nThe example demonstrates the bug on a throwaway in-memory database you own, then fixes it.",
-     "examples": [
-      {
-       "title": "The bug and the fix",
-       "code": "import sqlite3\ncon = sqlite3.connect(\":memory:\")\ncon.execute(\"CREATE TABLE users (name TEXT, email TEXT)\")\ncon.executemany(\"INSERT INTO users VALUES (?, ?)\",\n                [(\"ada\", \"ada@example.com\"), (\"bob\", \"bob@example.com\")])\n\ndef find_unsafe(name):\n    return con.execute(f\"SELECT name FROM users WHERE name = '{name}'\").fetchall()\n\ndef find_safe(name):\n    return con.execute(\"SELECT name FROM users WHERE name = ?\", (name,)).fetchall()\n\ncrafted = \"' OR '1'='1\"\nprint(\"unsafe, normal input:  \", find_unsafe(\"ada\"))\nprint(\"unsafe, crafted input: \", find_unsafe(crafted), \"<- leaks every row\")\nprint(\"safe, crafted input:   \", find_safe(crafted))\n\nSORTABLE = {\"name\", \"email\"}\ncolumn = \"email\"\nif column in SORTABLE:        # identifiers come from an allow-list\n    print(con.execute(f\"SELECT name FROM users ORDER BY {column} DESC\").fetchall())",
-       "output": "unsafe, normal input:   [('ada',)]\nunsafe, crafted input:  [('ada',), ('bob',)] <- leaks every row\nsafe, crafted input:    []\n[('bob',), ('ada',)]",
-       "runnable": true
-      }
-     ],
-     "quiz": [
-      {
-       "q": "What causes SQL injection?",
-       "options": [
-        "Inserting untrusted input into SQL text",
-        "Using SQLite",
-        "Using too many tables",
-        "Parameterised queries"
-       ],
-       "answer": 0,
-       "explain": ""
-      },
-      {
-       "q": "Which is safe?",
-       "options": [
-        "`execute(\"... WHERE id = ?\", (uid,))`",
-        "`execute(f\"... WHERE id = {uid}\")`",
-        "`execute(\"... WHERE id = \" + uid)`",
-        "`execute(\"... WHERE id = %s\" % uid)`"
-       ],
-       "answer": 0,
-       "explain": ""
-      },
-      {
-       "q": "How should you handle a user-chosen column name for ORDER BY?",
-       "options": [
-        "Check it against an allow-list",
-        "Use a ? placeholder",
-        "Escape quotes",
-        "It can't be done"
-       ],
-       "answer": 0,
-       "explain": ""
-      }
-     ]
-    },
-    {
-     "id": 162,
-     "title": "Safe File Paths",
-     "summary": "Stop path traversal when users name files.",
-     "level": "Intermediate",
-     "body": "If users can choose file names — downloads, uploads, templates — an input like `../../etc/passwd` can escape the intended folder. This is **path traversal**.\n\n## Defend by resolving and checking\n```\nbase = Path(\"uploads\").resolve()\ntarget = (base / user_name).resolve()\nif not target.is_relative_to(base):\n    raise PermissionError(\"outside upload folder\")\n```\n\n`resolve()` collapses `..` and follows symlinks, so the check sees the **real** location. Then `is_relative_to` confirms it's still inside the base folder.\n\n## More good practice\n- Generate your own stored file names (e.g. `secrets.token_hex(16)`), keeping the original name only as metadata.\n- Allow-list file extensions, and check sizes.\n- Never pass file names to a shell.\n- Store uploads outside the folder that serves code or web pages.",
-     "examples": [
-      {
-       "title": "Blocking path traversal",
-       "code": "from pathlib import Path\nimport tempfile\n\nBASE = (Path(tempfile.mkdtemp()) / \"uploads\")\nBASE.mkdir()\n(BASE / \"report.txt\").write_text(\"quarterly numbers\")\n\ndef safe_open(user_path: str) -> str:\n    target = (BASE / user_path).resolve()\n    if not target.is_relative_to(BASE.resolve()):\n        raise PermissionError(f\"blocked: {user_path!r}\")\n    return target.read_text()\n\nfor request in [\"report.txt\", \"../../etc/passwd\", \"sub/../../secret.txt\"]:\n    try:\n        print(\"OK:\", safe_open(request))\n    except PermissionError as e:\n        print(e)",
-       "output": "OK: quarterly numbers\nblocked: '../../etc/passwd'\nblocked: 'sub/../../secret.txt'",
-       "runnable": true
-      }
-     ],
-     "quiz": [
-      {
-       "q": "What is path traversal?",
-       "options": [
-        "Using `..` and similar to reach files outside an allowed folder",
-        "Listing a directory",
-        "Renaming files",
-        "Following a URL"
-       ],
-       "answer": 0,
-       "explain": ""
-      },
-      {
-       "q": "Why call `.resolve()` before checking a path?",
-       "options": [
-        "It collapses `..` and symlinks to the real location",
-        "It creates the file",
-        "It makes the path shorter",
-        "It encrypts the path"
-       ],
-       "answer": 0,
-       "explain": ""
-      },
-      {
-       "q": "What does this print?",
-       "options": [
-        "False",
-        "True",
-        "Error",
-        "None"
-       ],
-       "answer": 0,
-       "explain": "",
-       "code": "from pathlib import Path\nbase = Path(\"/srv/uploads\")\nprint(Path(\"/srv/uploads/../secret\").resolve().is_relative_to(base))"
-      }
-     ]
-    },
-    {
-     "id": 163,
-     "title": "Dangerous Functions and Safer Alternatives",
-     "summary": "Avoid eval, unsafe pickle and shell injection.",
-     "level": "Intermediate",
-     "body": "Some Python features run **code**, not just data. Feeding them untrusted input hands control of your program to whoever wrote that input.\n\n## eval and exec\n`eval(user_text)` executes arbitrary Python. To parse literals (numbers, lists, dicts), use **`ast.literal_eval`**, which only accepts data. For data exchange, use `json`.\n\n## pickle\nLoading a pickle can execute code. **Never unpickle data from untrusted sources** — use JSON for anything that crosses a trust boundary.\n\n## subprocess and the shell\n`subprocess.run(f\"ping {host}\", shell=True)` lets input like `x; rm -rf ~` run extra commands. Instead:\n- pass a **list** of arguments with `shell=False` (the default),\n- validate the input too.\n\n## YAML\nUse `yaml.safe_load`, never plain `yaml.load` on untrusted files.\n\nLinters like **Bandit** (`bandit -r src/`) flag these patterns automatically.",
-     "examples": [
-      {
-       "title": "literal_eval instead of eval",
-       "code": "import ast, json\n\nprint(ast.literal_eval(\"[1, 2, {'a': 3}]\"))\ntry:\n    ast.literal_eval(\"__import__('os').getcwd()\")\nexcept ValueError as e:\n    print(\"rejected code:\", type(e).__name__)\nprint(json.loads('{\"theme\": \"dark\", \"size\": 12}'))",
-       "output": "[1, 2, {'a': 3}]\nrejected code: ValueError\n{'theme': 'dark', 'size': 12}",
-       "runnable": true
-      },
-      {
-       "title": "Running commands without a shell",
-       "code": "import subprocess, sys, re\n\ndef count_name_parts(filename: str) -> str:\n    if not re.fullmatch(r\"[\\w.-]+\", filename):\n        raise ValueError(\"invalid file name\")\n    # Argument list, no shell: the filename can never become a second command\n    result = subprocess.run([sys.executable, \"-c\",\n                             \"import sys; print(len(sys.argv[1].split('.')))\", filename],\n                            capture_output=True, text=True, check=True)\n    return result.stdout.strip()\n\nprint(count_name_parts(\"notes.v2.txt\"))\ntry:\n    count_name_parts(\"notes.txt; rm -rf ~\")\nexcept ValueError as e:\n    print(\"rejected:\", e)",
-       "output": "3\nrejected: invalid file name",
-       "runnable": true
-      }
-     ],
-     "quiz": [
-      {
-       "q": "Which function safely parses a string like \"[1, 2, 3]\" from a user?",
-       "options": [
-        "`ast.literal_eval`",
-        "`eval`",
-        "`exec`",
-        "`pickle.loads`"
-       ],
-       "answer": 0,
-       "explain": ""
-      },
-      {
-       "q": "Why is `pickle.loads` dangerous on untrusted data?",
-       "options": [
-        "Unpickling can execute arbitrary code",
-        "It's slow",
-        "It only supports lists",
-        "It corrupts files"
-       ],
-       "answer": 0,
-       "explain": ""
-      },
-      {
-       "q": "What's the safer way to call an external program with user input?",
-       "options": [
-        "Pass an argument list with shell=False",
-        "Use shell=True with quotes",
-        "Use os.system",
-        "Use eval"
-       ],
-       "answer": 0,
-       "explain": ""
-      }
-     ]
-    },
-    {
-     "id": 164,
-     "title": "Spotting Attacks in Logs",
-     "summary": "Analyse logs to detect brute-force logins.",
-     "level": "Intermediate",
-     "body": "Defenders watch **logs** for signs of attack. A classic pattern is a **brute-force** or **password-spraying** attempt: many failed logins from one address, or against many accounts.\n\nWith Python you can quickly:\n- **Parse** log lines with regular expressions.\n- **Count** failures per IP and per user with `Counter`.\n- **Window** events by time to find bursts.\n- Flag addresses that exceed a threshold, and successes that follow many failures (a possible compromised account).\n\n## Responses\nTypical defensive measures include rate limiting, temporary lockouts, CAPTCHAs, **multi-factor authentication** and alerting.\n\nReal deployments use tools like **fail2ban** or a SIEM, but the logic is the same as the script below.\n\nAlways handle logs carefully: they can contain personal data, and you should never log passwords or tokens.",
-     "examples": [
-      {
-       "title": "Detecting brute-force attempts",
-       "code": "import re\nfrom collections import Counter, defaultdict\nfrom datetime import datetime\n\nLOG = '''\n2026-03-14T10:00:01 FAIL user=admin ip=203.0.113.9\n2026-03-14T10:00:02 FAIL user=admin ip=203.0.113.9\n2026-03-14T10:00:03 FAIL user=root ip=203.0.113.9\n2026-03-14T10:00:04 FAIL user=admin ip=203.0.113.9\n2026-03-14T10:00:05 FAIL user=ada ip=203.0.113.9\n2026-03-14T10:00:06 OK user=ada ip=203.0.113.9\n2026-03-14T10:02:00 FAIL user=bob ip=198.51.100.4\n2026-03-14T10:02:30 OK user=bob ip=198.51.100.4\n'''\npattern = re.compile(r\"(\\S+) (FAIL|OK) user=(\\w+) ip=([\\d.]+)\")\nevents = [(datetime.fromisoformat(t), s, u, ip) for t, s, u, ip in pattern.findall(LOG)]\n\nfails = Counter(ip for _, s, _, ip in events if s == \"FAIL\")\nTHRESHOLD = 4\nfor ip, n in fails.items():\n    if n >= THRESHOLD:\n        targets = sorted({u for _, s, u, i in events if i == ip and s == \"FAIL\"})\n        print(f\"ALERT {ip}: {n} failures against {targets}\")\n\nstreak = defaultdict(int)\nfor t, s, u, ip in events:\n    if s == \"FAIL\":\n        streak[ip] += 1\n    elif streak[ip] >= THRESHOLD:\n        print(f\"WARNING success for {u!r} from {ip} after {streak[ip]} failures at {t:%H:%M:%S}\")\n    else:\n        streak[ip] = 0",
-       "output": "ALERT 203.0.113.9: 5 failures against ['ada', 'admin', 'root']\nWARNING success for 'ada' from 203.0.113.9 after 5 failures at 10:00:06",
-       "runnable": true
-      }
-     ],
-     "quiz": [
-      {
-       "q": "What pattern suggests a brute-force attack in login logs?",
-       "options": [
-        "Many failed logins from one source in a short time",
-        "One successful login per day",
-        "Logins from a known office",
-        "A password change"
-       ],
-       "answer": 0,
-       "explain": ""
-      },
-      {
-       "q": "Which defense directly limits password guessing?",
-       "options": [
-        "Rate limiting and lockouts",
-        "Longer log files",
-        "Disabling HTTPS",
-        "Larger fonts"
-       ],
-       "answer": 0,
-       "explain": ""
-      },
-      {
-       "q": "What should never be written to logs?",
-       "options": [
-        "Passwords and tokens",
-        "Timestamps",
-        "Error types",
-        "Request paths"
-       ],
-       "answer": 0,
-       "explain": ""
-      }
-     ]
-    },
-    {
-     "id": 165,
-     "title": "Secrets Management and a Secure Coding Checklist",
-     "summary": "Keep credentials out of code, and build a file integrity monitor.",
-     "level": "Intermediate",
-     "body": "## Keep secrets out of source code\nAPI keys and passwords committed to git are one of the most common real-world leaks — and git history keeps them even after you delete the line.\n- Read secrets from **environment variables** (`os.environ`) or a **secrets manager**.\n- For local development, use a `.env` file **listed in `.gitignore`**.\n- If a secret leaks, **rotate** (replace) it immediately.\n- Scanners like `gitleaks` or GitHub secret scanning catch mistakes.\n\n## Keep dependencies healthy\n- Pin versions and update regularly.\n- Audit with `pip-audit` for known vulnerabilities.\n\n## Checklist\n- Validate input; parameterise queries; avoid `eval`/`pickle`/`shell=True` on untrusted data\n- Hash passwords with a slow, salted function\n- Use `secrets` for tokens and proven libraries for encryption\n- Least privilege everywhere; fail safely\n- Log security events, never secrets\n- Run Bandit, pip-audit and tests in CI\n\nThe example combines several lessons: a tiny **file integrity monitor** that detects added, removed and modified files.",
-     "examples": [
-      {
-       "title": "Reading secrets from the environment",
-       "code": "import os\n\ndef get_api_key() -> str:\n    key = os.environ.get(\"WEATHER_API_KEY\")\n    if not key:\n        raise RuntimeError(\"WEATHER_API_KEY is not set - see README for setup\")\n    return key\n\nos.environ[\"WEATHER_API_KEY\"] = \"demo-key-123\"   # in real life: set outside the program\nkey = get_api_key()\nprint(\"loaded key ending in\", key[-3:])           # never print the whole secret",
-       "output": "loaded key ending in 123",
-       "runnable": true
-      },
-      {
-       "title": "A file integrity monitor",
-       "code": "import hashlib, json, tempfile\nfrom pathlib import Path\n\ndef snapshot(folder: Path) -> dict[str, str]:\n    return {str(p.relative_to(folder)): hashlib.sha256(p.read_bytes()).hexdigest()\n            for p in sorted(folder.rglob(\"*\")) if p.is_file()}\n\ndef compare(old: dict, new: dict) -> None:\n    for name in sorted(old.keys() | new.keys()):\n        if name not in new:\n            print(\"REMOVED \", name)\n        elif name not in old:\n            print(\"ADDED   \", name)\n        elif old[name] != new[name]:\n            print(\"MODIFIED\", name)\n\nsite = Path(tempfile.mkdtemp())\n(site / \"index.html\").write_text(\"<h1>Welcome</h1>\")\n(site / \"app.py\").write_text(\"print('hi')\")\n(site / \"config.json\").write_text('{\"debug\": false}')\nbaseline = json.loads(json.dumps(snapshot(site)))   # saved somewhere safe\n\n(site / \"config.json\").write_text('{\"debug\": true}')\n(site / \"app.py\").unlink()\n(site / \"extra.php\").write_text(\"unexpected file\")\ncompare(baseline, snapshot(site))",
-       "output": "REMOVED  app.py\nMODIFIED config.json\nADDED    extra.php",
-       "runnable": true
-      }
-     ],
-     "quiz": [
-      {
-       "q": "Where should an application read its API keys from?",
-       "options": [
-        "Environment variables or a secrets manager",
-        "Hard-coded constants",
-        "Comments in the code",
-        "The README"
-       ],
-       "answer": 0,
-       "explain": ""
-      },
-      {
-       "q": "A secret was committed to git and then deleted in the next commit. What should you do?",
-       "options": [
-        "Rotate the secret — it's still in history",
-        "Nothing, it's deleted",
-        "Rename the file",
-        "Make the repo private and continue"
-       ],
-       "answer": 0,
-       "explain": ""
-      },
-      {
-       "q": "Which tool checks installed packages for known vulnerabilities?",
-       "options": [
-        "pip-audit",
-        "black",
-        "timeit",
-        "venv"
        ],
        "answer": 0,
        "explain": ""
@@ -9501,148 +9501,6 @@
   {
    "id": 15,
    "module": 8,
-   "title": "Chunking Generator",
-   "prompt": "Write a **generator** `chunks(items, size)` that yields consecutive lists of length `size`\n(the last may be shorter). `list(chunks([1,2,3,4,5], 2))` → `[[1, 2], [3, 4], [5]]`",
-   "starter": "def chunks(items, size):\n    pass\n",
-   "tests": [
-    [
-     "list(chunks([1, 2, 3, 4, 5], 2)) == [[1, 2], [3, 4], [5]]",
-     "list(chunks([1, 2, 3, 4, 5], 2)) == [[1, 2], [3, 4], [5]]"
-    ],
-    [
-     "is a generator",
-     "__import__('inspect').isgeneratorfunction(chunks)"
-    ],
-    [
-     "list(chunks([], 3)) == []",
-     "list(chunks([], 3)) == []"
-    ]
-   ],
-   "hint": "Loop `for i in range(0, len(items), size):` and `yield items[i:i + size]`.",
-   "solution": "def chunks(items, size):\n    for i in range(0, len(items), size):\n        yield items[i:i + size]\n"
-  },
-  {
-   "id": 16,
-   "module": 8,
-   "title": "Call-Counting Decorator",
-   "prompt": "Write a decorator `count_calls` that adds a `.calls` attribute to the wrapped function,\ncounting how many times it's been called. Preserve the function's `__name__`.",
-   "starter": "from functools import wraps\n\ndef count_calls(func):\n    pass\n",
-   "tests": [
-    [
-     "counts calls",
-     "(lambda f: (f(), f(), f.calls)[-1])(count_calls(lambda: None)) == 2"
-    ],
-    [
-     "returns the result",
-     "count_calls(lambda x: x * 2)(21) == 42"
-    ],
-    [
-     "keeps __name__",
-     "count_calls(len).__name__ == 'len'"
-    ]
-   ],
-   "hint": "Inside the decorator define `wrapper(*args, **kwargs)`, increment `wrapper.calls`, and use `@wraps(func)`.",
-   "solution": "from functools import wraps\n\ndef count_calls(func):\n    @wraps(func)\n    def wrapper(*args, **kwargs):\n        wrapper.calls += 1\n        return func(*args, **kwargs)\n    wrapper.calls = 0\n    return wrapper\n"
-  },
-  {
-   "id": 17,
-   "module": 9,
-   "title": "Deep Merge",
-   "prompt": "Write `deep_merge(a, b)` returning a **new** dict where nested dicts are merged recursively\nand values from `b` win otherwise. Don't modify the inputs.",
-   "starter": "def deep_merge(a, b):\n    pass\n",
-   "tests": [
-    [
-     "merges nested",
-     "deep_merge({\"x\": {\"a\": 1}}, {\"x\": {\"b\": 2}}) == {\"x\": {\"a\": 1, \"b\": 2}}"
-    ],
-    [
-     "b wins",
-     "deep_merge({\"k\": 1}, {\"k\": 2}) == {\"k\": 2}"
-    ],
-    [
-     "inputs unchanged",
-     "(lambda a: (deep_merge(a, {\"x\": {\"y\": 9}}), a)[1])({\"x\": {\"z\": 1}}) == {\"x\": {\"z\": 1}}"
-    ]
-   ],
-   "hint": "Start from `copy.deepcopy(a)`; for each key in b, recurse when both values are dicts.",
-   "solution": "import copy\n\ndef deep_merge(a, b):\n    result = copy.deepcopy(a)\n    for key, value in b.items():\n        if isinstance(value, dict) and isinstance(result.get(key), dict):\n            result[key] = deep_merge(result[key], value)\n        else:\n            result[key] = copy.deepcopy(value)\n    return result\n"
-  },
-  {
-   "id": 18,
-   "module": 9,
-   "title": "Pattern-Matching Calculator",
-   "prompt": "Write `calc(expr)` using a `match` statement on a tuple `(op, a, b)` where op is\n`\"add\"`, `\"sub\"`, `\"mul\"` or `\"div\"`. Return `None` for division by zero or unknown ops.",
-   "starter": "def calc(expr):\n    match expr:\n        case _:\n            return None\n",
-   "tests": [
-    [
-     "calc((\"add\", 2, 3)) == 5",
-     "calc((\"add\", 2, 3)) == 5"
-    ],
-    [
-     "calc((\"mul\", 4, 5)) == 20",
-     "calc((\"mul\", 4, 5)) == 20"
-    ],
-    [
-     "calc((\"div\", 1, 0)) is None",
-     "calc((\"div\", 1, 0)) is None and calc((\"div\", 9, 3)) == 3"
-    ],
-    [
-     "calc((\"pow\", 2, 3)) is None",
-     "calc((\"pow\", 2, 3)) is None and calc((\"sub\", 5, 8)) == -3"
-    ]
-   ],
-   "hint": "Use patterns like `case (\"add\", a, b):` and a guard `case (\"div\", a, b) if b != 0:`.",
-   "solution": "def calc(expr):\n    match expr:\n        case (\"add\", a, b):\n            return a + b\n        case (\"sub\", a, b):\n            return a - b\n        case (\"mul\", a, b):\n            return a * b\n        case (\"div\", a, b) if b != 0:\n            return a / b\n        case _:\n            return None\n"
-  },
-  {
-   "id": 19,
-   "module": 10,
-   "title": "Memoised Path Counter",
-   "prompt": "A robot moves only right or down on a grid. Write `paths(rows, cols)` returning the number of\nroutes from the top-left to the bottom-right corner. Make it fast with `functools.cache`.",
-   "starter": "from functools import cache\n\ndef paths(rows, cols):\n    pass\n",
-   "tests": [
-    [
-     "paths(1, 1) == 1",
-     "paths(1, 1) == 1"
-    ],
-    [
-     "paths(3, 3) == 6",
-     "paths(3, 3) == 6"
-    ],
-    [
-     "paths(18, 18) is fast and correct",
-     "paths(18, 18) == 2333606220"
-    ]
-   ],
-   "hint": "Base case: a single row or column has 1 path. Otherwise `paths(r - 1, c) + paths(r, c - 1)`.",
-   "solution": "from functools import cache\n\n@cache\ndef paths(rows, cols):\n    if rows == 1 or cols == 1:\n        return 1\n    return paths(rows - 1, cols) + paths(rows, cols - 1)\n"
-  },
-  {
-   "id": 20,
-   "module": 10,
-   "title": "CSV Report",
-   "prompt": "Write `totals_by_region(csv_text)` that parses CSV text with columns `region,amount`\n(with a header) and returns a dict of total amounts per region as floats. Use the `csv` module.",
-   "starter": "import csv, io\n\ndef totals_by_region(csv_text):\n    pass\n",
-   "tests": [
-    [
-     "sums per region",
-     "totals_by_region(\"region,amount\\nN,10\\nS,5\\nN,2.5\\n\") == {\"N\": 12.5, \"S\": 5.0}"
-    ],
-    [
-     "quoted region",
-     "totals_by_region('region,amount\\n\"East, Inc\",3\\n') == {\"East, Inc\": 3.0}"
-    ],
-    [
-     "header only",
-     "totals_by_region(\"region,amount\\n\") == {}"
-    ]
-   ],
-   "hint": "`csv.DictReader(io.StringIO(csv_text))`, then accumulate `float(row['amount'])`.",
-   "solution": "import csv, io\n\ndef totals_by_region(csv_text):\n    totals = {}\n    for row in csv.DictReader(io.StringIO(csv_text)):\n        totals[row[\"region\"]] = totals.get(row[\"region\"], 0.0) + float(row[\"amount\"])\n    return totals\n"
-  },
-  {
-   "id": 21,
-   "module": 11,
    "title": "Password Hashing",
    "prompt": "Write `hash_password(pw)` returning a string `\"salt_hex$hash_hex\"` using a random 16-byte salt and\n`hashlib.pbkdf2_hmac(\"sha256\", ..., 100_000)`, and `check_password(pw, stored)` that verifies it\nwith `hmac.compare_digest`.",
    "starter": "import hashlib, hmac, os\n\ndef hash_password(pw):\n    pass\n\ndef check_password(pw, stored):\n    pass\n",
@@ -9668,8 +9526,8 @@
    "solution": "import hashlib, hmac, os\n\ndef hash_password(pw):\n    salt = os.urandom(16)\n    key = hashlib.pbkdf2_hmac(\"sha256\", pw.encode(), salt, 100_000)\n    return salt.hex() + \"$\" + key.hex()\n\ndef check_password(pw, stored):\n    salt_hex, key_hex = stored.split(\"$\")\n    key = hashlib.pbkdf2_hmac(\"sha256\", pw.encode(), bytes.fromhex(salt_hex), 100_000)\n    return hmac.compare_digest(key.hex(), key_hex)\n"
   },
   {
-   "id": 22,
-   "module": 11,
+   "id": 16,
+   "module": 8,
    "title": "Username Validator",
    "prompt": "Write `is_valid_username(name)` that returns True only if the name is 3–16 characters of\nlowercase letters, digits or underscores, and does not start with a digit. Use an allow-list\nregex with `re.fullmatch`.",
    "starter": "import re\n\ndef is_valid_username(name):\n    pass\n",
@@ -9697,6 +9555,148 @@
    ],
    "hint": "`re.fullmatch(r'[a-z_][a-z0-9_]{2,15}', name)` — then convert the match to a bool.",
    "solution": "import re\n\ndef is_valid_username(name):\n    return re.fullmatch(r\"[a-z_][a-z0-9_]{2,15}\", name) is not None\n"
+  },
+  {
+   "id": 17,
+   "module": 9,
+   "title": "Chunking Generator",
+   "prompt": "Write a **generator** `chunks(items, size)` that yields consecutive lists of length `size`\n(the last may be shorter). `list(chunks([1,2,3,4,5], 2))` → `[[1, 2], [3, 4], [5]]`",
+   "starter": "def chunks(items, size):\n    pass\n",
+   "tests": [
+    [
+     "list(chunks([1, 2, 3, 4, 5], 2)) == [[1, 2], [3, 4], [5]]",
+     "list(chunks([1, 2, 3, 4, 5], 2)) == [[1, 2], [3, 4], [5]]"
+    ],
+    [
+     "is a generator",
+     "__import__('inspect').isgeneratorfunction(chunks)"
+    ],
+    [
+     "list(chunks([], 3)) == []",
+     "list(chunks([], 3)) == []"
+    ]
+   ],
+   "hint": "Loop `for i in range(0, len(items), size):` and `yield items[i:i + size]`.",
+   "solution": "def chunks(items, size):\n    for i in range(0, len(items), size):\n        yield items[i:i + size]\n"
+  },
+  {
+   "id": 18,
+   "module": 9,
+   "title": "Call-Counting Decorator",
+   "prompt": "Write a decorator `count_calls` that adds a `.calls` attribute to the wrapped function,\ncounting how many times it's been called. Preserve the function's `__name__`.",
+   "starter": "from functools import wraps\n\ndef count_calls(func):\n    pass\n",
+   "tests": [
+    [
+     "counts calls",
+     "(lambda f: (f(), f(), f.calls)[-1])(count_calls(lambda: None)) == 2"
+    ],
+    [
+     "returns the result",
+     "count_calls(lambda x: x * 2)(21) == 42"
+    ],
+    [
+     "keeps __name__",
+     "count_calls(len).__name__ == 'len'"
+    ]
+   ],
+   "hint": "Inside the decorator define `wrapper(*args, **kwargs)`, increment `wrapper.calls`, and use `@wraps(func)`.",
+   "solution": "from functools import wraps\n\ndef count_calls(func):\n    @wraps(func)\n    def wrapper(*args, **kwargs):\n        wrapper.calls += 1\n        return func(*args, **kwargs)\n    wrapper.calls = 0\n    return wrapper\n"
+  },
+  {
+   "id": 19,
+   "module": 10,
+   "title": "Deep Merge",
+   "prompt": "Write `deep_merge(a, b)` returning a **new** dict where nested dicts are merged recursively\nand values from `b` win otherwise. Don't modify the inputs.",
+   "starter": "def deep_merge(a, b):\n    pass\n",
+   "tests": [
+    [
+     "merges nested",
+     "deep_merge({\"x\": {\"a\": 1}}, {\"x\": {\"b\": 2}}) == {\"x\": {\"a\": 1, \"b\": 2}}"
+    ],
+    [
+     "b wins",
+     "deep_merge({\"k\": 1}, {\"k\": 2}) == {\"k\": 2}"
+    ],
+    [
+     "inputs unchanged",
+     "(lambda a: (deep_merge(a, {\"x\": {\"y\": 9}}), a)[1])({\"x\": {\"z\": 1}}) == {\"x\": {\"z\": 1}}"
+    ]
+   ],
+   "hint": "Start from `copy.deepcopy(a)`; for each key in b, recurse when both values are dicts.",
+   "solution": "import copy\n\ndef deep_merge(a, b):\n    result = copy.deepcopy(a)\n    for key, value in b.items():\n        if isinstance(value, dict) and isinstance(result.get(key), dict):\n            result[key] = deep_merge(result[key], value)\n        else:\n            result[key] = copy.deepcopy(value)\n    return result\n"
+  },
+  {
+   "id": 20,
+   "module": 10,
+   "title": "Pattern-Matching Calculator",
+   "prompt": "Write `calc(expr)` using a `match` statement on a tuple `(op, a, b)` where op is\n`\"add\"`, `\"sub\"`, `\"mul\"` or `\"div\"`. Return `None` for division by zero or unknown ops.",
+   "starter": "def calc(expr):\n    match expr:\n        case _:\n            return None\n",
+   "tests": [
+    [
+     "calc((\"add\", 2, 3)) == 5",
+     "calc((\"add\", 2, 3)) == 5"
+    ],
+    [
+     "calc((\"mul\", 4, 5)) == 20",
+     "calc((\"mul\", 4, 5)) == 20"
+    ],
+    [
+     "calc((\"div\", 1, 0)) is None",
+     "calc((\"div\", 1, 0)) is None and calc((\"div\", 9, 3)) == 3"
+    ],
+    [
+     "calc((\"pow\", 2, 3)) is None",
+     "calc((\"pow\", 2, 3)) is None and calc((\"sub\", 5, 8)) == -3"
+    ]
+   ],
+   "hint": "Use patterns like `case (\"add\", a, b):` and a guard `case (\"div\", a, b) if b != 0:`.",
+   "solution": "def calc(expr):\n    match expr:\n        case (\"add\", a, b):\n            return a + b\n        case (\"sub\", a, b):\n            return a - b\n        case (\"mul\", a, b):\n            return a * b\n        case (\"div\", a, b) if b != 0:\n            return a / b\n        case _:\n            return None\n"
+  },
+  {
+   "id": 21,
+   "module": 11,
+   "title": "Memoised Path Counter",
+   "prompt": "A robot moves only right or down on a grid. Write `paths(rows, cols)` returning the number of\nroutes from the top-left to the bottom-right corner. Make it fast with `functools.cache`.",
+   "starter": "from functools import cache\n\ndef paths(rows, cols):\n    pass\n",
+   "tests": [
+    [
+     "paths(1, 1) == 1",
+     "paths(1, 1) == 1"
+    ],
+    [
+     "paths(3, 3) == 6",
+     "paths(3, 3) == 6"
+    ],
+    [
+     "paths(18, 18) is fast and correct",
+     "paths(18, 18) == 2333606220"
+    ]
+   ],
+   "hint": "Base case: a single row or column has 1 path. Otherwise `paths(r - 1, c) + paths(r, c - 1)`.",
+   "solution": "from functools import cache\n\n@cache\ndef paths(rows, cols):\n    if rows == 1 or cols == 1:\n        return 1\n    return paths(rows - 1, cols) + paths(rows, cols - 1)\n"
+  },
+  {
+   "id": 22,
+   "module": 11,
+   "title": "CSV Report",
+   "prompt": "Write `totals_by_region(csv_text)` that parses CSV text with columns `region,amount`\n(with a header) and returns a dict of total amounts per region as floats. Use the `csv` module.",
+   "starter": "import csv, io\n\ndef totals_by_region(csv_text):\n    pass\n",
+   "tests": [
+    [
+     "sums per region",
+     "totals_by_region(\"region,amount\\nN,10\\nS,5\\nN,2.5\\n\") == {\"N\": 12.5, \"S\": 5.0}"
+    ],
+    [
+     "quoted region",
+     "totals_by_region('region,amount\\n\"East, Inc\",3\\n') == {\"East, Inc\": 3.0}"
+    ],
+    [
+     "header only",
+     "totals_by_region(\"region,amount\\n\") == {}"
+    ]
+   ],
+   "hint": "`csv.DictReader(io.StringIO(csv_text))`, then accumulate `float(row['amount'])`.",
+   "solution": "import csv, io\n\ndef totals_by_region(csv_text):\n    totals = {}\n    for row in csv.DictReader(io.StringIO(csv_text)):\n        totals[row[\"region\"]] = totals.get(row[\"region\"], 0.0) + float(row[\"amount\"])\n    return totals\n"
   }
  ]
 }

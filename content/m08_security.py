@@ -434,6 +434,8 @@ LESSONS = [
          Q("Does input validation remove the need for parameterised SQL queries?", ["No — use both layers", "Yes", "Only for numbers", "Only in Python 3.12+"], 0)]),
 
     L("Preventing SQL Injection", "Keep data and code separate with parameterised queries.", """
+        **SQL** is the language databases understand. Python ships with `sqlite3`, a small database you can open in memory: `con = sqlite3.connect(":memory:")`, then `con.execute("SELECT ...")` runs a query and `.fetchall()` returns the matching rows as tuples. (Databases get a full lesson in the Professional Python module.)
+
         **SQL injection** happens when user input is pasted into SQL text. The input can then change the **meaning** of the query.
 
         ```

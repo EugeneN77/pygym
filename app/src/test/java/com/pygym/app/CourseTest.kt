@@ -40,17 +40,21 @@ class CourseTest {
     @Test
     fun levelsProgressFromBeginnerToAdvanced() {
         assertEquals(Level.BEGINNER, course.lessons.first().level)
-        // The core path (modules 1-10) goes beginner -> advanced; module 11 is a security elective.
-        val core = course.lessons.take(150)
-        assertEquals(Level.ADVANCED, core.last().level)
-        val order = core.map { it.level.ordinal }
+        assertEquals(Level.ADVANCED, course.lessons.last().level)
+        // The whole course, modules included, never steps back down a level.
+        val order = course.lessons.map { it.level.ordinal }
         assertEquals(order.sorted(), order)
+        val moduleOrder = course.modules.map { it.level.ordinal }
+        assertEquals(moduleOrder.sorted(), moduleOrder)
+        assertEquals("Defensive Security with Python", course.module(8)?.title)
+        assertEquals(Level.INTERMEDIATE, course.module(8)?.level)
     }
 
     @Test
     fun navigationHelpers() {
         assertEquals(2, course.next(1)?.id)
-        assertEquals(151, course.next(150)?.id)
+        assertEquals(106, course.next(105)?.id)
+        assertEquals(8, course.lesson(106)?.moduleId)
         assertEquals(null, course.next(165))
         assertEquals(null, course.previous(1))
     }
@@ -109,5 +113,39 @@ class CourseTest {
         assertEquals(70, reloaded.examScores[1])
         assertEquals(setOf(3), reloaded.solvedChallenges)
         assertEquals(setOf("2:1"), reloaded.missed)
+    }
+
+    @Test
+    fun progressFromOldModuleOrderIsMigrated() {
+        val prefs = ctx.getSharedPreferences("progress", Context.MODE_PRIVATE)
+        // Progress saved by v1.2, when the security module was module 11 (lessons 151-165).
+        prefs.edit().clear()
+            .putStringSet("completed", setOf("1", "106", "151"))
+            .putStringSet("scores", setOf("151:100", "150:80"))
+            .putStringSet("bookmarks", setOf("165"))
+            .putInt("last", 120)
+            .putStringSet("challenges", setOf("21", "15", "3"))
+            .putStringSet("missed", setOf("152:1", "107:0"))
+            .putStringSet("exams", setOf("11:90", "8:75"))
+            .putInt("xp", 500)
+            .commit()
+
+        val p = ProgressStore(ctx).state.value
+        assertEquals(setOf(1, 121, 106), p.completed)
+        assertEquals(mapOf(106 to 100, 165 to 80), p.bestScores)
+        assertEquals(setOf(120), p.bookmarks)
+        assertEquals(135, p.lastLessonId)
+        assertEquals(setOf(15, 17, 3), p.solvedChallenges)
+        assertEquals(setOf("107:1", "122:0"), p.missed)
+        assertEquals(mapOf(8 to 90, 9 to 75), p.examScores)
+        assertEquals(500, p.xp)
+
+        // Migrated ids point at the same lessons/challenges as before.
+        assertEquals("The Security Mindset", course.lesson(106)?.title)
+        assertEquals("Password Hashing", course.challenge(15)?.title)
+        assertEquals("Chunking Generator", course.challenge(17)?.title)
+
+        // Migration runs once: reloading keeps the new ids.
+        assertEquals(setOf(1, 121, 106), ProgressStore(ctx).state.value.completed)
     }
 }

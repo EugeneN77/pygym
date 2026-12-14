@@ -300,143 +300,8 @@ CHALLENGES = [
             return [date.fromisoformat(s) for s in re.findall(r"\d{4}-\d{2}-\d{2}", text)]
         """),
 
-    # ---- Module 8: Iterators & decorators
-    C(8, "Chunking Generator", """
-        Write a **generator** `chunks(items, size)` that yields consecutive lists of length `size`
-        (the last may be shorter). `list(chunks([1,2,3,4,5], 2))` → `[[1, 2], [3, 4], [5]]`
-        """, """
-        def chunks(items, size):
-            pass
-        """, [
-            ("list(chunks([1, 2, 3, 4, 5], 2)) == [[1, 2], [3, 4], [5]]", "list(chunks([1, 2, 3, 4, 5], 2)) == [[1, 2], [3, 4], [5]]"),
-            ("is a generator", "__import__('inspect').isgeneratorfunction(chunks)"),
-            ("list(chunks([], 3)) == []", "list(chunks([], 3)) == []"),
-        ], "Loop `for i in range(0, len(items), size):` and `yield items[i:i + size]`.", """
-        def chunks(items, size):
-            for i in range(0, len(items), size):
-                yield items[i:i + size]
-        """),
-    C(8, "Call-Counting Decorator", """
-        Write a decorator `count_calls` that adds a `.calls` attribute to the wrapped function,
-        counting how many times it's been called. Preserve the function's `__name__`.
-        """, """
-        from functools import wraps
-
-        def count_calls(func):
-            pass
-        """, [
-            ("counts calls", "(lambda f: (f(), f(), f.calls)[-1])(count_calls(lambda: None)) == 2"),
-            ("returns the result", "count_calls(lambda x: x * 2)(21) == 42"),
-            ("keeps __name__", "count_calls(len).__name__ == 'len'"),
-        ], "Inside the decorator define `wrapper(*args, **kwargs)`, increment `wrapper.calls`, and use `@wraps(func)`.", """
-        from functools import wraps
-
-        def count_calls(func):
-            @wraps(func)
-            def wrapper(*args, **kwargs):
-                wrapper.calls += 1
-                return func(*args, **kwargs)
-            wrapper.calls = 0
-            return wrapper
-        """),
-
-    # ---- Module 9: Advanced
-    C(9, "Deep Merge", """
-        Write `deep_merge(a, b)` returning a **new** dict where nested dicts are merged recursively
-        and values from `b` win otherwise. Don't modify the inputs.
-        """, """
-        def deep_merge(a, b):
-            pass
-        """, [
-            ("merges nested", 'deep_merge({"x": {"a": 1}}, {"x": {"b": 2}}) == {"x": {"a": 1, "b": 2}}'),
-            ("b wins", 'deep_merge({"k": 1}, {"k": 2}) == {"k": 2}'),
-            ("inputs unchanged", '(lambda a: (deep_merge(a, {"x": {"y": 9}}), a)[1])({"x": {"z": 1}}) == {"x": {"z": 1}}'),
-        ], "Start from `copy.deepcopy(a)`; for each key in b, recurse when both values are dicts.", """
-        import copy
-
-        def deep_merge(a, b):
-            result = copy.deepcopy(a)
-            for key, value in b.items():
-                if isinstance(value, dict) and isinstance(result.get(key), dict):
-                    result[key] = deep_merge(result[key], value)
-                else:
-                    result[key] = copy.deepcopy(value)
-            return result
-        """),
-    C(9, "Pattern-Matching Calculator", """
-        Write `calc(expr)` using a `match` statement on a tuple `(op, a, b)` where op is
-        `"add"`, `"sub"`, `"mul"` or `"div"`. Return `None` for division by zero or unknown ops.
-        """, """
-        def calc(expr):
-            match expr:
-                case _:
-                    return None
-        """, [
-            ('calc(("add", 2, 3)) == 5', 'calc(("add", 2, 3)) == 5'),
-            ('calc(("mul", 4, 5)) == 20', 'calc(("mul", 4, 5)) == 20'),
-            ('calc(("div", 1, 0)) is None', 'calc(("div", 1, 0)) is None and calc(("div", 9, 3)) == 3'),
-            ('calc(("pow", 2, 3)) is None', 'calc(("pow", 2, 3)) is None and calc(("sub", 5, 8)) == -3'),
-        ], 'Use patterns like `case ("add", a, b):` and a guard `case ("div", a, b) if b != 0:`.', """
-        def calc(expr):
-            match expr:
-                case ("add", a, b):
-                    return a + b
-                case ("sub", a, b):
-                    return a - b
-                case ("mul", a, b):
-                    return a * b
-                case ("div", a, b) if b != 0:
-                    return a / b
-                case _:
-                    return None
-        """),
-
-    # ---- Module 10: Professional
-    C(10, "Memoised Path Counter", """
-        A robot moves only right or down on a grid. Write `paths(rows, cols)` returning the number of
-        routes from the top-left to the bottom-right corner. Make it fast with `functools.cache`.
-        """, """
-        from functools import cache
-
-        def paths(rows, cols):
-            pass
-        """, [
-            ("paths(1, 1) == 1", "paths(1, 1) == 1"),
-            ("paths(3, 3) == 6", "paths(3, 3) == 6"),
-            ("paths(18, 18) is fast and correct", "paths(18, 18) == 2333606220"),
-        ], "Base case: a single row or column has 1 path. Otherwise `paths(r - 1, c) + paths(r, c - 1)`.", """
-        from functools import cache
-
-        @cache
-        def paths(rows, cols):
-            if rows == 1 or cols == 1:
-                return 1
-            return paths(rows - 1, cols) + paths(rows, cols - 1)
-        """),
-    C(10, "CSV Report", """
-        Write `totals_by_region(csv_text)` that parses CSV text with columns `region,amount`
-        (with a header) and returns a dict of total amounts per region as floats. Use the `csv` module.
-        """, """
-        import csv, io
-
-        def totals_by_region(csv_text):
-            pass
-        """, [
-            ("sums per region", 'totals_by_region("region,amount\\nN,10\\nS,5\\nN,2.5\\n") == {"N": 12.5, "S": 5.0}'),
-            ("quoted region", 'totals_by_region(\'region,amount\\n"East, Inc",3\\n\') == {"East, Inc": 3.0}'),
-            ("header only", 'totals_by_region("region,amount\\n") == {}'),
-        ], "`csv.DictReader(io.StringIO(csv_text))`, then accumulate `float(row['amount'])`.", """
-        import csv, io
-
-        def totals_by_region(csv_text):
-            totals = {}
-            for row in csv.DictReader(io.StringIO(csv_text)):
-                totals[row["region"]] = totals.get(row["region"], 0.0) + float(row["amount"])
-            return totals
-        """),
-
-    # ---- Module 11: Defensive security
-    C(11, "Password Hashing", """
+    # ---- Module 8: Defensive security
+    C(8, "Password Hashing", """
         Write `hash_password(pw)` returning a string `"salt_hex$hash_hex"` using a random 16-byte salt and
         `hashlib.pbkdf2_hmac("sha256", ..., 100_000)`, and `check_password(pw, stored)` that verifies it
         with `hmac.compare_digest`.
@@ -466,7 +331,7 @@ CHALLENGES = [
             key = hashlib.pbkdf2_hmac("sha256", pw.encode(), bytes.fromhex(salt_hex), 100_000)
             return hmac.compare_digest(key.hex(), key_hex)
         """),
-    C(11, "Username Validator", """
+    C(8, "Username Validator", """
         Write `is_valid_username(name)` that returns True only if the name is 3–16 characters of
         lowercase letters, digits or underscores, and does not start with a digit. Use an allow-list
         regex with `re.fullmatch`.
@@ -486,5 +351,140 @@ CHALLENGES = [
 
         def is_valid_username(name):
             return re.fullmatch(r"[a-z_][a-z0-9_]{2,15}", name) is not None
+        """),
+
+    # ---- Module 9: Iterators & decorators
+    C(9, "Chunking Generator", """
+        Write a **generator** `chunks(items, size)` that yields consecutive lists of length `size`
+        (the last may be shorter). `list(chunks([1,2,3,4,5], 2))` → `[[1, 2], [3, 4], [5]]`
+        """, """
+        def chunks(items, size):
+            pass
+        """, [
+            ("list(chunks([1, 2, 3, 4, 5], 2)) == [[1, 2], [3, 4], [5]]", "list(chunks([1, 2, 3, 4, 5], 2)) == [[1, 2], [3, 4], [5]]"),
+            ("is a generator", "__import__('inspect').isgeneratorfunction(chunks)"),
+            ("list(chunks([], 3)) == []", "list(chunks([], 3)) == []"),
+        ], "Loop `for i in range(0, len(items), size):` and `yield items[i:i + size]`.", """
+        def chunks(items, size):
+            for i in range(0, len(items), size):
+                yield items[i:i + size]
+        """),
+    C(9, "Call-Counting Decorator", """
+        Write a decorator `count_calls` that adds a `.calls` attribute to the wrapped function,
+        counting how many times it's been called. Preserve the function's `__name__`.
+        """, """
+        from functools import wraps
+
+        def count_calls(func):
+            pass
+        """, [
+            ("counts calls", "(lambda f: (f(), f(), f.calls)[-1])(count_calls(lambda: None)) == 2"),
+            ("returns the result", "count_calls(lambda x: x * 2)(21) == 42"),
+            ("keeps __name__", "count_calls(len).__name__ == 'len'"),
+        ], "Inside the decorator define `wrapper(*args, **kwargs)`, increment `wrapper.calls`, and use `@wraps(func)`.", """
+        from functools import wraps
+
+        def count_calls(func):
+            @wraps(func)
+            def wrapper(*args, **kwargs):
+                wrapper.calls += 1
+                return func(*args, **kwargs)
+            wrapper.calls = 0
+            return wrapper
+        """),
+
+    # ---- Module 10: Advanced
+    C(10, "Deep Merge", """
+        Write `deep_merge(a, b)` returning a **new** dict where nested dicts are merged recursively
+        and values from `b` win otherwise. Don't modify the inputs.
+        """, """
+        def deep_merge(a, b):
+            pass
+        """, [
+            ("merges nested", 'deep_merge({"x": {"a": 1}}, {"x": {"b": 2}}) == {"x": {"a": 1, "b": 2}}'),
+            ("b wins", 'deep_merge({"k": 1}, {"k": 2}) == {"k": 2}'),
+            ("inputs unchanged", '(lambda a: (deep_merge(a, {"x": {"y": 9}}), a)[1])({"x": {"z": 1}}) == {"x": {"z": 1}}'),
+        ], "Start from `copy.deepcopy(a)`; for each key in b, recurse when both values are dicts.", """
+        import copy
+
+        def deep_merge(a, b):
+            result = copy.deepcopy(a)
+            for key, value in b.items():
+                if isinstance(value, dict) and isinstance(result.get(key), dict):
+                    result[key] = deep_merge(result[key], value)
+                else:
+                    result[key] = copy.deepcopy(value)
+            return result
+        """),
+    C(10, "Pattern-Matching Calculator", """
+        Write `calc(expr)` using a `match` statement on a tuple `(op, a, b)` where op is
+        `"add"`, `"sub"`, `"mul"` or `"div"`. Return `None` for division by zero or unknown ops.
+        """, """
+        def calc(expr):
+            match expr:
+                case _:
+                    return None
+        """, [
+            ('calc(("add", 2, 3)) == 5', 'calc(("add", 2, 3)) == 5'),
+            ('calc(("mul", 4, 5)) == 20', 'calc(("mul", 4, 5)) == 20'),
+            ('calc(("div", 1, 0)) is None', 'calc(("div", 1, 0)) is None and calc(("div", 9, 3)) == 3'),
+            ('calc(("pow", 2, 3)) is None', 'calc(("pow", 2, 3)) is None and calc(("sub", 5, 8)) == -3'),
+        ], 'Use patterns like `case ("add", a, b):` and a guard `case ("div", a, b) if b != 0:`.', """
+        def calc(expr):
+            match expr:
+                case ("add", a, b):
+                    return a + b
+                case ("sub", a, b):
+                    return a - b
+                case ("mul", a, b):
+                    return a * b
+                case ("div", a, b) if b != 0:
+                    return a / b
+                case _:
+                    return None
+        """),
+
+    # ---- Module 11: Professional
+    C(11, "Memoised Path Counter", """
+        A robot moves only right or down on a grid. Write `paths(rows, cols)` returning the number of
+        routes from the top-left to the bottom-right corner. Make it fast with `functools.cache`.
+        """, """
+        from functools import cache
+
+        def paths(rows, cols):
+            pass
+        """, [
+            ("paths(1, 1) == 1", "paths(1, 1) == 1"),
+            ("paths(3, 3) == 6", "paths(3, 3) == 6"),
+            ("paths(18, 18) is fast and correct", "paths(18, 18) == 2333606220"),
+        ], "Base case: a single row or column has 1 path. Otherwise `paths(r - 1, c) + paths(r, c - 1)`.", """
+        from functools import cache
+
+        @cache
+        def paths(rows, cols):
+            if rows == 1 or cols == 1:
+                return 1
+            return paths(rows - 1, cols) + paths(rows, cols - 1)
+        """),
+    C(11, "CSV Report", """
+        Write `totals_by_region(csv_text)` that parses CSV text with columns `region,amount`
+        (with a header) and returns a dict of total amounts per region as floats. Use the `csv` module.
+        """, """
+        import csv, io
+
+        def totals_by_region(csv_text):
+            pass
+        """, [
+            ("sums per region", 'totals_by_region("region,amount\\nN,10\\nS,5\\nN,2.5\\n") == {"N": 12.5, "S": 5.0}'),
+            ("quoted region", 'totals_by_region(\'region,amount\\n"East, Inc",3\\n\') == {"East, Inc": 3.0}'),
+            ("header only", 'totals_by_region("region,amount\\n") == {}'),
+        ], "`csv.DictReader(io.StringIO(csv_text))`, then accumulate `float(row['amount'])`.", """
+        import csv, io
+
+        def totals_by_region(csv_text):
+            totals = {}
+            for row in csv.DictReader(io.StringIO(csv_text)):
+                totals[row["region"]] = totals.get(row["region"], 0.0) + float(row["amount"])
+            return totals
         """),
 ]

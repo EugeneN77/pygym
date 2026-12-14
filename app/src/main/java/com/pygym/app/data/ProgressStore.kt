@@ -55,7 +55,13 @@ class ProgressStore(context: Context) {
     private val _state = MutableStateFlow(load())
     val state: StateFlow<Progress> = _state
 
-    private fun load(): Progress = Progress(
+    private fun load(): Progress {
+        val p = read()
+        val version = prefs.getInt("schema", if (prefs.all.isEmpty()) SCHEMA else 1)
+        return if (version < 2) migrateV1(p).also(::write) else p
+    }
+
+    private fun read(): Progress = Progress(
         completed = prefs.ints("completed"),
         bestScores = prefs.intMap("scores"),
         bookmarks = prefs.ints("bookmarks"),
@@ -71,7 +77,13 @@ class ProgressStore(context: Context) {
     )
 
     private fun save(p: Progress) {
+        write(p)
+        _state.value = p
+    }
+
+    private fun write(p: Progress) {
         prefs.edit {
+            putInt("schema", SCHEMA)
             putStringSet("completed", p.completed.map(Int::toString).toSet())
             putStringSet("scores", p.bestScores.map { "${it.key}:${it.value}" }.toSet())
             putStringSet("bookmarks", p.bookmarks.map(Int::toString).toSet())
@@ -85,7 +97,6 @@ class ProgressStore(context: Context) {
             putStringSet("missed", p.missed)
             putStringSet("exams", p.examScores.map { "${it.key}:${it.value}" }.toSet())
         }
-        _state.value = p
     }
 
     private fun update(f: (Progress) -> Progress) = save(f(_state.value))
@@ -166,6 +177,39 @@ class ProgressStore(context: Context) {
         }.toMap()
 
     companion object {
+        /** Version of the stored id layout. 2 = security module moved from position 11 to 8. */
+        const val SCHEMA = 2
+
+        /** In schema 1 the security module was last (lessons 151-165, module 11, challenges 21-22). */
+        fun migrateLessonV1(id: Int) = when (id) {
+            in 106..150 -> id + 15
+            in 151..165 -> id - 45
+            else -> id
+        }
+        fun migrateModuleV1(id: Int) = when (id) {
+            in 8..10 -> id + 1
+            11 -> 8
+            else -> id
+        }
+        fun migrateChallengeV1(id: Int) = when (id) {
+            in 15..20 -> id + 2
+            21, 22 -> id - 6
+            else -> id
+        }
+
+        fun migrateV1(p: Progress) = p.copy(
+            completed = p.completed.map(::migrateLessonV1).toSet(),
+            bestScores = p.bestScores.mapKeys { migrateLessonV1(it.key) },
+            bookmarks = p.bookmarks.map(::migrateLessonV1).toSet(),
+            lastLessonId = p.lastLessonId?.let(::migrateLessonV1),
+            solvedChallenges = p.solvedChallenges.map(::migrateChallengeV1).toSet(),
+            missed = p.missed.mapNotNull { key ->
+                val (lesson, index) = key.split(":").takeIf { it.size == 2 } ?: return@mapNotNull null
+                lesson.toIntOrNull()?.let { "${migrateLessonV1(it)}:$index" }
+            }.toSet(),
+            examScores = p.examScores.mapKeys { migrateModuleV1(it.key) },
+        )
+
         const val PASS_PERCENT = 60
         const val EXAM_PASS_PERCENT = 70
         const val EXAM_SIZE = 20

@@ -142,7 +142,7 @@ fun ModuleCard(m: Module, progress: Progress, onClick: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LinearProgressIndicator(
                     progress = { frac }, modifier = Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)),
-                    color = levelColor(m.level), trackColor = levelColor(m.level).copy(alpha = 0.15f), drawStopIndicator = {},
+                    color = levelColor(m.level), trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f), drawStopIndicator = {},
                 )
                 Spacer(Modifier.width(10.dp))
                 Text("$done/${m.lessons.size}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
