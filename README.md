@@ -1,4 +1,4 @@
-# PyGym AI: Python for AI in 90 days (Android)
+# PyGym AI: Python for AI in 90 days (Android + desktop website)
 
 An offline Android app that teaches Python for AI engineering in 90 daily lessons, following
 the 90-day plan from [this video](https://youtu.be/XK7IjeTLam8):
@@ -36,6 +36,28 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 
 The APK includes the interpreter for `arm64-v8a` (phones) and `x86_64` (emulators).
 
+## Use it on your computer (website)
+
+The same course runs as a local website, so you can study on a PC with a full keyboard.
+You need Python 3.10 or newer and nothing else.
+
+```bash
+git clone https://github.com/EugeneN77/pygym.git
+cd pygym
+python web/server.py        # on macOS/Linux this may be python3
+```
+
+Your browser opens http://127.0.0.1:8765. Press Ctrl+C in the terminal to stop.
+
+- Lessons, quizzes and checks are the same as in the app (it reads `app/src/main/assets/curriculum.json`).
+- Your code runs in the Python on your computer, so packages you install with `pip`
+  (`anthropic`, `pydantic`, `fastapi`...) work in the Playground and in the examples
+  marked "Needs packages".
+- Each run is stopped after 30 seconds. Files your programs write go to `~/.pygym/sandbox`.
+- Progress is saved in your browser; it isn't synced with the phone.
+- The server only listens on your own machine (127.0.0.1), and only pages it served can run code.
+  Options: `--port 9000`, `--no-browser`.
+
 ## Editing lessons
 
 The lessons are written as Python data in `content/block1.py`, `block2.py` and `block3.py`.
@@ -61,4 +83,6 @@ app/src/main/java/com/pygym/app/
   ui/                      screens, code editor, syntax highlighter, Markdown
 app/src/main/python/pygym_runner.py   runs learner code: output capture, input(), timeouts, checks
 content/                              lesson sources + build/validation script
+web/server.py                         local website server (standard library only)
+web/static/                           the website: index.html, app.js, style.css
 ```
