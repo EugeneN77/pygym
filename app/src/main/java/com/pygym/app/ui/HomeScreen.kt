@@ -14,7 +14,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -34,7 +39,9 @@ import com.pygym.app.data.Module
 import com.pygym.app.data.Progress
 
 @Composable
-fun HomeScreen(course: Course, progress: Progress, onModule: (Int) -> Unit, onLesson: (Int) -> Unit) {
+fun HomeScreen(
+    course: Course, progress: Progress, onModule: (Int) -> Unit, onLesson: (Int) -> Unit, onSettings: () -> Unit = {},
+) {
     val total = course.lessons.size
     val done = course.lessons.count { progress.isDone(it.id) }
     val nextLesson = progress.lastLessonId?.let { course.lesson(it) }?.takeIf { !progress.isDone(it.id) }
@@ -51,7 +58,12 @@ fun HomeScreen(course: Course, progress: Progress, onModule: (Int) -> Unit, onLe
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("PyGym", color = PyYellow, fontWeight = FontWeight.Black, fontSize = 26.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("PyGym", color = PyYellow, fontWeight = FontWeight.Black, fontSize = 26.sp)
+                            IconButton(onClick = onSettings, modifier = Modifier.size(36.dp).padding(start = 4.dp)) {
+                                Icon(Icons.Filled.Settings, contentDescription = "Settings", tint = Color.White.copy(alpha = 0.85f))
+                            }
+                        }
                         Text("Python from zero to expert", color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp)
                         Spacer(Modifier.height(14.dp))
                         Text("$done / $total lessons", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
@@ -142,7 +154,7 @@ fun ModuleCard(m: Module, progress: Progress, onClick: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LinearProgressIndicator(
                     progress = { frac }, modifier = Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)),
-                    color = levelColor(m.level), trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f), drawStopIndicator = {},
+                    color = levelColor(m.level), trackColor = levelColor(m.level).copy(alpha = 0.15f), drawStopIndicator = {},
                 )
                 Spacer(Modifier.width(10.dp))
                 Text("$done/${m.lessons.size}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

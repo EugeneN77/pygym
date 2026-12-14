@@ -40,8 +40,7 @@ A full module on writing secure code: hashing, safe password storage, password s
 • XP, daily streaks, accuracy and best scores
 • Progress by level and by module
 • Bookmarks and full-text search across all lessons
-• Light and dark themes
-• Colorblind-friendly colors with high-contrast text — nothing relies on color alone
+• Light and dark themes, with a dark mode switch in Settings
 
 🛡️ PRIVATE BY DESIGN
 • No ads. No account. No analytics. No tracking.

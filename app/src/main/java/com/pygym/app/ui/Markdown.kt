@@ -199,7 +199,7 @@ fun OutputBlock(output: String, modifier: Modifier = Modifier) {
             .background(Color(0xFF0D1117))
             .padding(12.dp)
     ) {
-        Text("OUTPUT", color = Color(0xFF4FD1A8), fontSize = 11.sp, fontFamily = FontFamily.Monospace,
+        Text("OUTPUT", color = Color(0xFF3FB950), fontSize = 11.sp, fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 6.dp))
         Text(
             output.ifEmpty { "(no output)" }, color = Color(0xFFC9D1D9), fontFamily = FontFamily.Monospace,

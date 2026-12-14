@@ -37,7 +37,11 @@ class ScreenshotTest {
 
     @Before
     fun resetProgress() {
-        rule.activityRule.scenario.onActivity { ViewModelProvider(it)[AppViewModel::class.java].store.reset() }
+        rule.activityRule.scenario.onActivity {
+            val vm = ViewModelProvider(it)[AppViewModel::class.java]
+            vm.store.reset()
+            vm.setThemeMode(com.pygym.app.data.ThemeMode.SYSTEM)
+        }
         rule.waitForIdle()
     }
 
@@ -188,5 +192,19 @@ class ScreenshotTest {
         waitForText("Course modules")
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("Advanced Python"))
         shot("21_light_modules")
+    }
+
+    @Test
+    fun darkModeToggleInSettings() {
+        waitForText("Course modules")
+        rule.onNodeWithContentDescription("Settings").performClick()
+        waitForText("Dark mode")
+        shot("22_settings_light")
+        rule.onNodeWithTag("darkModeSwitch").performClick()
+        waitForText("On")
+        shot("23_settings_dark")
+        rule.onNodeWithContentDescription("Back").performClick()
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("Professional Python"))
+        shot("24_home_dark_toggle")
     }
 }

@@ -22,14 +22,14 @@ import com.pygym.app.data.Level
 
 @Composable
 fun LevelChip(level: Level, modifier: Modifier = Modifier) {
-    // Solid fill + high-contrast text, and bars so the level is readable without color.
+    val c = levelColor(level)
     Text(
-        "${levelBars(level)} ${level.label.uppercase()}",
-        color = onLevelColor(), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp,
+        level.label.uppercase(),
+        color = c, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp,
         modifier = modifier
             .clip(RoundedCornerShape(50))
-            .background(levelColor(level))
-            .padding(horizontal = 9.dp, vertical = 3.dp)
+            .background(c.copy(alpha = 0.12f))
+            .padding(horizontal = 8.dp, vertical = 3.dp)
     )
 }
 
@@ -47,7 +47,7 @@ fun ProgressRing(fraction: Float, size: Dp, stroke: Dp, color: Color = MaterialT
 @Composable
 fun NumberBadge(n: Int, done: Boolean, modifier: Modifier = Modifier) {
     val bg = if (done) Success else MaterialTheme.colorScheme.surfaceVariant
-    val fg = if (done) onLevelColor() else MaterialTheme.colorScheme.onSurfaceVariant
+    val fg = if (done) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
     Box(modifier.size(36.dp).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
         Text(if (done) "✓" else "$n", color = fg, fontWeight = FontWeight.Bold, fontSize = if (done) 16.sp else 13.sp)
     }

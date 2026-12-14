@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     val store = ProgressStore(app)
     private val _course = MutableStateFlow<Course?>(null)
@@ -19,6 +21,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("playground", android.content.Context.MODE_PRIVATE)
     private val _code = MutableStateFlow(prefs.getString("code", null) ?: WELCOME_CODE)
     val playgroundCode: StateFlow<String> = _code
+
+    private val settings = app.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
+    private val _theme = MutableStateFlow(
+        runCatching { ThemeMode.valueOf(settings.getString("theme", null) ?: "") }.getOrDefault(ThemeMode.SYSTEM)
+    )
+    val themeMode: StateFlow<ThemeMode> = _theme
+
+    fun setThemeMode(mode: ThemeMode) {
+        _theme.value = mode
+        settings.edit { putString("theme", mode.name) }
+    }
 
     fun setPlaygroundCode(code: String) {
         _code.value = code

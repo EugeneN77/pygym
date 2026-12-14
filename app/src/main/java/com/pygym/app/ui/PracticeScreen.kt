@@ -81,7 +81,7 @@ fun PracticeScreen(
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
-                    if (n > 0) Text("$n", color = onLevelColor(), fontWeight = FontWeight.Bold,
+                    if (n > 0) Text("$n", color = Color.White, fontWeight = FontWeight.Bold,
                         modifier = Modifier.clip(RoundedCornerShape(50)).background(Danger).padding(horizontal = 10.dp, vertical = 4.dp))
                 }
             }
@@ -231,12 +231,12 @@ private fun TestReport(r: GradeResult, earned: Int) {
         Text(
             if (r.passed) "ALL ${r.tests.size} TESTS PASSED" + (if (earned > 0) " · +$earned XP" else "")
             else "${r.passedCount}/${r.tests.size} TESTS PASSED",
-            color = if (r.passed) Color(0xFF4FD1A8) else Color(0xFFFF9A5C),
+            color = if (r.passed) Color(0xFF3FB950) else Color(0xFFF85149),
             fontSize = 12.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
         )
         r.tests.forEach { t ->
             Row {
-                Text(if (t.passed) "✓ " else "✗ ", color = if (t.passed) Color(0xFF4FD1A8) else Color(0xFFFF9A5C),
+                Text(if (t.passed) "✓ " else "✗ ", color = if (t.passed) Color(0xFF3FB950) else Color(0xFFF85149),
                     fontFamily = FontFamily.Monospace, fontSize = 13.sp)
                 Column {
                     Text(t.label, color = Color(0xFFC9D1D9), fontFamily = FontFamily.Monospace, fontSize = 13.sp)

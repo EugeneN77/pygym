@@ -3,7 +3,13 @@ package com.pygym.app
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.runtime.DisposableEffect
+import com.pygym.app.data.ThemeMode
+import com.pygym.app.ui.SettingsScreen
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -56,8 +62,23 @@ import com.pygym.app.ui.SearchScreen
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        setContent { PyGymTheme { App() } }
+        setContent {
+            val vm: AppViewModel = viewModel()
+            val mode by vm.themeMode.collectAsStateWithLifecycle()
+            val dark = when (mode) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.DARK -> true
+                ThemeMode.LIGHT -> false
+            }
+            // Keep status/navigation bar icons readable when the app theme differs from the system's.
+            DisposableEffect(dark) {
+                val style = if (dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                onDispose {}
+            }
+            PyGymTheme(dark = dark) { App(vm) }
+        }
     }
 }
 
@@ -92,6 +113,7 @@ fun App(vm: AppViewModel = viewModel()) {
         route == "search" -> "Search"
         route == "playground" -> "Python Playground"
         route == "progress" -> "Your progress"
+        route == "settings" -> "Settings"
         else -> "PyGym"
     }
     val lessonId = if (route.startsWith("lesson")) entry?.arguments?.getInt("id") else null
@@ -107,6 +129,9 @@ fun App(vm: AppViewModel = viewModel()) {
                         }
                     },
                     actions = {
+                        if (isTab) IconButton(onClick = { nav.navigate("settings") }) {
+                            Icon(Icons.Filled.Settings, contentDescription = "Settings")
+                        }
                         if (lessonId != null) {
                             IconButton(onClick = { vm.store.toggleBookmark(lessonId) }) {
                                 Text(if (lessonId in progress.bookmarks) "🔖" else "📑")
@@ -151,7 +176,8 @@ private fun Graph(nav: NavHostController, course: Course, vm: AppViewModel, modi
 
     NavHost(nav, startDestination = "home", modifier = modifier) {
         composable("home") {
-            HomeScreen(course, progress, onModule = { nav.navigate("module/$it") }, onLesson = ::openLesson)
+            HomeScreen(course, progress, onModule = { nav.navigate("module/$it") }, onLesson = ::openLesson,
+                onSettings = { nav.navigate("settings") })
         }
         composable("search") { SearchScreen(course, progress, onLesson = ::openLesson) }
         composable("playground") {
@@ -162,6 +188,10 @@ private fun Graph(nav: NavHostController, course: Course, vm: AppViewModel, modi
                 onRun = { src, stdin -> vm.runner.run(src, stdin) },
                 onReset = { vm.setPlaygroundCode(AppViewModel.WELCOME_CODE) },
             )
+        }
+        composable("settings") {
+            val mode by vm.themeMode.collectAsStateWithLifecycle()
+            SettingsScreen(mode, systemDark = isSystemInDarkTheme(), onMode = vm::setThemeMode)
         }
         composable("practice") {
             PracticeScreen(

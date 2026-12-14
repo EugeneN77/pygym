@@ -25,7 +25,7 @@ An Android app that teaches Python from first steps to advanced topics: **165 le
 - **Auto-graded coding challenges** (2 per module, 22 total): write a function or class, tap *Run tests*, and hidden tests check it instantly with a per-test report. Hints on demand; a model solution unlocks after two attempts.
 - **Review your mistakes**: every question answered wrong joins a review queue; answering it right later clears it.
 - **Module exams**: 20 random questions drawn from a module's lessons, pass at 70%, with a first-pass XP bonus and a badge.
-- **Colorblind-friendly**: an Okabe–Ito based palette that stays distinguishable with red-green and blue-yellow colorblindness, ≥ 4.5:1 text contrast in light and dark themes, and level/answer state is never shown by color alone (level bars ▮▯▯, ✓/✗ and words).
+- **Dark mode toggle** in Settings (gear icon): follow the phone's theme, or force light or dark.
 - Works fully offline; light and dark theme; no ads, no accounts, no analytics
 
 ## Security and privacy

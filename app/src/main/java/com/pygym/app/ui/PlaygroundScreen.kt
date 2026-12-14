@@ -154,7 +154,7 @@ fun PlaygroundScreen(
             ) {
                 Text(
                     if (r.ok) "OUTPUT" else "ERROR",
-                    color = if (r.ok) Color(0xFF4FD1A8) else Color(0xFFFF9A5C),
+                    color = if (r.ok) Color(0xFF3FB950) else Color(0xFFF85149),
                     fontSize = 11.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(bottom = 6.dp),
                 )
