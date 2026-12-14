@@ -2,6 +2,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("com.chaquo.python")
 }
 
 android {
@@ -12,8 +13,12 @@ android {
         applicationId = "com.pygym.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
+        ndk {
+            // Phones (arm64) and emulators (x86_64). Add "armeabi-v7a" for very old devices.
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
     }
 
     buildTypes {
@@ -46,6 +51,14 @@ android {
                 }
             }
         }
+    }
+}
+
+chaquopy {
+    defaultConfig {
+        version = "3.13"
+        // Python used at build time to compile the bundled .py files; override with -PbuildPython=/path
+        (project.findProperty("buildPython") as String?)?.let { buildPython(it) }
     }
 }
 

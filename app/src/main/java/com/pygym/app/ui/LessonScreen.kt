@@ -19,6 +19,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -39,6 +40,7 @@ fun LessonScreen(
     onOpened: () -> Unit,
     onQuiz: () -> Unit,
     onLesson: (Int) -> Unit,
+    onTryIt: (String) -> Unit = {},
 ) {
     LaunchedEffect(lesson.id) { onOpened() }
     val scroll = rememberScrollState()
@@ -81,6 +83,9 @@ fun LessonScreen(
                     Text("${i + 1}. ${ex.title}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     CodeBlock(ex.code, label = "PYTHON")
                     OutputBlock(ex.output)
+                    if (ex.runnable) {
+                        TextButton(onClick = { onTryIt(ex.code) }) { Text("▶  Try it in the Playground") }
+                    }
                 }
             }
         }

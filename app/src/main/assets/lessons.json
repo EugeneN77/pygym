@@ -16,12 +16,14 @@
       {
        "title": "Hello, world",
        "code": "print(\"Hello, world!\")",
-       "output": "Hello, world!"
+       "output": "Hello, world!",
+       "runnable": true
       },
       {
        "title": "Several statements run in order",
        "code": "print(\"Line one\")\nprint(\"Line two\")\nprint(\"Python runs top to bottom\")",
-       "output": "Line one\nLine two\nPython runs top to bottom"
+       "output": "Line one\nLine two\nPython runs top to bottom",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -71,12 +73,14 @@
       {
        "title": "Multiple values and sep",
        "code": "print(\"Python\", \"is\", \"fun\")\nprint(\"2026\", \"12\", \"13\", sep=\"-\")\nprint(\"a\", \"b\", \"c\", sep=\"\")",
-       "output": "Python is fun\n2026-12-13\nabc"
+       "output": "Python is fun\n2026-12-13\nabc",
+       "runnable": true
       },
       {
        "title": "Using end and escapes",
        "code": "print(\"Loading\", end=\"\")\nprint(\"...\", end=\"\")\nprint(\"done!\")\nprint(\"Name:\\tAda\\nRole:\\tProgrammer\")",
-       "output": "Loading...done!\nName:\tAda\nRole:\tProgrammer"
+       "output": "Loading...done!\nName:\tAda\nRole:\tProgrammer",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -127,12 +131,14 @@
       {
        "title": "Comments are ignored",
        "code": "# This line is a comment\nprint(\"Comments do not run\")  # inline comment\n# print(\"This will not print\")",
-       "output": "Comments do not run"
+       "output": "Comments do not run",
+       "runnable": true
       },
       {
        "title": "A docstring",
        "code": "def greet():\n    \"\"\"Return a friendly greeting.\"\"\"\n    return \"Hello!\"\n\nprint(greet.__doc__)",
-       "output": "Return a friendly greeting."
+       "output": "Return a friendly greeting.",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -181,12 +187,14 @@
       {
        "title": "Create and reassign",
        "code": "score = 10\nprint(score)\nscore = score + 5\nprint(score)\nscore = \"ten\"   # now a string\nprint(score)",
-       "output": "10\n15\nten"
+       "output": "10\n15\nten",
+       "runnable": true
       },
       {
        "title": "Multiple assignment and swap",
        "code": "x, y = 1, 2\nx, y = y, x\nprint(x, y)",
-       "output": "2 1"
+       "output": "2 1",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -237,12 +245,14 @@
       {
        "title": "Types of numbers",
        "code": "print(type(42))\nprint(type(3.14))\nprint(type(2 + 3j))\nprint(2 ** 100)\nprint(1_000_000)",
-       "output": "<class 'int'>\n<class 'float'>\n<class 'complex'>\n1267650600228229401496703205376\n1000000"
+       "output": "<class 'int'>\n<class 'float'>\n<class 'complex'>\n1267650600228229401496703205376\n1000000",
+       "runnable": true
       },
       {
        "title": "Float precision",
        "code": "print(0.1 + 0.2)\nprint(round(0.1 + 0.2, 2))\nprint(int(7.99), float(7))",
-       "output": "0.30000000000000004\n0.3\n7 7.0"
+       "output": "0.30000000000000004\n0.3\n7 7.0",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -292,12 +302,14 @@
       {
        "title": "All the operators",
        "code": "a, b = 17, 5\nprint(a + b, a - b, a * b)\nprint(a / b)\nprint(a // b, a % b)\nprint(2 ** 10)\nprint(divmod(17, 5))",
-       "output": "22 12 85\n3.4\n3 2\n1024\n(3, 2)"
+       "output": "22 12 85\n3.4\n3 2\n1024\n(3, 2)",
+       "runnable": true
       },
       {
        "title": "Precedence and augmented assignment",
        "code": "print(2 + 3 * 4)\nprint((2 + 3) * 4)\ntotal = 100\ntotal -= 30\ntotal *= 2\nprint(total)",
-       "output": "14\n20\n140"
+       "output": "14\n20\n140",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -361,12 +373,14 @@
       {
        "title": "Creating and combining",
        "code": "first = \"Ada\"\nlast = 'Lovelace'\nfull = first + \" \" + last\nprint(full)\nprint(len(full))\nprint(\"-\" * 20)\nprint(\"Love\" in full)",
-       "output": "Ada Lovelace\n12\n--------------------\nTrue"
+       "output": "Ada Lovelace\n12\n--------------------\nTrue",
+       "runnable": true
       },
       {
        "title": "Multi-line strings",
        "code": "poem = \"\"\"Roses are red,\nPython is neat.\"\"\"\nprint(poem)",
-       "output": "Roses are red,\nPython is neat."
+       "output": "Roses are red,\nPython is neat.",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -417,12 +431,14 @@
       {
        "title": "Positive and negative indexes",
        "code": "word = \"Python\"\nprint(word[0], word[1], word[-1], word[-2])\nprint(word[len(word) - 1])",
-       "output": "P y n o\nn"
+       "output": "P y n o\nn",
+       "runnable": true
       },
       {
        "title": "Strings are immutable",
        "code": "word = \"Python\"\nnew = \"J\" + word[1:]\nprint(new)",
-       "output": "Jython"
+       "output": "Jython",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -473,12 +489,14 @@
       {
        "title": "Basic slices",
        "code": "s = \"Hello, World\"\nprint(s[0:5])\nprint(s[7:])\nprint(s[:5] + \"!\")\nprint(s[-5:])",
-       "output": "Hello\nWorld\nHello!\nWorld"
+       "output": "Hello\nWorld\nHello!\nWorld",
+       "runnable": true
       },
       {
        "title": "Steps and reversing",
        "code": "s = \"abcdefgh\"\nprint(s[::2])\nprint(s[1::2])\nprint(s[::-1])\nprint(\"racecar\" == \"racecar\"[::-1])",
-       "output": "aceg\nbdfh\nhgfedcba\nTrue"
+       "output": "aceg\nbdfh\nhgfedcba\nTrue",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -530,12 +548,14 @@
       {
        "title": "Case and cleaning",
        "code": "s = \"   Hello Python   \"\nprint(s.strip())\nprint(s.strip().upper())\nprint(s.strip().lower())\nprint(\"the quick fox\".title())",
-       "output": "Hello Python\nHELLO PYTHON\nhello python\nThe Quick Fox"
+       "output": "Hello Python\nHELLO PYTHON\nhello python\nThe Quick Fox",
+       "runnable": true
       },
       {
        "title": "Search, split and join",
        "code": "text = \"apples,bananas,cherries\"\nfruits = text.split(\",\")\nprint(fruits)\nprint(\" | \".join(fruits))\nprint(text.replace(\"bananas\", \"kiwis\"))\nprint(text.find(\"ban\"), text.count(\"a\"))\nprint(\"2026\".isdigit(), \"abc1\".isalpha())",
-       "output": "['apples', 'bananas', 'cherries']\napples | bananas | cherries\napples,kiwis,cherries\n7 4\nTrue False"
+       "output": "['apples', 'bananas', 'cherries']\napples | bananas | cherries\napples,kiwis,cherries\n7 4\nTrue False",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -599,12 +619,14 @@
       {
        "title": "Basic f-strings",
        "code": "name = \"Grace\"\nyear = 1906\nprint(f\"{name} was born in {year}.\")\nprint(f\"In 2026 she would be {2026 - year}.\")\nprint(f\"{name.upper()} has {len(name)} letters\")",
-       "output": "Grace was born in 1906.\nIn 2026 she would be 120.\nGRACE has 5 letters"
+       "output": "Grace was born in 1906.\nIn 2026 she would be 120.\nGRACE has 5 letters",
+       "runnable": true
       },
       {
        "title": "Format specifiers",
        "code": "pi = 3.14159265\nprint(f\"{pi:.2f}\")\nprint(f\"{1234567:,}\")\nprint(f\"[{'left':<8}] [{'right':>8}] [{'mid':^8}]\")\nprint(f\"{7:03d}\")\nprint(f\"{0.256:.1%}\")\nx = 42\nprint(f\"{x=}\")",
-       "output": "3.14\n1,234,567\n[left    ] [   right] [  mid   ]\n007\n25.6%\nx=42"
+       "output": "3.14\n1,234,567\n[left    ] [   right] [  mid   ]\n007\n25.6%\nx=42",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -656,12 +678,14 @@
       {
        "title": "A greeting program",
        "code": "name = input(\"What is your name? \")\nprint(f\"Hello, {name}!\")",
-       "output": "What is your name? Ada\nHello, Ada!"
+       "output": "What is your name? Ada\nHello, Ada!",
+       "runnable": false
       },
       {
        "title": "Converting input to numbers",
        "code": "a = int(input(\"First number: \"))\nb = int(input(\"Second number: \"))\nprint(f\"{a} + {b} = {a + b}\")",
-       "output": "First number: 7\nSecond number: 5\n7 + 5 = 12"
+       "output": "First number: 7\nSecond number: 5\n7 + 5 = 12",
+       "runnable": false
       }
      ],
      "quiz": [
@@ -710,12 +734,14 @@
       {
        "title": "Converting values",
        "code": "print(int(\"42\") + 8)\nprint(float(\"2.5\") * 2)\nprint(str(100) + \"%\")\nprint(int(\"ff\", 16), int(\"101\", 2))\nprint(int(float(\"3.7\")))",
-       "output": "50\n5.0\n100%\n255 5\n3"
+       "output": "50\n5.0\n100%\n255 5\n3",
+       "runnable": true
       },
       {
        "title": "Checking types",
        "code": "x = \"123\"\nprint(type(x), isinstance(x, str))\ny = int(x)\nprint(type(y), y + 1)\nprint(True + True)",
-       "output": "<class 'str'> True\n<class 'int'> 124\n2"
+       "output": "<class 'str'> True\n<class 'int'> 124\n2",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -766,12 +792,14 @@
       {
        "title": "Comparisons produce booleans",
        "code": "age = 20\nprint(age >= 18)\nprint(age == 21, age != 21)\nprint(type(True))",
-       "output": "True\nFalse True\n<class 'bool'>"
+       "output": "True\nFalse True\n<class 'bool'>",
+       "runnable": true
       },
       {
        "title": "Booleans as numbers",
        "code": "answers = [True, False, True, True]\nprint(sum(answers), \"correct\")\nprint(bool(0), bool(42), bool(\"\"), bool(\"hi\"))",
-       "output": "3 correct\nFalse True False True"
+       "output": "3 correct\nFalse True False True",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -823,12 +851,14 @@
       {
        "title": "None basics",
        "code": "result = None\nprint(result)\nprint(type(result))\nprint(result is None)\nvalue = print(\"print returns None\")\nprint(value)",
-       "output": "None\n<class 'NoneType'>\nTrue\nprint returns None\nNone"
+       "output": "None\n<class 'NoneType'>\nTrue\nprint returns None\nNone",
+       "runnable": true
       },
       {
        "title": "Mini project: tip calculator",
        "code": "bill = 84.50\ntip_percent = 15\npeople = 3\n\ntip = bill * tip_percent / 100\ntotal = bill + tip\nper_person = total / people\n\nprint(f\"Bill:       ${bill:>7.2f}\")\nprint(f\"Tip ({tip_percent}%):  ${tip:>7.2f}\")\nprint(f\"Total:      ${total:>7.2f}\")\nprint(f\"Each pays:  ${per_person:>7.2f}\")",
-       "output": "Bill:       $  84.50\nTip (15%):  $  12.68\nTotal:      $  97.17\nEach pays:  $  32.39"
+       "output": "Bill:       $  84.50\nTip (15%):  $  12.68\nTotal:      $  97.17\nEach pays:  $  32.39",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -887,12 +917,14 @@
       {
        "title": "Comparing numbers and strings",
        "code": "print(3 < 5, 3 == 3.0, 10 != 10)\nprint(\"apple\" < \"banana\")\nprint(\"Zebra\" < \"apple\")",
-       "output": "True True False\nTrue\nTrue"
+       "output": "True True False\nTrue\nTrue",
+       "runnable": true
       },
       {
        "title": "Chained comparisons",
        "code": "score = 87\nprint(0 <= score <= 100)\nprint(90 <= score <= 100)\nx = 5\nprint(1 < x < 10 < 20)",
-       "output": "True\nFalse\nTrue"
+       "output": "True\nFalse\nTrue",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -944,12 +976,14 @@
       {
        "title": "Combining conditions",
        "code": "age = 25\nhas_ticket = True\nprint(age >= 18 and has_ticket)\nprint(age < 12 or age > 65)\nprint(not has_ticket)",
-       "output": "True\nFalse\nFalse"
+       "output": "True\nFalse\nFalse",
+       "runnable": true
       },
       {
        "title": "Short-circuit and fallback values",
        "code": "x = 0\nprint(x != 0 and 10 / x > 1)   # safe: division never runs\nname = \"\"\nprint(name or \"Anonymous\")\nprint(0 or None or \"last\")\nprint(3 and 5)",
-       "output": "False\nAnonymous\nlast\n5"
+       "output": "False\nAnonymous\nlast\n5",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -1001,12 +1035,14 @@
       {
        "title": "A simple if",
        "code": "temperature = 34\nif temperature > 30:\n    print(\"It's hot!\")\n    print(\"Drink water.\")\nprint(\"This always runs.\")",
-       "output": "It's hot!\nDrink water.\nThis always runs."
+       "output": "It's hot!\nDrink water.\nThis always runs.",
+       "runnable": true
       },
       {
        "title": "Truthiness in conditions",
        "code": "cart = [\"apple\", \"milk\"]\nif cart:\n    print(f\"You have {len(cart)} items\")\ncoupon = \"\"\nif coupon:\n    print(\"Coupon applied\")\nprint(\"Checkout\")",
-       "output": "You have 2 items\nCheckout"
+       "output": "You have 2 items\nCheckout",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -1056,12 +1092,14 @@
       {
        "title": "Grading",
        "code": "for score in [95, 83, 71, 40]:\n    if score >= 90:\n        grade = \"A\"\n    elif score >= 80:\n        grade = \"B\"\n    elif score >= 70:\n        grade = \"C\"\n    else:\n        grade = \"F\"\n    print(score, grade)",
-       "output": "95 A\n83 B\n71 C\n40 F"
+       "output": "95 A\n83 B\n71 C\n40 F",
+       "runnable": true
       },
       {
        "title": "Even or odd",
        "code": "n = 17\nif n % 2 == 0:\n    print(n, \"is even\")\nelse:\n    print(n, \"is odd\")",
-       "output": "17 is odd"
+       "output": "17 is odd",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -1112,12 +1150,14 @@
       {
        "title": "Nested decisions",
        "code": "age = 20\nmember = False\nif age >= 18:\n    if member:\n        print(\"Adult member: 20% off\")\n    else:\n        print(\"Adult: full price\")\nelse:\n    print(\"Child: 50% off\")",
-       "output": "Adult: full price"
+       "output": "Adult: full price",
+       "runnable": true
       },
       {
        "title": "Flattened with and",
        "code": "age, member = 20, True\nif age >= 18 and member:\n    print(\"Adult member: 20% off\")\nelif age >= 18:\n    print(\"Adult: full price\")\nelse:\n    print(\"Child: 50% off\")",
-       "output": "Adult member: 20% off"
+       "output": "Adult member: 20% off",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -1167,12 +1207,14 @@
       {
        "title": "One-line choices",
        "code": "age = 15\nstatus = \"adult\" if age >= 18 else \"minor\"\nprint(status)\nn = 7\nprint(f\"{n} is {'even' if n % 2 == 0 else 'odd'}\")",
-       "output": "minor\n7 is odd"
+       "output": "minor\n7 is odd",
+       "runnable": true
       },
       {
        "title": "Inside other expressions",
        "code": "items = 1\nprint(f\"You have {items} item{'s' if items != 1 else ''}\")\nitems = 3\nprint(f\"You have {items} item{'s' if items != 1 else ''}\")",
-       "output": "You have 1 item\nYou have 3 items"
+       "output": "You have 1 item\nYou have 3 items",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -1223,12 +1265,14 @@
       {
        "title": "Countdown",
        "code": "count = 5\nwhile count > 0:\n    print(count, end=\" \")\n    count -= 1\nprint(\"Liftoff!\")",
-       "output": "5 4 3 2 1 Liftoff!"
+       "output": "5 4 3 2 1 Liftoff!",
+       "runnable": true
       },
       {
        "title": "Doubling until a limit",
        "code": "amount = 1\ndays = 0\nwhile amount < 1000:\n    amount *= 2\n    days += 1\nprint(f\"Reached {amount} after {days} days\")",
-       "output": "Reached 1024 after 10 days"
+       "output": "Reached 1024 after 10 days",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -1280,12 +1324,14 @@
       {
        "title": "Looping over sequences",
        "code": "for letter in \"abc\":\n    print(letter.upper())\nfor n in range(3):\n    print(\"Iteration\", n)",
-       "output": "A\nB\nC\nIteration 0\nIteration 1\nIteration 2"
+       "output": "A\nB\nC\nIteration 0\nIteration 1\nIteration 2",
+       "runnable": true
       },
       {
        "title": "Ranges and accumulating",
        "code": "print(list(range(2, 12, 3)))\nprint(list(range(5, 0, -1)))\ntotal = 0\nfor n in range(1, 101):\n    total += n\nprint(\"Sum 1..100 =\", total)",
-       "output": "[2, 5, 8, 11]\n[5, 4, 3, 2, 1]\nSum 1..100 = 5050"
+       "output": "[2, 5, 8, 11]\n[5, 4, 3, 2, 1]\nSum 1..100 = 5050",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -1337,12 +1383,14 @@
       {
        "title": "Searching with break",
        "code": "numbers = [4, 8, 15, 16, 23, 42]\nfor n in numbers:\n    if n > 10:\n        print(\"First number over 10:\", n)\n        break",
-       "output": "First number over 10: 15"
+       "output": "First number over 10: 15",
+       "runnable": true
       },
       {
        "title": "Skipping with continue",
        "code": "for n in range(10):\n    if n % 3 == 0:\n        continue\n    print(n, end=\" \")\nprint()",
-       "output": "1 2 4 5 7 8 "
+       "output": "1 2 4 5 7 8 ",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -1393,7 +1441,8 @@
       {
        "title": "Prime check with for/else",
        "code": "for n in [7, 9, 13]:\n    for d in range(2, n):\n        if n % d == 0:\n            print(n, \"is divisible by\", d)\n            break\n    else:  # no break\n        print(n, \"is prime\")",
-       "output": "7 is prime\n9 is divisible by 3\n13 is prime"
+       "output": "7 is prime\n9 is divisible by 3\n13 is prime",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -1444,12 +1493,14 @@
       {
        "title": "Multiplication table",
        "code": "for i in range(1, 5):\n    for j in range(1, 5):\n        print(f\"{i * j:4}\", end=\"\")\n    print()",
-       "output": "   1   2   3   4\n   2   4   6   8\n   3   6   9  12\n   4   8  12  16"
+       "output": "   1   2   3   4\n   2   4   6   8\n   3   6   9  12\n   4   8  12  16",
+       "runnable": true
       },
       {
        "title": "Drawing a triangle",
        "code": "for row in range(1, 6):\n    print(\"*\" * row)",
-       "output": "*\n**\n***\n****\n*****"
+       "output": "*\n**\n***\n****\n*****",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -1500,7 +1551,8 @@
       {
        "title": "Placeholders",
        "code": "def not_ready_yet():\n    pass\n\nclass Empty:\n    pass\n\ndef stub(): ...\n\nprint(not_ready_yet())\nprint(Empty())\nprint(\"Program still runs\")",
-       "output": "None\n<__main__.Empty object at 0x7f7eb9937380>\nProgram still runs"
+       "output": "None\n<__main__.Empty object at 0x7f38d48bf380>\nProgram still runs",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -1549,12 +1601,14 @@
       {
        "title": "Matching commands",
        "code": "for cmd in [\"go\", \"quit\", \"dance\"]:\n    match cmd:\n        case \"go\" | \"start\":\n            print(cmd, \"-> moving\")\n        case \"quit\":\n            print(cmd, \"-> bye\")\n        case _:\n            print(cmd, \"-> unknown command\")",
-       "output": "go -> moving\nquit -> bye\ndance -> unknown command"
+       "output": "go -> moving\nquit -> bye\ndance -> unknown command",
+       "runnable": true
       },
       {
        "title": "Destructuring tuples",
        "code": "for point in [(0, 0), (3, 0), (0, -2), (4, 5)]:\n    match point:\n        case (0, 0):\n            print(\"Origin\")\n        case (x, 0):\n            print(f\"On the x-axis at {x}\")\n        case (0, y):\n            print(f\"On the y-axis at {y}\")\n        case (x, y):\n            print(f\"Point at {x}, {y}\")",
-       "output": "Origin\nOn the x-axis at 3\nOn the y-axis at -2\nPoint at 4, 5"
+       "output": "Origin\nOn the x-axis at 3\nOn the y-axis at -2\nPoint at 4, 5",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -1605,7 +1659,8 @@
       {
        "title": "Testing truthiness",
        "code": "values = [0, 1, -1, \"\", \"0\", [], [0], None, {}, 0.0, \"False\"]\nfor v in values:\n    print(repr(v).ljust(8), bool(v))",
-       "output": "0        False\n1        True\n-1       True\n''       False\n'0'      True\n[]       False\n[0]      True\nNone     False\n{}       False\n0.0      False\n'False'  True"
+       "output": "0        False\n1        True\n-1       True\n''       False\n'0'      True\n[]       False\n[0]      True\nNone     False\n{}       False\n0.0      False\n'False'  True",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -1656,12 +1711,14 @@
       {
        "title": "FizzBuzz",
        "code": "for n in range(1, 16):\n    out = \"\"\n    if n % 3 == 0:\n        out += \"Fizz\"\n    if n % 5 == 0:\n        out += \"Buzz\"\n    print(out or n, end=\" \")\nprint()",
-       "output": "1 2 Fizz 4 Buzz Fizz 7 8 Fizz Buzz 11 Fizz 13 14 FizzBuzz "
+       "output": "1 2 Fizz 4 Buzz Fizz 7 8 Fizz Buzz 11 Fizz 13 14 FizzBuzz ",
+       "runnable": true
       },
       {
        "title": "Guessing game (simulated guesses)",
        "code": "secret = 42\nguesses = iter([50, 25, 37, 43, 42])\ntries = 0\nwhile True:\n    guess = next(guesses)\n    tries += 1\n    if guess < secret:\n        print(guess, \"-> higher\")\n    elif guess > secret:\n        print(guess, \"-> lower\")\n    else:\n        print(guess, f\"-> correct in {tries} tries!\")\n        break",
-       "output": "50 -> lower\n25 -> higher\n37 -> higher\n43 -> lower\n42 -> correct in 5 tries!"
+       "output": "50 -> lower\n25 -> higher\n37 -> higher\n43 -> lower\n42 -> correct in 5 tries!",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -1720,12 +1777,14 @@
       {
        "title": "Creating and indexing",
        "code": "fruits = [\"apple\", \"banana\", \"cherry\"]\nprint(fruits[0], fruits[-1])\nprint(fruits[1:])\nprint(len(fruits), \"banana\" in fruits)",
-       "output": "apple cherry\n['banana', 'cherry']\n3 True"
+       "output": "apple cherry\n['banana', 'cherry']\n3 True",
+       "runnable": true
       },
       {
        "title": "Lists are mutable",
        "code": "nums = [10, 20, 30]\nnums[1] = 99\nprint(nums)\nprint(list(\"hey\"))\nmixed = [1, \"two\", 3.0, [4, 5]]\nprint(mixed[3][0])",
-       "output": "[10, 99, 30]\n['h', 'e', 'y']\n4"
+       "output": "[10, 99, 30]\n['h', 'e', 'y']\n4",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -1777,12 +1836,14 @@
       {
        "title": "Adding and removing",
        "code": "todo = [\"code\"]\ntodo.append(\"test\")\ntodo.extend([\"deploy\", \"relax\"])\ntodo.insert(0, \"plan\")\nprint(todo)\nlast = todo.pop()\nprint(last, todo)\ntodo.remove(\"test\")\nprint(todo)",
-       "output": "['plan', 'code', 'test', 'deploy', 'relax']\nrelax ['plan', 'code', 'test', 'deploy']\n['plan', 'code', 'deploy']"
+       "output": "['plan', 'code', 'test', 'deploy', 'relax']\nrelax ['plan', 'code', 'test', 'deploy']\n['plan', 'code', 'deploy']",
+       "runnable": true
       },
       {
        "title": "Sorting and searching",
        "code": "scores = [70, 95, 82, 95, 60]\nprint(scores.count(95), scores.index(82))\nscores.sort()\nprint(scores)\nscores.sort(reverse=True)\nprint(scores)\nprint(sorted([\"pear\", \"Apple\", \"fig\"], key=str.lower))",
-       "output": "2 2\n[60, 70, 82, 95, 95]\n[95, 95, 82, 70, 60]\n['Apple', 'fig', 'pear']"
+       "output": "2 2\n[60, 70, 82, 95, 95]\n[95, 95, 82, 70, 60]\n['Apple', 'fig', 'pear']",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -1846,12 +1907,14 @@
       {
        "title": "Aliasing vs copying",
        "code": "a = [1, 2, 3]\nb = a\nc = a.copy()\nb.append(4)\nprint(\"a:\", a)\nprint(\"c:\", c)\nprint(a is b, a is c)",
-       "output": "a: [1, 2, 3, 4]\nc: [1, 2, 3]\nTrue False"
+       "output": "a: [1, 2, 3, 4]\nc: [1, 2, 3]\nTrue False",
+       "runnable": true
       },
       {
        "title": "The grid trap",
        "code": "bad = [[0] * 3] * 3\nbad[0][0] = 1\nprint(bad)\ngood = [[0] * 3 for _ in range(3)]\ngood[0][0] = 1\nprint(good)",
-       "output": "[[1, 0, 0], [1, 0, 0], [1, 0, 0]]\n[[1, 0, 0], [0, 0, 0], [0, 0, 0]]"
+       "output": "[[1, 0, 0], [1, 0, 0], [1, 0, 0]]\n[[1, 0, 0], [0, 0, 0], [0, 0, 0]]",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -1903,12 +1966,14 @@
       {
        "title": "Creating tuples",
        "code": "point = (3, 4)\nprint(point[0], point[1], len(point))\nsingle = (5,)\nnot_tuple = (5)\nprint(type(single), type(not_tuple))\nalso_tuple = 1, 2, 3\nprint(also_tuple)",
-       "output": "3 4 2\n<class 'tuple'> <class 'int'>\n(1, 2, 3)"
+       "output": "3 4 2\n<class 'tuple'> <class 'int'>\n(1, 2, 3)",
+       "runnable": true
       },
       {
        "title": "Tuples are immutable",
        "code": "colors = (\"red\", \"green\")\ntry:\n    colors[0] = \"blue\"\nexcept TypeError as e:\n    print(\"TypeError:\", e)\nlocations = {(51.5, -0.1): \"London\"}\nprint(locations[(51.5, -0.1)])",
-       "output": "TypeError: 'tuple' object does not support item assignment\nLondon"
+       "output": "TypeError: 'tuple' object does not support item assignment\nLondon",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -1959,12 +2024,14 @@
       {
        "title": "Basic and star unpacking",
        "code": "name, age = (\"Ada\", 36)\nprint(name, age)\nfirst, *rest = [10, 20, 30, 40]\nprint(first, rest)\nhead, *mid, tail = \"python\"\nprint(head, mid, tail)",
-       "output": "Ada 36\n10 [20, 30, 40]\np ['y', 't', 'h', 'o'] n"
+       "output": "Ada 36\n10 [20, 30, 40]\np ['y', 't', 'h', 'o'] n",
+       "runnable": true
       },
       {
        "title": "Unpacking in loops",
        "code": "pairs = [(\"x\", 1), (\"y\", 2), (\"z\", 3)]\nfor letter, number in pairs:\n    print(letter * number)",
-       "output": "x\nyy\nzzz"
+       "output": "x\nyy\nzzz",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -2015,12 +2082,14 @@
       {
        "title": "Removing duplicates",
        "code": "emails = [\"a@x.com\", \"b@x.com\", \"a@x.com\", \"c@x.com\", \"b@x.com\"]\nunique = set(emails)\nprint(len(emails), \"->\", len(unique))\nprint(sorted(unique))",
-       "output": "5 -> 3\n['a@x.com', 'b@x.com', 'c@x.com']"
+       "output": "5 -> 3\n['a@x.com', 'b@x.com', 'c@x.com']",
+       "runnable": true
       },
       {
        "title": "Adding and removing",
        "code": "s = {1, 2, 3}\ns.add(4)\ns.add(2)        # already there, no effect\ns.discard(10)   # no error\ns.remove(1)\nprint(sorted(s), 3 in s)\nprint(type({}), type(set()))",
-       "output": "[2, 3, 4] True\n<class 'dict'> <class 'set'>"
+       "output": "[2, 3, 4] True\n<class 'dict'> <class 'set'>",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -2071,7 +2140,8 @@
       {
        "title": "Comparing two groups",
        "code": "python_devs = {\"ana\", \"ben\", \"cara\", \"dev\"}\njs_devs = {\"cara\", \"dev\", \"eli\"}\nprint(\"Both:\", sorted(python_devs & js_devs))\nprint(\"Either:\", sorted(python_devs | js_devs))\nprint(\"Python only:\", sorted(python_devs - js_devs))\nprint(\"Exactly one:\", sorted(python_devs ^ js_devs))\nprint({\"ana\"} <= python_devs)",
-       "output": "Both: ['cara', 'dev']\nEither: ['ana', 'ben', 'cara', 'dev', 'eli']\nPython only: ['ana', 'ben']\nExactly one: ['ana', 'ben', 'eli']\nTrue"
+       "output": "Both: ['cara', 'dev']\nEither: ['ana', 'ben', 'cara', 'dev', 'eli']\nPython only: ['ana', 'ben']\nExactly one: ['ana', 'ben', 'eli']\nTrue",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -2123,12 +2193,14 @@
       {
        "title": "Basic operations",
        "code": "stock = {\"apples\": 10, \"pears\": 4}\nstock[\"plums\"] = 7\nstock[\"apples\"] -= 3\ndel stock[\"pears\"]\nprint(stock)\nprint(\"pears\" in stock, len(stock))",
-       "output": "{'apples': 7, 'plums': 7}\nFalse 2"
+       "output": "{'apples': 7, 'plums': 7}\nFalse 2",
+       "runnable": true
       },
       {
        "title": "Missing keys",
        "code": "capitals = {\"France\": \"Paris\", \"Japan\": \"Tokyo\"}\ntry:\n    print(capitals[\"Peru\"])\nexcept KeyError as e:\n    print(\"KeyError:\", e)",
-       "output": "KeyError: 'Peru'"
+       "output": "KeyError: 'Peru'",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -2179,12 +2251,14 @@
       {
        "title": "get, setdefault, pop",
        "code": "prefs = {\"theme\": \"dark\"}\nprint(prefs.get(\"theme\"), prefs.get(\"font\"), prefs.get(\"font\", \"Arial\"))\nprefs.setdefault(\"lang\", \"en\")\nprint(prefs)\nremoved = prefs.pop(\"theme\")\nprint(removed, prefs)",
-       "output": "dark None Arial\n{'theme': 'dark', 'lang': 'en'}\ndark {'lang': 'en'}"
+       "output": "dark None Arial\n{'theme': 'dark', 'lang': 'en'}\ndark {'lang': 'en'}",
+       "runnable": true
       },
       {
        "title": "Counting and merging",
        "code": "words = \"the cat and the hat and the bat\".split()\ncounts = {}\nfor w in words:\n    counts[w] = counts.get(w, 0) + 1\nprint(counts)\ndefaults = {\"color\": \"blue\", \"size\": \"M\"}\nprint(defaults | {\"size\": \"L\"})",
-       "output": "{'the': 3, 'cat': 1, 'and': 2, 'hat': 1, 'bat': 1}\n{'color': 'blue', 'size': 'L'}"
+       "output": "{'the': 3, 'cat': 1, 'and': 2, 'hat': 1, 'bat': 1}\n{'color': 'blue', 'size': 'L'}",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -2235,12 +2309,14 @@
       {
        "title": "Three ways to loop",
        "code": "prices = {\"coffee\": 3.5, \"tea\": 2.0, \"cake\": 4.25}\nfor item in prices:\n    print(item, end=\" \")\nprint()\nprint(sum(prices.values()))\nfor item, price in prices.items():\n    print(f\"{item:<8} ${price:.2f}\")",
-       "output": "coffee tea cake \n9.75\ncoffee   $3.50\ntea      $2.00\ncake     $4.25"
+       "output": "coffee tea cake \n9.75\ncoffee   $3.50\ntea      $2.00\ncake     $4.25",
+       "runnable": true
       },
       {
        "title": "Sorting by value",
        "code": "scores = {\"ana\": 82, \"ben\": 95, \"cy\": 78}\nfor name, s in sorted(scores.items(), key=lambda kv: kv[1], reverse=True):\n    print(name, s)",
-       "output": "ben 95\nana 82\ncy 78"
+       "output": "ben 95\nana 82\ncy 78",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -2291,7 +2367,8 @@
       {
        "title": "Working with nested data",
        "code": "library = {\n    \"fiction\": [{\"title\": \"Dune\", \"year\": 1965}, {\"title\": \"Emma\", \"year\": 1815}],\n    \"science\": [{\"title\": \"Cosmos\", \"year\": 1980}],\n}\nprint(library[\"fiction\"][0][\"title\"])\nfor genre, books in library.items():\n    titles = \", \".join(b[\"title\"] for b in books)\n    print(f\"{genre}: {titles}\")\noldest = min((b for books in library.values() for b in books), key=lambda b: b[\"year\"])\nprint(\"Oldest:\", oldest[\"title\"])",
-       "output": "Dune\nfiction: Dune, Emma\nscience: Cosmos\nOldest: Emma"
+       "output": "Dune\nfiction: Dune, Emma\nscience: Cosmos\nOldest: Emma",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -2343,12 +2420,14 @@
       {
        "title": "Built-ins in action",
        "code": "nums = [4, 9, 1, 7]\nprint(len(nums), min(nums), max(nums), sum(nums))\nprint(sorted(nums), sorted(nums, reverse=True))\nprint(list(reversed(nums)))\nwords = [\"kiwi\", \"banana\", \"fig\"]\nprint(max(words, key=len), min(words, key=len))\nprint(max([], default=0))",
-       "output": "4 1 9 21\n[1, 4, 7, 9] [9, 7, 4, 1]\n[7, 1, 9, 4]\nbanana fig\n0"
+       "output": "4 1 9 21\n[1, 4, 7, 9] [9, 7, 4, 1]\n[7, 1, 9, 4]\nbanana fig\n0",
+       "runnable": true
       },
       {
        "title": "Membership everywhere",
        "code": "print(3 in [1, 2, 3])\nprint(\"ell\" in \"hello\")\nprint(\"a\" in {\"a\": 1}, 1 in {\"a\": 1})",
-       "output": "True\nTrue\nTrue False"
+       "output": "True\nTrue\nTrue False",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -2400,12 +2479,14 @@
       {
        "title": "Numbered lists",
        "code": "tasks = [\"Write code\", \"Test it\", \"Ship it\"]\nfor n, task in enumerate(tasks, start=1):\n    print(f\"{n}. {task}\")\nprint(list(enumerate(\"abc\")))",
-       "output": "1. Write code\n2. Test it\n3. Ship it\n[(0, 'a'), (1, 'b'), (2, 'c')]"
+       "output": "1. Write code\n2. Test it\n3. Ship it\n[(0, 'a'), (1, 'b'), (2, 'c')]",
+       "runnable": true
       },
       {
        "title": "Finding positions",
        "code": "text = \"banana\"\npositions = [i for i, ch in enumerate(text) if ch == \"a\"]\nprint(positions)",
-       "output": "[1, 3, 5]"
+       "output": "[1, 3, 5]",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -2456,12 +2537,14 @@
       {
        "title": "Parallel iteration",
        "code": "products = [\"pen\", \"book\", \"lamp\"]\nprices = [1.5, 12.0, 30.0]\nqty = [10, 2, 1]\nfor p, price, q in zip(products, prices, qty):\n    print(f\"{p:<5} {q} x ${price:.2f} = ${price * q:.2f}\")\nprint(dict(zip(products, prices)))",
-       "output": "pen   10 x $1.50 = $15.00\nbook  2 x $12.00 = $24.00\nlamp  1 x $30.00 = $30.00\n{'pen': 1.5, 'book': 12.0, 'lamp': 30.0}"
+       "output": "pen   10 x $1.50 = $15.00\nbook  2 x $12.00 = $24.00\nlamp  1 x $30.00 = $30.00\n{'pen': 1.5, 'book': 12.0, 'lamp': 30.0}",
+       "runnable": true
       },
       {
        "title": "Unzipping and neighbours",
        "code": "pairs = [(\"a\", 1), (\"b\", 2), (\"c\", 3)]\nletters, numbers = zip(*pairs)\nprint(letters, numbers)\ntemps = [20, 22, 19, 25]\nprint([b - a for a, b in zip(temps, temps[1:])])",
-       "output": "('a', 'b', 'c') (1, 2, 3)\n[2, -3, 6]"
+       "output": "('a', 'b', 'c') (1, 2, 3)\n[2, -3, 6]",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -2512,12 +2595,14 @@
       {
        "title": "A stack for undo history",
        "code": "history = []\nfor action in [\"type A\", \"type B\", \"bold\"]:\n    history.append(action)\nprint(\"Undo:\", history.pop())\nprint(\"Undo:\", history.pop())\nprint(\"Remaining:\", history)",
-       "output": "Undo: bold\nUndo: type B\nRemaining: ['type A']"
+       "output": "Undo: bold\nUndo: type B\nRemaining: ['type A']",
+       "runnable": true
       },
       {
        "title": "Set vs list for 'seen' checks",
        "code": "visits = [\"home\", \"about\", \"home\", \"blog\", \"about\", \"home\"]\nseen = set()\nfirst_visits = []\nfor page in visits:\n    if page not in seen:\n        seen.add(page)\n        first_visits.append(page)\nprint(first_visits)",
-       "output": "['home', 'about', 'blog']"
+       "output": "['home', 'about', 'blog']",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -2575,7 +2660,8 @@
       {
        "title": "Define once, call many times",
        "code": "def print_banner():\n    print(\"*\" * 20)\n    print(\"*  Welcome to PyGym *\")\n    print(\"*\" * 20)\n\nprint_banner()\nprint(\"...lesson content...\")\nprint_banner()",
-       "output": "********************\n*  Welcome to PyGym *\n********************\n...lesson content...\n********************\n*  Welcome to PyGym *\n********************"
+       "output": "********************\n*  Welcome to PyGym *\n********************\n...lesson content...\n********************\n*  Welcome to PyGym *\n********************",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -2626,12 +2712,14 @@
       {
        "title": "Returning values",
        "code": "def area(width, height):\n    return width * height\n\ndef min_max(numbers):\n    return min(numbers), max(numbers)\n\nprint(area(3, 4) + area(2, 5))\nlo, hi = min_max([4, 1, 9, 7])\nprint(lo, hi)",
-       "output": "22\n1 9"
+       "output": "22\n1 9",
+       "runnable": true
       },
       {
        "title": "return exits immediately",
        "code": "def sign(n):\n    if n > 0:\n        return \"positive\"\n    if n < 0:\n        return \"negative\"\n    return \"zero\"\n\nfor n in [5, -2, 0]:\n    print(n, sign(n))",
-       "output": "5 positive\n-2 negative\n0 zero"
+       "output": "5 positive\n-2 negative\n0 zero",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -2683,12 +2771,14 @@
       {
        "title": "Optional parameters",
        "code": "def power(base, exp=2):\n    return base ** exp\n\nprint(power(5), power(2, 10))",
-       "output": "25 1024"
+       "output": "25 1024",
+       "runnable": true
       },
       {
        "title": "The mutable default bug and its fix",
        "code": "def bad(item, items=[]):\n    items.append(item)\n    return items\n\nprint(bad(1))\nprint(bad(2))   # surprise!\n\ndef good(item, items=None):\n    if items is None:\n        items = []\n    items.append(item)\n    return items\n\nprint(good(1))\nprint(good(2))",
-       "output": "[1]\n[1, 2]\n[1]\n[2]"
+       "output": "[1]\n[1, 2]\n[1]\n[2]",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -2739,7 +2829,8 @@
       {
        "title": "Positional, keyword and mixed",
        "code": "def describe(name, species=\"cat\", age=1):\n    return f\"{name} is a {age}-year-old {species}\"\n\nprint(describe(\"Tom\"))\nprint(describe(\"Rex\", \"dog\", 5))\nprint(describe(\"Polly\", age=30, species=\"parrot\"))\nprint(describe(age=2, name=\"Nemo\", species=\"fish\"))",
-       "output": "Tom is a 1-year-old cat\nRex is a 5-year-old dog\nPolly is a 30-year-old parrot\nNemo is a 2-year-old fish"
+       "output": "Tom is a 1-year-old cat\nRex is a 5-year-old dog\nPolly is a 30-year-old parrot\nNemo is a 2-year-old fish",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -2790,12 +2881,14 @@
       {
        "title": "Collecting arguments",
        "code": "def average(*nums):\n    if not nums:\n        return 0\n    return sum(nums) / len(nums)\n\nprint(average(4, 8))\nprint(average(1, 2, 3, 4, 5))\nprint(average())",
-       "output": "6.0\n3.0\n0"
+       "output": "6.0\n3.0\n0",
+       "runnable": true
       },
       {
        "title": "Spreading a list into arguments",
        "code": "def describe(first, *others):\n    print(\"first:\", first)\n    print(\"others:\", others)\n\ndata = [\"a\", \"b\", \"c\"]\ndescribe(*data)",
-       "output": "first: a\nothers: ('b', 'c')"
+       "output": "first: a\nothers: ('b', 'c')",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -2846,12 +2939,14 @@
       {
        "title": "Collecting keyword arguments",
        "code": "def make_tag(tag, text, **attrs):\n    attr_str = \"\".join(f' {k}=\"{v}\"' for k, v in attrs.items())\n    return f\"<{tag}{attr_str}>{text}</{tag}>\"\n\nprint(make_tag(\"a\", \"Home\", href=\"/\", title=\"Go home\"))\nprint(make_tag(\"p\", \"Hello\"))",
-       "output": "<a href=\"/\" title=\"Go home\">Home</a>\n<p>Hello</p>"
+       "output": "<a href=\"/\" title=\"Go home\">Home</a>\n<p>Hello</p>",
+       "runnable": true
       },
       {
        "title": "Passing everything through",
        "code": "def log_call(func, *args, **kwargs):\n    print(f\"Calling {func.__name__} with {args} {kwargs}\")\n    return func(*args, **kwargs)\n\nprint(log_call(round, 3.14159, ndigits=2))\nsettings = {\"sep\": \" | \"}\nprint(\"a\", \"b\", \"c\", **settings)",
-       "output": "Calling round with (3.14159,) {'ndigits': 2}\n3.14\na | b | c"
+       "output": "Calling round with (3.14159,) {'ndigits': 2}\n3.14\na | b | c",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -2902,12 +2997,14 @@
       {
        "title": "Local vs global",
        "code": "message = \"global\"\n\ndef show():\n    message = \"local\"\n    print(\"inside:\", message)\n\nshow()\nprint(\"outside:\", message)",
-       "output": "inside: local\noutside: global"
+       "output": "inside: local\noutside: global",
+       "runnable": true
       },
       {
        "title": "Reading globals and UnboundLocalError",
        "code": "count = 10\n\ndef read_it():\n    return count + 1     # reading is fine\n\ndef broken():\n    try:\n        count = count + 1    # assignment makes 'count' local\n    except UnboundLocalError as e:\n        print(\"UnboundLocalError:\", e)\n\nprint(read_it())\nbroken()",
-       "output": "11\nUnboundLocalError: cannot access local variable 'count' where it is not associated with a value"
+       "output": "11\nUnboundLocalError: cannot access local variable 'count' where it is not associated with a value",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -2958,12 +3055,14 @@
       {
        "title": "global keyword",
        "code": "calls = 0\n\ndef track():\n    global calls\n    calls += 1\n\nfor _ in range(3):\n    track()\nprint(\"calls:\", calls)",
-       "output": "calls: 3"
+       "output": "calls: 3",
+       "runnable": true
       },
       {
        "title": "nonlocal for a counter",
        "code": "def make_counter():\n    count = 0\n    def step():\n        nonlocal count\n        count += 1\n        return count\n    return step\n\nc = make_counter()\nprint(c(), c(), c())",
-       "output": "1 2 3"
+       "output": "1 2 3",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -3013,7 +3112,8 @@
       {
        "title": "Reading a docstring",
        "code": "def fahrenheit(celsius):\n    \"\"\"Convert Celsius to Fahrenheit.\n\n    Args:\n        celsius: Temperature in degrees Celsius.\n\n    Returns:\n        Temperature in degrees Fahrenheit.\n    \"\"\"\n    return celsius * 9 / 5 + 32\n\nprint(fahrenheit(100))\nprint(fahrenheit.__doc__.splitlines()[0])",
-       "output": "212.0\nConvert Celsius to Fahrenheit."
+       "output": "212.0\nConvert Celsius to Fahrenheit.",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -3063,12 +3163,14 @@
       {
        "title": "Lambdas as sort keys",
        "code": "people = [(\"Ada\", 36), (\"Alan\", 41), (\"Grace\", 30)]\nprint(sorted(people, key=lambda p: p[1]))\nprint(sorted(people, key=lambda p: -len(p[0])))\nwords = [\"banana\", \"cherry\", \"avocado\"]\nprint(max(words, key=lambda w: w.count(\"a\")))",
-       "output": "[('Grace', 30), ('Ada', 36), ('Alan', 41)]\n[('Grace', 30), ('Alan', 41), ('Ada', 36)]\nbanana"
+       "output": "[('Grace', 30), ('Ada', 36), ('Alan', 41)]\n[('Grace', 30), ('Alan', 41), ('Ada', 36)]\nbanana",
+       "runnable": true
       },
       {
        "title": "Lambdas are just functions",
        "code": "add = lambda a, b: a + b\nprint(add(2, 3))\nprint((lambda x: x ** 2)(9))\nprint(type(add))",
-       "output": "5\n81\n<class 'function'>"
+       "output": "5\n81\n<class 'function'>",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -3119,12 +3221,14 @@
       {
        "title": "Factorial and sum of nested lists",
        "code": "def factorial(n):\n    if n <= 1:\n        return 1\n    return n * factorial(n - 1)\n\ndef deep_sum(items):\n    total = 0\n    for x in items:\n        total += deep_sum(x) if isinstance(x, list) else x\n    return total\n\nprint(factorial(5))\nprint(deep_sum([1, [2, 3], [4, [5, [6]]]]))",
-       "output": "120\n21"
+       "output": "120\n21",
+       "runnable": true
       },
       {
        "title": "Missing base case",
        "code": "def forever(n):\n    return forever(n + 1)\n\ntry:\n    forever(0)\nexcept RecursionError as e:\n    print(\"RecursionError:\", e)",
-       "output": "RecursionError: maximum recursion depth exceeded"
+       "output": "RecursionError: maximum recursion depth exceeded",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -3175,12 +3279,14 @@
       {
        "title": "Functions in variables and dicts",
        "code": "def add(a, b): return a + b\ndef mul(a, b): return a * b\n\noperations = {\"+\": add, \"*\": mul, \"max\": max}\nfor symbol, func in operations.items():\n    print(symbol, func(6, 7))",
-       "output": "+ 13\n* 42\nmax 7"
+       "output": "+ 13\n* 42\nmax 7",
+       "runnable": true
       },
       {
        "title": "Passing and returning functions",
        "code": "def apply_twice(func, value):\n    return func(func(value))\n\ndef make_multiplier(n):\n    def multiply(x):\n        return x * n\n    return multiply\n\nprint(apply_twice(lambda x: x + 10, 1))\ntriple = make_multiplier(3)\nprint(triple(7))",
-       "output": "21\n21"
+       "output": "21\n21",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -3231,7 +3337,8 @@
       {
        "title": "map and filter",
        "code": "prices = [\"4.50\", \"12\", \"0.99\"]\nnumbers = list(map(float, prices))\nprint(numbers)\nprint(list(filter(lambda p: p > 1, numbers)))\nprint(list(map(pow, [2, 3, 4], [3, 2, 1])))\nprint(list(filter(None, [0, 1, \"\", \"a\", None, []])))",
-       "output": "[4.5, 12.0, 0.99]\n[4.5, 12.0]\n[8, 9, 4]\n[1, 'a']"
+       "output": "[4.5, 12.0, 0.99]\n[4.5, 12.0]\n[8, 9, 4]\n[1, 'a']",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -3282,12 +3389,14 @@
       {
        "title": "Annotated functions",
        "code": "def average(values: list[float]) -> float:\n    return sum(values) / len(values)\n\ndef find_user(user_id: int) -> str | None:\n    users = {1: \"ada\", 2: \"alan\"}\n    return users.get(user_id)\n\nprint(average([2.0, 4.0, 9.0]))\nprint(find_user(1), find_user(99))\nprint(find_user.__annotations__)",
-       "output": "5.0\nada None\n{'user_id': <class 'int'>, 'return': str | None}"
+       "output": "5.0\nada None\n{'user_id': <class 'int'>, 'return': str | None}",
+       "runnable": true
       },
       {
        "title": "Hints are not enforced at runtime",
        "code": "def double(n: int) -> int:\n    return n * 2\n\nprint(double(\"ha\"))   # runs fine; a type checker would complain",
-       "output": "haha"
+       "output": "haha",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -3337,12 +3446,14 @@
       {
        "title": "Keyword-only parameters",
        "code": "def create_user(name, *, admin=False, active=True):\n    return f\"{name}: admin={admin}, active={active}\"\n\nprint(create_user(\"ada\", admin=True))\ntry:\n    create_user(\"ada\", True)\nexcept TypeError as e:\n    print(\"TypeError:\", e)",
-       "output": "ada: admin=True, active=True\nTypeError: create_user() takes 1 positional argument but 2 were given"
+       "output": "ada: admin=True, active=True\nTypeError: create_user() takes 1 positional argument but 2 were given",
+       "runnable": true
       },
       {
        "title": "Positional-only parameters",
        "code": "def clamp(value, low, high, /):\n    return max(low, min(value, high))\n\nprint(clamp(15, 0, 10))\ntry:\n    clamp(value=5, low=0, high=10)\nexcept TypeError as e:\n    print(\"TypeError:\", e)",
-       "output": "10\nTypeError: clamp() got some positional-only arguments passed as keyword arguments: 'value, low, high'"
+       "output": "10\nTypeError: clamp() got some positional-only arguments passed as keyword arguments: 'value, low, high'",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -3400,12 +3511,14 @@
       {
        "title": "Transform and filter",
        "code": "words = [\"Python\", \"is\", \"a\", \"great\", \"language\"]\nprint([w.lower() for w in words])\nprint([len(w) for w in words])\nprint([w for w in words if len(w) > 2])\nprint([\"long\" if len(w) > 4 else \"short\" for w in words])",
-       "output": "['python', 'is', 'a', 'great', 'language']\n[6, 2, 1, 5, 8]\n['Python', 'great', 'language']\n['long', 'short', 'short', 'long', 'long']"
+       "output": "['python', 'is', 'a', 'great', 'language']\n[6, 2, 1, 5, 8]\n['Python', 'great', 'language']\n['long', 'short', 'short', 'long', 'long']",
+       "runnable": true
       },
       {
        "title": "Nested comprehension: flatten and grid",
        "code": "matrix = [[1, 2, 3], [4, 5, 6]]\nprint([x for row in matrix for x in row])\nprint([[r * c for c in range(1, 4)] for r in range(1, 4)])",
-       "output": "[1, 2, 3, 4, 5, 6]\n[[1, 2, 3], [2, 4, 6], [3, 6, 9]]"
+       "output": "[1, 2, 3, 4, 5, 6]\n[[1, 2, 3], [2, 4, 6], [3, 6, 9]]",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -3457,12 +3570,14 @@
       {
        "title": "Dict comprehensions",
        "code": "prices = {\"apple\": 1.2, \"melon\": 3.5, \"grape\": 2.8}\nprint({k: round(v * 1.1, 2) for k, v in prices.items()})\nprint({k: v for k, v in prices.items() if v > 2})\nprint({v: k for k, v in {\"a\": 1, \"b\": 2}.items()})",
-       "output": "{'apple': 1.32, 'melon': 3.85, 'grape': 3.08}\n{'melon': 3.5, 'grape': 2.8}\n{1: 'a', 2: 'b'}"
+       "output": "{'apple': 1.32, 'melon': 3.85, 'grape': 3.08}\n{'melon': 3.5, 'grape': 2.8}\n{1: 'a', 2: 'b'}",
+       "runnable": true
       },
       {
        "title": "Set comprehension",
        "code": "words = [\"hi\", \"hello\", \"hey\", \"howdy\", \"yo\"]\nprint(sorted({len(w) for w in words}))\nprint({w[0] for w in words})",
-       "output": "[2, 3, 5]\n{'h', 'y'}"
+       "output": "[2, 3, 5]\n{'h', 'y'}",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -3513,12 +3628,14 @@
       {
        "title": "Lazy and memory-friendly",
        "code": "import sys\nas_list = [n for n in range(100_000)]\nas_gen = (n for n in range(100_000))\nprint(sys.getsizeof(as_list) > 100_000, sys.getsizeof(as_gen) < 1000)\nprint(sum(n * n for n in range(10)))\nprint(\", \".join(str(n) for n in range(5)))",
-       "output": "True True\n285\n0, 1, 2, 3, 4"
+       "output": "True True\n285\n0, 1, 2, 3, 4",
+       "runnable": true
       },
       {
        "title": "Generators are single-use",
        "code": "gen = (c.upper() for c in \"abc\")\nprint(list(gen))\nprint(list(gen))   # already exhausted",
-       "output": "['A', 'B', 'C']\n[]"
+       "output": "['A', 'B', 'C']\n[]",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -3569,12 +3686,14 @@
       {
        "title": "Catching specific errors",
        "code": "def safe_divide(a, b):\n    try:\n        return a / b\n    except ZeroDivisionError:\n        return float(\"inf\")\n\nprint(safe_divide(10, 2), safe_divide(1, 0))\n\nfor text in [\"42\", \"forty-two\"]:\n    try:\n        print(int(text) + 1)\n    except ValueError as e:\n        print(\"Bad input:\", e)",
-       "output": "5.0 inf\n43\nBad input: invalid literal for int() with base 10: 'forty-two'"
+       "output": "5.0 inf\n43\nBad input: invalid literal for int() with base 10: 'forty-two'",
+       "runnable": true
       },
       {
        "title": "Multiple exception types",
        "code": "data = {\"items\": [1, 2, 3]}\nfor key, idx in [(\"items\", 1), (\"items\", 10), (\"missing\", 0)]:\n    try:\n        print(data[key][idx])\n    except KeyError:\n        print(f\"No key {key!r}\")\n    except IndexError:\n        print(f\"No index {idx}\")",
-       "output": "2\nNo index 10\nNo key 'missing'"
+       "output": "2\nNo index 10\nNo key 'missing'",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -3625,12 +3744,14 @@
       {
        "title": "The full try statement",
        "code": "def parse(text):\n    try:\n        value = int(text)\n    except ValueError:\n        print(f\"{text!r}: not a number\")\n    else:\n        print(f\"{text!r}: parsed {value}\")\n    finally:\n        print(\"  (done)\")\n\nparse(\"12\")\nparse(\"x\")",
-       "output": "'12': parsed 12\n  (done)\n'x': not a number\n  (done)"
+       "output": "'12': parsed 12\n  (done)\n'x': not a number\n  (done)",
+       "runnable": true
       },
       {
        "title": "finally runs even after return",
        "code": "def f():\n    try:\n        return \"from try\"\n    finally:\n        print(\"finally runs first\")\n\nprint(f())",
-       "output": "finally runs first\nfrom try"
+       "output": "finally runs first\nfrom try",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -3681,12 +3802,14 @@
       {
        "title": "Raising and catching",
        "code": "def set_age(age):\n    if not isinstance(age, int):\n        raise TypeError(\"age must be an int\")\n    if age < 0:\n        raise ValueError(f\"age can't be negative: {age}\")\n    return age\n\nfor value in [30, -5, \"old\"]:\n    try:\n        print(\"OK:\", set_age(value))\n    except (TypeError, ValueError) as e:\n        print(type(e).__name__, \"->\", e)",
-       "output": "OK: 30\nValueError -> age can't be negative: -5\nTypeError -> age must be an int"
+       "output": "OK: 30\nValueError -> age can't be negative: -5\nTypeError -> age must be an int",
+       "runnable": true
       },
       {
        "title": "Exception chaining",
        "code": "def load_port(config):\n    try:\n        return int(config[\"port\"])\n    except (KeyError, ValueError) as e:\n        raise RuntimeError(\"invalid config\") from e\n\ntry:\n    load_port({\"port\": \"eighty\"})\nexcept RuntimeError as e:\n    print(e, \"| caused by:\", repr(e.__cause__))",
-       "output": "invalid config | caused by: ValueError(\"invalid literal for int() with base 10: 'eighty'\")"
+       "output": "invalid config | caused by: ValueError(\"invalid literal for int() with base 10: 'eighty'\")",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -3736,7 +3859,8 @@
       {
        "title": "An exception hierarchy",
        "code": "class BankError(Exception):\n    pass\n\nclass InsufficientFunds(BankError):\n    def __init__(self, balance, amount):\n        super().__init__(f\"balance {balance} < {amount}\")\n        self.shortfall = amount - balance\n\ndef withdraw(balance, amount):\n    if amount > balance:\n        raise InsufficientFunds(balance, amount)\n    return balance - amount\n\ntry:\n    withdraw(50, 80)\nexcept BankError as e:\n    print(type(e).__name__, \"-\", e, \"- short by\", e.shortfall)",
-       "output": "InsufficientFunds - balance 50 < 80 - short by 30"
+       "output": "InsufficientFunds - balance 50 < 80 - short by 30",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -3786,12 +3910,14 @@
       {
        "title": "Reading a file in several ways",
        "code": "# Create a sample file first\nwith open(\"fruits.txt\", \"w\", encoding=\"utf-8\") as f:\n    f.write(\"apple\\nbanana\\ncherry\\n\")\n\nwith open(\"fruits.txt\", encoding=\"utf-8\") as f:\n    print(repr(f.read()))\n\nwith open(\"fruits.txt\", encoding=\"utf-8\") as f:\n    for n, line in enumerate(f, 1):\n        print(n, line.strip())",
-       "output": "'apple\\nbanana\\ncherry\\n'\n1 apple\n2 banana\n3 cherry"
+       "output": "'apple\\nbanana\\ncherry\\n'\n1 apple\n2 banana\n3 cherry",
+       "runnable": true
       },
       {
        "title": "Handling a missing file",
        "code": "try:\n    with open(\"does_not_exist.txt\", encoding=\"utf-8\") as f:\n        print(f.read())\nexcept FileNotFoundError as e:\n    print(\"FileNotFoundError:\", e.filename)",
-       "output": "FileNotFoundError: does_not_exist.txt"
+       "output": "FileNotFoundError: does_not_exist.txt",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -3840,7 +3966,8 @@
       {
        "title": "Write, append and read back",
        "code": "with open(\"log.txt\", \"w\", encoding=\"utf-8\") as f:\n    f.write(\"first line\\n\")\n    print(\"second line\", file=f)\n\nwith open(\"log.txt\", \"a\", encoding=\"utf-8\") as f:\n    f.writelines([\"third\\n\", \"fourth\\n\"])\n\nwith open(\"log.txt\", encoding=\"utf-8\") as f:\n    print(f.read(), end=\"\")",
-       "output": "first line\nsecond line\nthird\nfourth"
+       "output": "first line\nsecond line\nthird\nfourth",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -3889,12 +4016,14 @@
       {
        "title": "Automatic closing, even on errors",
        "code": "try:\n    with open(\"demo.txt\", \"w\", encoding=\"utf-8\") as f:\n        f.write(\"hello\")\n        raise RuntimeError(\"something failed\")\nexcept RuntimeError as e:\n    print(\"Error:\", e)\nprint(\"File closed?\", f.closed)",
-       "output": "Error: something failed\nFile closed? True"
+       "output": "Error: something failed\nFile closed? True",
+       "runnable": true
       },
       {
        "title": "Copying with two context managers",
        "code": "with open(\"src.txt\", \"w\", encoding=\"utf-8\") as f:\n    f.write(\"line A\\nline B\\n\")\n\nwith open(\"src.txt\", encoding=\"utf-8\") as src, open(\"dst.txt\", \"w\", encoding=\"utf-8\") as dst:\n    for line in src:\n        dst.write(line.upper())\n\nprint(open(\"dst.txt\", encoding=\"utf-8\").read(), end=\"\")",
-       "output": "LINE A\nLINE B"
+       "output": "LINE A\nLINE B",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -3944,7 +4073,8 @@
       {
        "title": "Different import styles",
        "code": "import math\nfrom random import seed, randint\nimport statistics as stats\n\nprint(math.sqrt(81), math.pi)\nseed(1)\nprint(randint(1, 6))\nprint(stats.mean([2, 4, 9]))",
-       "output": "9.0 3.141592653589793\n2\n5"
+       "output": "9.0 3.141592653589793\n2\n5",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -3994,7 +4124,8 @@
       {
        "title": "Checking __name__",
        "code": "def main():\n    print(\"Running as a script\")\n\nprint(\"__name__ is\", repr(__name__))\nif __name__ == \"__main__\":\n    main()",
-       "output": "__name__ is '__main__'\nRunning as a script"
+       "output": "__name__ is '__main__'\nRunning as a script",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -4043,12 +4174,14 @@
       {
        "title": "Format spec mini-language",
        "code": "n = 255\nprint(f\"{n:b} {n:x} {n:o} {n:#x}\")\nprint(f\"{3.14159:+.3f} {-2:+d}\")\nprint(f\"{1234567.891:,.2f}\")\nprint(f\"{12345.678:e}\")\nprint(f\"[{'hi':*^10}]\")\nwidth, prec = 10, 3\nprint(f\"[{2.718281:{width}.{prec}f}]\")\nname = \"Ada\"\nprint(f\"{name!r} vs {name!s}\")",
-       "output": "11111111 ff 377 0xff\n+3.142 -2\n1,234,567.89\n1.234568e+04\n[****hi****]\n[     2.718]\n'Ada' vs Ada"
+       "output": "11111111 ff 377 0xff\n+3.142 -2\n1,234,567.89\n1.234568e+04\n[****hi****]\n[     2.718]\n'Ada' vs Ada",
+       "runnable": true
       },
       {
        "title": "A formatted table",
        "code": "from datetime import date\nrows = [(\"Coffee\", 3, 3.5), (\"Bagel\", 2, 2.25), (\"Juice\", 1, 4.0)]\nprint(f\"Receipt for {date(2026, 3, 14):%d %b %Y}\")\nprint(f\"{'Item':<8}{'Qty':>4}{'Total':>9}\")\nfor item, qty, price in rows:\n    print(f\"{item:<8}{qty:>4}{qty * price:>9.2f}\")\nprint(f\"{'':<8}{'':>4}{sum(q * p for _, q, p in rows):>9.2f}\")",
-       "output": "Receipt for 14 Mar 2026\nItem     Qty    Total\nCoffee     3    10.50\nBagel      2     4.50\nJuice      1     4.00\n                19.00"
+       "output": "Receipt for 14 Mar 2026\nItem     Qty    Total\nCoffee     3    10.50\nBagel      2     4.50\nJuice      1     4.00\n                19.00",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -4100,7 +4233,8 @@
       {
        "title": "Sorting by keys",
        "code": "from operator import itemgetter\npeople = [\n    {\"name\": \"Zoe\", \"city\": \"Oslo\", \"age\": 31},\n    {\"name\": \"Al\", \"city\": \"Lima\", \"age\": 45},\n    {\"name\": \"Bo\", \"city\": \"Oslo\", \"age\": 25},\n    {\"name\": \"Cy\", \"city\": \"Lima\", \"age\": 45},\n]\nfor p in sorted(people, key=lambda p: (p[\"city\"], -p[\"age\"])):\n    print(p[\"city\"], p[\"age\"], p[\"name\"])\nprint([p[\"name\"] for p in sorted(people, key=itemgetter(\"age\"))])\nprint(sorted([\"banana\", \"Apple\", \"cherry\"], key=str.lower))",
-       "output": "Lima 45 Al\nLima 45 Cy\nOslo 31 Zoe\nOslo 25 Bo\n['Bo', 'Zoe', 'Al', 'Cy']\n['Apple', 'banana', 'cherry']"
+       "output": "Lima 45 Al\nLima 45 Cy\nOslo 31 Zoe\nOslo 25 Bo\n['Bo', 'Zoe', 'Al', 'Cy']\n['Apple', 'banana', 'cherry']",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -4151,7 +4285,8 @@
       {
        "title": "Validations made easy",
        "code": "passwords = [\"hunter2\", \"Tr0ub4dor&3\", \"password\"]\nfor pw in passwords:\n    checks = [\n        len(pw) >= 8,\n        any(c.isdigit() for c in pw),\n        any(c.isupper() for c in pw),\n    ]\n    print(f\"{pw:<12} strong={all(checks)}\")\nprint(any([]), all([]))",
-       "output": "hunter2      strong=False\nTr0ub4dor&3  strong=True\npassword     strong=False\nFalse True"
+       "output": "hunter2      strong=False\nTr0ub4dor&3  strong=True\npassword     strong=False\nFalse True",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -4211,7 +4346,8 @@
       {
        "title": "Your first class",
        "code": "class Dog:\n    pass\n\na = Dog()\nb = Dog()\na.name = \"Rex\"\nb.name = \"Fido\"\nprint(a.name, b.name)\nprint(type(a).__name__, isinstance(a, Dog), a is b)",
-       "output": "Rex Fido\nDog True False"
+       "output": "Rex Fido\nDog True False",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -4261,7 +4397,8 @@
       {
        "title": "Initialising attributes",
        "code": "class BankAccount:\n    def __init__(self, owner, balance=0):\n        self.owner = owner\n        self.balance = balance\n        self.history = []\n\nacct = BankAccount(\"Ada\", 100)\nother = BankAccount(\"Alan\")\nprint(acct.owner, acct.balance)\nprint(other.owner, other.balance, other.history)",
-       "output": "Ada 100\nAlan 0 []"
+       "output": "Ada 100\nAlan 0 []",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -4311,7 +4448,8 @@
       {
        "title": "A bank account with methods",
        "code": "class BankAccount:\n    def __init__(self, owner, balance=0):\n        self.owner = owner\n        self.balance = balance\n\n    def deposit(self, amount):\n        self.balance += amount\n        return self\n\n    def withdraw(self, amount):\n        if amount > self.balance:\n            raise ValueError(\"Insufficient funds\")\n        self.balance -= amount\n        return self\n\n    def summary(self):\n        return f\"{self.owner}: ${self.balance}\"\n\nacct = BankAccount(\"Ada\")\nacct.deposit(100).withdraw(30).deposit(5)\nprint(acct.summary())\nprint(BankAccount.summary(acct))",
-       "output": "Ada: $75\nAda: $75"
+       "output": "Ada: $75\nAda: $75",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -4361,12 +4499,14 @@
       {
        "title": "Shared vs per-instance",
        "code": "class Dog:\n    species = \"Canis familiaris\"\n    count = 0\n\n    def __init__(self, name):\n        self.name = name\n        Dog.count += 1\n\na, b = Dog(\"Rex\"), Dog(\"Fido\")\nprint(a.species, b.species, Dog.count)\na.species = \"wolf\"          # shadows on 'a' only\nprint(a.species, b.species, Dog.species)",
-       "output": "Canis familiaris Canis familiaris 2\nwolf Canis familiaris Canis familiaris"
+       "output": "Canis familiaris Canis familiaris 2\nwolf Canis familiaris Canis familiaris",
+       "runnable": true
       },
       {
        "title": "The shared-list bug",
        "code": "class Team:\n    members = []                 # shared by every Team!\n    def add(self, name):\n        self.members.append(name)\n\nt1, t2 = Team(), Team()\nt1.add(\"ana\")\nprint(t2.members)",
-       "output": "['ana']"
+       "output": "['ana']",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -4417,7 +4557,8 @@
       {
        "title": "Parent and child classes",
        "code": "class Animal:\n    def __init__(self, name):\n        self.name = name\n\n    def speak(self):\n        return \"...\"\n\n    def introduce(self):\n        return f\"I'm {self.name} and I say {self.speak()}\"\n\nclass Dog(Animal):\n    def speak(self):\n        return \"Woof!\"\n\nclass Cat(Animal):\n    def speak(self):\n        return \"Meow!\"\n\nfor pet in [Dog(\"Rex\"), Cat(\"Tom\"), Animal(\"Generic\")]:\n    print(pet.introduce())\nprint(isinstance(Dog(\"x\"), Animal), issubclass(Cat, Dog))",
-       "output": "I'm Rex and I say Woof!\nI'm Tom and I say Meow!\nI'm Generic and I say ...\nTrue False"
+       "output": "I'm Rex and I say Woof!\nI'm Tom and I say Meow!\nI'm Generic and I say ...\nTrue False",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -4468,7 +4609,8 @@
       {
        "title": "Extending __init__ and methods",
        "code": "class Employee:\n    def __init__(self, name, salary):\n        self.name = name\n        self.salary = salary\n\n    def describe(self):\n        return f\"{self.name} earns {self.salary}\"\n\nclass Manager(Employee):\n    def __init__(self, name, salary, reports):\n        super().__init__(name, salary)\n        self.reports = reports\n\n    def describe(self):\n        base = super().describe()\n        return f\"{base} and manages {len(self.reports)} people\"\n\nm = Manager(\"Grace\", 9000, [\"ann\", \"bob\"])\nprint(m.describe())",
-       "output": "Grace earns 9000 and manages 2 people"
+       "output": "Grace earns 9000 and manages 2 people",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -4519,12 +4661,14 @@
       {
        "title": "Duck typing in action",
        "code": "class Duck:\n    def speak(self):\n        return \"Quack\"\n\nclass Robot:\n    def speak(self):\n        return \"Beep boop\"\n\nclass Person:\n    def __init__(self, name):\n        self.name = name\n    def speak(self):\n        return f\"Hello, I'm {self.name}\"\n\nfor thing in [Duck(), Robot(), Person(\"Ada\")]:\n    print(thing.speak())",
-       "output": "Quack\nBeep boop\nHello, I'm Ada"
+       "output": "Quack\nBeep boop\nHello, I'm Ada",
+       "runnable": true
       },
       {
        "title": "Built-in polymorphism",
        "code": "for obj in [\"hello\", [1, 2, 3], {\"a\": 1}, range(10)]:\n    print(type(obj).__name__, len(obj))\nprint(3 * 2, \"ab\" * 2, [0] * 2)",
-       "output": "str 5\nlist 3\ndict 1\nrange 10\n6 abab [0, 0]"
+       "output": "str 5\nlist 3\ndict 1\nrange 10\n6 abab [0, 0]",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -4574,7 +4718,8 @@
       {
        "title": "Underscores and name mangling",
        "code": "class Account:\n    def __init__(self, balance):\n        self._balance = balance      # internal by convention\n        self.__pin = \"1234\"          # name-mangled\n\n    def balance(self):\n        return self._balance\n\na = Account(50)\nprint(a.balance(), a._balance)       # _balance is still reachable\ntry:\n    print(a.__pin)\nexcept AttributeError as e:\n    print(\"AttributeError:\", e)\nprint(a._Account__pin)               # the mangled name",
-       "output": "50 50\nAttributeError: 'Account' object has no attribute '__pin'\n1234"
+       "output": "50 50\nAttributeError: 'Account' object has no attribute '__pin'\n1234",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -4623,7 +4768,8 @@
       {
        "title": "Computed and validated attributes",
        "code": "class Temperature:\n    def __init__(self, celsius):\n        self.celsius = celsius        # goes through the setter\n\n    @property\n    def celsius(self):\n        return self._celsius\n\n    @celsius.setter\n    def celsius(self, value):\n        if value < -273.15:\n            raise ValueError(\"Below absolute zero!\")\n        self._celsius = value\n\n    @property\n    def fahrenheit(self):\n        return self._celsius * 9 / 5 + 32\n\nt = Temperature(25)\nprint(t.celsius, t.fahrenheit)\nt.celsius = 100\nprint(t.fahrenheit)\ntry:\n    t.celsius = -300\nexcept ValueError as e:\n    print(\"ValueError:\", e)",
-       "output": "25 77.0\n212.0\nValueError: Below absolute zero!"
+       "output": "25 77.0\n212.0\nValueError: Below absolute zero!",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -4673,7 +4819,8 @@
       {
        "title": "Alternative constructors and helpers",
        "code": "class Pizza:\n    def __init__(self, toppings):\n        self.toppings = toppings\n\n    @classmethod\n    def margherita(cls):\n        return cls([\"mozzarella\", \"tomato\", \"basil\"])\n\n    @classmethod\n    def from_csv(cls, text):\n        return cls([t.strip() for t in text.split(\",\")])\n\n    @staticmethod\n    def price_for(n_toppings):\n        return 8 + 1.5 * n_toppings\n\n    def __repr__(self):\n        return f\"Pizza({self.toppings})\"\n\nprint(Pizza.margherita())\np = Pizza.from_csv(\"ham, pineapple\")\nprint(p, Pizza.price_for(len(p.toppings)))",
-       "output": "Pizza(['mozzarella', 'tomato', 'basil'])\nPizza(['ham', 'pineapple']) 11.0"
+       "output": "Pizza(['mozzarella', 'tomato', 'basil'])\nPizza(['ham', 'pineapple']) 11.0",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -4723,7 +4870,8 @@
       {
        "title": "Readable objects",
        "code": "class Point:\n    def __init__(self, x, y):\n        self.x, self.y = x, y\n\n    def __repr__(self):\n        return f\"Point({self.x}, {self.y})\"\n\n    def __str__(self):\n        return f\"({self.x}, {self.y})\"\n\np = Point(3, 4)\nprint(p)\nprint(repr(p))\nprint([p, Point(0, 0)])     # containers use repr\nprint(f\"{p} vs {p!r}\")",
-       "output": "(3, 4)\nPoint(3, 4)\n[Point(3, 4), Point(0, 0)]\n(3, 4) vs Point(3, 4)"
+       "output": "(3, 4)\nPoint(3, 4)\n[Point(3, 4), Point(0, 0)]\n(3, 4) vs Point(3, 4)",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -4773,7 +4921,8 @@
       {
        "title": "A 2D vector class",
        "code": "class Vector:\n    def __init__(self, x, y):\n        self.x, self.y = x, y\n\n    def __add__(self, other):\n        return Vector(self.x + other.x, self.y + other.y)\n\n    def __mul__(self, k):\n        if not isinstance(k, (int, float)):\n            return NotImplemented\n        return Vector(self.x * k, self.y * k)\n\n    __rmul__ = __mul__\n\n    def __abs__(self):\n        return (self.x ** 2 + self.y ** 2) ** 0.5\n\n    def __bool__(self):\n        return bool(self.x or self.y)\n\n    def __repr__(self):\n        return f\"Vector({self.x}, {self.y})\"\n\na, b = Vector(1, 2), Vector(3, 4)\nprint(a + b, a * 3, 2 * b)\nprint(abs(b), bool(Vector(0, 0)))",
-       "output": "Vector(4, 6) Vector(3, 6) Vector(6, 8)\n5.0 False"
+       "output": "Vector(4, 6) Vector(3, 6) Vector(6, 8)\n5.0 False",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -4823,12 +4972,14 @@
       {
        "title": "Value equality and hashing",
        "code": "class Point:\n    def __init__(self, x, y):\n        self.x, self.y = x, y\n\n    def __eq__(self, other):\n        if not isinstance(other, Point):\n            return NotImplemented\n        return (self.x, self.y) == (other.x, other.y)\n\n    def __hash__(self):\n        return hash((self.x, self.y))\n\n    def __repr__(self):\n        return f\"Point({self.x}, {self.y})\"\n\nprint(Point(1, 2) == Point(1, 2), Point(1, 2) is Point(1, 2))\nprint({Point(1, 2), Point(1, 2), Point(3, 4)})",
-       "output": "True False\n{Point(1, 2), Point(3, 4)}"
+       "output": "True False\n{Point(1, 2), Point(3, 4)}",
+       "runnable": true
       },
       {
        "title": "Defining __eq__ removes hashing",
        "code": "class Tag:\n    def __init__(self, name):\n        self.name = name\n    def __eq__(self, other):\n        return self.name == other.name\n\ntry:\n    {Tag(\"x\")}\nexcept TypeError as e:\n    print(\"TypeError:\", e)",
-       "output": "TypeError: unhashable type: 'Tag'"
+       "output": "TypeError: unhashable type: 'Tag'",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -4878,7 +5029,8 @@
       {
        "title": "An abstract Shape",
        "code": "from abc import ABC, abstractmethod\nimport math\n\nclass Shape(ABC):\n    @abstractmethod\n    def area(self): ...\n\n    def describe(self):\n        return f\"{type(self).__name__} with area {self.area():.2f}\"\n\nclass Circle(Shape):\n    def __init__(self, r):\n        self.r = r\n    def area(self):\n        return math.pi * self.r ** 2\n\nclass Square(Shape):\n    def __init__(self, s):\n        self.s = s\n    def area(self):\n        return self.s ** 2\n\nfor s in [Circle(1), Square(3)]:\n    print(s.describe())\ntry:\n    Shape()\nexcept TypeError as e:\n    print(\"TypeError:\", e)",
-       "output": "Circle with area 3.14\nSquare with area 9.00\nTypeError: Can't instantiate abstract class Shape without an implementation for abstract method 'area'"
+       "output": "Circle with area 3.14\nSquare with area 9.00\nTypeError: Can't instantiate abstract class Shape without an implementation for abstract method 'area'",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -4927,12 +5079,14 @@
       {
        "title": "Mixins and MRO",
        "code": "import json\n\nclass JSONMixin:\n    def to_json(self):\n        return json.dumps(self.__dict__)\n\nclass ReprMixin:\n    def __repr__(self):\n        fields = \", \".join(f\"{k}={v!r}\" for k, v in self.__dict__.items())\n        return f\"{type(self).__name__}({fields})\"\n\nclass User(JSONMixin, ReprMixin):\n    def __init__(self, name, age):\n        self.name, self.age = name, age\n\nu = User(\"ada\", 36)\nprint(u)\nprint(u.to_json())\nprint([c.__name__ for c in User.__mro__])",
-       "output": "User(name='ada', age=36)\n{\"name\": \"ada\", \"age\": 36}\n['User', 'JSONMixin', 'ReprMixin', 'object']"
+       "output": "User(name='ada', age=36)\n{\"name\": \"ada\", \"age\": 36}\n['User', 'JSONMixin', 'ReprMixin', 'object']",
+       "runnable": true
       },
       {
        "title": "Composition: has-a",
        "code": "class Engine:\n    def start(self):\n        return \"vroom\"\n\nclass Car:\n    def __init__(self):\n        self.engine = Engine()     # Car HAS an Engine\n    def drive(self):\n        return f\"{self.engine.start()} - driving!\"\n\nprint(Car().drive())",
-       "output": "vroom - driving!"
+       "output": "vroom - driving!",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -4990,12 +5144,14 @@
       {
        "title": "math functions",
        "code": "import math\nprint(math.floor(3.7), math.ceil(3.2), math.sqrt(2))\nprint(math.gcd(48, 18), math.lcm(4, 6), math.factorial(5))\nprint(math.comb(5, 2), math.isqrt(17))\nprint(math.isclose(0.1 + 0.2, 0.3))\nprint(round(2.5), round(3.5))",
-       "output": "3 4 1.4142135623730951\n6 12 120\n10 4\nTrue\n2 4"
+       "output": "3 4 1.4142135623730951\n6 12 120\n10 4\nTrue\n2 4",
+       "runnable": true
       },
       {
        "title": "statistics",
        "code": "import statistics as st\ndata = [2, 4, 4, 4, 5, 5, 7, 9]\nprint(st.mean(data), st.median(data), st.mode(data))\nprint(round(st.stdev(data), 3))",
-       "output": "5 4.5 4\n2.138"
+       "output": "5 4.5 4\n2.138",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -5047,12 +5203,14 @@
       {
        "title": "Seeded random values",
        "code": "import random\nrandom.seed(42)\nprint(random.randint(1, 6), random.randint(1, 6))\ncolors = [\"red\", \"green\", \"blue\", \"yellow\"]\nprint(random.choice(colors))\nprint(random.sample(colors, 2))\ndeck = list(range(1, 11))\nrandom.shuffle(deck)\nprint(deck)\nprint(random.choices([\"win\", \"lose\"], weights=[1, 9], k=5))",
-       "output": "6 1\nred\n['blue', 'red']\n[10, 8, 9, 1, 5, 7, 6, 2, 3, 4]\n['win', 'win', 'lose', 'lose', 'lose']"
+       "output": "6 1\nred\n['blue', 'red']\n[10, 8, 9, 1, 5, 7, 6, 2, 3, 4]\n['win', 'win', 'lose', 'lose', 'lose']",
+       "runnable": true
       },
       {
        "title": "Secure tokens with secrets",
        "code": "import secrets\ntoken = secrets.token_hex(16)\nprint(len(token), all(c in \"0123456789abcdef\" for c in token))",
-       "output": "32 True"
+       "output": "32 True",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -5101,12 +5259,14 @@
       {
        "title": "Dates and durations",
        "code": "from datetime import date, datetime, timedelta\nlaunch = date(2026, 3, 14)\nprint(launch, launch.strftime(\"%A, %d %B %Y\"))\nprint(launch + timedelta(days=100))\nprint((date(2026, 12, 25) - launch).days, \"days until Christmas\")\nmeeting = datetime(2026, 3, 14, 9, 30)\nprint(meeting + timedelta(hours=1, minutes=45))",
-       "output": "2026-03-14 Saturday, 14 March 2026\n2026-06-22\n286 days until Christmas\n2026-03-14 11:15:00"
+       "output": "2026-03-14 Saturday, 14 March 2026\n2026-06-22\n286 days until Christmas\n2026-03-14 11:15:00",
+       "runnable": true
       },
       {
        "title": "Parsing and time zones",
        "code": "from datetime import datetime, timezone\nfrom zoneinfo import ZoneInfo\ndt = datetime.strptime(\"14/03/2026 18:05\", \"%d/%m/%Y %H:%M\")\nprint(dt.isoformat())\nutc = datetime(2026, 3, 14, 12, 0, tzinfo=timezone.utc)\nprint(utc.astimezone(ZoneInfo(\"Asia/Tokyo\")))",
-       "output": "2026-03-14T18:05:00\n2026-03-14 21:00:00+09:00"
+       "output": "2026-03-14T18:05:00\n2026-03-14 21:00:00+09:00",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -5156,7 +5316,8 @@
       {
        "title": "Counting words and letters",
        "code": "from collections import Counter\ntext = \"the cat sat on the mat the end\"\nwords = Counter(text.split())\nprint(words.most_common(2))\nprint(words[\"the\"], words[\"dog\"])\nprint(Counter(\"listen\") == Counter(\"silent\"))\ninventory = Counter(apples=5, pears=2)\ninventory.update({\"apples\": 3})\nprint(inventory, inventory.total())",
-       "output": "[('the', 3), ('cat', 1)]\n3 0\nTrue\nCounter({'apples': 8, 'pears': 2}) 10"
+       "output": "[('the', 3), ('cat', 1)]\n3 0\nTrue\nCounter({'apples': 8, 'pears': 2}) 10",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -5208,12 +5369,14 @@
       {
        "title": "Grouping with defaultdict",
        "code": "from collections import defaultdict\nwords = [\"apple\", \"avocado\", \"banana\", \"blueberry\", \"cherry\"]\nby_letter = defaultdict(list)\nfor w in words:\n    by_letter[w[0]].append(w)\nprint(dict(by_letter))\ncounts = defaultdict(int)\nfor ch in \"hello\":\n    counts[ch] += 1\nprint(dict(counts))",
-       "output": "{'a': ['apple', 'avocado'], 'b': ['banana', 'blueberry'], 'c': ['cherry']}\n{'h': 1, 'e': 1, 'l': 2, 'o': 1}"
+       "output": "{'a': ['apple', 'avocado'], 'b': ['banana', 'blueberry'], 'c': ['cherry']}\n{'h': 1, 'e': 1, 'l': 2, 'o': 1}",
+       "runnable": true
       },
       {
        "title": "Queues and recent history with deque",
        "code": "from collections import deque\nqueue = deque([\"ana\", \"ben\"])\nqueue.append(\"cy\")\nprint(queue.popleft(), \"served; waiting:\", list(queue))\nrecent = deque(maxlen=3)\nfor page in [\"home\", \"blog\", \"about\", \"contact\"]:\n    recent.append(page)\nprint(list(recent))\nd = deque([1, 2, 3, 4])\nd.rotate(1)\nprint(list(d))",
-       "output": "ana served; waiting: ['ben', 'cy']\n['blog', 'about', 'contact']\n[4, 1, 2, 3]"
+       "output": "ana served; waiting: ['ben', 'cy']\n['blog', 'about', 'contact']\n[4, 1, 2, 3]",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -5264,7 +5427,8 @@
       {
        "title": "namedtuple in action",
        "code": "from collections import namedtuple\nfrom typing import NamedTuple\n\nColor = namedtuple(\"Color\", \"red green blue\")\norange = Color(255, 165, 0)\nprint(orange, orange.green, orange[0])\nr, g, b = orange\nprint(orange._replace(blue=50))\nprint(orange._asdict())\n\nclass Book(NamedTuple):\n    title: str\n    year: int\n    rating: float = 0.0\n\nprint(Book(\"Dune\", 1965))\nprint(sorted([Book(\"B\", 2000, 4.5), Book(\"A\", 1999, 4.9)], key=lambda b: -b.rating)[0].title)",
-       "output": "Color(red=255, green=165, blue=0) 165 255\nColor(red=255, green=165, blue=50)\n{'red': 255, 'green': 165, 'blue': 0}\nBook(title='Dune', year=1965, rating=0.0)\nA"
+       "output": "Color(red=255, green=165, blue=0) 165 255\nColor(red=255, green=165, blue=50)\n{'red': 255, 'green': 165, 'blue': 0}\nBook(title='Dune', year=1965, rating=0.0)\nA",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -5314,12 +5478,14 @@
       {
        "title": "Combinatorics and chaining",
        "code": "from itertools import product, permutations, combinations, chain, islice, count\nprint(list(product(\"AB\", [1, 2])))\nprint(list(permutations(\"abc\", 2)))\nprint(list(combinations([1, 2, 3, 4], 2)))\nprint(list(chain([1, 2], (3, 4), \"ab\")))\nprint(list(islice(count(10, 5), 4)))",
-       "output": "[('A', 1), ('A', 2), ('B', 1), ('B', 2)]\n[('a', 'b'), ('a', 'c'), ('b', 'a'), ('b', 'c'), ('c', 'a'), ('c', 'b')]\n[(1, 2), (1, 3), (1, 4), (2, 3), (2, 4), (3, 4)]\n[1, 2, 3, 4, 'a', 'b']\n[10, 15, 20, 25]"
+       "output": "[('A', 1), ('A', 2), ('B', 1), ('B', 2)]\n[('a', 'b'), ('a', 'c'), ('b', 'a'), ('b', 'c'), ('c', 'a'), ('c', 'b')]\n[(1, 2), (1, 3), (1, 4), (2, 3), (2, 4), (3, 4)]\n[1, 2, 3, 4, 'a', 'b']\n[10, 15, 20, 25]",
+       "runnable": true
       },
       {
        "title": "Grouping and running totals",
        "code": "from itertools import groupby, accumulate, pairwise\nsales = [(\"mon\", 5), (\"mon\", 3), (\"tue\", 7), (\"wed\", 2), (\"wed\", 4)]\nfor day, rows in groupby(sales, key=lambda r: r[0]):\n    print(day, sum(n for _, n in rows))\nprint(list(accumulate([1, 2, 3, 4])))\nprint(list(pairwise(\"abcd\")))",
-       "output": "mon 8\ntue 7\nwed 6\n[1, 3, 6, 10]\n[('a', 'b'), ('b', 'c'), ('c', 'd')]"
+       "output": "mon 8\ntue 7\nwed 6\n[1, 3, 6, 10]\n[('a', 'b'), ('b', 'c'), ('c', 'd')]",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -5370,12 +5536,14 @@
       {
        "title": "Memoization",
        "code": "from functools import cache\nimport time\n\n@cache\ndef fib(n):\n    return n if n < 2 else fib(n - 1) + fib(n - 2)\n\nstart = time.perf_counter()\nprint(fib(100))\nprint(\"fast:\", time.perf_counter() - start < 0.1)\nprint(fib.cache_info().hits > 0)",
-       "output": "354224848179261915075\nfast: True\nTrue"
+       "output": "354224848179261915075\nfast: True\nTrue",
+       "runnable": true
       },
       {
        "title": "partial and reduce",
        "code": "from functools import partial, reduce\nfrom operator import mul\nparse_binary = partial(int, base=2)\nprint(parse_binary(\"1111\"))\nprint(reduce(mul, [1, 2, 3, 4, 5]))\nprint(reduce(lambda acc, w: acc + len(w), [\"ab\", \"cde\"], 0))",
-       "output": "15\n120\n5"
+       "output": "15\n120\n5",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -5426,7 +5594,8 @@
       {
        "title": "Working with paths",
        "code": "from pathlib import Path\nimport tempfile\n\nroot = Path(tempfile.mkdtemp())\nreports = root / \"reports\"\nreports.mkdir()\nfor name in [\"jan.csv\", \"feb.csv\", \"notes.txt\"]:\n    (reports / name).write_text(f\"data for {name}\\n\", encoding=\"utf-8\")\n\np = reports / \"jan.csv\"\nprint(p.name, p.stem, p.suffix, p.parent.name)\nprint(sorted(f.name for f in reports.glob(\"*.csv\")))\nprint(p.read_text(encoding=\"utf-8\").strip())\nprint(p.exists(), (reports / \"mar.csv\").exists())",
-       "output": "jan.csv jan .csv reports\n['feb.csv', 'jan.csv']\ndata for jan.csv\nTrue False"
+       "output": "jan.csv jan .csv reports\n['feb.csv', 'jan.csv']\ndata for jan.csv\nTrue False",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -5477,12 +5646,14 @@
       {
        "title": "Round-tripping data",
        "code": "import json\nuser = {\"name\": \"Ada\", \"langs\": [\"python\", \"c\"], \"active\": True, \"manager\": None}\ntext = json.dumps(user)\nprint(text)\nback = json.loads(text)\nprint(back[\"langs\"][0], back == user)\nprint(json.dumps({\"b\": 1, \"a\": [1, 2]}, indent=2, sort_keys=True))",
-       "output": "{\"name\": \"Ada\", \"langs\": [\"python\", \"c\"], \"active\": true, \"manager\": null}\npython True\n{\n  \"a\": [\n    1,\n    2\n  ],\n  \"b\": 1\n}"
+       "output": "{\"name\": \"Ada\", \"langs\": [\"python\", \"c\"], \"active\": true, \"manager\": null}\npython True\n{\n  \"a\": [\n    1,\n    2\n  ],\n  \"b\": 1\n}",
+       "runnable": true
       },
       {
        "title": "Handling non-JSON types",
        "code": "import json\nfrom datetime import date\nevent = {\"title\": \"Launch\", \"on\": date(2026, 3, 14), \"tags\": {\"py\"}}\ntry:\n    json.dumps(event)\nexcept TypeError as e:\n    print(\"TypeError:\", e)\nprint(json.dumps(event, default=lambda o: sorted(o) if isinstance(o, set) else str(o)))",
-       "output": "TypeError: Object of type date is not JSON serializable\n{\"title\": \"Launch\", \"on\": \"2026-03-14\", \"tags\": [\"py\"]}"
+       "output": "TypeError: Object of type date is not JSON serializable\n{\"title\": \"Launch\", \"on\": \"2026-03-14\", \"tags\": [\"py\"]}",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -5533,7 +5704,8 @@
       {
        "title": "Finding and replacing",
        "code": "import re\ntext = \"Order 66 shipped on 2026-03-14, order 7 pending.\"\nprint(re.findall(r\"\\d+\", text))\nprint(re.search(r\"\\d{4}-\\d{2}-\\d{2}\", text).group())\nprint(re.sub(r\"\\d\", \"#\", \"Call 555-1234\"))\nprint(re.split(r\"[,;]\\s*\", \"a, b;c,  d\"))\nprint(bool(re.fullmatch(r\"[A-Z]{3}\\d{3}\", \"ABC123\")))",
-       "output": "['66', '2026', '03', '14', '7']\n2026-03-14\nCall ###-####\n['a', 'b', 'c', 'd']\nTrue"
+       "output": "['66', '2026', '03', '14', '7']\n2026-03-14\nCall ###-####\n['a', 'b', 'c', 'd']\nTrue",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -5583,7 +5755,8 @@
       {
        "title": "Capture groups",
        "code": "import re\nlog = \"2026-03-14 ERROR disk full\\n2026-03-15 INFO ok\\n2026-03-16 ERROR timeout\"\npattern = re.compile(r\"^(?P<date>[\\d-]+) (?P<level>\\w+) (?P<msg>.+)$\", re.MULTILINE)\nfor m in pattern.finditer(log):\n    if m.group(\"level\") == \"ERROR\":\n        print(m.group(\"date\"), \"->\", m.group(\"msg\"))\nprint(re.findall(r\"(\\w+)=(\\d+)\", \"a=1, b=22, c=333\"))\nprint(re.findall(r\"python\", \"Python PYTHON python\", re.I))\nprint(re.search(r\"<.*>\", \"<a><b>\").group(), re.search(r\"<.*?>\", \"<a><b>\").group())",
-       "output": "2026-03-14 -> disk full\n2026-03-16 -> timeout\n[('a', '1'), ('b', '22'), ('c', '333')]\n['Python', 'PYTHON', 'python']\n<a><b> <a>"
+       "output": "2026-03-14 -> disk full\n2026-03-16 -> timeout\n[('a', '1'), ('b', '22'), ('c', '333')]\n['Python', 'PYTHON', 'python']\n<a><b> <a>",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -5634,7 +5807,8 @@
       {
        "title": "Text helpers",
        "code": "import string, textwrap\nprint(string.digits, len(string.ascii_letters))\nt = string.Template(\"Hello $name, you owe $$${amount}\")\nprint(t.substitute(name=\"Ada\", amount=42))\ntext = \"Python is a programming language that lets you work quickly and integrate systems more effectively.\"\nprint(textwrap.fill(text, width=40))\nprint(textwrap.shorten(text, width=30, placeholder=\"...\"))\nprint(\"key=value=x\".partition(\"=\"))\nprint(\"report.csv\".removesuffix(\".csv\"), \"42\".zfill(5))\nprint(\"hello\".translate(str.maketrans(\"el\", \"31\")))",
-       "output": "0123456789 52\nHello Ada, you owe $42\nPython is a programming language that\nlets you work quickly and integrate\nsystems more effectively.\nPython is a programming...\n('key', '=', 'value=x')\nreport 00042\nh311o"
+       "output": "0123456789 52\nHello Ada, you owe $42\nPython is a programming language that\nlets you work quickly and integrate\nsystems more effectively.\nPython is a programming...\n('key', '=', 'value=x')\nreport 00042\nh311o",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -5685,12 +5859,14 @@
       {
        "title": "Interpreter and environment info",
        "code": "import sys, os\nprint(sys.version_info >= (3, 8))\nprint(type(sys.argv), type(sys.path))\nprint(os.environ.get(\"MY_APP_MODE\", \"default\"))\nprint(os.cpu_count() > 0)\nprint(\"Errors go to stderr\", file=sys.stdout)",
-       "output": "True\n<class 'list'> <class 'list'>\ndefault\nTrue\nErrors go to stderr"
+       "output": "True\n<class 'list'> <class 'list'>\ndefault\nTrue\nErrors go to stderr",
+       "runnable": true
       },
       {
        "title": "argparse for command-line tools",
        "code": "import argparse\nparser = argparse.ArgumentParser(description=\"Greet someone\")\nparser.add_argument(\"name\")\nparser.add_argument(\"--times\", type=int, default=1)\nargs = parser.parse_args([\"Ada\", \"--times\", \"2\"])   # normally from sys.argv\nfor _ in range(args.times):\n    print(f\"Hello, {args.name}!\")",
-       "output": "Hello, Ada!\nHello, Ada!"
+       "output": "Hello, Ada!\nHello, Ada!",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -5739,7 +5915,8 @@
       {
        "title": "Enums in practice",
        "code": "from enum import Enum, auto, Flag\n\nclass Status(Enum):\n    PENDING = auto()\n    SHIPPED = auto()\n    DELIVERED = auto()\n\norder = Status.SHIPPED\nprint(order, order.name, order.value)\nprint(Status(3), Status[\"PENDING\"])\nprint([s.name for s in Status])\nmatch order:\n    case Status.SHIPPED:\n        print(\"On its way!\")\n\nclass Perm(Flag):\n    READ = auto()\n    WRITE = auto()\n    EXEC = auto()\n\np = Perm.READ | Perm.WRITE\nprint(Perm.WRITE in p, Perm.EXEC in p)",
-       "output": "Status.SHIPPED SHIPPED 2\nStatus.DELIVERED Status.PENDING\n['PENDING', 'SHIPPED', 'DELIVERED']\nOn its way!\nTrue False"
+       "output": "Status.SHIPPED SHIPPED 2\nStatus.DELIVERED Status.PENDING\n['PENDING', 'SHIPPED', 'DELIVERED']\nOn its way!\nTrue False",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -5798,12 +5975,14 @@
       {
        "title": "Driving iteration by hand",
        "code": "colors = [\"red\", \"green\"]\nit = iter(colors)\nprint(next(it))\nprint(next(it))\nprint(next(it, \"no more\"))\ntry:\n    next(it)\nexcept StopIteration:\n    print(\"StopIteration\")\nprint(iter(it) is it, iter(colors) is colors)",
-       "output": "red\ngreen\nno more\nStopIteration\nTrue False"
+       "output": "red\ngreen\nno more\nStopIteration\nTrue False",
+       "runnable": true
       },
       {
        "title": "A custom iterator class",
        "code": "class Countdown:\n    def __init__(self, start):\n        self.current = start\n    def __iter__(self):\n        return self\n    def __next__(self):\n        if self.current <= 0:\n            raise StopIteration\n        self.current -= 1\n        return self.current + 1\n\nprint(list(Countdown(5)))",
-       "output": "[5, 4, 3, 2, 1]"
+       "output": "[5, 4, 3, 2, 1]",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -5854,12 +6033,14 @@
       {
        "title": "Pausing and resuming",
        "code": "def steps():\n    print(\"  start\")\n    yield 1\n    print(\"  after first yield\")\n    yield 2\n    print(\"  finishing\")\n\ngen = steps()\nprint(\"created\")\nprint(next(gen))\nprint(next(gen))\nprint(list(gen))",
-       "output": "created\n  start\n1\n  after first yield\n2\n  finishing\n[]"
+       "output": "created\n  start\n1\n  after first yield\n2\n  finishing\n[]",
+       "runnable": true
       },
       {
        "title": "Infinite sequences and pipelines",
        "code": "from itertools import islice\n\ndef fibonacci():\n    a, b = 0, 1\n    while True:\n        yield a\n        a, b = b, a + b\n\ndef evens(nums):\n    for n in nums:\n        if n % 2 == 0:\n            yield n\n\nprint(list(islice(fibonacci(), 10)))\nprint(list(islice(evens(fibonacci()), 5)))",
-       "output": "[0, 1, 1, 2, 3, 5, 8, 13, 21, 34]\n[0, 2, 8, 34, 144]"
+       "output": "[0, 1, 1, 2, 3, 5, 8, 13, 21, 34]\n[0, 2, 8, 34, 144]",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -5910,12 +6091,14 @@
       {
        "title": "Flattening with yield from",
        "code": "def flatten(items):\n    for x in items:\n        if isinstance(x, (list, tuple)):\n            yield from flatten(x)\n        else:\n            yield x\n\nprint(list(flatten([1, [2, [3, 4]], (5, [6])])))",
-       "output": "[1, 2, 3, 4, 5, 6]"
+       "output": "[1, 2, 3, 4, 5, 6]",
+       "runnable": true
       },
       {
        "title": "A running average with send()",
        "code": "def averager():\n    total, count, avg = 0, 0, None\n    while True:\n        value = yield avg\n        total += value\n        count += 1\n        avg = total / count\n\navg = averager()\nnext(avg)              # prime the generator\nprint(avg.send(10))\nprint(avg.send(20))\nprint(avg.send(60))",
-       "output": "10.0\n15.0\n30.0"
+       "output": "10.0\n15.0\n30.0",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -5965,12 +6148,14 @@
       {
        "title": "Function factories",
        "code": "def make_power(exp):\n    def power(base):\n        return base ** exp\n    return power\n\nsquare, cube = make_power(2), make_power(3)\nprint(square(5), cube(2))\nprint(square.__closure__[0].cell_contents)",
-       "output": "25 8\n2"
+       "output": "25 8\n2",
+       "runnable": true
       },
       {
        "title": "Late binding and its fix",
        "code": "funcs = [lambda: i for i in range(3)]\nprint([f() for f in funcs])\nfixed = [lambda i=i: i for i in range(3)]\nprint([f() for f in fixed])",
-       "output": "[2, 2, 2]\n[0, 1, 2]"
+       "output": "[2, 2, 2]\n[0, 1, 2]",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -6021,12 +6206,14 @@
       {
        "title": "A timing decorator",
        "code": "import time\n\ndef timed(func):\n    def wrapper(*args, **kwargs):\n        start = time.perf_counter()\n        result = func(*args, **kwargs)\n        elapsed = time.perf_counter() - start\n        print(f\"{func.__name__} took {'<' if elapsed < 0.5 else '>='} 0.5s\")\n        return result\n    return wrapper\n\n@timed\ndef slow_sum(n):\n    return sum(range(n))\n\nprint(slow_sum(1_000_000))",
-       "output": "slow_sum took < 0.5s\n499999500000"
+       "output": "slow_sum took < 0.5s\n499999500000",
+       "runnable": true
       },
       {
        "title": "Stacking decorators",
        "code": "def bold(f):\n    return lambda: \"<b>\" + f() + \"</b>\"\n\ndef italic(f):\n    return lambda: \"<i>\" + f() + \"</i>\"\n\n@bold\n@italic\ndef text():\n    return \"hi\"\n\nprint(text())",
-       "output": "<b><i>hi</i></b>"
+       "output": "<b><i>hi</i></b>",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -6076,12 +6263,14 @@
       {
        "title": "@wraps keeps metadata",
        "code": "from functools import wraps\n\ndef plain(func):\n    def wrapper(*a, **k):\n        return func(*a, **k)\n    return wrapper\n\ndef proper(func):\n    @wraps(func)\n    def wrapper(*a, **k):\n        return func(*a, **k)\n    return wrapper\n\n@plain\ndef one():\n    \"Docs for one.\"\n\n@proper\ndef two():\n    \"Docs for two.\"\n\nprint(one.__name__, one.__doc__)\nprint(two.__name__, two.__doc__)",
-       "output": "wrapper None\ntwo Docs for two."
+       "output": "wrapper None\ntwo Docs for two.",
+       "runnable": true
       },
       {
        "title": "A retry decorator with arguments",
        "code": "from functools import wraps\n\ndef retry(times):\n    def decorator(func):\n        @wraps(func)\n        def wrapper(*args, **kwargs):\n            for attempt in range(1, times + 1):\n                try:\n                    return func(*args, **kwargs)\n                except ConnectionError as e:\n                    print(f\"attempt {attempt} failed: {e}\")\n            raise RuntimeError(\"all retries failed\")\n        return wrapper\n    return decorator\n\ncalls = iter([False, False, True])\n\n@retry(times=3)\ndef fetch():\n    if not next(calls):\n        raise ConnectionError(\"timeout\")\n    return \"data!\"\n\nprint(fetch())",
-       "output": "attempt 1 failed: timeout\nattempt 2 failed: timeout\ndata!"
+       "output": "attempt 1 failed: timeout\nattempt 2 failed: timeout\ndata!",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -6131,7 +6320,8 @@
       {
        "title": "A transaction-style context manager",
        "code": "class Transaction:\n    def __init__(self, account):\n        self.account = account\n    def __enter__(self):\n        self.snapshot = dict(self.account)\n        print(\"BEGIN\")\n        return self.account\n    def __exit__(self, exc_type, exc, tb):\n        if exc_type is None:\n            print(\"COMMIT\")\n        else:\n            self.account.clear()\n            self.account.update(self.snapshot)\n            print(f\"ROLLBACK ({exc})\")\n        return True   # swallow the error for this demo\n\nacct = {\"balance\": 100}\nwith Transaction(acct) as a:\n    a[\"balance\"] -= 30\nwith Transaction(acct) as a:\n    a[\"balance\"] -= 500\n    raise ValueError(\"overdraft\")\nprint(acct)",
-       "output": "BEGIN\nCOMMIT\nBEGIN\nROLLBACK (overdraft)\n{'balance': 70}"
+       "output": "BEGIN\nCOMMIT\nBEGIN\nROLLBACK (overdraft)\n{'balance': 70}",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -6181,7 +6371,8 @@
       {
        "title": "Generator-based context managers",
        "code": "from contextlib import contextmanager, suppress, redirect_stdout\nimport io\n\n@contextmanager\ndef tag(name):\n    print(f\"<{name}>\")\n    try:\n        yield\n    finally:\n        print(f\"</{name}>\")\n\nwith tag(\"div\"):\n    with tag(\"p\"):\n        print(\"hello\")\n\nwith suppress(KeyError):\n    {}[\"missing\"]\nprint(\"KeyError suppressed\")\n\nbuffer = io.StringIO()\nwith redirect_stdout(buffer):\n    print(\"captured!\")\nprint(\"buffer holds:\", repr(buffer.getvalue()))",
-       "output": "<div>\n<p>\nhello\n</p>\n</div>\nKeyError suppressed\nbuffer holds: 'captured!\\n'"
+       "output": "<div>\n<p>\nhello\n</p>\n</div>\nKeyError suppressed\nbuffer holds: 'captured!\\n'",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -6231,12 +6422,14 @@
       {
        "title": "A dataclass",
        "code": "from dataclasses import dataclass, field, asdict\n\n@dataclass\nclass Product:\n    name: str\n    price: float\n    tags: list[str] = field(default_factory=list)\n\n    @property\n    def with_tax(self):\n        return round(self.price * 1.2, 2)\n\np = Product(\"Lamp\", 25.0)\np.tags.append(\"home\")\nprint(p)\nprint(p == Product(\"Lamp\", 25.0, [\"home\"]), p.with_tax)\nprint(asdict(p))",
-       "output": "Product(name='Lamp', price=25.0, tags=['home'])\nTrue 30.0\n{'name': 'Lamp', 'price': 25.0, 'tags': ['home']}"
+       "output": "Product(name='Lamp', price=25.0, tags=['home'])\nTrue 30.0\n{'name': 'Lamp', 'price': 25.0, 'tags': ['home']}",
+       "runnable": true
       },
       {
        "title": "frozen, order and __post_init__",
        "code": "from dataclasses import dataclass, replace\n\n@dataclass(frozen=True, order=True)\nclass Version:\n    major: int\n    minor: int = 0\n\n    def __post_init__(self):\n        if self.major < 0:\n            raise ValueError(\"major must be >= 0\")\n\nversions = [Version(2, 1), Version(1, 9), Version(2)]\nprint(sorted(versions))\nv = Version(1)\nprint(replace(v, minor=5), hash(v) == hash(Version(1)))\ntry:\n    v.major = 3\nexcept Exception as e:\n    print(type(e).__name__)",
-       "output": "[Version(major=1, minor=9), Version(major=2, minor=0), Version(major=2, minor=1)]\nVersion(major=1, minor=5) True\nFrozenInstanceError"
+       "output": "[Version(major=1, minor=9), Version(major=2, minor=0), Version(major=2, minor=1)]\nVersion(major=1, minor=5) True\nFrozenInstanceError",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -6286,7 +6479,8 @@
       {
        "title": "Slots in action",
        "code": "import sys\nfrom dataclasses import dataclass\n\nclass Regular:\n    def __init__(self, x, y):\n        self.x, self.y = x, y\n\nclass Slotted:\n    __slots__ = (\"x\", \"y\")\n    def __init__(self, x, y):\n        self.x, self.y = x, y\n\nr, s = Regular(1, 2), Slotted(1, 2)\nprint(hasattr(r, \"__dict__\"), hasattr(s, \"__dict__\"))\nr.z = 3   # fine\ntry:\n    s.z = 3\nexcept AttributeError as e:\n    print(\"AttributeError:\", e)\n\n@dataclass(slots=True)\nclass Pixel:\n    x: int\n    y: int\nprint(Pixel(1, 2), hasattr(Pixel(1, 2), \"__dict__\"))",
-       "output": "True False\nAttributeError: 'Slotted' object has no attribute 'z' and no __dict__ for setting new attributes\nPixel(x=1, y=2) False"
+       "output": "True False\nAttributeError: 'Slotted' object has no attribute 'z' and no __dict__ for setting new attributes\nPixel(x=1, y=2) False",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -6335,12 +6529,14 @@
       {
        "title": "A playlist that acts like a list",
        "code": "from collections.abc import Sequence\n\nclass Playlist(Sequence):\n    def __init__(self, name, songs):\n        self.name = name\n        self._songs = list(songs)\n    def __getitem__(self, index):\n        return self._songs[index]\n    def __len__(self):\n        return len(self._songs)\n\np = Playlist(\"Focus\", [\"Intro\", \"Flow\", \"Deep\", \"Outro\"])\nprint(len(p), p[0], p[-1], p[1:3])\nprint(\"Deep\" in p, p.index(\"Flow\"))\nfor song in reversed(p):\n    print(song, end=\" \")\nprint()",
-       "output": "4 Intro Outro ['Flow', 'Deep']\nTrue 1\nOutro Deep Flow Intro "
+       "output": "4 Intro Outro ['Flow', 'Deep']\nTrue 1\nOutro Deep Flow Intro ",
+       "runnable": true
       },
       {
        "title": "Iterating a tree with a generator",
        "code": "class Node:\n    def __init__(self, value, children=()):\n        self.value = value\n        self.children = list(children)\n    def __iter__(self):\n        yield self.value\n        for child in self.children:\n            yield from child\n\ntree = Node(1, [Node(2, [Node(4)]), Node(3)])\nprint(list(tree), sum(tree), 4 in tree)",
-       "output": "[1, 2, 4, 3] 10 True"
+       "output": "[1, 2, 4, 3] 10 True",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -6390,7 +6586,8 @@
       {
        "title": "A stateful callable and class decorator",
        "code": "class CallCounter:\n    def __init__(self, func):\n        self.func = func\n        self.calls = 0\n    def __call__(self, *args, **kwargs):\n        self.calls += 1\n        return self.func(*args, **kwargs)\n\n@CallCounter\ndef greet(name):\n    return f\"Hi {name}\"\n\nprint(greet(\"Ada\"), greet(\"Alan\"))\nprint(\"calls:\", greet.calls)\nprint(callable(greet), callable(42), callable(len))",
-       "output": "Hi Ada Hi Alan\ncalls: 2\nTrue False True"
+       "output": "Hi Ada Hi Alan\ncalls: 2\nTrue False True",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -6441,7 +6638,8 @@
       {
        "title": "Reusable validated fields",
        "code": "class Positive:\n    def __set_name__(self, owner, name):\n        self.public = name\n        self.private = \"_\" + name\n    def __get__(self, obj, objtype=None):\n        if obj is None:\n            return self\n        return getattr(obj, self.private)\n    def __set__(self, obj, value):\n        if value <= 0:\n            raise ValueError(f\"{self.public} must be positive, got {value}\")\n        setattr(obj, self.private, value)\n\nclass Order:\n    quantity = Positive()\n    price = Positive()\n    def __init__(self, quantity, price):\n        self.quantity = quantity\n        self.price = price\n\no = Order(3, 9.99)\nprint(o.quantity * o.price)\ntry:\n    o.quantity = 0\nexcept ValueError as e:\n    print(\"ValueError:\", e)",
-       "output": "29.97\nValueError: quantity must be positive, got 0"
+       "output": "29.97\nValueError: quantity must be positive, got 0",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -6490,12 +6688,14 @@
       {
        "title": "Classes are objects",
        "code": "print(type(42), type(int), type(type))\nDynamic = type(\"Dynamic\", (), {\"greet\": lambda self: \"hi from a dynamic class\"})\nprint(Dynamic().greet(), Dynamic.__name__)",
-       "output": "<class 'int'> <class 'type'> <class 'type'>\nhi from a dynamic class Dynamic"
+       "output": "<class 'int'> <class 'type'> <class 'type'>\nhi from a dynamic class Dynamic",
+       "runnable": true
       },
       {
        "title": "A plugin registry with __init_subclass__",
        "code": "class Exporter:\n    registry = {}\n    def __init_subclass__(cls, fmt, **kwargs):\n        super().__init_subclass__(**kwargs)\n        Exporter.registry[fmt] = cls\n\nclass CSVExporter(Exporter, fmt=\"csv\"):\n    def export(self, rows):\n        return \"\\n\".join(\",\".join(map(str, r)) for r in rows)\n\nclass JSONExporter(Exporter, fmt=\"json\"):\n    def export(self, rows):\n        import json\n        return json.dumps(rows)\n\nprint(sorted(Exporter.registry))\nexporter = Exporter.registry[\"csv\"]()\nprint(exporter.export([[1, 2], [3, 4]]))",
-       "output": "['csv', 'json']\n1,2\n3,4"
+       "output": "['csv', 'json']\n1,2\n3,4",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -6545,12 +6745,14 @@
       {
        "title": "Unpacking in literals",
        "code": "front, back = [1, 2], [8, 9]\nprint([*front, 5, *back])\nprint({*\"abc\", *\"bcd\"} == set(\"abcd\"))\ndefaults = {\"theme\": \"light\", \"font\": 12}\nprint({**defaults, \"theme\": \"dark\"})\n(a, b), [c, *d] = (1, 2), [3, 4, 5]\nprint(a, b, c, d)",
-       "output": "[1, 2, 5, 8, 9]\nTrue\n{'theme': 'dark', 'font': 12}\n1 2 3 [4, 5]"
+       "output": "[1, 2, 5, 8, 9]\nTrue\n{'theme': 'dark', 'font': 12}\n1 2 3 [4, 5]",
+       "runnable": true
       },
       {
        "title": "The walrus operator",
        "code": "import re\ndata = [3, 8, 15, 4, 23]\nif (n := len(data)) > 3:\n    print(f\"{n} items\")\nlogs = [\"id=7 ok\", \"no id here\", \"id=42 fail\"]\nids = [int(m.group(1)) for line in logs if (m := re.search(r\"id=(\\d+)\", line))]\nprint(ids)\nnumbers = iter([5, 3, 0, 7])\nwhile (x := next(numbers)) != 0:\n    print(\"got\", x)",
-       "output": "5 items\n[7, 42]\ngot 5\ngot 3"
+       "output": "5 items\n[7, 42]\ngot 5\ngot 3",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -6610,7 +6812,8 @@
       {
        "title": "A generic stack",
        "code": "from typing import TypeVar, Generic\n\nT = TypeVar(\"T\")\n\nclass Stack(Generic[T]):\n    def __init__(self) -> None:\n        self._items: list[T] = []\n    def push(self, item: T) -> None:\n        self._items.append(item)\n    def pop(self) -> T:\n        return self._items.pop()\n    def __len__(self) -> int:\n        return len(self._items)\n\ndef first(items: list[T]) -> T:\n    return items[0]\n\ns: Stack[str] = Stack()\ns.push(\"a\"); s.push(\"b\")\nprint(s.pop(), len(s))\nprint(first([10, 20]), first([\"x\", \"y\"]))",
-       "output": "b 1\n10 x"
+       "output": "b 1\n10 x",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -6659,7 +6862,8 @@
       {
        "title": "Structural typing",
        "code": "from typing import Protocol, runtime_checkable\n\n@runtime_checkable\nclass Drawable(Protocol):\n    def draw(self) -> str: ...\n\nclass Circle:\n    def draw(self) -> str:\n        return \"○\"\n\nclass Square:\n    def draw(self) -> str:\n        return \"□\"\n\nclass Text:\n    def render(self) -> str:\n        return \"abc\"\n\ndef render_all(shapes: list[Drawable]) -> str:\n    return \" \".join(s.draw() for s in shapes)\n\nprint(render_all([Circle(), Square(), Circle()]))\nprint(isinstance(Circle(), Drawable), isinstance(Text(), Drawable))",
-       "output": "○ □ ○\nTrue False"
+       "output": "○ □ ○\nTrue False",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -6708,7 +6912,8 @@
       {
        "title": "Typing tools in action",
        "code": "from typing import Literal, TypedDict, Final, NotRequired, get_type_hints\n\nMode = Literal[\"read\", \"write\"]\nMAX_SIZE: Final = 1024\n\nclass Movie(TypedDict):\n    title: str\n    year: int\n    rating: NotRequired[float]\n\ndef open_file(path: str, mode: Mode = \"read\") -> str:\n    return f\"{path} opened for {mode}\"\n\nm: Movie = {\"title\": \"Arrival\", \"year\": 2016}\nprint(open_file(\"notes.txt\", \"write\"))\nprint(m[\"title\"], type(m).__name__)\nprint(get_type_hints(Movie))",
-       "output": "notes.txt opened for write\nArrival dict\n{'title': <class 'str'>, 'year': <class 'int'>, 'rating': <class 'float'>}"
+       "output": "notes.txt opened for write\nArrival dict\n{'title': <class 'str'>, 'year': <class 'int'>, 'rating': <class 'float'>}",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -6757,7 +6962,8 @@
       {
        "title": "Handling events",
        "code": "from dataclasses import dataclass\n\n@dataclass\nclass Point:\n    x: int\n    y: int\n\ndef describe(event):\n    match event:\n        case {\"type\": \"click\", \"pos\": Point(x=0, y=0)}:\n            return \"click at origin\"\n        case {\"type\": \"click\", \"pos\": Point(x, y)} if x == y:\n            return f\"click on diagonal at {x}\"\n        case {\"type\": \"key\", \"key\": \"q\" | \"Q\"}:\n            return \"quit\"\n        case {\"type\": \"batch\", \"events\": [first, *rest]}:\n            return f\"batch: {describe(first)} (+{len(rest)} more)\"\n        case int() | float() as n:\n            return f\"number {n}\"\n        case _:\n            return \"unknown\"\n\nprint(describe({\"type\": \"click\", \"pos\": Point(0, 0)}))\nprint(describe({\"type\": \"click\", \"pos\": Point(3, 3)}))\nprint(describe({\"type\": \"key\", \"key\": \"Q\", \"shift\": True}))\nprint(describe({\"type\": \"batch\", \"events\": [{\"type\": \"key\", \"key\": \"q\"}, {}, {}]}))\nprint(describe(3.5), describe(\"?\"))",
-       "output": "click at origin\nclick on diagonal at 3\nquit\nbatch: quit (+2 more)\nnumber 3.5 unknown"
+       "output": "click at origin\nclick on diagonal at 3\nquit\nbatch: quit (+2 more)\nnumber 3.5 unknown",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -6808,7 +7014,8 @@
       {
        "title": "Shallow vs deep",
        "code": "import copy\noriginal = {\"name\": \"team\", \"members\": [\"ana\", \"ben\"]}\nshallow = copy.copy(original)\ndeep = copy.deepcopy(original)\noriginal[\"members\"].append(\"cy\")\noriginal[\"name\"] = \"renamed\"\nprint(shallow)\nprint(deep)\nprint(shallow[\"members\"] is original[\"members\"], deep[\"members\"] is original[\"members\"])",
-       "output": "{'name': 'team', 'members': ['ana', 'ben', 'cy']}\n{'name': 'team', 'members': ['ana', 'ben']}\nTrue False"
+       "output": "{'name': 'team', 'members': ['ana', 'ben', 'cy']}\n{'name': 'team', 'members': ['ana', 'ben']}\nTrue False",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -6859,12 +7066,14 @@
       {
        "title": "Identity vs equality",
        "code": "a = [1, 2, 3]\nb = a\nc = [1, 2, 3]\nprint(a == c, a is c, a is b)\nx = \"hello\"\nprint(id(x) == id(x), type(x).__name__)\ns = \"py\"\nbefore = id(s)\ns += \"thon\"            # creates a new string\nprint(id(s) == before)",
-       "output": "True False True\nTrue str\nFalse"
+       "output": "True False True\nTrue str\nFalse",
+       "runnable": true
       },
       {
        "title": "Mutation vs rebinding in functions",
        "code": "def mutate(items):\n    items.append(\"added\")\n\ndef rebind(items):\n    items = [\"new list\"]\n\ndata = [\"start\"]\nmutate(data)\nrebind(data)\nprint(data)",
-       "output": "['start', 'added']"
+       "output": "['start', 'added']",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -6915,12 +7124,14 @@
       {
        "title": "Weak references",
        "code": "import weakref, gc\n\nclass Image:\n    def __init__(self, name):\n        self.name = name\n\nimg = Image(\"cat.png\")\nref = weakref.ref(img)\nprint(ref().name)\nweakref.finalize(img, print, \"cleanup: image freed\")\ndel img\ngc.collect()\nprint(ref())",
-       "output": "cat.png\ncleanup: image freed\nNone"
+       "output": "cat.png\ncleanup: image freed\nNone",
+       "runnable": true
       },
       {
        "title": "Collecting a reference cycle",
        "code": "import gc\n\nclass Node:\n    pass\n\na, b = Node(), Node()\na.other, b.other = b, a     # a cycle\ndel a, b\nprint(\"unreachable objects found:\", gc.collect() > 0)",
-       "output": "unreachable objects found: True"
+       "output": "unreachable objects found: True",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -6969,7 +7180,8 @@
       {
        "title": "Threads for I/O-bound work",
        "code": "import threading, time\n\nresults = {}\nlock = threading.Lock()\n\ndef fake_download(name, seconds):\n    time.sleep(seconds)          # simulates waiting on the network\n    with lock:\n        results[name] = f\"{seconds}s\"\n\nstart = time.perf_counter()\nthreads = [threading.Thread(target=fake_download, args=(f\"file{i}\", 0.2)) for i in range(5)]\nfor t in threads:\n    t.start()\nfor t in threads:\n    t.join()\nelapsed = time.perf_counter() - start\nprint(sorted(results))\nprint(\"ran concurrently:\", elapsed < 0.5)",
-       "output": "['file0', 'file1', 'file2', 'file3', 'file4']\nran concurrently: True"
+       "output": "['file0', 'file1', 'file2', 'file3', 'file4']\nran concurrently: True",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -7018,7 +7230,8 @@
       {
        "title": "Parallel computation with a process pool",
        "code": "from multiprocessing import Pool\nimport os\n\ndef count_primes(limit):\n    count = 0\n    for n in range(2, limit):\n        if all(n % d for d in range(2, int(n ** 0.5) + 1)):\n            count += 1\n    return count\n\nif __name__ == \"__main__\":\n    limits = [10_000, 20_000, 30_000, 40_000]\n    with Pool(processes=min(4, os.cpu_count())) as pool:\n        results = pool.map(count_primes, limits)\n    for limit, primes in zip(limits, results):\n        print(f\"primes below {limit}: {primes}\")",
-       "output": "primes below 10000: 1229\nprimes below 20000: 2262\nprimes below 30000: 3245\nprimes below 40000: 4203"
+       "output": "primes below 10000: 1229\nprimes below 20000: 2262\nprimes below 30000: 3245\nprimes below 40000: 4203",
+       "runnable": false
       }
      ],
      "quiz": [
@@ -7067,7 +7280,8 @@
       {
        "title": "Submitting work and collecting results",
        "code": "from concurrent.futures import ThreadPoolExecutor, as_completed\nimport time\n\ndef task(name, delay):\n    time.sleep(delay)\n    if name == \"C\":\n        raise ValueError(\"C failed\")\n    return f\"{name} done\"\n\njobs = {\"A\": 0.3, \"B\": 0.1, \"C\": 0.2}\nwith ThreadPoolExecutor(max_workers=3) as ex:\n    futures = {ex.submit(task, n, d): n for n, d in jobs.items()}\n    for fut in as_completed(futures):\n        try:\n            print(fut.result())\n        except ValueError as e:\n            print(\"error:\", e)\n\nwith ThreadPoolExecutor() as ex:\n    print(list(ex.map(lambda x: x * x, [1, 2, 3])))",
-       "output": "B done\nerror: C failed\nA done\n[1, 4, 9]"
+       "output": "B done\nerror: C failed\nA done\n[1, 4, 9]",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -7116,7 +7330,8 @@
       {
        "title": "Coroutines and await",
        "code": "import asyncio\n\nasync def brew(drink, seconds):\n    print(f\"start {drink}\")\n    await asyncio.sleep(seconds)\n    print(f\"{drink} ready\")\n    return drink\n\nasync def main():\n    coffee = await brew(\"coffee\", 0.2)\n    tea = await brew(\"tea\", 0.1)\n    print(\"served:\", coffee, tea)\n\ncoro = brew(\"x\", 0)\nprint(type(coro).__name__)\ncoro.close()\nasyncio.run(main())",
-       "output": "coroutine\nstart coffee\ncoffee ready\nstart tea\ntea ready\nserved: coffee tea"
+       "output": "coroutine\nstart coffee\ncoffee ready\nstart tea\ntea ready\nserved: coffee tea",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -7165,7 +7380,8 @@
       {
        "title": "Sequential vs concurrent",
        "code": "import asyncio, time\n\nasync def fetch(name, delay):\n    await asyncio.sleep(delay)\n    return f\"{name}:{delay}\"\n\nasync def main():\n    t = time.perf_counter()\n    for n in \"abc\":\n        await fetch(n, 0.2)\n    print(\"sequential ~0.6s:\", round(time.perf_counter() - t, 1))\n\n    t = time.perf_counter()\n    results = await asyncio.gather(fetch(\"a\", 0.2), fetch(\"b\", 0.2), fetch(\"c\", 0.2))\n    print(results, \"concurrent ~0.2s:\", round(time.perf_counter() - t, 1))\n\n    async with asyncio.TaskGroup() as tg:\n        tasks = [tg.create_task(fetch(n, 0.1)) for n in \"xyz\"]\n    print([task.result() for task in tasks])\n\nasyncio.run(main())",
-       "output": "sequential ~0.6s: 0.6\n['a:0.2', 'b:0.2', 'c:0.2'] concurrent ~0.2s: 0.2\n['x:0.1', 'y:0.1', 'z:0.1']"
+       "output": "sequential ~0.6s: 0.6\n['a:0.2', 'b:0.2', 'c:0.2'] concurrent ~0.2s: 0.2\n['x:0.1', 'y:0.1', 'z:0.1']",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -7215,7 +7431,8 @@
       {
        "title": "Async generator, timeout and queue",
        "code": "import asyncio\n\nasync def countdown(n):\n    while n:\n        await asyncio.sleep(0.01)\n        yield n\n        n -= 1\n\nasync def slow():\n    await asyncio.sleep(1)\n\nasync def producer(q):\n    for item in [\"a\", \"b\", \"c\"]:\n        await q.put(item)\n    await q.put(None)\n\nasync def consumer(q):\n    while (item := await q.get()) is not None:\n        print(\"consumed\", item)\n\nasync def main():\n    print([n async for n in countdown(3)])\n    try:\n        async with asyncio.timeout(0.05):\n            await slow()\n    except TimeoutError:\n        print(\"timed out\")\n    q = asyncio.Queue()\n    await asyncio.gather(producer(q), consumer(q))\n\nasyncio.run(main())",
-       "output": "[3, 2, 1]\ntimed out\nconsumed a\nconsumed b\nconsumed c"
+       "output": "[3, 2, 1]\ntimed out\nconsumed a\nconsumed b\nconsumed c",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -7264,12 +7481,14 @@
       {
        "title": "Dispatch on type",
        "code": "from functools import singledispatch\nfrom datetime import date\n\n@singledispatch\ndef fmt(obj):\n    return repr(obj)\n\n@fmt.register\ndef _(obj: float):\n    return f\"{obj:.2f}\"\n\n@fmt.register\ndef _(obj: date):\n    return obj.strftime(\"%d %b %Y\")\n\n@fmt.register(list)\n@fmt.register(tuple)\ndef _(obj):\n    return \"[\" + \"; \".join(fmt(x) for x in obj) + \"]\"\n\nprint(fmt([3.14159, date(2026, 3, 14), \"hi\", (1, 2.5)]))",
-       "output": "[3.14; 14 Mar 2026; 'hi'; [1; 2.50]]"
+       "output": "[3.14; 14 Mar 2026; 'hi'; [1; 2.50]]",
+       "runnable": true
       },
       {
        "title": "Lazy cached attribute",
        "code": "from functools import cached_property\n\nclass Dataset:\n    def __init__(self, values):\n        self.values = values\n    @cached_property\n    def total(self):\n        print(\"  computing...\")\n        return sum(self.values)\n\nd = Dataset(range(1_000))\nprint(d.total)\nprint(d.total)     # no recomputation",
-       "output": "  computing...\n499500\n499500"
+       "output": "  computing...\n499500\n499500",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -7319,12 +7538,14 @@
       {
        "title": "Customising immutable types",
        "code": "class Celsius(float):\n    def __new__(cls, value):\n        if value < -273.15:\n            raise ValueError(\"below absolute zero\")\n        return super().__new__(cls, value)\n    def __repr__(self):\n        return f\"{float(self)}°C\"\n\nclass UpperStr(str):\n    def __new__(cls, value):\n        return super().__new__(cls, value.upper())\n\nprint(Celsius(21.5), Celsius(10) + 5)\nprint(UpperStr(\"hello\"), isinstance(UpperStr(\"x\"), str))",
-       "output": "21.5°C 15.0\nHELLO True"
+       "output": "21.5°C 15.0\nHELLO True",
+       "runnable": true
       },
       {
        "title": "Instance caching with __new__",
        "code": "class Color:\n    _cache = {}\n    def __new__(cls, name):\n        if name not in cls._cache:\n            print(f\"  creating {name}\")\n            cls._cache[name] = super().__new__(cls)\n        return cls._cache[name]\n    def __init__(self, name):\n        self.name = name\n\na = Color(\"red\")\nb = Color(\"red\")\nc = Color(\"blue\")\nprint(a is b, a is c)",
-       "output": "  creating red\n  creating blue\nTrue False"
+       "output": "  creating red\n  creating blue\nTrue False",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -7382,7 +7603,8 @@
       {
        "title": "Levels, formats and tracebacks",
        "code": "import logging, sys\nlogging.basicConfig(stream=sys.stdout, level=logging.INFO,\n                    format=\"%(levelname)-8s %(name)s: %(message)s\")\nlog = logging.getLogger(\"shop.orders\")\n\nlog.debug(\"not shown at INFO level\")\nlog.info(\"order %s created\", 1042)\nlog.warning(\"stock low for %s\", \"lamp\")\ntry:\n    1 / 0\nexcept ZeroDivisionError:\n    log.exception(\"could not compute discount\")",
-       "output": "INFO     shop.orders: order 1042 created\nWARNING  shop.orders: stock low for lamp\nERROR    shop.orders: could not compute discount\nTraceback (most recent call last):\n  File \"<string>\", line 10, in <module>\n    1 / 0\n    ~~^~~\nZeroDivisionError: division by zero"
+       "output": "INFO     shop.orders: order 1042 created\nWARNING  shop.orders: stock low for lamp\nERROR    shop.orders: could not compute discount\nTraceback (most recent call last):\n  File \"<string>\", line 10, in <module>\n    1 / 0\n    ~~^~~\nZeroDivisionError: division by zero",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -7431,7 +7653,8 @@
       {
        "title": "A small test suite",
        "code": "import unittest, io\n\ndef slugify(text):\n    return \"-\".join(text.lower().split())\n\nclass TestSlugify(unittest.TestCase):\n    def test_spaces_become_dashes(self):\n        self.assertEqual(slugify(\"Hello World\"), \"hello-world\")\n\n    def test_extra_whitespace(self):\n        self.assertEqual(slugify(\"  a   b \"), \"a-b\")\n\n    def test_none_raises(self):\n        with self.assertRaises(AttributeError):\n            slugify(None)\n\nsuite = unittest.defaultTestLoader.loadTestsFromTestCase(TestSlugify)\nstream = io.StringIO()\nresult = unittest.TextTestRunner(stream=stream).run(suite)\nprint(\"ran:\", result.testsRun, \"failures:\", len(result.failures), \"ok:\", result.wasSuccessful())",
-       "output": "ran: 3 failures: 0 ok: True"
+       "output": "ran: 3 failures: 0 ok: True",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -7480,7 +7703,8 @@
       {
        "title": "A pytest file and its output",
        "code": "# test_prices.py\nimport pytest\n\ndef apply_discount(price, percent):\n    if not 0 <= percent <= 100:\n        raise ValueError(\"percent out of range\")\n    return round(price * (1 - percent / 100), 2)\n\n@pytest.mark.parametrize(\"price, pct, expected\", [\n    (100, 10, 90.0),\n    (19.99, 0, 19.99),\n    (50, 100, 0.0),\n])\ndef test_discount(price, pct, expected):\n    assert apply_discount(price, pct) == expected\n\ndef test_invalid_percent():\n    with pytest.raises(ValueError):\n        apply_discount(10, 150)",
-       "output": "$ pytest -q test_prices.py\n....                                     [100%]\n4 passed in 0.01s"
+       "output": "$ pytest -q test_prices.py\n....                                     [100%]\n4 passed in 0.01s",
+       "runnable": false
       }
      ],
      "quiz": [
@@ -7529,7 +7753,8 @@
       {
        "title": "Mocks and patch",
        "code": "from unittest.mock import Mock, patch\nimport random\n\ndef roll_bonus():\n    return \"jackpot!\" if random.randint(1, 100) == 100 else \"try again\"\n\nwith patch(\"random.randint\", return_value=100):\n    print(roll_bonus())\n\nmailer = Mock()\nmailer.send.return_value = True\n\ndef notify(user, mailer):\n    return mailer.send(to=user, subject=\"Hi\")\n\nprint(notify(\"ada@example.com\", mailer))\nmailer.send.assert_called_once_with(to=\"ada@example.com\", subject=\"Hi\")\nprint(\"send called\", mailer.send.call_count, \"time(s)\")\n\nflaky = Mock(side_effect=[ConnectionError(\"down\"), \"ok\"])\nfor _ in range(2):\n    try:\n        print(flaky())\n    except ConnectionError as e:\n        print(\"error:\", e)",
-       "output": "jackpot!\nTrue\nsend called 1 time(s)\nerror: down\nok"
+       "output": "jackpot!\nTrue\nsend called 1 time(s)\nerror: down\nok",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -7578,12 +7803,14 @@
       {
        "title": "Inspecting a traceback programmatically",
        "code": "import traceback\n\ndef parse_price(text):\n    return float(text.strip(\"$\"))\n\ndef total(prices):\n    return sum(parse_price(p) for p in prices)\n\ntry:\n    total([\"$5\", \"$7.50\", \"free\"])\nexcept ValueError:\n    tb = traceback.format_exc().strip().splitlines()\n    print(tb[0])\n    print(tb[-1])\n    frames = traceback.extract_tb(__import__(\"sys\").exc_info()[2])\n    print(\"failed in:\", [f.name for f in frames][-1])",
-       "output": "Traceback (most recent call last):\nValueError: could not convert string to float: 'free'\nfailed in: parse_price"
+       "output": "Traceback (most recent call last):\nValueError: could not convert string to float: 'free'\nfailed in: parse_price",
+       "runnable": true
       },
       {
        "title": "A pdb session",
        "code": "def average(nums):\n    breakpoint()\n    return sum(nums) / len(nums)\n\naverage([])",
-       "output": "> average()\n-> return sum(nums) / len(nums)\n(Pdb) p nums\n[]\n(Pdb) p len(nums)\n0\n(Pdb) q"
+       "output": "> average()\n-> return sum(nums) / len(nums)\n(Pdb) p nums\n[]\n(Pdb) p len(nums)\n0\n(Pdb) q",
+       "runnable": false
       }
      ],
      "quiz": [
@@ -7632,12 +7859,14 @@
       {
        "title": "Comparing approaches with timeit",
        "code": "import timeit\nsetup = \"data = list(range(10_000))\"\nloop = timeit.timeit(\"r = []\\nfor x in data: r.append(x * 2)\", setup=setup, number=200)\ncomp = timeit.timeit(\"[x * 2 for x in data]\", setup=setup, number=200)\nprint(\"comprehension faster:\", comp < loop)\n\nlookup_list = timeit.timeit(\"9999 in data\", setup=setup, number=2000)\nlookup_set = timeit.timeit(\"9999 in s\", setup=setup + \"; s = set(data)\", number=2000)\nprint(\"set lookup >10x faster:\", lookup_list / lookup_set > 10)",
-       "output": "comprehension faster: True\nset lookup >10x faster: True"
+       "output": "comprehension faster: True\nset lookup >10x faster: True",
+       "runnable": true
       },
       {
        "title": "Profiling with cProfile",
        "code": "import cProfile, pstats, io\n\ndef slow_fib(n):\n    return n if n < 2 else slow_fib(n - 1) + slow_fib(n - 2)\n\nprofiler = cProfile.Profile()\nprofiler.enable()\nslow_fib(20)\nprofiler.disable()\nstats = pstats.Stats(profiler)\ncalls = next(v[1] for k, v in stats.stats.items() if k[2] == \"slow_fib\")\nprint(\"slow_fib was called\", calls, \"times\")",
-       "output": "slow_fib was called 21891 times"
+       "output": "slow_fib was called 21891 times",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -7686,7 +7915,8 @@
       {
        "title": "Algorithmic wins beat micro-tuning",
        "code": "import time\n\norders = list(range(20_000))\nvip_ids = list(range(0, 20_000, 7))\n\nt = time.perf_counter()\nslow = [o for o in orders if o in vip_ids]          # list lookup: O(n) each\nt_slow = time.perf_counter() - t\n\nvip_set = set(vip_ids)\nt = time.perf_counter()\nfast = [o for o in orders if o in vip_set]          # set lookup: O(1) each\nt_fast = time.perf_counter() - t\n\nprint(slow == fast, \"speedup > 50x:\", t_slow / t_fast > 50)\nparts = [str(i) for i in range(5)]\nprint(\"\".join(parts))",
-       "output": "True speedup > 50x: True\n01234"
+       "output": "True speedup > 50x: True\n01234",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -7735,7 +7965,8 @@
       {
        "title": "A typical setup session",
        "code": "python3 -m venv .venv\nsource .venv/bin/activate\npip install requests\npip freeze > requirements.txt\ncat requirements.txt",
-       "output": "(.venv) $ pip install requests\nSuccessfully installed certifi charset-normalizer idna requests urllib3\n(.venv) $ cat requirements.txt\ncertifi==2026.10.5\ncharset-normalizer==3.4.4\nidna==3.11\nrequests==2.32.5\nurllib3==2.5.0"
+       "output": "(.venv) $ pip install requests\nSuccessfully installed certifi charset-normalizer idna requests urllib3\n(.venv) $ cat requirements.txt\ncertifi==2026.10.5\ncharset-normalizer==3.4.4\nidna==3.11\nrequests==2.32.5\nurllib3==2.5.0",
+       "runnable": false
       }
      ],
      "quiz": [
@@ -7784,7 +8015,8 @@
       {
        "title": "Installing a project in editable mode",
        "code": "pip install -e .\nmy-tool --version",
-       "output": "$ pip install -e .\nSuccessfully installed my-tool-0.1.0\n$ my-tool --version\nmy-tool 0.1.0"
+       "output": "$ pip install -e .\nSuccessfully installed my-tool-0.1.0\n$ my-tool --version\nmy-tool 0.1.0",
+       "runnable": false
       }
      ],
      "quiz": [
@@ -7833,7 +8065,8 @@
       {
        "title": "A typical check run",
        "code": "ruff check .\nmypy src/",
-       "output": "$ ruff check .\nsrc/app.py:3:8: F401 [*] `os` imported but unused\nFound 1 error.\n[*] 1 fixable with the `--fix` option.\n$ mypy src/\nsrc/app.py:12: error: Argument 1 to \"greet\" has incompatible type \"int\"; expected \"str\"\nFound 1 error in 1 file (checked 4 source files)"
+       "output": "$ ruff check .\nsrc/app.py:3:8: F401 [*] `os` imported but unused\nFound 1 error.\n[*] 1 fixable with the `--fix` option.\n$ mypy src/\nsrc/app.py:12: error: Argument 1 to \"greet\" has incompatible type \"int\"; expected \"str\"\nFound 1 error in 1 file (checked 4 source files)",
+       "runnable": false
       }
      ],
      "quiz": [
@@ -7882,7 +8115,8 @@
       {
        "title": "Summarising a CSV file",
        "code": "import csv\nfrom collections import defaultdict\n\nwith open(\"sales.csv\", \"w\", newline=\"\", encoding=\"utf-8\") as f:\n    f.write('region,product,amount\\nNorth,\"Lamp, desk\",30\\nSouth,Chair,45\\nNorth,Desk,120\\nSouth,Lamp,25\\n')\n\ntotals = defaultdict(float)\nwith open(\"sales.csv\", newline=\"\", encoding=\"utf-8\") as f:\n    for row in csv.DictReader(f):\n        totals[row[\"region\"]] += float(row[\"amount\"])\n        if \",\" in row[\"product\"]:\n            print(\"quoted field handled:\", row[\"product\"])\n\nwith open(\"summary.csv\", \"w\", newline=\"\", encoding=\"utf-8\") as f:\n    writer = csv.writer(f)\n    writer.writerow([\"region\", \"total\"])\n    writer.writerows(sorted(totals.items()))\n\nprint(open(\"summary.csv\", encoding=\"utf-8\").read(), end=\"\")",
-       "output": "quoted field handled: Lamp, desk\nregion,total\nNorth,150.0\nSouth,70.0"
+       "output": "quoted field handled: Lamp, desk\nregion,total\nNorth,150.0\nSouth,70.0",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -7931,7 +8165,8 @@
       {
        "title": "A tiny database",
        "code": "import sqlite3\ncon = sqlite3.connect(\":memory:\")\ncon.row_factory = sqlite3.Row\nwith con:\n    con.execute(\"CREATE TABLE books (id INTEGER PRIMARY KEY, title TEXT, year INT, rating REAL)\")\n    con.executemany(\n        \"INSERT INTO books (title, year, rating) VALUES (?, ?, ?)\",\n        [(\"Dune\", 1965, 4.6), (\"Neuromancer\", 1984, 4.1), (\"Hyperion\", 1989, 4.4)],\n    )\nfor row in con.execute(\"SELECT title, year FROM books WHERE rating > ? ORDER BY year\", (4.2,)):\n    print(row[\"title\"], row[\"year\"])\navg = con.execute(\"SELECT ROUND(AVG(rating), 2) FROM books\").fetchone()[0]\nprint(\"average rating:\", avg)\n\nevil = \"x'; DROP TABLE books; --\"\ncon.execute(\"SELECT * FROM books WHERE title = ?\", (evil,))   # safe\nprint(\"tables intact:\", con.execute(\"SELECT COUNT(*) FROM books\").fetchone()[0])",
-       "output": "Dune 1965\nHyperion 1989\naverage rating: 4.37\ntables intact: 3"
+       "output": "Dune 1965\nHyperion 1989\naverage rating: 4.37\ntables intact: 3",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -7980,12 +8215,14 @@
       {
        "title": "Calling a JSON API with requests",
        "code": "import requests\n\nresp = requests.get(\n    \"https://api.github.com/repos/python/cpython\",\n    headers={\"Accept\": \"application/vnd.github+json\"},\n    timeout=10,\n)\nresp.raise_for_status()\nrepo = resp.json()\nprint(resp.status_code, repo[\"full_name\"])\nprint(\"default branch:\", repo[\"default_branch\"])",
-       "output": "200 python/cpython\ndefault branch: main"
+       "output": "200 python/cpython\ndefault branch: main",
+       "runnable": false
       },
       {
        "title": "Building URLs and parsing JSON offline",
        "code": "from urllib.parse import urlencode, urlparse\nimport json\nurl = \"https://api.example.com/search?\" + urlencode({\"q\": \"python tips\", \"page\": 2})\nprint(url)\nprint(urlparse(url).netloc)\npayload = json.loads('{\"results\": [{\"title\": \"Use f-strings\"}], \"total\": 1}')\nprint(payload[\"results\"][0][\"title\"])",
-       "output": "https://api.example.com/search?q=python+tips&page=2\napi.example.com\nUse f-strings"
+       "output": "https://api.example.com/search?q=python+tips&page=2\napi.example.com\nUse f-strings",
+       "runnable": true
       }
      ],
      "quiz": [
@@ -8034,12 +8271,14 @@
       {
        "title": "Strategy and observer with functions",
        "code": "from dataclasses import dataclass, field\nfrom typing import Callable\n\ndef no_discount(total): return total\ndef ten_percent(total): return total * 0.9\ndef bulk(total): return total - 20 if total > 100 else total\n\n@dataclass\nclass Checkout:\n    pricing: Callable[[float], float] = no_discount\n    listeners: list[Callable[[float], None]] = field(default_factory=list)\n\n    def pay(self, total):\n        final = round(self.pricing(total), 2)\n        for notify in self.listeners:\n            notify(final)\n        return final\n\nreceipts = []\nc = Checkout(pricing=bulk, listeners=[receipts.append, lambda amt: print(f\"email: charged ${amt}\")])\nc.pay(150)\nc.pricing = ten_percent\nc.pay(50)\nprint(receipts)",
-       "output": "email: charged $130\nemail: charged $45.0\n[130, 45.0]"
+       "output": "email: charged $130\nemail: charged $45.0\n[130, 45.0]",
+       "runnable": true
       },
       {
        "title": "The Zen of Python (excerpt)",
        "code": "import this",
-       "output": "The Zen of Python, by Tim Peters\n\nBeautiful is better than ugly.\nExplicit is better than implicit.\nSimple is better than complex.\nComplex is better than complicated.\nFlat is better than nested.\nSparse is better than dense.\nReadability counts.\n..."
+       "output": "The Zen of Python, by Tim Peters\n\nBeautiful is better than ugly.\nExplicit is better than implicit.\nSimple is better than complex.\nComplex is better than complicated.\nFlat is better than nested.\nSparse is better than dense.\nReadability counts.\n...",
+       "runnable": false
       }
      ],
      "quiz": [
@@ -8088,7 +8327,8 @@
       {
        "title": "Task tracker",
        "code": "import json, tempfile\nfrom dataclasses import dataclass, asdict, field\nfrom enum import IntEnum\nfrom pathlib import Path\n\nclass Priority(IntEnum):\n    LOW = 1\n    MEDIUM = 2\n    HIGH = 3\n\n@dataclass\nclass Task:\n    title: str\n    priority: Priority = Priority.MEDIUM\n    done: bool = False\n\nclass TaskNotFound(Exception):\n    pass\n\n@dataclass\nclass TaskList:\n    path: Path\n    tasks: list[Task] = field(default_factory=list)\n\n    def add(self, title: str, priority: Priority = Priority.MEDIUM) -> Task:\n        task = Task(title, priority)\n        self.tasks.append(task)\n        return task\n\n    def complete(self, title: str) -> None:\n        for t in self.tasks:\n            if t.title == title:\n                t.done = True\n                return\n        raise TaskNotFound(title)\n\n    def pending(self) -> list[Task]:\n        return sorted((t for t in self.tasks if not t.done), key=lambda t: -t.priority)\n\n    def save(self) -> None:\n        self.path.write_text(json.dumps([asdict(t) for t in self.tasks]), encoding=\"utf-8\")\n\n    @classmethod\n    def load(cls, path: Path) -> \"TaskList\":\n        raw = json.loads(path.read_text(encoding=\"utf-8\")) if path.exists() else []\n        return cls(path, [Task(r[\"title\"], Priority(r[\"priority\"]), r[\"done\"]) for r in raw])\n\ndb = Path(tempfile.mkdtemp()) / \"tasks.json\"\ntodo = TaskList.load(db)\ntodo.add(\"Write tests\", Priority.HIGH)\ntodo.add(\"Read docs\", Priority.LOW)\ntodo.add(\"Refactor\", Priority.MEDIUM)\ntodo.complete(\"Read docs\")\ntodo.save()\n\nreloaded = TaskList.load(db)\nfor t in reloaded.pending():\n    print(f\"[{t.priority.name:<6}] {t.title}\")\ntry:\n    reloaded.complete(\"Fly to Mars\")\nexcept TaskNotFound as e:\n    print(\"Not found:\", e)\n\nassert [t.title for t in reloaded.pending()] == [\"Write tests\", \"Refactor\"]\nprint(\"All checks passed!\")",
-       "output": "[HIGH  ] Write tests\n[MEDIUM] Refactor\nNot found: Fly to Mars\nAll checks passed!"
+       "output": "[HIGH  ] Write tests\n[MEDIUM] Refactor\nNot found: Fly to Mars\nAll checks passed!",
+       "runnable": true
       }
      ],
      "quiz": [

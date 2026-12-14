@@ -14,6 +14,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _course = MutableStateFlow<Course?>(null)
     val course: StateFlow<Course?> = _course
 
+    val runner = PythonRunner(app)
+    private val prefs = app.getSharedPreferences("playground", android.content.Context.MODE_PRIVATE)
+    private val _code = MutableStateFlow(prefs.getString("code", null) ?: WELCOME_CODE)
+    val playgroundCode: StateFlow<String> = _code
+
+    fun setPlaygroundCode(code: String) {
+        _code.value = code
+        prefs.edit().putString("code", code).apply()
+    }
+
     init {
         viewModelScope.launch {
             _course.value = withContext(Dispatchers.IO) {
@@ -21,5 +31,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 Course.parse(json)
             }
         }
+    }
+
+    companion object {
+        val WELCOME_CODE = """
+            # Welcome to the PyGym playground!
+            # Write any Python here and tap Run.
+
+            name = "Pythonista"
+            for i in range(3):
+                print(f"Hello, {name}! #{i + 1}")
+
+            squares = [n * n for n in range(1, 6)]
+            print("Squares:", squares)
+        """.trimIndent()
     }
 }

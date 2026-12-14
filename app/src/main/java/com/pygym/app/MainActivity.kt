@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
@@ -41,6 +42,7 @@ import com.pygym.app.data.Course
 import com.pygym.app.ui.HomeScreen
 import com.pygym.app.ui.LessonScreen
 import com.pygym.app.ui.ModuleScreen
+import com.pygym.app.ui.PlaygroundScreen
 import com.pygym.app.ui.ProgressScreen
 import com.pygym.app.ui.PyGymTheme
 import com.pygym.app.ui.QuizScreen
@@ -57,6 +59,7 @@ class MainActivity : ComponentActivity() {
 private val tabs = listOf(
     Triple("home", "Learn", Icons.Filled.Home),
     Triple("search", "Search", Icons.Filled.Search),
+    Triple("playground", "Code", Icons.Filled.Edit),
     Triple("progress", "Progress", Icons.Filled.Star),
 )
 
@@ -77,6 +80,7 @@ fun App(vm: AppViewModel = viewModel()) {
         route.startsWith("lesson") -> entry?.arguments?.getInt("id")?.let { "Lesson $it" } ?: ""
         route.startsWith("quiz") -> "Quiz"
         route == "search" -> "Search"
+        route == "playground" -> "Python Playground"
         route == "progress" -> "Your progress"
         else -> "PyGym"
     }
@@ -140,6 +144,15 @@ private fun Graph(nav: NavHostController, course: Course, vm: AppViewModel, modi
             HomeScreen(course, progress, onModule = { nav.navigate("module/$it") }, onLesson = ::openLesson)
         }
         composable("search") { SearchScreen(course, progress, onLesson = ::openLesson) }
+        composable("playground") {
+            val code by vm.playgroundCode.collectAsStateWithLifecycle()
+            PlaygroundScreen(
+                code = code,
+                onCodeChange = vm::setPlaygroundCode,
+                onRun = { src, stdin -> vm.runner.run(src, stdin) },
+                onReset = { vm.setPlaygroundCode(AppViewModel.WELCOME_CODE) },
+            )
+        }
         composable("progress") { ProgressScreen(course, progress, onLesson = ::openLesson, onReset = vm.store::reset) }
         composable("module/{id}", idArg) { e ->
             course.module(e.arguments!!.getInt("id"))?.let { ModuleScreen(it, progress, onLesson = ::openLesson) }
@@ -151,6 +164,13 @@ private fun Graph(nav: NavHostController, course: Course, vm: AppViewModel, modi
                     onOpened = { vm.store.openLesson(l.id) },
                     onQuiz = { nav.navigate("quiz/${l.id}") },
                     onLesson = { id -> nav.navigate("lesson/$id") { popUpTo("lesson/{id}") { inclusive = true } } },
+                    onTryIt = { src ->
+                        vm.setPlaygroundCode(src)
+                        nav.navigate("playground") {
+                            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                        }
+                    },
                 )
             }
         }

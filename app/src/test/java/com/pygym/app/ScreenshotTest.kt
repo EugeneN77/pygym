@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.assertTextContains
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Before
@@ -111,5 +112,18 @@ class ScreenshotTest {
         waitForText("Practice quiz")
         rule.onNodeWithTag("lessonScroll").performScrollToNode(hasText("Examples"))
         shot("11_advanced_lesson")
+    }
+
+    @Test
+    fun tryItOpensPlayground() {
+        waitForText("Course modules")
+        rule.onNodeWithText("Lesson 1: What Is Python?").performClick()
+        waitForText("Practice quiz")
+        rule.onNodeWithTag("lessonScroll").performScrollToNode(hasText("▶  Try it in the Playground"))
+        rule.onAllNodesWithText("▶  Try it in the Playground").onFirst().performClick()
+        waitForText("Python Playground")
+        rule.onNodeWithTag("codeEditor").assertTextContains("print(\"Hello, world!\")", substring = true)
+        rule.onNodeWithText("Input").performClick()
+        shot("12_playground")
     }
 }

@@ -52,6 +52,7 @@ def main():
                 if q["check"]:
                     jobs.append(("quiz", where, qi, q))
             for ex in l["examples"]:
+                ex["runnable"] = ex["output"] is None
                 if ex["output"] is None:
                     jobs.append(("example", where, None, ex))
             lessons.append(dict(id=lesson_id, title=l["title"], summary=l["summary"],

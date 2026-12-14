@@ -11,7 +11,7 @@ enum class Level(val label: String) {
     }
 }
 
-data class Example(val title: String, val code: String, val output: String)
+data class Example(val title: String, val code: String, val output: String, val runnable: Boolean = true)
 
 data class Question(
     val prompt: String,
@@ -76,7 +76,7 @@ data class Course(val modules: List<Module>) {
                             summary = l.getString("summary"),
                             body = l.getString("body"),
                             examples = l.getJSONArray("examples").objects().map { e ->
-                                Example(e.optString("title"), e.getString("code"), e.optString("output"))
+                                Example(e.optString("title"), e.getString("code"), e.optString("output"), e.optBoolean("runnable", true))
                             },
                             quiz = l.getJSONArray("quiz").objects().map { q ->
                                 Question(
