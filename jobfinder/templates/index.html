@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero card">
+  <h1>Upload your CV. Get matching jobs on a schedule.</h1>
+  <p class="muted">We read your CV, pull out your skills and target roles, then search job boards and company
+    career pages for open positions that fit, scoring each one against your profile.</p>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <form class="upload" method="post" action="/profiles" enctype="multipart/form-data"
+        onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='Reading your CV…'">
+    <label>CV file (PDF, DOCX or TXT)
+      <input type="file" name="cv" accept=".pdf,.docx,.txt,.md" required>
+    </label>
+    <label>Profile name <span class="muted">(optional)</span>
+      <input type="text" name="name" maxlength="120" placeholder="e.g. Data engineer roles">
+    </label>
+    <button type="submit">Upload and extract skills</button>
+  </form>
+</section>
+
+{% if profiles %}
+<section class="card">
+  <h2>Your profiles</h2>
+  <table class="list">
+    <thead><tr><th>Profile</th><th>Schedule</th><th>Next run (UTC)</th><th>New jobs</th></tr></thead>
+    <tbody>
+    {% for p in profiles %}
+      <tr>
+        <td><a href="/profiles/{{ p.id }}">{{ p.name }}</a></td>
+        <td>{% if p.enabled %}{{ p.frequency|replace('_', ' ') }}{% else %}<span class="muted">off</span>{% endif %}</td>
+        <td>{{ (p.next_run_at or '')[:16]|replace('T', ' ') }}</td>
+        <td>{% if p.n_new %}<span class="pill new">{{ p.n_new }}</span>{% else %}0{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock %}

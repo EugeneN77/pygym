@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}{{ p.name }} · JobFinder{% endblock %}
+{% block head %}{% if running %}<meta http-equiv="refresh" content="8">{% endif %}{% endblock %}
+{% block content %}
+<div class="title-row">
+  <div>
+    <h1>{{ p.name }}</h1>
+    <p class="muted">{{ prof.headline }}{% if p.cv_filename %} · from {{ p.cv_filename }}{% endif %}</p>
+  </div>
+  <form method="post" action="/profiles/{{ p.id }}/search">
+    <button type="submit" {% if running %}disabled{% endif %}>{% if running %}Searching…{% else %}Search now{% endif %}</button>
+  </form>
+</div>
+
+{% if welcome %}
+<p class="notice">Your CV has been read. Check the extracted skills below, set your preferences and schedule, then run a search.</p>
+{% endif %}
+
+<div class="grid">
+  <section class="card" id="profile">
+    <h2>Extracted profile</h2>
+    <p>{{ prof.summary }}</p>
+    <div class="chips">
+      {% for s in prof.hard_skills %}<span class="chip">{{ s }}</span>{% endfor %}
+    </div>
+    <details>
+      <summary>Edit profile and skills</summary>
+      <form method="post" action="/profiles/{{ p.id }}/skills" class="stack">
+        <label>Headline <input name="headline" value="{{ prof.headline }}"></label>
+        <label>Summary <textarea name="summary" rows="3">{{ prof.summary }}</textarea></label>
+        <div class="row">
+          <label>Seniority
+            <select name="seniority">
+              {% for s in ['intern','junior','mid','senior','lead','principal','executive'] %}
+              <option value="{{ s }}" {% if prof.seniority == s %}selected{% endif %}>{{ s }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>Years of experience <input type="number" name="years_experience" min="0" max="60" value="{{ prof.years_experience }}"></label>
+        </div>
+        {% for f in list_fields %}
+        <label>{{ f|replace('_', ' ')|capitalize }} <span class="muted">(comma separated)</span>
+          <textarea name="{{ f }}" rows="2">{{ (prof.get(f) or [])|join(', ') }}</textarea>
+        </label>
+        {% endfor %}
+        <button type="submit">Save profile</button>
+      </form>
+    </details>
+    <dl class="facts">
+      <dt>Target roles</dt><dd>{{ (prof.target_titles or [])|join(', ') }}</dd>
+      <dt>Seniority</dt><dd>{{ prof.seniority }} · {{ prof.years_experience }} yrs</dd>
+      {% if prof.industries %}<dt>Industries</dt><dd>{{ prof.industries|join(', ') }}</dd>{% endif %}
+      {% if prof.soft_skills %}<dt>Soft skills</dt><dd>{{ prof.soft_skills|join(', ') }}</dd>{% endif %}
+      {% if prof.languages %}<dt>Languages</dt><dd>{{ prof.languages|join(', ') }}</dd>{% endif %}
+      {% if prof.certifications %}<dt>Certifications</dt><dd>{{ prof.certifications|join(', ') }}</dd>{% endif %}
+    </dl>
+  </section>
+
+  <section class="card" id="schedule">
+    <h2>Search preferences and schedule</h2>
+    <form method="post" action="/profiles/{{ p.id }}/schedule" class="stack">
+      <label class="check"><input type="checkbox" name="enabled" value="1" {% if sched.enabled %}checked{% endif %}> Run searches automatically</label>
+      <div class="row">
+        <label>How often
+          <select name="frequency">
+            <option value="every_12h" {% if sched.frequency=='every_12h' %}selected{% endif %}>Every 12 hours</option>
+            <option value="daily" {% if sched.frequency=='daily' %}selected{% endif %}>Daily</option>
+            <option value="weekly" {% if sched.frequency=='weekly' %}selected{% endif %}>Weekly</option>
+          </select>
+        </label>
+        <label>Day <span class="muted">(weekly)</span>
+          <select name="weekday">
+            {% for d in weekdays %}<option value="{{ loop.index0 }}" {% if sched.weekday==loop.index0 %}selected{% endif %}>{{ d }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Time (UTC) <input type="time" name="run_time" value="{{ sched.run_time }}" required></label>
+      </div>
+      <div class="row">
+        <label>Location <input name="location" value="{{ sched.location }}" placeholder="e.g. Berlin, Germany"></label>
+        <label>Work mode
+          <select name="remote">
+            {% for m in ['any','remote','hybrid','onsite'] %}<option value="{{ m }}" {% if sched.remote==m %}selected{% endif %}>{{ m }}</option>{% endfor %}
+          </select>
+        </label>
+      </div>
+      <label>Extra keywords or role hints <input name="keywords" value="{{ sched.keywords }}" placeholder="e.g. fintech, visa sponsorship, no agencies"></label>
+      <label>Only search these sites <span class="muted">(optional, comma separated)</span>
+        <input name="sites" value="{{ sched.sites }}" placeholder="e.g. linkedin.com, greenhouse.io, lever.co">
+      </label>
+      <label>Minimum match score: <output id="ms">{{ sched.min_score }}</output>
+        <input type="range" name="min_score" min="0" max="100" step="5" value="{{ sched.min_score }}" oninput="ms.value=this.value">
+      </label>
+      <button type="submit">Save schedule</button>
+    </form>
+    <p class="muted small">
+      {% if sched.enabled and sched.next_run_at %}Next run: {{ sched.next_run_at[:16]|replace('T',' ') }} UTC.{% else %}Automatic searches are off.{% endif %}
+      {% if sched.last_run_at %} Last scheduled run: {{ sched.last_run_at[:16]|replace('T',' ') }} UTC.{% endif %}
+    </p>
+    {% if runs %}
+    <h3>Recent searches</h3>
+    <ul class="runs">
+      {% for r in runs %}
+      <li class="{{ r.status }}">
+        {{ r.started_at[:16]|replace('T',' ') }} · {{ r.trigger }} ·
+        {% if r.status == 'running' %}searching…{% elif r.status == 'error' %}failed: {{ r.error }}{% else %}{{ r.n_new }} new{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+</div>
+
+<section class="card" id="jobs">
+  <div class="title-row">
+    <h2>Matching jobs</h2>
+    <nav class="tabs">
+      <a href="/profiles/{{ p.id }}#jobs" class="{% if not status %}active{% endif %}">All</a>
+      {% for s in statuses %}<a href="/profiles/{{ p.id }}?status={{ s }}#jobs" class="{% if status==s %}active{% endif %}">{{ s|capitalize }}</a>{% endfor %}
+    </nav>
+  </div>
+  {% if not jobs %}
+    <p class="muted">No jobs here yet. {% if not status %}Click "Search now" or turn on the schedule.{% endif %}</p>
+  {% endif %}
+  {% for j in jobs %}
+  <article class="job">
+    <div class="score s{{ (j.match_score // 25) }}">{{ j.match_score }}</div>
+    <div class="body">
+      <h3><a href="{{ j.url }}" target="_blank" rel="noopener noreferrer nofollow">{{ j.title }}</a>
+        {% if j.status != 'new' %}<span class="pill">{{ j.status }}</span>{% else %}<span class="pill new">new</span>{% endif %}</h3>
+      <p class="meta">{{ j.company }}{% if j.location %} · {{ j.location }}{% endif %}{% if j.source %} · {{ j.source }}{% endif %} · found {{ j.found_at[:10] }}</p>
+      <p>{{ j.summary }}</p>
+      <p class="why">{{ j.match_reason }}</p>
+      <div class="chips">
+        {% for s in j.matched_skills %}<span class="chip ok">{{ s }}</span>{% endfor %}
+        {% for s in j.missing_skills %}<span class="chip gap">{{ s }}</span>{% endfor %}
+      </div>
+    </div>
+    <form method="post" action="/profiles/{{ p.id }}/jobs/{{ j.id }}/status" class="actions">
+      <input type="hidden" name="back" value="{{ status or '' }}">
+      {% if j.status != 'saved' %}<button name="status" value="saved" class="ghost">Save</button>{% endif %}
+      {% if j.status != 'applied' %}<button name="status" value="applied" class="ghost">Applied</button>{% endif %}
+      {% if j.status != 'dismissed' %}<button name="status" value="dismissed" class="ghost">Dismiss</button>{% endif %}
+    </form>
+  </article>
+  {% endfor %}
+</section>
+
+<form method="post" action="/profiles/{{ p.id }}/delete" onsubmit="return confirm('Delete this profile, its CV text and all found jobs?')">
+  <button class="danger" type="submit">Delete profile</button>
+</form>
+{% endblock %}
