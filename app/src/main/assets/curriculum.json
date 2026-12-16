@@ -1,0 +1,2668 @@
+{
+ "title": "PyGym: 90 Days of Python for AI",
+ "videoId": "XK7IjeTLam8",
+ "videoUrl": "https://youtu.be/XK7IjeTLam8",
+ "blocks": [
+  {
+   "id": 1,
+   "title": "Core Language",
+   "days": [
+    1,
+    30
+   ],
+   "videoStart": 90,
+   "videoEnd": 180,
+   "focus": "Master the fundamentals without getting distracted by complex environments. Start by coding directly in your browser.",
+   "topics": [
+    "Basics: variables, data types, strings and f-strings",
+    "Data structures: lists and dictionaries, the primary data formats for AI models",
+    "Logic & flow: if statements, loops and functions",
+    "Usability: modules and packages to leverage existing code",
+    "Utilities: list comprehensions, file handling, slicing, numeric operations, try/except"
+   ],
+   "skip": "GUI/game development, building classes from scratch, decorators and generators.",
+   "outcome": "A program that reads data from a file, processes it, and handles bad inputs gracefully without crashing.",
+   "lessons": [
+    {
+     "id": "b1-l1",
+     "days": [
+      1,
+      3
+     ],
+     "title": "Hello, Python",
+     "goal": "Run your first code in the browser and store values in variables.",
+     "sections": [
+      {
+       "heading": "Where to write code",
+       "body": "For the first 30 days you don't need to install anything. Open a browser-based Python environment and start typing:\n\n- Google Colab (colab.research.google.com) – free notebooks, great for AI later\n- python.org/shell – a quick interactive prompt\n- Any online Python playground\n\nThe goal is to write code every single day, not to fight with setup."
+      },
+      {
+       "heading": "print() and comments",
+       "body": "`print()` shows a value on the screen. Anything after a `#` is a comment – Python ignores it, humans read it.\n\nUse comments to explain *why* code exists, not what every line does."
+      },
+      {
+       "heading": "Variables",
+       "body": "A variable is a name that points to a value. You create one with `=`.\n\n- Names use lowercase_with_underscores (snake_case)\n- Names can't start with a digit or contain spaces\n- Pick names that describe the data: `user_prompt`, not `x`\n\nVariables can be reassigned at any time – the name simply points to the new value."
+      }
+     ],
+     "examples": [
+      {
+       "title": "Your first program",
+       "code": "# This is a comment\nprint(\"Hello, AI engineer!\")\nprint(\"Day\", 1, \"of\", 90)",
+       "output": "Hello, AI engineer!\nDay 1 of 90",
+       "run": true
+      },
+      {
+       "title": "Variables and reassignment",
+       "code": "model_name = \"claude\"\nmax_tokens = 1024\nprint(model_name, max_tokens)\n\nmax_tokens = 2048  # reassign\nprint(\"Now:\", max_tokens)",
+       "output": "claude 1024\nNow: 2048",
+       "run": true
+      }
+     ],
+     "keyPoints": [
+      "print() writes values to the screen; commas add spaces between them.",
+      "Variables are names that point to values, created with =.",
+      "Use descriptive snake_case names."
+     ],
+     "exercise": {
+      "prompt": "Create variables for your name, the day number and your goal, then print a sentence using all three.",
+      "hint": "print() accepts several values separated by commas.",
+      "solution": "name = \"Sam\"\nday = 1\ngoal = \"become an AI engineer\"\nprint(name, \"is on day\", day, \"and wants to\", goal)"
+     },
+     "quiz": [
+      {
+       "q": "What does this print?",
+       "code": "x = 5\nx = 10\nprint(x)",
+       "options": [
+        "5",
+        "x",
+        "10",
+        "Error"
+       ],
+       "answer": 2,
+       "explain": "x is first 5, then reassigned to 10 before printing."
+      },
+      {
+       "q": "Which is a valid variable name?",
+       "code": "",
+       "options": [
+        "2nd_prompt",
+        "user prompt",
+        "user_prompt",
+        "user-prompt"
+       ],
+       "answer": 2,
+       "explain": "Names can't start with a digit, contain spaces or hyphens."
+      },
+      {
+       "q": "What does Python do with text after #?",
+       "code": "",
+       "options": [
+        "Prints it",
+        "Ignores it",
+        "Raises an error",
+        "Saves it"
+       ],
+       "answer": 1,
+       "explain": "# starts a comment, which the interpreter ignores."
+      }
+     ]
+    },
+    {
+     "id": "b1-l2",
+     "days": [
+      4,
+      6
+     ],
+     "title": "Data Types & Numbers",
+     "goal": "Understand int, float, bool and None, convert between them and do math.",
+     "sections": [
+      {
+       "heading": "The core types",
+       "body": "Every value has a type. Check it with `type()`.\n\n- `int` – whole numbers: `42`\n- `float` – decimals: `0.7` (temperature settings, scores)\n- `str` – text: `\"hello\"`\n- `bool` – `True` or `False`\n- `None` – \"no value yet\""
+      },
+      {
+       "heading": "Numeric operations",
+       "body": "Python supports `+ - * /` plus three you'll use often:\n\n- `//` floor division (drops the remainder)\n- `%` modulo (the remainder)\n- `**` power\n\n`/` always returns a float, even for `10 / 2`. Use `round(x, 2)` to round for display."
+      },
+      {
+       "heading": "Converting types",
+       "body": "User input and file data arrive as strings. Convert with `int()`, `float()`, `str()` and `bool()`.\n\n`int(\"42\")` works, but `int(\"hello\")` raises a `ValueError` – you'll learn to handle that on Day 28."
+      }
+     ],
+     "examples": [
+      {
+       "title": "Types at a glance",
+       "code": "print(type(42), type(0.7), type(\"hi\"), type(True), type(None))",
+       "output": "<class 'int'> <class 'float'> <class 'str'> <class 'bool'> <class 'NoneType'>",
+       "run": true
+      },
+      {
+       "title": "Math you'll actually use",
+       "code": "tokens = 1050\nper_page = 200\nprint(tokens / per_page)    # true division\nprint(tokens // per_page)   # full pages\nprint(tokens % per_page)    # leftover\nprint(2 ** 10)\nprint(round(3.14159, 2))",
+       "output": "5.25\n5\n50\n1024\n3.14",
+       "run": true
+      },
+      {
+       "title": "Converting strings",
+       "code": "price = \"0.25\"\ncount = \"4\"\ntotal = float(price) * int(count)\nprint(\"Total:\", total)\nprint(\"Total as text: \" + str(total))",
+       "output": "Total: 1.0\nTotal as text: 1.0",
+       "run": true
+      }
+     ],
+     "keyPoints": [
+      "Use type() to inspect any value.",
+      "/ returns float; // and % split into whole part and remainder.",
+      "Data from users/files is text – convert it with int() or float()."
+     ],
+     "exercise": {
+      "prompt": "An API costs $3 per million input tokens. Compute the cost of 250,000 tokens and print it rounded to 2 decimals.",
+      "hint": "cost = tokens / 1_000_000 * price",
+      "solution": "price_per_million = 3\ntokens = 250_000\ncost = tokens / 1_000_000 * price_per_million\nprint(round(cost, 2))  # 0.75"
+     },
+     "quiz": [
+      {
+       "q": "What is the output?",
+       "code": "print(7 // 2)",
+       "options": [
+        "3",
+        "3.5",
+        "3.0",
+        "4"
+       ],
+       "answer": 0,
+       "explain": "// is floor division: 7 // 2 is 3."
+      },
+      {
+       "q": "What type does 10 / 2 produce?",
+       "code": "",
+       "options": [
+        "int",
+        "float",
+        "str",
+        "bool"
+       ],
+       "answer": 1,
+       "explain": "/ always returns a float (5.0)."
+      },
+      {
+       "q": "What happens with int(\"hello\")?",
+       "code": "",
+       "options": [
+        "Returns 0",
+        "Returns None",
+        "Raises ValueError",
+        "Returns 'hello'"
+       ],
+       "answer": 2,
+       "explain": "The string isn't a number, so Python raises ValueError."
+      }
+     ]
+    },
+    {
+     "id": "b1-l3",
+     "days": [
+      7,
+      9
+     ],
+     "title": "Strings & f-strings",
+     "goal": "Manipulate text – the raw material of every prompt you'll send to a model.",
+     "sections": [
+      {
+       "heading": "Strings are sequences",
+       "body": "A string is a sequence of characters. Use single, double or triple quotes. Triple quotes span multiple lines – perfect for long prompts.\n\nIndex characters with `[0]` (first) and `[-1]` (last)."
+      },
+      {
+       "heading": "Useful methods",
+       "body": "- `.lower()` / `.upper()` – change case\n- `.strip()` – remove surrounding whitespace (clean user input!)\n- `.replace(a, b)` – swap text\n- `.split(sep)` – break into a list\n- `sep.join(list)` – glue a list into a string\n- `\"x\" in text` – check if text contains something"
+      },
+      {
+       "heading": "f-strings",
+       "body": "Put an `f` before the quotes and insert variables inside `{}`. This is how you'll build prompts dynamically.\n\nYou can format inside braces: `{price:.2f}` shows 2 decimals, `{n:,}` adds thousands separators."
+      }
+     ],
+     "examples": [
+      {
+       "title": "Cleaning user input",
+       "code": "raw = \"   What IS Python?  \"\nclean = raw.strip().lower()\nprint(clean)\nprint(clean.replace(\"python\", \"RAG\"))\nprint(\"python\" in clean)",
+       "output": "what is python?\nwhat is RAG?\nTrue",
+       "run": true
+      },
+      {
+       "title": "Split and join",
+       "code": "csv_line = \"alice,92,engineer\"\nparts = csv_line.split(\",\")\nprint(parts)\nprint(\" | \".join(parts))",
+       "output": "['alice', '92', 'engineer']\nalice | 92 | engineer",
+       "run": true
+      },
+      {
+       "title": "Building a prompt with an f-string",
+       "code": "topic = \"embeddings\"\nlevel = \"beginner\"\ntokens = 1234567\nprompt = f\"Explain {topic} to a {level} in 3 sentences.\"\nprint(prompt)\nprint(f\"Used {tokens:,} tokens, cost ${tokens / 1e6 * 3:.2f}\")",
+       "output": "Explain embeddings to a beginner in 3 sentences.\nUsed 1,234,567 tokens, cost $3.70",
+       "run": true
+      }
+     ],
+     "keyPoints": [
+      "Strings are indexed from 0; negative indexes count from the end.",
+      "strip(), lower(), split() and join() handle most text cleanup.",
+      "f-strings are the standard way to build prompts and messages."
+     ],
+     "exercise": {
+      "prompt": "Given name = '  ada lovelace ', print 'Hello, Ada Lovelace! Your name has 12 letters.' using strip(), title() and an f-string.",
+      "hint": "Count letters with len(clean.replace(' ', '')).",
+      "solution": "name = \"  ada lovelace \"\nclean = name.strip().title()\nletters = len(clean.replace(\" \", \"\"))\nprint(f\"Hello, {clean}! Your name has {letters} letters.\")"
+     },
+     "quiz": [
+      {
+       "q": "What does this print?",
+       "code": "s = \"Python\"\nprint(s[-1])",
+       "options": [
+        "P",
+        "n",
+        "o",
+        "Error"
+       ],
+       "answer": 1,
+       "explain": "-1 is the last character."
+      },
+      {
+       "q": "Output?",
+       "code": "print(\"-\".join([\"a\", \"b\", \"c\"]))",
+       "options": [
+        "a-b-c",
+        "['a','b','c']",
+        "abc",
+        "a b c"
+       ],
+       "answer": 0,
+       "explain": "join glues list items with the separator."
+      },
+      {
+       "q": "What does f\"{3.14159:.2f}\" produce?",
+       "code": "",
+       "options": [
+        "3.14159",
+        "3.14",
+        "3.1",
+        "3"
+       ],
+       "answer": 1,
+       "explain": ":.2f formats to 2 decimal places."
+      }
+     ]
+    },
+    {
+     "id": "b1-l4",
+     "days": [
+      10,
+      12
+     ],
+     "title": "Lists",
+     "goal": "Store ordered collections – like the list of messages in a chat with an AI model.",
+     "sections": [
+      {
+       "heading": "Creating and accessing",
+       "body": "A list holds items in order, inside `[]`. Lists can grow, shrink and change.\n\n- `items[0]` first item, `items[-1]` last\n- `len(items)` number of items\n- `x in items` membership check"
+      },
+      {
+       "heading": "Changing lists",
+       "body": "- `.append(x)` add to the end (you'll do this for every chat turn)\n- `.insert(i, x)` add at a position\n- `.pop()` remove and return the last item\n- `.remove(x)` remove the first matching value\n- `.sort()` sort in place; `sorted(items)` returns a new sorted list"
+      },
+      {
+       "heading": "Slicing",
+       "body": "`items[start:stop]` returns a new list from start up to (not including) stop.\n\n- `items[:3]` first three\n- `items[-2:]` last two – e.g. keep only recent chat history\n- `items[::-1]` reversed"
+      }
+     ],
+     "examples": [
+      {
+       "title": "Basic list operations",
+       "code": "scores = [0.82, 0.91, 0.47]\nscores.append(0.75)\nprint(scores)\nprint(len(scores), scores[0], scores[-1])\nprint(sorted(scores, reverse=True))",
+       "output": "[0.82, 0.91, 0.47, 0.75]\n4 0.82 0.75\n[0.91, 0.82, 0.75, 0.47]",
+       "run": true
+      },
+      {
+       "title": "Slicing chat history",
+       "code": "history = [\"hi\", \"hello!\", \"what is RAG?\", \"retrieval...\", \"thanks\", \"you're welcome\"]\nprint(history[:2])\nprint(history[-2:])\nprint(history[::2])",
+       "output": "['hi', 'hello!']\n['thanks', \"you're welcome\"]\n['hi', 'what is RAG?', 'thanks']",
+       "run": true
+      }
+     ],
+     "keyPoints": [
+      "Lists are ordered and mutable.",
+      "append() is the most common operation in AI code (adding messages).",
+      "Slices [a:b] exclude b and return a new list."
+     ],
+     "exercise": {
+      "prompt": "Start with an empty list called messages. Append three strings, then print the last two and the total count.",
+      "hint": "messages[-2:] gets the last two items.",
+      "solution": "messages = []\nmessages.append(\"Hi\")\nmessages.append(\"Hello! How can I help?\")\nmessages.append(\"Explain lists\")\nprint(messages[-2:])\nprint(len(messages))"
+     },
+     "quiz": [
+      {
+       "q": "Output?",
+       "code": "nums = [1, 2, 3, 4]\nprint(nums[1:3])",
+       "options": [
+        "[1, 2]",
+        "[2, 3]",
+        "[1, 2, 3]",
+        "[2]"
+       ],
+       "answer": 1,
+       "explain": "Index 1 up to (not including) 3."
+      },
+      {
+       "q": "Which method adds an item to the end of a list?",
+       "code": "",
+       "options": [
+        "add()",
+        "push()",
+        "append()",
+        "insert_end()"
+       ],
+       "answer": 2,
+       "explain": "Python lists use append()."
+      },
+      {
+       "q": "Output?",
+       "code": "a = [1, 2, 3, 4]\na.pop()\nprint(len(a))",
+       "options": [
+        "3",
+        "4",
+        "[1, 2, 3, 4]",
+        "None"
+       ],
+       "answer": 0,
+       "explain": "pop() removes and returns the last item, 4; then 3 items remain."
+      }
+     ]
+    },
+    {
+     "id": "b1-l5",
+     "days": [
+      13,
+      15
+     ],
+     "title": "Dictionaries",
+     "goal": "Work with key/value data – the shape of JSON and every AI API request and response.",
+     "sections": [
+      {
+       "heading": "Key/value pairs",
+       "body": "A dictionary maps keys to values inside `{}`. Look up values by key: `d[\"role\"]`.\n\nEvery message you send to a chat model is a dictionary: `{\"role\": \"user\", \"content\": \"Hi\"}`."
+      },
+      {
+       "heading": "Safe access and updates",
+       "body": "- `d[\"key\"]` raises `KeyError` if missing\n- `d.get(\"key\", default)` returns a default instead – safer for API data\n- `d[\"new\"] = value` adds or updates\n- `\"key\" in d` checks for a key\n- `del d[\"key\"]` removes"
+      },
+      {
+       "heading": "Looping and nesting",
+       "body": "Loop over pairs with `for key, value in d.items():`.\n\nReal API responses nest dictionaries inside lists inside dictionaries. Read them one level at a time: `response[\"content\"][0][\"text\"]`."
+      }
+     ],
+     "examples": [
+      {
+       "title": "A chat message",
+       "code": "message = {\"role\": \"user\", \"content\": \"What is an embedding?\"}\nprint(message[\"role\"])\nmessage[\"content\"] = \"Explain embeddings simply.\"\nprint(message)\nprint(message.get(\"name\", \"anonymous\"))",
+       "output": "user\n{'role': 'user', 'content': 'Explain embeddings simply.'}\nanonymous",
+       "run": true
+      },
+      {
+       "title": "Nested API-style data",
+       "code": "response = {\n    \"id\": \"msg_01\",\n    \"content\": [{\"type\": \"text\", \"text\": \"Embeddings are lists of numbers.\"}],\n    \"usage\": {\"input_tokens\": 12, \"output_tokens\": 9},\n}\nprint(response[\"content\"][0][\"text\"])\ntotal = response[\"usage\"][\"input_tokens\"] + response[\"usage\"][\"output_tokens\"]\nprint(\"Total tokens:\", total)\nfor key, value in response[\"usage\"].items():\n    print(key, \"->\", value)",
+       "output": "Embeddings are lists of numbers.\nTotal tokens: 21\ninput_tokens -> 12\noutput_tokens -> 9",
+       "run": true
+      }
+     ],
+     "keyPoints": [
+      "Dictionaries map keys to values; JSON maps directly to them.",
+      "Prefer .get() when a key might be missing.",
+      "Read nested data one level at a time."
+     ],
+     "exercise": {
+      "prompt": "Build a list called conversation with two message dicts (user then assistant). Print each as 'role: content'.",
+      "hint": "for m in conversation: print(f\"{m['role']}: {m['content']}\")",
+      "solution": "conversation = [\n    {\"role\": \"user\", \"content\": \"Hi!\"},\n    {\"role\": \"assistant\", \"content\": \"Hello! How can I help?\"},\n]\nfor m in conversation:\n    print(f\"{m['role']}: {m['content']}\")"
+     },
+     "quiz": [
+      {
+       "q": "Output?",
+       "code": "d = {\"a\": 1}\nprint(d.get(\"b\", 0))",
+       "options": [
+        "None",
+        "KeyError",
+        "0",
+        "'b'"
+       ],
+       "answer": 2,
+       "explain": ".get returns the default when the key is missing."
+      },
+      {
+       "q": "How do you loop over keys AND values?",
+       "code": "",
+       "options": [
+        "for k, v in d:",
+        "for k, v in d.items():",
+        "for k, v in d.pairs():",
+        "for (k, v) in d.keys():"
+       ],
+       "answer": 1,
+       "explain": ".items() yields (key, value) pairs."
+      },
+      {
+       "q": "Output?",
+       "code": "r = {\"content\": [{\"text\": \"hi\"}]}\nprint(r[\"content\"][0][\"text\"])",
+       "options": [
+        "hi",
+        "text",
+        "[{'text': 'hi'}]",
+        "Error"
+       ],
+       "answer": 0,
+       "explain": "Index the list then the key."
+      }
+     ]
+    },
+    {
+     "id": "b1-l6",
+     "days": [
+      16,
+      18
+     ],
+     "title": "Logic: if / elif / else",
+     "goal": "Make decisions in code with conditions and boolean logic.",
+     "sections": [
+      {
+       "heading": "Conditions",
+       "body": "`if` runs a block only when its condition is `True`. Indentation (4 spaces) defines the block.\n\nComparisons: `==`, `!=`, `<`, `>`, `<=`, `>=`. Combine with `and`, `or`, `not`."
+      },
+      {
+       "heading": "elif and else",
+       "body": "Chain checks with `elif`; `else` catches everything left. Python runs only the first matching branch."
+      },
+      {
+       "heading": "Truthiness",
+       "body": "Empty values count as False: `\"\"`, `[]`, `{}`, `0`, `None`. So `if messages:` means \"if the list isn't empty\".\n\nUse `is None` (not `== None`) to check for None."
+      }
+     ],
+     "examples": [
+      {
+       "title": "Routing by score",
+       "code": "score = 0.78\nif score >= 0.9:\n    label = \"very relevant\"\nelif score >= 0.7:\n    label = \"relevant\"\nelse:\n    label = \"ignore\"\nprint(label)",
+       "output": "relevant",
+       "run": true
+      },
+      {
+       "title": "Validating input",
+       "code": "prompt = \"   \"\nmax_tokens = 5000\nif not prompt.strip():\n    print(\"Prompt is empty\")\nif max_tokens > 4096 or max_tokens <= 0:\n    print(\"max_tokens out of range\")\napi_key = None\nif api_key is None:\n    print(\"Missing API key\")",
+       "output": "Prompt is empty\nmax_tokens out of range\nMissing API key",
+       "run": true
+      }
+     ],
+     "keyPoints": [
+      "Indentation defines blocks in Python.",
+      "Only the first matching if/elif branch runs.",
+      "Empty containers, 0 and None are falsy."
+     ],
+     "exercise": {
+      "prompt": "Write code that takes a temperature value and prints 'deterministic' if it's 0, 'balanced' if it's up to 0.7, 'creative' up to 1.0, else 'invalid'.",
+      "hint": "Check the == 0 case first.",
+      "solution": "temperature = 0.5\nif temperature == 0:\n    print(\"deterministic\")\nelif 0 < temperature <= 0.7:\n    print(\"balanced\")\nelif 0.7 < temperature <= 1.0:\n    print(\"creative\")\nelse:\n    print(\"invalid\")"
+     },
+     "quiz": [
+      {
+       "q": "Output?",
+       "code": "x = 10\nif x > 5:\n    print('A')\nelif x > 2:\n    print('B')\nelse:\n    print('C')",
+       "options": [
+        "A",
+        "B",
+        "C",
+        "A and B"
+       ],
+       "answer": 0,
+       "explain": "Only the first true branch runs."
+      },
+      {
+       "q": "Which value is truthy?",
+       "code": "",
+       "options": [
+        "[]",
+        "\"\"",
+        "0",
+        "[0]"
+       ],
+       "answer": 3,
+       "explain": "A list containing anything (even 0) is non-empty, so truthy."
+      },
+      {
+       "q": "Best way to check for None?",
+       "code": "",
+       "options": [
+        "x == None",
+        "x is None",
+        "x = None",
+        "not x"
+       ],
+       "answer": 1,
+       "explain": "`is None` is the idiomatic identity check."
+      }
+     ]
+    },
+    {
+     "id": "b1-l7",
+     "days": [
+      19,
+      21
+     ],
+     "title": "Loops",
+     "goal": "Repeat work with for and while – process every document, every message, every row.",
+     "sections": [
+      {
+       "heading": "for loops",
+       "body": "`for item in collection:` runs once per item. Use `range(n)` to loop n times.\n\n`enumerate(items)` gives you an index and the item; `zip(a, b)` walks two lists together."
+      },
+      {
+       "heading": "while loops",
+       "body": "`while condition:` repeats until the condition is False. Great for chat loops (\"keep going until the user types quit\") and retries.\n\nMake sure something changes so the loop ends!"
+      },
+      {
+       "heading": "break and continue",
+       "body": "- `break` exits the loop immediately\n- `continue` skips to the next iteration"
+      }
+     ],
+     "examples": [
+      {
+       "title": "enumerate and zip",
+       "code": "docs = [\"intro.txt\", \"faq.txt\", \"pricing.txt\"]\nscores = [0.4, 0.9, 0.7]\nfor i, doc in enumerate(docs, start=1):\n    print(i, doc)\nfor doc, score in zip(docs, scores):\n    if score < 0.5:\n        continue\n    print(f\"{doc}: {score}\")",
+       "output": "1 intro.txt\n2 faq.txt\n3 pricing.txt\nfaq.txt: 0.9\npricing.txt: 0.7",
+       "run": true
+      },
+      {
+       "title": "A while loop with a limit",
+       "code": "attempt = 0\nwhile True:\n    attempt += 1\n    print(\"Attempt\", attempt)\n    if attempt == 3:\n        print(\"Giving up\")\n        break",
+       "output": "Attempt 1\nAttempt 2\nAttempt 3\nGiving up",
+       "run": true
+      },
+      {
+       "title": "Counting words",
+       "code": "text = \"the cat sat on the mat the end\"\ncounts = {}\nfor word in text.split():\n    counts[word] = counts.get(word, 0) + 1\nprint(counts[\"the\"], len(counts))",
+       "output": "3 6",
+       "run": true
+      }
+     ],
+     "keyPoints": [
+      "for iterates over any collection; range(n) for counting.",
+      "enumerate() and zip() avoid manual index tracking.",
+      "while loops need a clear exit (condition or break)."
+     ],
+     "exercise": {
+      "prompt": "Loop over the numbers 1–20 and print only those divisible by 3, stopping completely if you reach a number above 15.",
+      "hint": "Use % 3 == 0, and break when n > 15.",
+      "solution": "for n in range(1, 21):\n    if n > 15:\n        break\n    if n % 3 == 0:\n        print(n)"
+     },
+     "quiz": [
+      {
+       "q": "How many times does this print?",
+       "code": "for i in range(3):\n    print(i)",
+       "options": [
+        "2",
+        "3",
+        "4",
+        "5"
+       ],
+       "answer": 1,
+       "explain": "range(3) gives 0, 1, 2."
+      },
+      {
+       "q": "What does `continue` do?",
+       "code": "",
+       "options": [
+        "Exits the loop",
+        "Skips to the next iteration",
+        "Restarts the loop",
+        "Nothing"
+       ],
+       "answer": 1,
+       "explain": "continue skips the rest of the current iteration."
+      },
+      {
+       "q": "Output?",
+       "code": "for n, c in zip([1, 2], ['a', 'b']):\n    print(n, c)",
+       "options": [
+        "[(1,'a'),(2,'b')]",
+        "1 a\\n2 b",
+        "a 1\\nb 2",
+        "Error"
+       ],
+       "answer": 1,
+       "explain": "zip pairs items positionally."
+      }
+     ]
+    },
+    {
+     "id": "b1-l8",
+     "days": [
+      22,
+      24
+     ],
+     "title": "Functions",
+     "goal": "Package logic into reusable, testable functions.",
+     "sections": [
+      {
+       "heading": "Defining functions",
+       "body": "`def name(params):` defines a function. `return` sends a value back. A function without `return` returns `None`.\n\nAdd a docstring (a string on the first line) explaining what it does."
+      },
+      {
+       "heading": "Arguments",
+       "body": "- Default values: `def ask(prompt, max_tokens=1024):`\n- Keyword arguments make calls readable: `ask(\"Hi\", max_tokens=200)`\n- AI SDKs use keyword arguments everywhere – get comfortable with them."
+      },
+      {
+       "heading": "Scope",
+       "body": "Variables created inside a function are local – they disappear when it returns. Pass data in via parameters and out via `return`, rather than relying on global variables."
+      }
+     ],
+     "examples": [
+      {
+       "title": "A prompt builder",
+       "code": "def build_prompt(question, context=\"\", style=\"concise\"):\n    \"\"\"Return a prompt string for a model.\"\"\"\n    prompt = f\"Answer in a {style} way.\\n\"\n    if context:\n        prompt += f\"Context: {context}\\n\"\n    return prompt + f\"Question: {question}\"\n\nprint(build_prompt(\"What is RAG?\"))\nprint(\"---\")\nprint(build_prompt(\"What is RAG?\", context=\"RAG = retrieval + generation\", style=\"friendly\"))",
+       "output": "Answer in a concise way.\nQuestion: What is RAG?\n---\nAnswer in a friendly way.\nContext: RAG = retrieval + generation\nQuestion: What is RAG?",
+       "run": true
+      },
+      {
+       "title": "Returning multiple values",
+       "code": "def stats(numbers):\n    return min(numbers), max(numbers), sum(numbers) / len(numbers)\n\nlow, high, avg = stats([3, 9, 6])\nprint(low, high, avg)",
+       "output": "3 9 6.0",
+       "run": true
+      }
+     ],
+     "keyPoints": [
+      "def defines; return gives back a value (default None).",
+      "Default and keyword arguments make functions flexible and readable.",
+      "Keep functions small and focused on one job."
+     ],
+     "exercise": {
+      "prompt": "Write estimate_cost(tokens, price_per_million=3.0) that returns the dollar cost rounded to 4 decimals. Call it with 12,000 tokens.",
+      "hint": "return round(tokens / 1_000_000 * price_per_million, 4)",
+      "solution": "def estimate_cost(tokens, price_per_million=3.0):\n    return round(tokens / 1_000_000 * price_per_million, 4)\n\nprint(estimate_cost(12_000))  # 0.036"
+     },
+     "quiz": [
+      {
+       "q": "Output?",
+       "code": "def add(a, b):\n    a + b\nprint(add(2, 3))",
+       "options": [
+        "5",
+        "None",
+        "Error",
+        "add"
+       ],
+       "answer": 1,
+       "explain": "The function prints nothing and has no return, so it returns None."
+      },
+      {
+       "q": "Output?",
+       "code": "def greet(name, punct='!'):\n    return name + punct\nprint(greet('Hi'))",
+       "options": [
+        "Hi!",
+        "Hi?",
+        "Error",
+        "None"
+       ],
+       "answer": 0,
+       "explain": "punct uses its default '!'."
+      },
+      {
+       "q": "Where does a variable created inside a function live?",
+       "code": "",
+       "options": [
+        "Globally",
+        "Only inside that function call",
+        "In a file",
+        "Until the program ends"
+       ],
+       "answer": 1,
+       "explain": "Local variables only exist during that call."
+      }
+     ]
+    },
+    {
+     "id": "b1-l9",
+     "days": [
+      25,
+      27
+     ],
+     "title": "Modules & Comprehensions",
+     "goal": "Reuse code from the standard library and packages, and write concise list/dict comprehensions.",
+     "sections": [
+      {
+       "heading": "Importing",
+       "body": "- `import math` then `math.sqrt(16)`\n- `from pathlib import Path` imports one name\n- `import numpy as np` gives an alias\n\nThe standard library ships with Python: `json`, `math`, `random`, `pathlib`, `os`, `datetime`, `csv`."
+      },
+      {
+       "heading": "Packages",
+       "body": "Third-party packages are installed with `pip install name` (in Colab: `!pip install name`). You'll soon use `anthropic`, `requests` and `pydantic`.\n\nYour own `.py` file is a module too – `import helpers` loads `helpers.py`."
+      },
+      {
+       "heading": "Comprehensions",
+       "body": "A list comprehension builds a list in one line:\n\n`[expression for item in items if condition]`\n\nDict comprehensions work the same: `{k: v for k, v in pairs}`. Use them for simple transforms; use a normal loop when logic gets complicated."
+      }
+     ],
+     "examples": [
+      {
+       "title": "Standard library tour",
+       "code": "import math\nimport random\nfrom datetime import date\n\nprint(math.sqrt(16), math.ceil(4.1))\nrandom.seed(0)\nprint(random.choice([\"red\", \"green\", \"blue\"]))\nprint(date(2026, 1, 1).year)",
+       "output": "4.0 5\ngreen\n2026",
+       "run": true
+      },
+      {
+       "title": "Comprehensions",
+       "code": "words = [\"  Python \", \"AI\", \" rag  \", \"\"]\nclean = [w.strip().lower() for w in words if w.strip()]\nprint(clean)\nlengths = {w: len(w) for w in clean}\nprint(lengths)\nsquares = [n ** 2 for n in range(5)]\nprint(squares)",
+       "output": "['python', 'ai', 'rag']\n{'python': 6, 'ai': 2, 'rag': 3}\n[0, 1, 4, 9, 16]",
+       "run": true
+      }
+     ],
+     "keyPoints": [
+      "import brings in modules; pip installs third-party packages.",
+      "Learn the standard library before reaching for packages.",
+      "Comprehensions = map + filter in one readable line."
+     ],
+     "exercise": {
+      "prompt": "Given prices = {'small': 0.25, 'medium': 3.0, 'large': 15.0}, use a dict comprehension to make a new dict with prices doubled, keeping only prices under 10.",
+      "hint": "{k: v * 2 for k, v in prices.items() if v < 10}",
+      "solution": "prices = {\"small\": 0.25, \"medium\": 3.0, \"large\": 15.0}\ndoubled = {k: v * 2 for k, v in prices.items() if v < 10}\nprint(doubled)  # {'small': 0.5, 'medium': 6.0}"
+     },
+     "quiz": [
+      {
+       "q": "Output?",
+       "code": "print([x * 2 for x in [1, 2, 3]])",
+       "options": [
+        "[1, 2, 3]",
+        "[2, 4, 6]",
+        "[1, 4, 9]",
+        "[0, 2, 4]"
+       ],
+       "answer": 1,
+       "explain": "Each item is doubled."
+      },
+      {
+       "q": "Output?",
+       "code": "print([n for n in range(4) if n % 2 == 0])",
+       "options": [
+        "[0, 1, 2, 3]",
+        "[0, 2]",
+        "[1, 3]",
+        "[]"
+       ],
+       "answer": 1,
+       "explain": "Only even numbers pass the filter."
+      },
+      {
+       "q": "How do you install a third-party package?",
+       "code": "",
+       "options": [
+        "import name",
+        "pip install name",
+        "python get name",
+        "install(name)"
+       ],
+       "answer": 1,
+       "explain": "pip is Python's package installer."
+      }
+     ]
+    },
+    {
+     "id": "b1-l10",
+     "days": [
+      28,
+      30
+     ],
+     "title": "Files, Errors & the Day 30 Project",
+     "goal": "Read and write files, handle bad input with try/except, and ship your first real program.",
+     "sections": [
+      {
+       "heading": "Reading and writing files",
+       "body": "Use `with open(path) as f:` – the file closes automatically.\n\n- `\"r\"` read (default), `\"w\"` write (overwrites), `\"a\"` append\n- `f.read()` whole file, `for line in f:` line by line\n- Pass `encoding=\"utf-8\"` to be safe"
+      },
+      {
+       "heading": "try / except",
+       "body": "Errors (exceptions) crash your program unless you handle them:\n\n`try:` the risky code, `except SomeError:` what to do instead. Catch specific errors (`ValueError`, `FileNotFoundError`, `KeyError`) – never a bare `except:` that hides bugs.\n\n`else` runs if no error happened; `finally` always runs."
+      },
+      {
+       "heading": "Day 30 Project",
+       "body": "Build a program that reads a file of `name,score` lines, skips bad rows with a clear warning, and prints a summary – without crashing. The example below is a complete version: type it out yourself, then extend it (sort by score, write results to a new file)."
+      }
+     ],
+     "examples": [
+      {
+       "title": "Handling bad input",
+       "code": "values = [\"42\", \"3.5\", \"abc\", \"\"]\nfor v in values:\n    try:\n        n = float(v)\n    except ValueError:\n        print(f\"Skipping bad value: {v!r}\")\n    else:\n        print(\"OK:\", n)",
+       "output": "OK: 42.0\nOK: 3.5\nSkipping bad value: 'abc'\nSkipping bad value: ''",
+       "run": true
+      },
+      {
+       "title": "Day 30 project: score processor",
+       "code": "from pathlib import Path\n\n# Create a sample data file (normally you'd already have one)\nPath(\"scores.txt\").write_text(\"alice,92\\nbob,eighty\\ncarol,78\\nbroken line\\ndave,85\\n\", encoding=\"utf-8\")\n\ndef load_scores(path):\n    scores = {}\n    try:\n        with open(path, encoding=\"utf-8\") as f:\n            for line_no, line in enumerate(f, start=1):\n                try:\n                    name, score = line.strip().split(\",\")\n                    scores[name] = int(score)\n                except ValueError:\n                    print(f\"Line {line_no}: skipped {line.strip()!r}\")\n    except FileNotFoundError:\n        print(f\"File not found: {path}\")\n    return scores\n\nscores = load_scores(\"scores.txt\")\nprint(scores)\nprint(f\"Average: {sum(scores.values()) / len(scores):.1f}\")\nload_scores(\"missing.txt\")",
+       "output": "Line 2: skipped 'bob,eighty'\nLine 4: skipped 'broken line'\n{'alice': 92, 'carol': 78, 'dave': 85}\nAverage: 85.0\nFile not found: missing.txt",
+       "run": true
+      }
+     ],
+     "keyPoints": [
+      "Always open files with `with` so they close automatically.",
+      "Catch specific exceptions; report the problem and keep going.",
+      "Day 30 outcome: read → process → handle bad input gracefully."
+     ],
+     "exercise": {
+      "prompt": "Extend the project: write each valid 'name: score' line to results.txt, sorted from highest to lowest score.",
+      "hint": "sorted(scores.items(), key=lambda kv: kv[1], reverse=True), then open('results.txt', 'w').",
+      "solution": "ranked = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)\nwith open(\"results.txt\", \"w\", encoding=\"utf-8\") as f:\n    for name, score in ranked:\n        f.write(f\"{name}: {score}\\n\")\nprint(open(\"results.txt\").read())"
+     },
+     "quiz": [
+      {
+       "q": "Which mode overwrites a file?",
+       "code": "",
+       "options": [
+        "'r'",
+        "'a'",
+        "'w'",
+        "'x+'"
+       ],
+       "answer": 2,
+       "explain": "'w' truncates and writes; 'a' appends."
+      },
+      {
+       "q": "Output?",
+       "code": "try:\n    int('x')\n    print(1)\nexcept ValueError:\n    print(2)",
+       "options": [
+        "1",
+        "2",
+        "Error",
+        "done"
+       ],
+       "answer": 1,
+       "explain": "int('x') raises ValueError, handled by except."
+      },
+      {
+       "q": "Why use `with open(...)`?",
+       "code": "",
+       "options": [
+        "It's faster",
+        "The file closes automatically",
+        "It reads binary",
+        "It's required"
+       ],
+       "answer": 1,
+       "explain": "The context manager closes the file even if an error happens."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "title": "Python for AI",
+   "days": [
+    31,
+    60
+   ],
+   "videoStart": 282,
+   "videoEnd": 388,
+   "focus": "Shift from general programming to AI-specific workflows.",
+   "topics": [
+    "Model integration: SDKs from providers like Anthropic to call model APIs",
+    "Data management: JSON, parsing structured output, Pydantic validation",
+    "Networking: HTTP/APIs and managing environment variables and secrets securely",
+    "Reliability: retries for rate limits and API timeouts",
+    "AI basics: embeddings to turn text into numbers for semantic search"
+   ],
+   "skip": "Training models from scratch and heavy math – you're building with models, not inventing them.",
+   "outcome": "A working chatbot that returns validated, structured data and a functional search tool.",
+   "project": "Build a RAG (Retrieval-Augmented Generation) assistant that performs semantic search over your own documents.",
+   "lessons": [
+    {
+     "id": "b2-l1",
+     "days": [
+      31,
+      33
+     ],
+     "title": "Environment Variables & Secrets",
+     "goal": "Keep API keys out of your code and load configuration safely.",
+     "sections": [
+      {
+       "heading": "Why secrets matter",
+       "body": "An API key is like a password with a credit card attached. If you paste it into code and push to GitHub, bots will find it within minutes.\n\nRule: keys live in environment variables or a `.env` file that is never committed."
+      },
+      {
+       "heading": "Reading environment variables",
+       "body": "`os.environ[\"NAME\"]` reads a variable (KeyError if missing). `os.environ.get(\"NAME\", default)` is safer.\n\nSet one in a terminal: `export ANTHROPIC_API_KEY=sk-...` (macOS/Linux) or `setx ANTHROPIC_API_KEY sk-...` (Windows). In Colab use the 🔑 Secrets panel."
+      },
+      {
+       "heading": "python-dotenv",
+       "body": "`pip install python-dotenv`, create a `.env` file with `ANTHROPIC_API_KEY=...`, then call `load_dotenv()` at startup. Add `.env` to `.gitignore` immediately.\n\nThe Anthropic SDK reads `ANTHROPIC_API_KEY` automatically – you rarely need to pass the key yourself."
+      }
+     ],
+     "examples": [
+      {
+       "title": "Reading config with defaults",
+       "code": "import os\n\nos.environ[\"APP_MODE\"] = \"dev\"   # normally set outside your code\nmode = os.environ.get(\"APP_MODE\", \"prod\")\ntimeout = int(os.environ.get(\"TIMEOUT_SECONDS\", \"30\"))\nprint(mode, timeout)\n\nkey = os.environ.get(\"MY_FAKE_KEY\")\nif key is None:\n    print(\"MY_FAKE_KEY is not set – refusing to start\")",
+       "output": "dev 30\nMY_FAKE_KEY is not set – refusing to start",
+       "run": true
+      },
+      {
+       "title": "Loading a .env file",
+       "code": "# pip install python-dotenv\nfrom dotenv import load_dotenv\nimport os\n\nload_dotenv()  # reads .env in the current folder\napi_key = os.environ[\"ANTHROPIC_API_KEY\"]\nprint(\"Key loaded, starts with:\", api_key[:7])  # never print the whole key",
+       "output": "",
+       "run": false
+      }
+     ],
+     "keyPoints": [
+      "Never hardcode or commit API keys.",
+      "Use os.environ.get() with sensible defaults for config.",
+      "Put .env in .gitignore before you create it."
+     ],
+     "exercise": {
+      "prompt": "Write a function get_setting(name, default=None, required=False) that raises a RuntimeError with a helpful message if a required variable is missing.",
+      "hint": "value = os.environ.get(name, default); if required and value is None: raise ...",
+      "solution": "import os\n\ndef get_setting(name, default=None, required=False):\n    value = os.environ.get(name, default)\n    if required and value is None:\n        raise RuntimeError(f\"Missing required environment variable: {name}\")\n    return value\n\nprint(get_setting(\"HOME\"))"
+     },
+     "quiz": [
+      {
+       "q": "Where should an API key live?",
+       "code": "",
+       "options": [
+        "In the source code",
+        "In an environment variable or .env file",
+        "In a README",
+        "In a comment"
+       ],
+       "answer": 1,
+       "explain": "Keep secrets outside code; .env must be git-ignored."
+      },
+      {
+       "q": "What does os.environ.get('X', 'y') return if X is not set?",
+       "code": "",
+       "options": [
+        "None",
+        "KeyError",
+        "'y'",
+        "''"
+       ],
+       "answer": 2,
+       "explain": "The default is returned."
+      },
+      {
+       "q": "Which file should list .env so it is never committed?",
+       "code": "",
+       "options": [
+        "requirements.txt",
+        ".gitignore",
+        "README.md",
+        "setup.py"
+       ],
+       "answer": 1,
+       "explain": ".gitignore tells Git which files to skip."
+      }
+     ]
+    },
+    {
+     "id": "b2-l2",
+     "days": [
+      34,
+      36
+     ],
+     "title": "HTTP & APIs",
+     "goal": "Understand requests, responses and status codes – how your code talks to AI services.",
+     "sections": [
+      {
+       "heading": "The request/response cycle",
+       "body": "An API call is an HTTP request: a method (`GET` to read, `POST` to send data), a URL, headers (auth, content type) and an optional JSON body. The server replies with a status code and a body (usually JSON)."
+      },
+      {
+       "heading": "Status codes to know",
+       "body": "- `200` OK\n- `400` bad request (your payload is wrong)\n- `401` / `403` auth problems (bad or missing key)\n- `404` not found\n- `429` rate limited – slow down and retry\n- `500`–`599` server errors – retry later"
+      },
+      {
+       "heading": "The requests library",
+       "body": "`pip install requests`. Then `requests.get(url, params=..., timeout=10)` or `requests.post(url, json=payload, headers=..., timeout=30)`.\n\nAlways set a `timeout`. Call `r.raise_for_status()` to turn error codes into exceptions, and `r.json()` to parse the body."
+      }
+     ],
+     "examples": [
+      {
+       "title": "Interpreting status codes",
+       "code": "def describe(status):\n    if 200 <= status < 300:\n        return \"success\"\n    if status == 429:\n        return \"rate limited: wait and retry\"\n    if status in (401, 403):\n        return \"check your API key\"\n    if 400 <= status < 500:\n        return \"fix the request\"\n    return \"server problem: retry later\"\n\nfor s in [200, 400, 401, 429, 503]:\n    print(s, describe(s))",
+       "output": "200 success\n400 fix the request\n401 check your API key\n429 rate limited: wait and retry\n503 server problem: retry later",
+       "run": true
+      },
+      {
+       "title": "Calling a public API with requests",
+       "code": "import requests\n\nr = requests.get(\n    \"https://api.github.com/repos/python/cpython\",\n    headers={\"Accept\": \"application/json\"},\n    timeout=10,\n)\nr.raise_for_status()\ndata = r.json()\nprint(data[\"full_name\"], \"has\", data[\"stargazers_count\"], \"stars\")",
+       "output": "",
+       "run": false
+      }
+     ],
+     "keyPoints": [
+      "GET reads, POST sends data; both return a status + body.",
+      "429 and 5xx are retryable; 4xx usually means fix your request.",
+      "Always pass timeout= to network calls."
+     ],
+     "exercise": {
+      "prompt": "Using requests, POST {'title': 'hi'} as JSON to https://httpbin.org/post with a 10s timeout and print the 'json' field from the response.",
+      "hint": "requests.post(url, json=payload, timeout=10).json()['json']",
+      "solution": "import requests\n\nr = requests.post(\"https://httpbin.org/post\", json={\"title\": \"hi\"}, timeout=10)\nr.raise_for_status()\nprint(r.json()[\"json\"])"
+     },
+     "quiz": [
+      {
+       "q": "Which status code means you're being rate limited?",
+       "code": "",
+       "options": [
+        "200",
+        "404",
+        "429",
+        "500"
+       ],
+       "answer": 2,
+       "explain": "429 Too Many Requests."
+      },
+      {
+       "q": "Which HTTP method is used to send a prompt to a model API?",
+       "code": "",
+       "options": [
+        "GET",
+        "POST",
+        "DELETE",
+        "HEAD"
+       ],
+       "answer": 1,
+       "explain": "Sending a JSON body is a POST."
+      },
+      {
+       "q": "Why pass timeout= to requests?",
+       "code": "",
+       "options": [
+        "It makes calls faster",
+        "So a hung server can't freeze your program forever",
+        "It's required by Python",
+        "To retry automatically"
+       ],
+       "answer": 1,
+       "explain": "Without a timeout a request can wait indefinitely."
+      }
+     ]
+    },
+    {
+     "id": "b2-l3",
+     "days": [
+      37,
+      39
+     ],
+     "title": "JSON & Structured Data",
+     "goal": "Convert between JSON text and Python objects, and parse model output safely.",
+     "sections": [
+      {
+       "heading": "JSON ↔ Python",
+       "body": "JSON objects become dicts, arrays become lists, `true/false/null` become `True/False/None`.\n\n- `json.loads(text)` text → Python\n- `json.dumps(obj, indent=2)` Python → text\n- `json.load(f)` / `json.dump(obj, f)` for files"
+      },
+      {
+       "heading": "Parsing model output",
+       "body": "When you ask a model for JSON, treat the reply as untrusted text. Wrap `json.loads` in `try/except json.JSONDecodeError`, and check that the keys you need exist.\n\nEven better: use structured outputs plus Pydantic (next lessons) so the shape is guaranteed and validated."
+      },
+      {
+       "heading": "Navigating safely",
+       "body": "Chain `.get()` with defaults to avoid crashes on missing keys: `data.get(\"user\", {}).get(\"name\", \"unknown\")`."
+      }
+     ],
+     "examples": [
+      {
+       "title": "Round-tripping JSON",
+       "code": "import json\n\ntext = '{\"name\": \"Ada\", \"skills\": [\"python\", \"ai\"], \"active\": true, \"manager\": null}'\ndata = json.loads(text)\nprint(data[\"skills\"][1], data[\"active\"], data[\"manager\"])\ndata[\"skills\"].append(\"rag\")\nprint(json.dumps(data))",
+       "output": "ai True None\n{\"name\": \"Ada\", \"skills\": [\"python\", \"ai\", \"rag\"], \"active\": true, \"manager\": null}",
+       "run": true
+      },
+      {
+       "title": "Safely parsing model output",
+       "code": "import json\n\ndef parse_reply(reply):\n    try:\n        data = json.loads(reply)\n    except json.JSONDecodeError:\n        return {\"error\": \"not valid JSON\"}\n    if \"sentiment\" not in data:\n        return {\"error\": \"missing 'sentiment'\"}\n    return data\n\nprint(parse_reply('{\"sentiment\": \"positive\", \"score\": 0.93}'))\nprint(parse_reply('Sure! Here is the JSON: {...}'))\nprint(parse_reply('{\"mood\": \"happy\"}'))",
+       "output": "{'sentiment': 'positive', 'score': 0.93}\n{'error': 'not valid JSON'}\n{'error': \"missing 'sentiment'\"}",
+       "run": true
+      }
+     ],
+     "keyPoints": [
+      "loads/dumps convert text; load/dump work with files.",
+      "Treat model output as untrusted: catch JSONDecodeError.",
+      "Validate that required keys exist before using them."
+     ],
+     "exercise": {
+      "prompt": "Write save_json(obj, path) and load_json(path, default) where load_json returns default if the file is missing or invalid.",
+      "hint": "Catch both FileNotFoundError and json.JSONDecodeError.",
+      "solution": "import json\n\ndef save_json(obj, path):\n    with open(path, \"w\", encoding=\"utf-8\") as f:\n        json.dump(obj, f, indent=2)\n\ndef load_json(path, default=None):\n    try:\n        with open(path, encoding=\"utf-8\") as f:\n            return json.load(f)\n    except (FileNotFoundError, json.JSONDecodeError):\n        return default"
+     },
+     "quiz": [
+      {
+       "q": "JSON `null` becomes which Python value?",
+       "code": "",
+       "options": [
+        "0",
+        "''",
+        "None",
+        "False"
+       ],
+       "answer": 2,
+       "explain": "null maps to None."
+      },
+      {
+       "q": "Which function turns a Python dict into a JSON string?",
+       "code": "",
+       "options": [
+        "json.loads",
+        "json.dumps",
+        "json.parse",
+        "str.json"
+       ],
+       "answer": 1,
+       "explain": "dumps = dump to string."
+      },
+      {
+       "q": "Output?",
+       "code": "data = {}\nprint(data.get(\"user\", {}).get(\"name\", \"unknown\"))",
+       "options": [
+        "Bob",
+        "unknown",
+        "None",
+        "KeyError"
+       ],
+       "answer": 1,
+       "explain": "'user' is missing so .get returns {} and then 'unknown'."
+      }
+     ]
+    },
+    {
+     "id": "b2-l4",
+     "days": [
+      40,
+      42
+     ],
+     "title": "Calling Claude with the Anthropic SDK",
+     "goal": "Send your first message to a large language model from Python.",
+     "sections": [
+      {
+       "heading": "Setup",
+       "body": "`pip install anthropic`, then authenticate: run `ant auth login` (browser sign-in, no key to manage) or set `ANTHROPIC_API_KEY` from console.anthropic.com.\n\n`client = anthropic.Anthropic()` picks up credentials automatically."
+      },
+      {
+       "heading": "The Messages API",
+       "body": "`client.messages.create(...)` takes:\n\n- `model` – e.g. `\"claude-opus-5-5\"`\n- `max_tokens` – upper limit on the reply length\n- `messages` – a list of `{\"role\": ..., \"content\": ...}` dicts\n- `system` (optional) – instructions that shape behaviour\n\nThe reply's `content` is a list of blocks; text blocks have `.type == \"text\"` and a `.text` attribute."
+      },
+      {
+       "heading": "Tokens and cost",
+       "body": "`response.usage.input_tokens` and `.output_tokens` tell you what you paid for. Log them – cost awareness is part of the job."
+      }
+     ],
+     "examples": [
+      {
+       "title": "Hello, Claude",
+       "code": "import anthropic\n\nclient = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY / ant auth login\n\nresponse = client.messages.create(\n    model=\"claude-opus-5-5\",\n    max_tokens=1024,\n    system=\"You are a patient Python tutor. Keep answers short.\",\n    messages=[{\"role\": \"user\", \"content\": \"What is a list comprehension?\"}],\n)\n\nfor block in response.content:\n    if block.type == \"text\":\n        print(block.text)\n\nprint(\"tokens in/out:\", response.usage.input_tokens, response.usage.output_tokens)",
+       "output": "",
+       "run": false
+      },
+      {
+       "title": "A reusable helper",
+       "code": "import anthropic\n\nclient = anthropic.Anthropic()\n\ndef ask(question, system=\"You are concise.\", max_tokens=1024):\n    response = client.messages.create(\n        model=\"claude-opus-5-5\",\n        max_tokens=max_tokens,\n        system=system,\n        messages=[{\"role\": \"user\", \"content\": question}],\n    )\n    return \"\".join(b.text for b in response.content if b.type == \"text\")\n\nprint(ask(\"Give me 3 Python project ideas for AI beginners.\"))",
+       "output": "",
+       "run": false
+      }
+     ],
+     "keyPoints": [
+      "client.messages.create(model, max_tokens, messages, system).",
+      "Read text from content blocks where block.type == 'text'.",
+      "Track usage tokens to understand cost."
+     ],
+     "exercise": {
+      "prompt": "Write summarize(text) that asks Claude to summarize any text in exactly one sentence, and test it on a paragraph of your choice.",
+      "hint": "Put the instruction in system=, the text in the user message.",
+      "solution": "import anthropic\n\nclient = anthropic.Anthropic()\n\ndef summarize(text):\n    response = client.messages.create(\n        model=\"claude-opus-5-5\",\n        max_tokens=512,\n        system=\"Summarize the user's text in exactly one sentence.\",\n        messages=[{\"role\": \"user\", \"content\": text}],\n    )\n    return \"\".join(b.text for b in response.content if b.type == \"text\")"
+     },
+     "quiz": [
+      {
+       "q": "Which argument holds the conversation turns?",
+       "code": "",
+       "options": [
+        "prompt",
+        "messages",
+        "history",
+        "input"
+       ],
+       "answer": 1,
+       "explain": "messages is a list of role/content dicts."
+      },
+      {
+       "q": "Where should behaviour instructions like 'You are a tutor' go?",
+       "code": "",
+       "options": [
+        "max_tokens",
+        "model",
+        "system",
+        "usage"
+       ],
+       "answer": 2,
+       "explain": "The system prompt shapes overall behaviour."
+      },
+      {
+       "q": "How does the SDK usually get your API key?",
+       "code": "",
+       "options": [
+        "You must pass it every call",
+        "From the ANTHROPIC_API_KEY env var or ant auth login",
+        "From a website cookie",
+        "It doesn't need one"
+       ],
+       "answer": 1,
+       "explain": "Anthropic() reads credentials from the environment."
+      }
+     ]
+    },
+    {
+     "id": "b2-l5",
+     "days": [
+      43,
+      45
+     ],
+     "title": "Conversations & a CLI Chatbot",
+     "goal": "Keep chat history so the model remembers context, and build an interactive chatbot.",
+     "sections": [
+      {
+       "heading": "The API is stateless",
+       "body": "The model remembers nothing between calls. To hold a conversation you send the whole history every time: user, assistant, user, assistant…\n\nAfter each reply, append `{\"role\": \"assistant\", \"content\": reply}` to your list."
+      },
+      {
+       "heading": "Managing history",
+       "body": "Long histories cost more tokens. Simple strategies:\n\n- Keep only the last N messages (slicing!)\n- Summarize older turns\n- Always keep the system prompt separate (it's its own argument)"
+      },
+      {
+       "heading": "Prompting tips",
+       "body": "- Be specific about format and length\n- Give an example of the output you want\n- Put reference material before the question"
+      }
+     ],
+     "examples": [
+      {
+       "title": "History bookkeeping (offline)",
+       "code": "history = []\n\ndef add(role, content, keep_last=4):\n    history.append({\"role\": role, \"content\": content})\n    del history[:-keep_last]   # trim old turns in place\n\nfor i in range(1, 4):\n    add(\"user\", f\"question {i}\")\n    add(\"assistant\", f\"answer {i}\")\n\nfor m in history:\n    print(m[\"role\"], \"->\", m[\"content\"])",
+       "output": "user -> question 2\nassistant -> answer 2\nuser -> question 3\nassistant -> answer 3",
+       "run": true
+      },
+      {
+       "title": "A terminal chatbot",
+       "code": "import anthropic\n\nclient = anthropic.Anthropic()\nhistory = []\n\nprint(\"Chat with Claude (type 'quit' to exit)\")\nwhile True:\n    user_text = input(\"You: \").strip()\n    if user_text.lower() in {\"quit\", \"exit\"}:\n        break\n    if not user_text:\n        continue\n    history.append({\"role\": \"user\", \"content\": user_text})\n    response = client.messages.create(\n        model=\"claude-opus-5-5\",\n        max_tokens=1024,\n        system=\"You are a friendly Python mentor.\",\n        messages=history,\n    )\n    reply = \"\".join(b.text for b in response.content if b.type == \"text\")\n    history.append({\"role\": \"assistant\", \"content\": reply})\n    print(\"Claude:\", reply)",
+       "output": "",
+       "run": false
+      }
+     ],
+     "keyPoints": [
+      "Send the full message history on every call.",
+      "Append the assistant's reply to history after each turn.",
+      "Trim or summarize history to control cost."
+     ],
+     "exercise": {
+      "prompt": "Add a '/reset' command to the chatbot that clears history, and a '/tokens' command that prints total tokens used so far.",
+      "hint": "Keep a running total from response.usage; history.clear() resets.",
+      "solution": "total_tokens = 0\n# inside the loop, before sending:\nif user_text == \"/reset\":\n    history.clear()\n    print(\"History cleared\")\n    continue\nif user_text == \"/tokens\":\n    print(\"Tokens used:\", total_tokens)\n    continue\n# after the response:\ntotal_tokens += response.usage.input_tokens + response.usage.output_tokens"
+     },
+     "quiz": [
+      {
+       "q": "Why do you resend history every call?",
+       "code": "",
+       "options": [
+        "To save money",
+        "The API is stateless",
+        "It's faster",
+        "The SDK requires exactly 2 messages"
+       ],
+       "answer": 1,
+       "explain": "Without history the model has no memory of earlier turns."
+      },
+      {
+       "q": "After getting a reply, what should you append?",
+       "code": "",
+       "options": [
+        "Nothing",
+        "A user message",
+        "An assistant message with the reply",
+        "The system prompt"
+       ],
+       "answer": 2,
+       "explain": "Store the reply as role 'assistant'."
+      },
+      {
+       "q": "What does `del history[:-4]` do?",
+       "code": "",
+       "options": [
+        "Deletes the last 4",
+        "Keeps only the last 4",
+        "Deletes everything",
+        "Error"
+       ],
+       "answer": 1,
+       "explain": "It removes everything except the final 4 items."
+      }
+     ]
+    },
+    {
+     "id": "b2-l6",
+     "days": [
+      46,
+      48
+     ],
+     "title": "Pydantic & Structured Output",
+     "goal": "Validate data automatically and get typed, guaranteed-shape answers from a model.",
+     "sections": [
+      {
+       "heading": "Why Pydantic",
+       "body": "Pydantic lets you describe data as a class with typed fields. It validates input, converts types where sensible, and raises a clear `ValidationError` when data is wrong.\n\nIt's the backbone of FastAPI and the easiest way to trust model output."
+      },
+      {
+       "heading": "Defining a model",
+       "body": "`class Ticket(BaseModel):` with fields like `title: str`, `priority: int`, `tags: list[str] = []`.\n\n- `Ticket(**data)` or `Ticket.model_validate(data)` from a dict\n- `Ticket.model_validate_json(text)` straight from JSON text\n- `.model_dump()` back to a dict"
+      },
+      {
+       "heading": "Structured outputs from Claude",
+       "body": "Pass a Pydantic class to `client.messages.parse(..., output_format=YourModel)` and the SDK returns `response.parsed_output` – already a validated instance. No regexes, no guessing."
+      }
+     ],
+     "examples": [
+      {
+       "title": "Validation in action",
+       "code": "from pydantic import BaseModel, ValidationError\n\nclass Ticket(BaseModel):\n    title: str\n    priority: int\n    tags: list[str] = []\n\nt = Ticket.model_validate_json('{\"title\": \"Login broken\", \"priority\": \"2\"}')\nprint(t.title, t.priority, type(t.priority).__name__, t.tags)\n\ntry:\n    Ticket(title=\"Oops\", priority=\"high\")\nexcept ValidationError as e:\n    print(\"Invalid:\", e.errors()[0][\"loc\"], e.errors()[0][\"type\"])",
+       "output": "Login broken 2 int []\nInvalid: ('priority',) int_parsing",
+       "run": true
+      },
+      {
+       "title": "Structured output with Claude",
+       "code": "import anthropic\nfrom pydantic import BaseModel\n\nclass Contact(BaseModel):\n    name: str\n    email: str\n    interests: list[str]\n\nclient = anthropic.Anthropic()\nresponse = client.messages.parse(\n    model=\"claude-opus-5-5\",\n    max_tokens=1024,\n    messages=[{\n        \"role\": \"user\",\n        \"content\": \"Extract: Jane Doe (jane@co.com) is interested in RAG and agents.\",\n    }],\n    output_format=Contact,\n)\ncontact = response.parsed_output   # a validated Contact\nprint(contact.name, contact.interests)",
+       "output": "",
+       "run": false
+      }
+     ],
+     "keyPoints": [
+      "BaseModel subclasses describe and validate data.",
+      "ValidationError tells you exactly which field failed.",
+      "messages.parse(output_format=Model) returns validated objects."
+     ],
+     "exercise": {
+      "prompt": "Create a Pydantic model Review(product: str, rating: int, pros: list[str], cons: list[str]) and validate this JSON: '{\"product\": \"Phone\", \"rating\": 4, \"pros\": [\"battery\"], \"cons\": []}'.",
+      "hint": "Review.model_validate_json(text)",
+      "solution": "from pydantic import BaseModel\n\nclass Review(BaseModel):\n    product: str\n    rating: int\n    pros: list[str]\n    cons: list[str]\n\nr = Review.model_validate_json('{\"product\": \"Phone\", \"rating\": 4, \"pros\": [\"battery\"], \"cons\": []}')\nprint(r)"
+     },
+     "quiz": [
+      {
+       "q": "What does Pydantic do with \"2\" for an int field (default mode)?",
+       "code": "",
+       "options": [
+        "Raises an error",
+        "Converts it to 2",
+        "Keeps it as a string",
+        "Sets None"
+       ],
+       "answer": 1,
+       "explain": "In default (lax) mode numeric strings are coerced to int."
+      },
+      {
+       "q": "Which method validates a JSON string directly?",
+       "code": "",
+       "options": [
+        "model_dump",
+        "model_validate_json",
+        "json.loads",
+        "parse_raw_text"
+       ],
+       "answer": 1,
+       "explain": "model_validate_json parses and validates in one step."
+      },
+      {
+       "q": "What does messages.parse(...) give you?",
+       "code": "",
+       "options": [
+        "Raw text",
+        "A validated Pydantic object in parsed_output",
+        "A JSON string",
+        "A list of tokens"
+       ],
+       "answer": 1,
+       "explain": "parsed_output is an instance of your model."
+      }
+     ]
+    },
+    {
+     "id": "b2-l7",
+     "days": [
+      49,
+      51
+     ],
+     "title": "Reliability: Retries, Timeouts & Rate Limits",
+     "goal": "Make AI calls robust to the failures that happen every day in production.",
+     "sections": [
+      {
+       "heading": "What goes wrong",
+       "body": "Networks drop, servers get busy (`5xx`), and you get rate limited (`429`). These are *transient* – trying again later usually works. A `400` or `401` is *permanent* – retrying won't help."
+      },
+      {
+       "heading": "Exponential backoff",
+       "body": "Wait a little, then longer each time: 1s, 2s, 4s… plus a bit of random jitter so many clients don't retry in sync. Cap the number of attempts."
+      },
+      {
+       "heading": "Using the SDK's built-ins",
+       "body": "The Anthropic SDK already retries transient errors (2 retries by default) with backoff. Configure it instead of writing your own loop:\n\n- `anthropic.Anthropic(max_retries=5, timeout=30.0)`\n- Catch specific errors: `anthropic.RateLimitError`, `anthropic.APIConnectionError`, `anthropic.APIStatusError`\n\nWrite your own backoff for other APIs that don't have it."
+      }
+     ],
+     "examples": [
+      {
+       "title": "A generic retry helper",
+       "code": "import random\nimport time\n\nclass TransientError(Exception):\n    pass\n\ndef with_retries(fn, attempts=4, base_delay=0.01):\n    for attempt in range(1, attempts + 1):\n        try:\n            return fn()\n        except TransientError as e:\n            if attempt == attempts:\n                raise\n            delay = base_delay * 2 ** (attempt - 1) + random.uniform(0, base_delay)\n            print(f\"attempt {attempt} failed ({e}); retrying\")\n            time.sleep(delay)\n\ncalls = {\"n\": 0}\ndef flaky():\n    calls[\"n\"] += 1\n    if calls[\"n\"] < 3:\n        raise TransientError(\"429 rate limited\")\n    return \"success!\"\n\nprint(with_retries(flaky))",
+       "output": "attempt 1 failed (429 rate limited); retrying\nattempt 2 failed (429 rate limited); retrying\nsuccess!",
+       "run": true
+      },
+      {
+       "title": "Configuring the Anthropic SDK",
+       "code": "import anthropic\n\nclient = anthropic.Anthropic(max_retries=5, timeout=30.0)\n\ntry:\n    response = client.messages.create(\n        model=\"claude-opus-5-5\",\n        max_tokens=512,\n        messages=[{\"role\": \"user\", \"content\": \"ping\"}],\n    )\nexcept anthropic.RateLimitError:\n    print(\"Still rate limited after retries – try again later\")\nexcept anthropic.APIConnectionError:\n    print(\"Network problem\")\nexcept anthropic.APIStatusError as e:\n    print(\"API error\", e.status_code)",
+       "output": "",
+       "run": false
+      }
+     ],
+     "keyPoints": [
+      "Retry transient failures (429, 5xx, timeouts) – not 4xx bugs.",
+      "Use exponential backoff with jitter and a max attempt count.",
+      "Prefer the SDK's built-in retries; catch specific exception classes."
+     ],
+     "exercise": {
+      "prompt": "Change with_retries so it also accepts a max_total_wait and gives up early when the summed delays would exceed it.",
+      "hint": "Track waited += delay before sleeping.",
+      "solution": "def with_retries(fn, attempts=4, base_delay=0.5, max_total_wait=5.0):\n    waited = 0.0\n    for attempt in range(1, attempts + 1):\n        try:\n            return fn()\n        except TransientError:\n            delay = base_delay * 2 ** (attempt - 1)\n            if attempt == attempts or waited + delay > max_total_wait:\n                raise\n            waited += delay\n            time.sleep(delay)"
+     },
+     "quiz": [
+      {
+       "q": "Which error should you NOT retry?",
+       "code": "",
+       "options": [
+        "429",
+        "503",
+        "Connection timeout",
+        "401 invalid key"
+       ],
+       "answer": 3,
+       "explain": "Bad credentials won't fix themselves."
+      },
+      {
+       "q": "With base 1s, the 3rd retry delay in exponential backoff is about…",
+       "code": "",
+       "options": [
+        "1s",
+        "2s",
+        "4s",
+        "3s"
+       ],
+       "answer": 2,
+       "explain": "1, 2, 4… doubling each time."
+      },
+      {
+       "q": "Why add random jitter?",
+       "code": "",
+       "options": [
+        "To look busy",
+        "To avoid many clients retrying at the same instant",
+        "It's required by HTTP",
+        "To reduce tokens"
+       ],
+       "answer": 1,
+       "explain": "Jitter spreads retries out."
+      }
+     ]
+    },
+    {
+     "id": "b2-l8",
+     "days": [
+      52,
+      54
+     ],
+     "title": "Embeddings & Semantic Search",
+     "goal": "Turn text into vectors and find documents by meaning, not just keywords.",
+     "sections": [
+      {
+       "heading": "What is an embedding?",
+       "body": "An embedding is a list of numbers (a vector) that represents meaning. Texts with similar meaning get vectors that point in similar directions.\n\n\"How do I reset my password?\" and \"I forgot my login\" share no words but have close embeddings."
+      },
+      {
+       "heading": "Cosine similarity",
+       "body": "Compare two vectors with cosine similarity: 1.0 = same direction, 0 = unrelated. Formula: dot(a, b) / (|a| × |b|).\n\nSemantic search = embed every document once, embed the query, return the documents with the highest similarity."
+      },
+      {
+       "heading": "Getting real embeddings",
+       "body": "Claude doesn't produce embeddings itself; Anthropic recommends Voyage AI (`pip install voyageai`). A free local option is `sentence-transformers`. Both return lists of floats you can store and compare.\n\nFor large collections use a vector database (Chroma, pgvector, FAISS)."
+      }
+     ],
+     "examples": [
+      {
+       "title": "Cosine similarity from scratch",
+       "code": "import math\n\ndef cosine(a, b):\n    dot = sum(x * y for x, y in zip(a, b))\n    norm = math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b))\n    return dot / norm\n\ncat = [0.9, 0.1, 0.0]\nkitten = [0.85, 0.2, 0.05]\ninvoice = [0.0, 0.1, 0.95]\nprint(round(cosine(cat, kitten), 3))\nprint(round(cosine(cat, invoice), 3))",
+       "output": "0.991\n0.012",
+       "run": true
+      },
+      {
+       "title": "Toy semantic search",
+       "code": "import math\nfrom collections import Counter\n\ndef embed(text):  # toy \"embedding\": word counts (real ones capture meaning)\n    return Counter(text.lower().replace(\"?\", \"\").split())\n\ndef cosine(a, b):\n    dot = sum(a[w] * b[w] for w in a)\n    na = math.sqrt(sum(v * v for v in a.values()))\n    nb = math.sqrt(sum(v * v for v in b.values()))\n    return dot / (na * nb) if na and nb else 0.0\n\ndocs = [\n    \"Reset your password from the account settings page\",\n    \"Our pricing starts at ten dollars per month\",\n    \"Contact support by email for refunds\",\n]\nindex = [(d, embed(d)) for d in docs]\nquery = embed(\"how do I reset my password?\")\nbest = max(index, key=lambda pair: cosine(query, pair[1]))\nprint(best[0])",
+       "output": "Reset your password from the account settings page",
+       "run": true
+      },
+      {
+       "title": "Real embeddings with sentence-transformers",
+       "code": "# pip install sentence-transformers\nfrom sentence_transformers import SentenceTransformer, util\n\nmodel = SentenceTransformer(\"all-MiniLM-L6-v2\")\ndocs = [\"I forgot my login\", \"Monthly price list\", \"Refund policy\"]\ndoc_vecs = model.encode(docs)\nquery_vec = model.encode(\"How do I reset my password?\")\nscores = util.cos_sim(query_vec, doc_vecs)[0]\nprint(docs[int(scores.argmax())])  # \"I forgot my login\"",
+       "output": "",
+       "run": false
+      }
+     ],
+     "keyPoints": [
+      "Embeddings map text to vectors that capture meaning.",
+      "Cosine similarity measures how close two vectors are.",
+      "Embed documents once, embed each query, rank by similarity."
+     ],
+     "exercise": {
+      "prompt": "Write top_k(query_vec, index, k=2) that returns the k most similar (doc, score) pairs, highest first.",
+      "hint": "Compute scores, then sorted(..., key=lambda p: p[1], reverse=True)[:k].",
+      "solution": "def top_k(query_vec, index, k=2):\n    scored = [(doc, cosine(query_vec, vec)) for doc, vec in index]\n    return sorted(scored, key=lambda p: p[1], reverse=True)[:k]"
+     },
+     "quiz": [
+      {
+       "q": "Cosine similarity of two identical non-zero vectors?",
+       "code": "",
+       "options": [
+        "0",
+        "0.5",
+        "1",
+        "-1"
+       ],
+       "answer": 2,
+       "explain": "Same direction → 1."
+      },
+      {
+       "q": "Why is semantic search better than keyword search?",
+       "code": "",
+       "options": [
+        "It's cheaper",
+        "It matches meaning even with different words",
+        "It needs no data",
+        "It's exact"
+       ],
+       "answer": 1,
+       "explain": "Embeddings capture meaning, not exact words."
+      },
+      {
+       "q": "When should documents be embedded?",
+       "code": "",
+       "options": [
+        "On every query",
+        "Once, ahead of time (re-embed when they change)",
+        "Never",
+        "Only after an error"
+       ],
+       "answer": 1,
+       "explain": "Pre-compute and store document vectors."
+      }
+     ]
+    },
+    {
+     "id": "b2-l9",
+     "days": [
+      55,
+      57
+     ],
+     "title": "RAG: Retrieval-Augmented Generation",
+     "goal": "Combine search with a model so it answers from YOUR documents.",
+     "sections": [
+      {
+       "heading": "The RAG pipeline",
+       "body": "1. Load documents\n2. Split them into chunks (a few hundred words, with some overlap)\n3. Embed and store the chunks\n4. At question time: embed the question, retrieve the top-k chunks\n5. Put those chunks in the prompt and ask the model to answer *only* from them"
+      },
+      {
+       "heading": "Chunking",
+       "body": "Models and embeddings work best on focused passages. Split by paragraphs or a fixed word count; overlapping chunks avoid cutting an answer in half."
+      },
+      {
+       "heading": "Grounded prompts",
+       "body": "Tell the model: \"Answer using only the context. If the answer isn't there, say you don't know.\" Label chunks (`[1]`, `[2]`) so it can cite sources."
+      }
+     ],
+     "examples": [
+      {
+       "title": "Chunking with overlap",
+       "code": "def chunk(text, size=6, overlap=2):\n    words = text.split()\n    step = size - overlap\n    return [\" \".join(words[i:i + size]) for i in range(0, max(len(words) - overlap, 1), step)]\n\ntext = \"RAG retrieves relevant chunks from your documents and passes them to the model as context\"\nfor c in chunk(text):\n    print(c)",
+       "output": "RAG retrieves relevant chunks from your\nfrom your documents and passes them\npasses them to the model as\nmodel as context",
+       "run": true
+      },
+      {
+       "title": "Building a grounded prompt",
+       "code": "def build_rag_prompt(question, chunks):\n    context = \"\\n\".join(f\"[{i}] {c}\" for i, c in enumerate(chunks, start=1))\n    return (\n        \"Answer using ONLY the context below. Cite sources like [1]. \"\n        \"If the answer is not in the context, say \\\"I don't know\\\".\\n\\n\"\n        f\"Context:\\n{context}\\n\\nQuestion: {question}\"\n    )\n\nprint(build_rag_prompt(\"How do refunds work?\", [\"Refunds take 5 days.\", \"Email support@example.com.\"]))",
+       "output": "Answer using ONLY the context below. Cite sources like [1]. If the answer is not in the context, say \"I don't know\".\n\nContext:\n[1] Refunds take 5 days.\n[2] Email support@example.com.\n\nQuestion: How do refunds work?",
+       "run": true
+      },
+      {
+       "title": "End-to-end RAG answer",
+       "code": "import anthropic\n\nclient = anthropic.Anthropic()\n\ndef answer(question, index, embed, top_k):\n    hits = top_k(embed(question), index, k=3)\n    prompt = build_rag_prompt(question, [doc for doc, _ in hits])\n    response = client.messages.create(\n        model=\"claude-opus-5-5\",\n        max_tokens=1024,\n        messages=[{\"role\": \"user\", \"content\": prompt}],\n    )\n    return \"\".join(b.text for b in response.content if b.type == \"text\")",
+       "output": "",
+       "run": false
+      }
+     ],
+     "keyPoints": [
+      "RAG = retrieve relevant chunks, then generate an answer from them.",
+      "Chunk with overlap so answers aren't split.",
+      "Instruct the model to stay grounded and cite sources."
+     ],
+     "exercise": {
+      "prompt": "Load every .txt file in a folder, chunk each one, and keep (filename, chunk) pairs so answers can cite the source file.",
+      "hint": "from pathlib import Path; for p in Path('docs').glob('*.txt'): ...",
+      "solution": "from pathlib import Path\n\ndef load_chunks(folder):\n    pairs = []\n    for path in Path(folder).glob(\"*.txt\"):\n        for c in chunk(path.read_text(encoding=\"utf-8\"), size=200, overlap=40):\n            pairs.append((path.name, c))\n    return pairs"
+     },
+     "quiz": [
+      {
+       "q": "What is the 'R' in RAG?",
+       "code": "",
+       "options": [
+        "Recursion",
+        "Retrieval",
+        "Regression",
+        "Rendering"
+       ],
+       "answer": 1,
+       "explain": "Retrieval-Augmented Generation."
+      },
+      {
+       "q": "Why overlap chunks?",
+       "code": "",
+       "options": [
+        "To use more tokens",
+        "So information at chunk borders isn't lost",
+        "Embeddings require it",
+        "To sort them"
+       ],
+       "answer": 1,
+       "explain": "Overlap keeps sentences that straddle boundaries intact in at least one chunk."
+      },
+      {
+       "q": "What should the model do if the answer isn't in the context?",
+       "code": "",
+       "options": [
+        "Guess",
+        "Say it doesn't know",
+        "Return an error code",
+        "Repeat the question"
+       ],
+       "answer": 1,
+       "explain": "Grounding instructions reduce hallucinations."
+      }
+     ]
+    },
+    {
+     "id": "b2-l10",
+     "days": [
+      58,
+      60
+     ],
+     "title": "Day 60 Project: Structured RAG Chatbot",
+     "goal": "Combine everything: a chatbot that searches your docs and returns validated, structured answers.",
+     "sections": [
+      {
+       "heading": "Project brief",
+       "body": "Build a command-line assistant that:\n\n- Loads and chunks a folder of your own notes\n- Retrieves the most relevant chunks for each question\n- Calls Claude with a grounded prompt\n- Returns an `Answer` Pydantic object: the answer text, the sources used, and a confidence level\n- Retries transient errors and never crashes on bad input"
+      },
+      {
+       "heading": "Suggested structure",
+       "body": "- `ingest.py` – load, chunk, embed, save to JSON\n- `search.py` – cosine similarity + top_k\n- `chat.py` – the loop, prompt building and the Claude call\n- `.env` – your key (git-ignored!)"
+      },
+      {
+       "heading": "Day 60 checklist",
+       "body": "- Questions about your docs get cited answers\n- Questions outside your docs get \"I don't know\"\n- Output always validates against your Pydantic model\n- Pulling the network cable gives a friendly error, not a stack trace"
+      }
+     ],
+     "examples": [
+      {
+       "title": "The structured answer model",
+       "code": "from typing import Literal\nfrom pydantic import BaseModel\n\nclass Answer(BaseModel):\n    answer: str\n    sources: list[str]\n    confidence: Literal[\"low\", \"medium\", \"high\"]\n\na = Answer(answer=\"Refunds take 5 days.\", sources=[\"policy.txt\"], confidence=\"high\")\nprint(a.model_dump())",
+       "output": "{'answer': 'Refunds take 5 days.', 'sources': ['policy.txt'], 'confidence': 'high'}",
+       "run": true
+      },
+      {
+       "title": "Putting it together",
+       "code": "import anthropic\nfrom pydantic import BaseModel\nfrom typing import Literal\n\nclass Answer(BaseModel):\n    answer: str\n    sources: list[str]\n    confidence: Literal[\"low\", \"medium\", \"high\"]\n\nclient = anthropic.Anthropic(max_retries=4)\n\ndef ask_docs(question, index):\n    hits = top_k(embed(question), index, k=3)          # from lesson 8\n    prompt = build_rag_prompt(question, [f\"({src}) {text}\" for (src, text), _ in hits])\n    try:\n        response = client.messages.parse(\n            model=\"claude-opus-5-5\",\n            max_tokens=1024,\n            messages=[{\"role\": \"user\", \"content\": prompt}],\n            output_format=Answer,\n        )\n    except anthropic.APIError as e:\n        return Answer(answer=f\"Service unavailable: {e}\", sources=[], confidence=\"low\")\n    return response.parsed_output\n\nwhile (q := input(\"Ask your docs: \").strip()) != \"quit\":\n    result = ask_docs(q, index)\n    print(result.answer, \"| sources:\", \", \".join(result.sources), \"|\", result.confidence)",
+       "output": "",
+       "run": false
+      }
+     ],
+     "keyPoints": [
+      "Day 60 outcome: a chatbot with validated structured output + search.",
+      "Split the project into small modules by responsibility.",
+      "Handle API errors by returning a safe fallback object."
+     ],
+     "exercise": {
+      "prompt": "Add a 'follow-up' feature: keep the last 3 Q&A pairs and include them in the prompt so the user can ask 'tell me more'.",
+      "hint": "Store (question, answer) tuples in a list and slice [-3:].",
+      "solution": "recent = []\n\ndef ask_with_memory(question, index):\n    memory = \"\\n\".join(f\"Q: {q}\\nA: {a}\" for q, a in recent[-3:])\n    result = ask_docs(f\"Previous conversation:\\n{memory}\\n\\nNew question: {question}\", index)\n    recent.append((question, result.answer))\n    return result"
+     },
+     "quiz": [
+      {
+       "q": "What guarantees the answer's shape?",
+       "code": "",
+       "options": [
+        "A long system prompt",
+        "A Pydantic model with structured output",
+        "Using f-strings",
+        "Higher max_tokens"
+       ],
+       "answer": 1,
+       "explain": "Structured outputs + Pydantic validation guarantee the schema."
+      },
+      {
+       "q": "Which field type restricts confidence to three values?",
+       "code": "",
+       "options": [
+        "str",
+        "list[str]",
+        "Literal['low','medium','high']",
+        "int"
+       ],
+       "answer": 2,
+       "explain": "Literal only allows the listed values."
+      },
+      {
+       "q": "Where does the API key belong in this project?",
+       "code": "",
+       "options": [
+        "chat.py",
+        "search.py",
+        ".env (git-ignored)",
+        "README"
+       ],
+       "answer": 2,
+       "explain": "Secrets stay in .env."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "title": "Engineering Like a Pro",
+   "days": [
+    61,
+    90
+   ],
+   "videoStart": 388,
+   "videoEnd": 498,
+   "focus": "Transition from writing scripts to building production-ready applications.",
+   "topics": [
+    "Local setup: toolchains like uv for package and environment management",
+    "Tooling: real IDEs (VS Code, PyCharm, Cursor) and Git/GitHub",
+    "Intermediate Python: classes for reusable client wrappers, type hints",
+    "Performance: asyncio for concurrent API requests",
+    "Quality assurance: testing with pytest",
+    "Deployment: turning the project into a web service with FastAPI"
+   ],
+   "skip": "Premature micro-optimisation and complex infrastructure (Kubernetes) – a single container is enough.",
+   "outcome": "A professional-grade, deployed AI application with a clean repository and an easy-to-run setup command.",
+   "project": "Build a fully deployed RAG assistant accessible via a public link, using async requests and thorough testing.",
+   "lessons": [
+    {
+     "id": "b3-l1",
+     "days": [
+      61,
+      63
+     ],
+     "title": "uv: Packages & Environments",
+     "goal": "Install Python projects reproducibly with uv – fast, modern tooling.",
+     "sections": [
+      {
+       "heading": "Why environments",
+       "body": "Every project needs its own set of package versions. A virtual environment isolates them so project A's `pydantic` 1.x doesn't break project B's 2.x.\n\nuv (from Astral) manages Python versions, virtual environments and dependencies in one very fast tool."
+      },
+      {
+       "heading": "Core commands",
+       "body": "- `uv init my-app` – new project with `pyproject.toml`\n- `uv add anthropic pydantic` – add dependencies (updates `uv.lock`)\n- `uv add --dev pytest` – development-only tools\n- `uv run python main.py` – run inside the project environment\n- `uv sync` – install exactly what the lockfile says (teammates, servers)\n- `uv python install 3.12` – get a specific Python"
+      },
+      {
+       "heading": "pyproject.toml & uv.lock",
+       "body": "`pyproject.toml` lists what you *want* (e.g. `anthropic>=0.40`). `uv.lock` records the exact versions resolved. Commit both – that's how \"works on my machine\" becomes \"works everywhere\"."
+      }
+     ],
+     "examples": [
+      {
+       "title": "Starting a project",
+       "code": "# Install uv (macOS/Linux):  curl -LsSf https://astral.sh/uv/install.sh | sh\n# Windows (PowerShell):      powershell -c \"irm https://astral.sh/uv/install.ps1 | iex\"\n\nuv init rag-assistant\ncd rag-assistant\nuv add anthropic pydantic python-dotenv fastapi uvicorn\nuv add --dev pytest pytest-asyncio\nuv run python main.py",
+       "output": "",
+       "run": false
+      },
+      {
+       "title": "A minimal pyproject.toml",
+       "code": "[project]\nname = \"rag-assistant\"\nversion = \"0.1.0\"\nrequires-python = \">=3.12\"\ndependencies = [\n    \"anthropic\",\n    \"pydantic>=2\",\n    \"fastapi\",\n    \"uvicorn\",\n]\n\n[dependency-groups]\ndev = [\"pytest\", \"pytest-asyncio\"]",
+       "output": "",
+       "run": false
+      }
+     ],
+     "keyPoints": [
+      "One virtual environment per project.",
+      "uv add / uv run / uv sync cover daily work.",
+      "Commit pyproject.toml and uv.lock."
+     ],
+     "exercise": {
+      "prompt": "Create a new uv project, add requests, and write main.py that prints the status code of https://example.com. Run it with uv run.",
+      "hint": "uv init, uv add requests, uv run python main.py",
+      "solution": "# terminal\nuv init hello-uv && cd hello-uv\nuv add requests\n\n# main.py\nimport requests\nprint(requests.get(\"https://example.com\", timeout=10).status_code)\n\n# terminal\nuv run python main.py"
+     },
+     "quiz": [
+      {
+       "q": "Which file records exact resolved versions?",
+       "code": "",
+       "options": [
+        "pyproject.toml",
+        "uv.lock",
+        "README.md",
+        ".env"
+       ],
+       "answer": 1,
+       "explain": "The lockfile pins exact versions."
+      },
+      {
+       "q": "Which command installs dependencies exactly as locked?",
+       "code": "",
+       "options": [
+        "uv init",
+        "uv sync",
+        "uv python list",
+        "pip freeze"
+       ],
+       "answer": 1,
+       "explain": "uv sync matches the environment to uv.lock."
+      },
+      {
+       "q": "Why use a virtual environment?",
+       "code": "",
+       "options": [
+        "It's faster",
+        "To isolate each project's package versions",
+        "To hide code",
+        "Python requires one"
+       ],
+       "answer": 1,
+       "explain": "Isolation prevents version conflicts between projects."
+      }
+     ]
+    },
+    {
+     "id": "b3-l2",
+     "days": [
+      64,
+      66
+     ],
+     "title": "IDEs, Git & GitHub",
+     "goal": "Work in a real editor and track every change with version control.",
+     "sections": [
+      {
+       "heading": "Pick an IDE",
+       "body": "VS Code (free, huge ecosystem), PyCharm (powerful Python-specific features) or Cursor (VS Code with AI built in). What matters:\n\n- Select your project's interpreter (`.venv` created by uv)\n- Run and debug with breakpoints instead of `print` everywhere\n- Use a formatter/linter like Ruff"
+      },
+      {
+       "heading": "Git basics",
+       "body": "Git snapshots your project over time.\n\n- `git init` – start tracking\n- `git status` – what changed\n- `git add file` / `git add .` – stage changes\n- `git commit -m \"message\"` – save a snapshot\n- `git log --oneline` – history\n- `git switch -c feature` – new branch"
+      },
+      {
+       "heading": "GitHub",
+       "body": "GitHub hosts your repository online: backup, portfolio and collaboration. `git remote add origin <url>` then `git push -u origin main`.\n\nBefore the first commit, create `.gitignore` with `.env`, `.venv/`, `__pycache__/`."
+      }
+     ],
+     "examples": [
+      {
+       "title": "A good .gitignore for AI projects",
+       "code": "# .gitignore\n.env\n.venv/\n__pycache__/\n*.pyc\n.pytest_cache/\ndata/embeddings/",
+       "output": "",
+       "run": false
+      },
+      {
+       "title": "Daily Git workflow",
+       "code": "git switch -c add-retries\n# ...edit code...\ngit status\ngit add src/client.py tests/test_client.py\ngit commit -m \"Add retry config to Claude client\"\ngit push -u origin add-retries\n# open a Pull Request on GitHub, review, merge",
+       "output": "",
+       "run": false
+      }
+     ],
+     "keyPoints": [
+      "Point your IDE at the project's virtual environment.",
+      "Commit small, focused changes with clear messages.",
+      "Ignore secrets and generated files before the first commit."
+     ],
+     "exercise": {
+      "prompt": "Put your Day 60 chatbot under Git: init, add a .gitignore, make an initial commit, and push it to a new GitHub repository.",
+      "hint": "Check `git status` – .env must NOT appear in the list.",
+      "solution": "git init\nprintf \".env\\n.venv/\\n__pycache__/\\n\" > .gitignore\ngit add .\ngit status            # confirm .env is not listed\ngit commit -m \"Initial commit: RAG chatbot\"\ngit remote add origin https://github.com/<you>/rag-chatbot.git\ngit push -u origin main"
+     },
+     "quiz": [
+      {
+       "q": "Which command saves a snapshot of staged changes?",
+       "code": "",
+       "options": [
+        "git add",
+        "git commit",
+        "git push",
+        "git status"
+       ],
+       "answer": 1,
+       "explain": "commit records staged changes."
+      },
+      {
+       "q": "What uploads your commits to GitHub?",
+       "code": "",
+       "options": [
+        "git save",
+        "git push",
+        "git upload",
+        "git commit"
+       ],
+       "answer": 1,
+       "explain": "push sends local commits to the remote."
+      },
+      {
+       "q": "Which file keeps .env out of the repository?",
+       "code": "",
+       "options": [
+        ".env.example",
+        ".gitignore",
+        "pyproject.toml",
+        "README.md"
+       ],
+       "answer": 1,
+       "explain": ".gitignore lists untracked paths."
+      }
+     ]
+    },
+    {
+     "id": "b3-l3",
+     "days": [
+      67,
+      69
+     ],
+     "title": "Classes for Client Wrappers",
+     "goal": "Use classes to bundle configuration and behaviour – e.g. a reusable LLM client.",
+     "sections": [
+      {
+       "heading": "Why classes now",
+       "body": "In Block 1 you skipped writing classes. Now they earn their place: a class groups data (model name, settings, history) with the functions that use it (ask, reset)."
+      },
+      {
+       "heading": "Anatomy",
+       "body": "- `class Name:` defines the blueprint\n- `__init__(self, ...)` runs when you create an instance; store data on `self`\n- Methods are functions that take `self` first\n- Create instances: `bot = ChatSession(system=\"...\")`"
+      },
+      {
+       "heading": "Wrapping an API client",
+       "body": "A wrapper hides SDK details behind a small interface your app owns: `ask(text) -> str`. Benefits: one place to change models, add logging, or swap in a fake for tests."
+      }
+     ],
+     "examples": [
+      {
+       "title": "A simple class",
+       "code": "class Counter:\n    def __init__(self, name):\n        self.name = name\n        self.count = 0\n\n    def add(self, n=1):\n        self.count += n\n        return self.count\n\ntokens = Counter(\"tokens\")\ntokens.add(120)\ntokens.add(80)\nprint(tokens.name, tokens.count)",
+       "output": "tokens 200",
+       "run": true
+      },
+      {
+       "title": "A chat session wrapper (testable)",
+       "code": "class ChatSession:\n    def __init__(self, send_fn, system=\"You are helpful.\", max_history=10):\n        self.send_fn = send_fn          # the function that calls the model\n        self.system = system\n        self.max_history = max_history\n        self.history = []\n\n    def ask(self, text):\n        self.history.append({\"role\": \"user\", \"content\": text})\n        reply = self.send_fn(self.system, self.history)\n        self.history.append({\"role\": \"assistant\", \"content\": reply})\n        self.history = self.history[-self.max_history:]\n        return reply\n\n    def reset(self):\n        self.history.clear()\n\ndef fake_model(system, messages):    # stand-in for the real API\n    return f\"echo: {messages[-1]['content']}\"\n\nbot = ChatSession(fake_model)\nprint(bot.ask(\"hello\"))\nprint(len(bot.history))",
+       "output": "echo: hello\n2",
+       "run": true
+      },
+      {
+       "title": "Plugging in the real Claude client",
+       "code": "import anthropic\n\n_client = anthropic.Anthropic()\n\ndef claude_send(system, messages):\n    response = _client.messages.create(\n        model=\"claude-opus-5-5\", max_tokens=1024, system=system, messages=messages,\n    )\n    return \"\".join(b.text for b in response.content if b.type == \"text\")\n\nbot = ChatSession(claude_send, system=\"You are a Python mentor.\")\nprint(bot.ask(\"What's a class?\"))",
+       "output": "",
+       "run": false
+      }
+     ],
+     "keyPoints": [
+      "__init__ sets up instance data on self.",
+      "Methods operate on that data.",
+      "Inject dependencies (like send_fn) so classes are easy to test."
+     ],
+     "exercise": {
+      "prompt": "Add a total_cost property to ChatSession that tracks spending, given a price per 1M tokens and token counts returned by send_fn.",
+      "hint": "Have send_fn return (reply, tokens) and accumulate in self.tokens_used.",
+      "solution": "class CostTrackingSession(ChatSession):\n    def __init__(self, send_fn, price_per_million=4.0, **kwargs):\n        super().__init__(send_fn, **kwargs)\n        self.price = price_per_million\n        self.tokens_used = 0\n\n    def ask(self, text):\n        self.history.append({\"role\": \"user\", \"content\": text})\n        reply, tokens = self.send_fn(self.system, self.history)\n        self.tokens_used += tokens\n        self.history.append({\"role\": \"assistant\", \"content\": reply})\n        return reply\n\n    @property\n    def total_cost(self):\n        return self.tokens_used / 1_000_000 * self.price"
+     },
+     "quiz": [
+      {
+       "q": "What is `self`?",
+       "code": "",
+       "options": [
+        "The class itself",
+        "The current instance",
+        "A global variable",
+        "A keyword for loops"
+       ],
+       "answer": 1,
+       "explain": "self refers to the instance the method was called on."
+      },
+      {
+       "q": "When does __init__ run?",
+       "code": "",
+       "options": [
+        "Never automatically",
+        "When an instance is created",
+        "When the program ends",
+        "On import"
+       ],
+       "answer": 1,
+       "explain": "Creating Name(...) calls __init__."
+      },
+      {
+       "q": "Output?",
+       "code": "class C:\n    def __init__(self):\n        self.n = 0\n    def inc(self):\n        self.n += 1\nc = C()\nc.inc(); c.inc()\nprint(c.n)",
+       "options": [
+        "0",
+        "1",
+        "2",
+        "Error"
+       ],
+       "answer": 2,
+       "explain": "Each call increments count."
+      }
+     ]
+    },
+    {
+     "id": "b3-l4",
+     "days": [
+      70,
+      72
+     ],
+     "title": "Type Hints & Dataclasses",
+     "goal": "Make code self-documenting and catch bugs before running it.",
+     "sections": [
+      {
+       "heading": "Type hints",
+       "body": "Annotate parameters and returns: `def ask(prompt: str, max_tokens: int = 1024) -> str:`\n\nCommon forms: `list[str]`, `dict[str, int]`, `str | None` (optional), `tuple[int, int]`. Python doesn't enforce hints at runtime – tools do."
+      },
+      {
+       "heading": "Checking types",
+       "body": "Your IDE uses hints for autocomplete and warnings. Run a checker like `mypy` or `pyright` (or `uv run mypy src/`) to find mismatches before your users do. Pydantic *does* enforce types at runtime."
+      },
+      {
+       "heading": "Dataclasses",
+       "body": "`@dataclass` generates `__init__`, `__repr__` and `__eq__` from annotated fields – perfect for simple internal records like a search hit."
+      }
+     ],
+     "examples": [
+      {
+       "title": "Annotated functions",
+       "code": "def top_words(text: str, n: int = 3) -> list[tuple[str, int]]:\n    counts: dict[str, int] = {}\n    for word in text.lower().split():\n        counts[word] = counts.get(word, 0) + 1\n    return sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:n]\n\ndef find_user(users: dict[str, int], name: str) -> int | None:\n    return users.get(name)\n\nprint(top_words(\"a b a c b a\"))\nprint(find_user({\"ada\": 1}, \"bob\"))",
+       "output": "[('a', 3), ('b', 2), ('c', 1)]\nNone",
+       "run": true
+      },
+      {
+       "title": "Dataclasses for search results",
+       "code": "from dataclasses import dataclass, field\n\n@dataclass\nclass SearchHit:\n    source: str\n    text: str\n    score: float\n    tags: list[str] = field(default_factory=list)\n\nhits = [SearchHit(\"faq.txt\", \"Refunds take 5 days\", 0.91), SearchHit(\"about.txt\", \"We are a startup\", 0.32)]\nbest = max(hits, key=lambda h: h.score)\nprint(best)\nprint(best == SearchHit(\"faq.txt\", \"Refunds take 5 days\", 0.91))",
+       "output": "SearchHit(source='faq.txt', text='Refunds take 5 days', score=0.91, tags=[])\nTrue",
+       "run": true
+      }
+     ],
+     "keyPoints": [
+      "Type hints document intent and power IDE/tool checks.",
+      "Use `X | None` for values that may be missing.",
+      "@dataclass removes boilerplate for simple records."
+     ],
+     "exercise": {
+      "prompt": "Add full type hints to your chunk() and cosine() functions from Block 2 and run mypy on the file.",
+      "hint": "def chunk(text: str, size: int = 200, overlap: int = 40) -> list[str]:",
+      "solution": "import math\n\ndef chunk(text: str, size: int = 200, overlap: int = 40) -> list[str]:\n    words = text.split()\n    step = size - overlap\n    return [\" \".join(words[i:i + size]) for i in range(0, max(len(words) - overlap, 1), step)]\n\ndef cosine(a: list[float], b: list[float]) -> float:\n    dot = sum(x * y for x, y in zip(a, b))\n    return dot / (math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b)))\n\n# terminal: uv add --dev mypy && uv run mypy rag.py"
+     },
+     "quiz": [
+      {
+       "q": "How do you hint 'a string or None'?",
+       "code": "",
+       "options": [
+        "str?",
+        "str | None",
+        "Optional",
+        "None[str]"
+       ],
+       "answer": 1,
+       "explain": "`str | None` (or Optional[str])."
+      },
+      {
+       "q": "Does Python enforce type hints when running?",
+       "code": "",
+       "options": [
+        "Yes, always",
+        "No – tools like mypy check them",
+        "Only for int",
+        "Only in classes"
+       ],
+       "answer": 1,
+       "explain": "Hints are checked by external tools, not the interpreter."
+      },
+      {
+       "q": "What does @dataclass generate?",
+       "code": "",
+       "options": [
+        "A database",
+        "__init__, __repr__ and __eq__",
+        "Async methods",
+        "JSON files"
+       ],
+       "answer": 1,
+       "explain": "It writes common boilerplate for you."
+      }
+     ]
+    },
+    {
+     "id": "b3-l5",
+     "days": [
+      73,
+      75
+     ],
+     "title": "asyncio: Concurrent API Calls",
+     "goal": "Run many slow network requests at the same time instead of one after another.",
+     "sections": [
+      {
+       "heading": "Why async",
+       "body": "An API call spends most of its time *waiting*. With asyncio, while one request waits, Python starts others. 10 calls of 2 s each: ~20 s sequentially, ~2 s concurrently."
+      },
+      {
+       "heading": "The syntax",
+       "body": "- `async def fetch(...)` defines a coroutine\n- `await something()` pauses until it finishes, letting other work run\n- `asyncio.gather(*coros)` runs many at once and returns results in order\n- `asyncio.run(main())` starts the event loop from normal code"
+      },
+      {
+       "heading": "Limiting concurrency",
+       "body": "Firing 1,000 requests at once triggers rate limits. Use `asyncio.Semaphore(5)` to allow only 5 in flight. With Anthropic, use `anthropic.AsyncAnthropic()` and `await client.messages.create(...)`."
+      }
+     ],
+     "examples": [
+      {
+       "title": "Sequential vs concurrent",
+       "code": "import asyncio\nimport time\n\nasync def fake_api_call(i):\n    await asyncio.sleep(0.2)   # pretend network wait\n    return f\"result {i}\"\n\nasync def main():\n    start = time.perf_counter()\n    results = await asyncio.gather(*(fake_api_call(i) for i in range(5)))\n    elapsed = time.perf_counter() - start\n    print(results)\n    print(\"concurrent took < 0.5s:\", elapsed < 0.5)\n\nasyncio.run(main())",
+       "output": "['result 0', 'result 1', 'result 2', 'result 3', 'result 4']\nconcurrent took < 0.5s: True",
+       "run": true
+      },
+      {
+       "title": "Limiting with a semaphore",
+       "code": "import asyncio\n\nin_flight = 0\npeak = 0\n\nasync def limited_call(sem, i):\n    global in_flight, peak\n    async with sem:\n        in_flight += 1\n        peak = max(peak, in_flight)\n        await asyncio.sleep(0.05)\n        in_flight -= 1\n        return i * i\n\nasync def main():\n    sem = asyncio.Semaphore(3)\n    results = await asyncio.gather(*(limited_call(sem, i) for i in range(10)))\n    print(results)\n    print(\"max concurrent:\", peak)\n\nasyncio.run(main())",
+       "output": "[0, 1, 4, 9, 16, 25, 36, 49, 64, 81]\nmax concurrent: 3",
+       "run": true
+      },
+      {
+       "title": "Async Claude calls",
+       "code": "import asyncio\nimport anthropic\n\nclient = anthropic.AsyncAnthropic()\n\nasync def summarize(doc, sem):\n    async with sem:\n        response = await client.messages.create(\n            model=\"claude-opus-5-5\",\n            max_tokens=512,\n            messages=[{\"role\": \"user\", \"content\": f\"Summarize in one line:\\n{doc}\"}],\n        )\n        return \"\".join(b.text for b in response.content if b.type == \"text\")\n\nasync def main(docs):\n    sem = asyncio.Semaphore(5)\n    return await asyncio.gather(*(summarize(d, sem) for d in docs))\n\nsummaries = asyncio.run(main([\"doc one ...\", \"doc two ...\", \"doc three ...\"]))\nprint(summaries)",
+       "output": "",
+       "run": false
+      }
+     ],
+     "keyPoints": [
+      "async def + await let waiting tasks overlap.",
+      "asyncio.gather runs many coroutines and keeps result order.",
+      "Use a Semaphore to respect rate limits."
+     ],
+     "exercise": {
+      "prompt": "Modify the semaphore example so failures don't cancel everything: use gather(..., return_exceptions=True) and print which tasks failed.",
+      "hint": "Check isinstance(result, Exception) for each result.",
+      "solution": "results = await asyncio.gather(*(limited_call(sem, i) for i in range(10)), return_exceptions=True)\nfor i, r in enumerate(results):\n    if isinstance(r, Exception):\n        print(f\"task {i} failed: {r}\")"
+     },
+     "quiz": [
+      {
+       "q": "What does `await` do?",
+       "code": "",
+       "options": [
+        "Blocks the whole program",
+        "Pauses this coroutine so others can run",
+        "Creates a thread",
+        "Retries a call"
+       ],
+       "answer": 1,
+       "explain": "await yields control to the event loop while waiting."
+      },
+      {
+       "q": "What does asyncio.gather return?",
+       "code": "",
+       "options": [
+        "The first result",
+        "Results in completion order",
+        "Results in the order the tasks were passed",
+        "Nothing"
+       ],
+       "answer": 2,
+       "explain": "gather preserves input order."
+      },
+      {
+       "q": "Why use a Semaphore with API calls?",
+       "code": "",
+       "options": [
+        "To speed up each call",
+        "To cap how many run at once",
+        "To cache results",
+        "To parse JSON"
+       ],
+       "answer": 1,
+       "explain": "It limits concurrency to avoid rate limits."
+      }
+     ]
+    },
+    {
+     "id": "b3-l6",
+     "days": [
+      76,
+      78
+     ],
+     "title": "Testing with pytest",
+     "goal": "Prove your code works – and keeps working – with automated tests.",
+     "sections": [
+      {
+       "heading": "pytest basics",
+       "body": "Put tests in `tests/test_*.py`. Each `def test_...():` uses plain `assert`. Run with `uv run pytest`.\n\nTest the logic you own: chunking, prompt building, parsing, validation, error handling."
+      },
+      {
+       "heading": "Fixtures and parametrize",
+       "body": "- `@pytest.fixture` provides reusable setup (sample docs, a fake client)\n- `@pytest.mark.parametrize` runs one test with many inputs\n- `pytest.raises(ValueError)` asserts that an error happens"
+      },
+      {
+       "heading": "Don't call the real API in tests",
+       "body": "Real calls are slow, cost money and give different answers. Inject a fake (like `fake_model` from the classes lesson) or use `monkeypatch` / `unittest.mock`. Keep a small, separate set of opt-in integration tests for the real thing."
+      }
+     ],
+     "examples": [
+      {
+       "title": "Tests for your own functions",
+       "code": "# tests/test_text.py\nimport pytest\nfrom rag.text import chunk, parse_score\n\ndef test_chunk_overlap():\n    chunks = chunk(\"a b c d e f g h\", size=4, overlap=2)\n    assert chunks[0] == \"a b c d\"\n    assert chunks[1] == \"c d e f\"\n\n@pytest.mark.parametrize(\"raw, expected\", [(\"0.5\", 0.5), (\" 1 \", 1.0), (\"0\", 0.0)])\ndef test_parse_score(raw, expected):\n    assert parse_score(raw) == expected\n\ndef test_parse_score_rejects_text():\n    with pytest.raises(ValueError):\n        parse_score(\"high\")",
+       "output": "",
+       "run": false
+      },
+      {
+       "title": "Testing with a fake model",
+       "code": "# tests/test_chat.py\nimport pytest\nfrom rag.chat import ChatSession\n\n@pytest.fixture\ndef bot():\n    calls = []\n    def fake_send(system, messages):\n        calls.append(messages[-1][\"content\"])\n        return \"fake reply\"\n    session = ChatSession(fake_send, max_history=4)\n    session.calls = calls\n    return session\n\ndef test_history_is_trimmed(bot):\n    for i in range(5):\n        bot.ask(f\"q{i}\")\n    assert len(bot.history) == 4\n    assert bot.calls[-1] == \"q4\"",
+       "output": "",
+       "run": false
+      }
+     ],
+     "keyPoints": [
+      "Tests are plain functions with assert, discovered by pytest.",
+      "Fixtures share setup; parametrize covers many cases.",
+      "Fake the model in unit tests – fast, free and deterministic."
+     ],
+     "exercise": {
+      "prompt": "Write three tests for your Answer Pydantic model: valid data passes, an unknown confidence value fails, and a missing field fails.",
+      "hint": "Use pytest.raises(ValidationError).",
+      "solution": "import pytest\nfrom pydantic import ValidationError\nfrom rag.models import Answer\n\ndef test_valid():\n    assert Answer(answer=\"x\", sources=[], confidence=\"high\").confidence == \"high\"\n\ndef test_bad_confidence():\n    with pytest.raises(ValidationError):\n        Answer(answer=\"x\", sources=[], confidence=\"certain\")\n\ndef test_missing_field():\n    with pytest.raises(ValidationError):\n        Answer(answer=\"x\", confidence=\"low\")"
+     },
+     "quiz": [
+      {
+       "q": "How does pytest find tests?",
+       "code": "",
+       "options": [
+        "Any function",
+        "Functions named test_* in test_*.py files",
+        "Only classes",
+        "Functions with @test"
+       ],
+       "answer": 1,
+       "explain": "Naming convention drives discovery."
+      },
+      {
+       "q": "How do you assert an exception is raised?",
+       "code": "",
+       "options": [
+        "assert raises",
+        "with pytest.raises(Err):",
+        "try/except in the test",
+        "@pytest.error"
+       ],
+       "answer": 1,
+       "explain": "pytest.raises is a context manager."
+      },
+      {
+       "q": "Why fake the LLM in unit tests?",
+       "code": "",
+       "options": [
+        "Fakes are smarter",
+        "Fast, free and deterministic",
+        "The SDK can't be imported in tests",
+        "pytest forbids network"
+       ],
+       "answer": 1,
+       "explain": "Real calls are slow, costly and non-deterministic."
+      }
+     ]
+    },
+    {
+     "id": "b3-l7",
+     "days": [
+      79,
+      81
+     ],
+     "title": "FastAPI: Your AI as a Web Service",
+     "goal": "Expose your assistant through an HTTP API that any app can call.",
+     "sections": [
+      {
+       "heading": "Why FastAPI",
+       "body": "FastAPI turns Python functions into web endpoints. It uses Pydantic for request/response validation and generates interactive docs at `/docs` automatically. It supports `async def` natively."
+      },
+      {
+       "heading": "Endpoints",
+       "body": "- `app = FastAPI()`\n- `@app.get(\"/health\")` – a read endpoint\n- `@app.post(\"/ask\")` – accepts a JSON body described by a Pydantic model\n- Return a dict or Pydantic model – FastAPI converts it to JSON\n- Raise `HTTPException(status_code=..., detail=...)` for errors"
+      },
+      {
+       "heading": "Running it",
+       "body": "`uv add fastapi uvicorn`, then `uv run uvicorn app:app --reload`. Open http://127.0.0.1:8000/docs to try it in the browser."
+      }
+     ],
+     "examples": [
+      {
+       "title": "A RAG API",
+       "code": "# app.py\nfrom fastapi import FastAPI, HTTPException\nfrom pydantic import BaseModel, Field\nimport anthropic\n\napp = FastAPI(title=\"RAG Assistant\")\nclient = anthropic.AsyncAnthropic()\n\nclass AskRequest(BaseModel):\n    question: str = Field(min_length=3, max_length=2000)\n\nclass AskResponse(BaseModel):\n    answer: str\n    sources: list[str]\n\n@app.get(\"/health\")\nasync def health():\n    return {\"status\": \"ok\"}\n\n@app.post(\"/ask\", response_model=AskResponse)\nasync def ask(req: AskRequest):\n    hits = search(req.question, k=3)          # your retrieval code\n    prompt = build_rag_prompt(req.question, [h.text for h in hits])\n    try:\n        response = await client.messages.create(\n            model=\"claude-opus-5-5\",\n            max_tokens=1024,\n            messages=[{\"role\": \"user\", \"content\": prompt}],\n        )\n    except anthropic.APIError:\n        raise HTTPException(status_code=503, detail=\"Model unavailable, try again\")\n    text = \"\".join(b.text for b in response.content if b.type == \"text\")\n    return AskResponse(answer=text, sources=[h.source for h in hits])",
+       "output": "",
+       "run": false
+      },
+      {
+       "title": "Testing the API",
+       "code": "# tests/test_app.py\nfrom fastapi.testclient import TestClient\nfrom app import app\n\nclient = TestClient(app)\n\ndef test_health():\n    r = client.get(\"/health\")\n    assert r.status_code == 200\n    assert r.json() == {\"status\": \"ok\"}\n\ndef test_rejects_short_question():\n    r = client.post(\"/ask\", json={\"question\": \"hi\"})\n    assert r.status_code == 422   # validation error",
+       "output": "",
+       "run": false
+      }
+     ],
+     "keyPoints": [
+      "Decorate functions with @app.get/@app.post to create endpoints.",
+      "Pydantic models validate requests (422 on bad input).",
+      "/docs gives free interactive documentation."
+     ],
+     "exercise": {
+      "prompt": "Add a POST /ingest endpoint that accepts {'source': str, 'text': str}, chunks the text, adds it to your index and returns the number of chunks added.",
+      "hint": "Define an IngestRequest Pydantic model.",
+      "solution": "class IngestRequest(BaseModel):\n    source: str\n    text: str = Field(min_length=1)\n\n@app.post(\"/ingest\")\nasync def ingest(req: IngestRequest):\n    chunks = chunk(req.text, size=200, overlap=40)\n    for c in chunks:\n        index.append((req.source, c, embed(c)))\n    return {\"added\": len(chunks)}"
+     },
+     "quiz": [
+      {
+       "q": "Which URL shows FastAPI's interactive docs?",
+       "code": "",
+       "options": [
+        "/help",
+        "/docs",
+        "/swagger.json only",
+        "/api"
+       ],
+       "answer": 1,
+       "explain": "FastAPI serves Swagger UI at /docs."
+      },
+      {
+       "q": "What status does FastAPI return for invalid request bodies?",
+       "code": "",
+       "options": [
+        "200",
+        "404",
+        "422",
+        "500"
+       ],
+       "answer": 2,
+       "explain": "422 Unprocessable Entity."
+      },
+      {
+       "q": "How do you run the app locally?",
+       "code": "",
+       "options": [
+        "python app",
+        "uv run uvicorn app:app --reload",
+        "fastapi start",
+        "pip run app"
+       ],
+       "answer": 1,
+       "explain": "uvicorn is the ASGI server."
+      }
+     ]
+    },
+    {
+     "id": "b3-l8",
+     "days": [
+      82,
+      84
+     ],
+     "title": "Project Structure, Config & Logging",
+     "goal": "Organise code like a professional so others (and future you) can run it with one command.",
+     "sections": [
+      {
+       "heading": "Layout",
+       "body": "A clean layout separates concerns:\n\n- `src/rag/` – package code (`text.py`, `search.py`, `llm.py`, `models.py`, `api.py`)\n- `tests/` – pytest files\n- `data/` – sample documents\n- `pyproject.toml`, `uv.lock`, `README.md`, `.env.example`"
+      },
+      {
+       "heading": "Settings",
+       "body": "Centralise configuration with `pydantic-settings`: one `Settings` class reads environment variables (and `.env`), validates types, and provides defaults. Commit a `.env.example` with placeholder values so others know what to set."
+      },
+      {
+       "heading": "Logging, not print",
+       "body": "`logging` adds levels (DEBUG, INFO, WARNING, ERROR), timestamps and module names, and can be turned up or down without editing code. Log request IDs, latency and token usage – never secrets."
+      }
+     ],
+     "examples": [
+      {
+       "title": "Typed settings",
+       "code": "# src/rag/config.py   (uv add pydantic-settings)\nfrom pydantic_settings import BaseSettings, SettingsConfigDict\n\nclass Settings(BaseSettings):\n    model_config = SettingsConfigDict(env_file=\".env\")\n\n    anthropic_api_key: str\n    model: str = \"claude-opus-5-5\"\n    top_k: int = 3\n    log_level: str = \"INFO\"\n\nsettings = Settings()   # fails fast with a clear error if the key is missing",
+       "output": "",
+       "run": false
+      },
+      {
+       "title": "Logging basics",
+       "code": "import logging\nimport sys\n\nlogging.basicConfig(level=logging.INFO, format=\"%(levelname)s %(name)s: %(message)s\", stream=sys.stdout)\nlog = logging.getLogger(\"rag.search\")\n\nlog.debug(\"hidden at INFO level\")\nlog.info(\"retrieved %d chunks in %.0f ms\", 3, 42.0)\nlog.warning(\"low similarity: %.2f\", 0.21)",
+       "output": "INFO rag.search: retrieved 3 chunks in 42 ms\nWARNING rag.search: low similarity: 0.21",
+       "run": true
+      }
+     ],
+     "keyPoints": [
+      "Separate package code, tests, data and config.",
+      "One Settings class, populated from env vars, validated by Pydantic.",
+      "Use logging with levels; never log secrets."
+     ],
+     "exercise": {
+      "prompt": "Write a README 'Quick start' with exactly three commands a newcomer runs to start your API from a fresh clone.",
+      "hint": "Clone, sync dependencies, run.",
+      "solution": "## Quick start\n```\ngit clone https://github.com/<you>/rag-assistant && cd rag-assistant\ncp .env.example .env   # add your ANTHROPIC_API_KEY\nuv sync && uv run uvicorn rag.api:app\n```"
+     },
+     "quiz": [
+      {
+       "q": "What should .env.example contain?",
+       "code": "",
+       "options": [
+        "Your real keys",
+        "Placeholder names/values",
+        "Nothing",
+        "Test results"
+       ],
+       "answer": 1,
+       "explain": "It documents required settings without secrets."
+      },
+      {
+       "q": "Why use logging instead of print?",
+       "code": "",
+       "options": [
+        "It's shorter",
+        "Levels, timestamps and configurable output",
+        "print is deprecated",
+        "It's faster to type"
+       ],
+       "answer": 1,
+       "explain": "Logging is configurable and structured."
+      },
+      {
+       "q": "With level=INFO, which message is hidden?",
+       "code": "",
+       "options": [
+        "log.info",
+        "log.warning",
+        "log.debug",
+        "log.error"
+       ],
+       "answer": 2,
+       "explain": "DEBUG is below INFO."
+      }
+     ]
+    },
+    {
+     "id": "b3-l9",
+     "days": [
+      85,
+      87
+     ],
+     "title": "Deployment",
+     "goal": "Package the app in a container and give it a public URL.",
+     "sections": [
+      {
+       "heading": "Containers",
+       "body": "A Docker image bundles Python, your dependencies and your code so it runs identically everywhere. A `Dockerfile` describes how to build it."
+      },
+      {
+       "heading": "Where to host",
+       "body": "Beginner-friendly platforms build from your GitHub repo and give you an HTTPS URL: Render, Railway, Fly.io, Google Cloud Run. Typical steps:\n\n- Connect the GitHub repo\n- Set environment variables (`ANTHROPIC_API_KEY`) in the dashboard – never in the image\n- Set the start command (`uvicorn rag.api:app --host 0.0.0.0 --port $PORT`)\n- Point the health check at `/health`"
+      },
+      {
+       "heading": "Production basics",
+       "body": "- Bind to `0.0.0.0` and the platform's `$PORT`\n- Add simple protection (an API key header or rate limit) so strangers can't spend your credits\n- Watch the logs after each deploy"
+      }
+     ],
+     "examples": [
+      {
+       "title": "Dockerfile with uv",
+       "code": "FROM python:3.12-slim\nCOPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv\n\nWORKDIR /app\nCOPY pyproject.toml uv.lock ./\nRUN uv sync --frozen --no-dev\n\nCOPY src ./src\nCOPY data ./data\nENV PORT=8000\nCMD [\"sh\", \"-c\", \"uv run --no-dev uvicorn rag.api:app --host 0.0.0.0 --port $PORT\"]",
+       "output": "",
+       "run": false
+      },
+      {
+       "title": "Protecting your endpoint",
+       "code": "from fastapi import Depends, Header, HTTPException\n\ndef require_key(x_api_key: str = Header(...)):\n    if x_api_key != settings.public_api_key:\n        raise HTTPException(status_code=401, detail=\"Invalid API key\")\n\n@app.post(\"/ask\", dependencies=[Depends(require_key)])\nasync def ask(req: AskRequest):\n    ...",
+       "output": "",
+       "run": false
+      }
+     ],
+     "keyPoints": [
+      "Containers make 'works on my machine' work everywhere.",
+      "Secrets go in the host's environment settings, not the image.",
+      "Bind 0.0.0.0:$PORT and expose a /health endpoint."
+     ],
+     "exercise": {
+      "prompt": "Build and run your container locally, passing your key at runtime, then curl /health.",
+      "hint": "docker run -e ANTHROPIC_API_KEY=... -p 8000:8000 image",
+      "solution": "docker build -t rag-assistant .\ndocker run --rm -p 8000:8000 -e ANTHROPIC_API_KEY=\"$ANTHROPIC_API_KEY\" rag-assistant\ncurl http://localhost:8000/health   # {\"status\":\"ok\"}"
+     },
+     "quiz": [
+      {
+       "q": "Where should ANTHROPIC_API_KEY be set in production?",
+       "code": "",
+       "options": [
+        "In the Dockerfile",
+        "In the hosting platform's env settings",
+        "In the code",
+        "In README"
+       ],
+       "answer": 1,
+       "explain": "Inject secrets at runtime."
+      },
+      {
+       "q": "Which host should the server bind to inside a container?",
+       "code": "",
+       "options": [
+        "127.0.0.1",
+        "localhost",
+        "0.0.0.0",
+        "8.8.8.8"
+       ],
+       "answer": 2,
+       "explain": "0.0.0.0 accepts external connections."
+      },
+      {
+       "q": "Why add an API key check to a public endpoint?",
+       "code": "",
+       "options": [
+        "For speed",
+        "So strangers can't spend your model credits",
+        "FastAPI requires it",
+        "To enable /docs"
+       ],
+       "answer": 1,
+       "explain": "Public AI endpoints cost money per call."
+      }
+     ]
+    },
+    {
+     "id": "b3-l10",
+     "days": [
+      88,
+      90
+     ],
+     "title": "Day 90 Capstone",
+     "goal": "Ship a deployed, tested, async RAG assistant with a clean repo and one-command setup.",
+     "sections": [
+      {
+       "heading": "Capstone requirements",
+       "body": "- Public URL serving `POST /ask` and `GET /health`\n- Retrieval over your own documents with cited sources\n- Async Claude calls with a concurrency limit and retries\n- Structured, validated responses (Pydantic)\n- pytest suite (with a fake model) passing in CI\n- README with a one-command setup: `uv sync && uv run uvicorn rag.api:app`"
+      },
+      {
+       "heading": "Continuous integration",
+       "body": "Add a GitHub Actions workflow that installs uv, runs `uv sync` and `uv run pytest` on every push. A green check on every commit is the mark of a professional repo."
+      },
+      {
+       "heading": "Show it off",
+       "body": "Write a short README demo (curl example + screenshot of /docs), pin the repo on your GitHub profile, and share the link. You went from `print(\"hello\")` to a deployed AI service in 90 days. 🎉"
+      }
+     ],
+     "examples": [
+      {
+       "title": "GitHub Actions CI",
+       "code": "# .github/workflows/ci.yml\nname: CI\non: [push, pull_request]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: astral-sh/setup-uv@v6\n      - run: uv sync\n      - run: uv run pytest -q",
+       "output": "",
+       "run": false
+      },
+      {
+       "title": "Calling your deployed assistant",
+       "code": "curl -X POST https://your-app.onrender.com/ask \\\n  -H \"Content-Type: application/json\" \\\n  -H \"X-API-Key: $PUBLIC_API_KEY\" \\\n  -d '{\"question\": \"What is our refund policy?\"}'\n\n# {\"answer\": \"Refunds are processed within 5 days [1].\", \"sources\": [\"policy.txt\"]}",
+       "output": "",
+       "run": false
+      }
+     ],
+     "keyPoints": [
+      "Day 90 outcome: deployed, tested, documented AI application.",
+      "CI runs your tests on every push.",
+      "A clear README turns a project into a portfolio piece."
+     ],
+     "exercise": {
+      "prompt": "Final challenge: add a streaming endpoint (/ask/stream) so answers appear word by word in the client.",
+      "hint": "Use client.messages.stream(...) with FastAPI's StreamingResponse and an async generator.",
+      "solution": "from fastapi.responses import StreamingResponse\n\n@app.post(\"/ask/stream\")\nasync def ask_stream(req: AskRequest):\n    prompt = build_rag_prompt(req.question, [h.text for h in search(req.question, k=3)])\n\n    async def gen():\n        async with client.messages.stream(\n            model=\"claude-opus-5-5\", max_tokens=1024,\n            messages=[{\"role\": \"user\", \"content\": prompt}],\n        ) as stream:\n            async for text in stream.text_stream:\n                yield text\n\n    return StreamingResponse(gen(), media_type=\"text/plain\")"
+     },
+     "quiz": [
+      {
+       "q": "What does CI do in the capstone?",
+       "code": "",
+       "options": [
+        "Deploys secrets",
+        "Runs tests automatically on every push",
+        "Writes code",
+        "Hosts the app"
+       ],
+       "answer": 1,
+       "explain": "Continuous integration runs your test suite automatically."
+      },
+      {
+       "q": "Which command should set up the project for a newcomer?",
+       "code": "",
+       "options": [
+        "pip install everything",
+        "uv sync",
+        "git log",
+        "docker ps"
+       ],
+       "answer": 1,
+       "explain": "uv sync installs exactly the locked dependencies."
+      },
+      {
+       "q": "Which of these is NOT a capstone requirement?",
+       "code": "",
+       "options": [
+        "Public URL",
+        "Tests",
+        "Training your own LLM",
+        "Validated responses"
+       ],
+       "answer": 2,
+       "explain": "You build with models, not train them."
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
