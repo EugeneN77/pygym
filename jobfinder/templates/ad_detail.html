@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}{{ ad.title }} · JobFinder{% endblock %}
+{% block content %}
+<p><a href="/jobs">← Job board</a></p>
+{% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
+{% if error %}<p class="notice bad">{{ error }}</p>{% endif %}
+<div class="grid wide-left">
+  <section class="card">
+    <h1>{{ ad.title }} {% if ad.status != 'open' %}<span class="pill">closed</span>{% endif %}</h1>
+    <p class="meta">{{ ad.company or 'Company' }}{% if ad.location %} · {{ ad.location }}{% endif %} · {{ work_modes[ad.work_mode] }} · {{ employment[ad.employment] }}{% if ad.salary %} · {{ ad.salary }}{% endif %}</p>
+    {% if ad.skills %}<div class="chips">{% for s in ad.skills %}<span class="chip">{{ s }}</span>{% endfor %}</div>{% endif %}
+    <div class="prose">{{ ad.description }}</div>
+    <p class="muted small">Posted {{ ad.created_at[:10] }}</p>
+  </section>
+  <aside>
+    <section class="card">
+      {% if is_owner %}
+        <h2>Your ad</h2>
+        <p class="muted">{{ ad.n_applications }} application{{ '' if ad.n_applications == 1 else 's' }}.</p>
+        <a class="btn" href="/recruiter/ads/{{ ad.id }}">Manage ad</a>
+      {% elif not user %}
+        <h2>Apply</h2>
+        <p class="muted">Create a job seeker account and upload your CV to apply.</p>
+        <a class="btn" href="/signup?role=seeker&next=/jobs/{{ ad.id }}">Sign up to apply</a>
+        <p class="muted small">Have an account? <a href="/login?next=/jobs/{{ ad.id }}">Log in</a></p>
+      {% elif user.role == 'recruiter' %}
+        <h2>Apply</h2>
+        <p class="muted">Applying needs a job seeker account.</p>
+      {% elif applied %}
+        <h2>Applied ✓</h2>
+        <p class="muted">You've applied to this job. Follow it under <a href="/applications">My applications</a>.</p>
+      {% elif needs_verification %}
+        <h2>Apply</h2>
+        <p class="muted">Confirm your email address first; see the banner at the top of the page.</p>
+      {% elif not profiles %}
+        <h2>Apply</h2>
+        <p class="muted">Upload your CV first, then come back to apply.</p>
+        <a class="btn" href="/">Upload your CV</a>
+      {% else %}
+        <h2>Apply</h2>
+        <form method="post" action="/jobs/{{ ad.id }}/apply" class="stack">
+          <label>Apply with
+            <select name="profile_id">{% for p in profiles %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select>
+          </label>
+          <label>Note to the recruiter <span class="muted">(optional)</span>
+            <textarea name="note" rows="4" maxlength="2000" placeholder="Why you're a good fit"></textarea>
+          </label>
+          <button type="submit">Send application</button>
+        </form>
+        <p class="muted small">The recruiter will see your CV, your extracted skills, your note and your email address ({{ user.email }}).</p>
+      {% endif %}
+    </section>
+    {% if ad.company %}
+    <section class="card">
+      <h2>About {{ ad.company }}</h2>
+      {% if ad.company_about %}<div class="prose small">{{ ad.company_about }}</div>{% endif %}
+      {% if ad.company_website %}<p><a href="{{ ad.company_website }}" target="_blank" rel="nofollow noopener noreferrer ugc">{{ ad.company_website }}</a></p>{% endif %}
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

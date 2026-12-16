@@ -36,6 +36,30 @@ def next_run(frequency: str, run_time: str, weekday: int, after: datetime | None
     return candidate
 
 
+MAX_SITE_ADS = 40
+
+
+def ad_url(ad_id: int) -> str:
+    return f"/jobs/{ad_id}"
+
+
+def site_matches(profile: dict, prefs: dict, known_urls: set[str]) -> list[dict]:
+    """Score this site's open ads that this profile hasn't seen yet, as job entries."""
+    ads = [a for a in db.open_ads(limit=200) if ad_url(a["id"]) not in known_urls][:MAX_SITE_ADS]
+    by_id = {a["id"]: a for a in ads}
+    out = []
+    for m in ai.score_ads(profile, prefs, ads):
+        a = by_id[m["ad_id"]]
+        out.append({
+            "url": ad_url(a["id"]), "title": a["title"], "company": a.get("company") or "",
+            "location": " · ".join(x for x in (a["location"], a["work_mode"]) if x),
+            "source": "Posted on JobFinder", "summary": a["description"][:280],
+            "match_score": m["match_score"], "match_reason": m["match_reason"],
+            "matched_skills": m["matched_skills"], "missing_skills": m["missing_skills"],
+        })
+    return out
+
+
 def run_search(profile_id: int, trigger: str) -> int | None:
     """Run one search for a profile. Returns the run id, or None if one was already running."""
     run_id = db.start_run(profile_id, trigger)
@@ -51,9 +75,15 @@ def run_search(profile_id: int, trigger: str) -> int | None:
         if owner and not auth.can_use_app(owner):
             db.finish_run(run_id, error="Confirm your email address to run searches")
             return run_id
-        jobs = ai.search_jobs(p["profile"], sched, db.known_urls(profile_id))
-        jobs = [j for j in jobs if j["match_score"] >= int(sched["min_score"])]
-        n = db.add_jobs(profile_id, run_id, jobs)
+        min_score = int(sched["min_score"])
+        known = db.known_urls(profile_id)
+        # 1) Jobs advertised on this site (saved first, so they count even if the web search fails).
+        n = db.add_jobs(profile_id, run_id, [
+            j for j in site_matches(p["profile"], sched, known) if j["match_score"] >= min_score
+        ])
+        # 2) Jobs found on the web.
+        jobs = ai.search_jobs(p["profile"], sched, known)
+        n += db.add_jobs(profile_id, run_id, [j for j in jobs if j["match_score"] >= min_score])
         db.finish_run(run_id, n_new=n)
         log.info("profile %s: %s new jobs", profile_id, n)
     except Exception as e:  # keep the scheduler alive no matter what

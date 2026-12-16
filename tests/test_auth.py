@@ -31,7 +31,7 @@ def test_password_hashing():
 
 
 def test_pages_require_login(anon):
-    assert "Create a free account" in anon.get("/").text
+    assert "I'm looking for a job" in anon.get("/").text
     for path in ("/profiles/1", "/account"):
         r = anon.get(path, follow_redirects=False)
         assert r.status_code == 303 and r.headers["location"].startswith("/login?next=")
@@ -51,11 +51,11 @@ def test_signup_login_logout(anon, fake):
 
 
 def test_signup_validation(anon):
-    assert "at least 10" in anon.post("/signup", data={"email": "a@b.co", "password": "short"}).text
-    assert "valid email" in anon.post("/signup", data={"email": "nope", "password": PW}).text
+    assert "at least 10" in anon.post("/signup", data={"email": "a@b.co", "password": "short", "role": "seeker"}).text
+    assert "valid email" in anon.post("/signup", data={"email": "nope", "password": PW, "role": "seeker"}).text
     signup(anon, "dup@example.com")
     anon.post("/logout")
-    assert "already exists" in anon.post("/signup", data={"email": "DUP@example.com", "password": PW}).text
+    assert "already exists" in anon.post("/signup", data={"email": "DUP@example.com", "password": PW, "role": "seeker"}).text
 
 
 def test_wrong_password_and_rate_limit(anon):
@@ -155,7 +155,7 @@ def test_notifications_default_to_account_email(client, fake):
 
 def test_session_cookie_flags(anon, monkeypatch):
     monkeypatch.setenv("APP_BASE_URL", "https://jobs.example")
-    r = anon.post("/signup", data={"email": "cookie@example.com", "password": PW},
+    r = anon.post("/signup", data={"email": "cookie@example.com", "password": PW, "role": "seeker"},
                   headers={"Origin": "https://jobs.example"}, follow_redirects=False)
     cookie = r.headers["set-cookie"].lower()
     assert "httponly" in cookie and "samesite=lax" in cookie and "secure" in cookie

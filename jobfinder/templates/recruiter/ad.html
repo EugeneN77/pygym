@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}{{ ad.title }} · JobFinder{% endblock %}
+{% block content %}
+<p><a href="/recruiter">← Dashboard</a></p>
+{% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
+<div class="title-row">
+  <div>
+    <h1>{{ ad.title }} <span class="pill {% if ad.status == 'open' %}st-open{% endif %}">{{ ad.status }}</span></h1>
+    <p class="muted">{{ ad.location }}{% if ad.location %} · {% endif %}{{ work_modes[ad.work_mode] }} · {{ employment[ad.employment] }}{% if ad.salary %} · {{ ad.salary }}{% endif %} · posted {{ ad.created_at[:10] }}</p>
+  </div>
+  <div class="btn-row">
+    {% if ad.status == 'open' %}<a href="/jobs/{{ ad.id }}">View on job board</a>{% endif %}
+    <a class="btn" href="/recruiter/ads/{{ ad.id }}/edit">Edit</a>
+    <form method="post" action="/recruiter/ads/{{ ad.id }}/status">
+      {% if ad.status == 'open' %}<button name="status" value="closed" class="ghost tall">Close ad</button>
+      {% else %}<button name="status" value="open" class="ghost tall">Reopen ad</button>{% endif %}
+    </form>
+  </div>
+</div>
+
+<section class="card" id="applicants">
+  <h2>Applicants ({{ applications|length }})</h2>
+  {% if not applications %}
+    <p class="muted">No applications yet.{% if ad.status == 'open' %} Job seekers whose skills fit are matched to this ad when their searches run.{% endif %}</p>
+  {% endif %}
+  {% for a in applications %}
+  <article class="job">
+    <div class="avatar">{{ a.name[:1]|upper }}</div>
+    <div class="body">
+      <h3><a href="/recruiter/applications/{{ a.id }}">{{ a.name }}</a> <span class="pill st-{{ a.status }}">{{ a.status }}</span></h3>
+      <p class="meta">{{ a.headline }} · applied {{ a.created_at[:10] }}</p>
+      {% if a.note %}<p class="why">“{{ a.note[:200] }}{% if a.note|length > 200 %}…{% endif %}”</p>{% endif %}
+      <div class="chips">
+        {% for s in a.skills[:12] %}<span class="chip {% if s|lower in ad.skills|map('lower')|list %}ok{% endif %}">{{ s }}</span>{% endfor %}
+      </div>
+    </div>
+    <form method="post" action="/recruiter/applications/{{ a.id }}/status" class="actions">
+      <input type="hidden" name="back" value="ad">
+      {% if a.status != 'shortlisted' %}<button name="status" value="shortlisted" class="ghost">Shortlist</button>{% endif %}
+      {% if a.status != 'rejected' %}<button name="status" value="rejected" class="ghost">Reject</button>{% endif %}
+      {% if a.status != 'new' %}<button name="status" value="new" class="ghost">Undo</button>{% endif %}
+    </form>
+  </article>
+  {% endfor %}
+</section>
+
+<details class="card">
+  <summary>Job description</summary>
+  <div class="prose">{{ ad.description }}</div>
+</details>
+
+<form method="post" action="/recruiter/ads/{{ ad.id }}/delete" onsubmit="return confirm('Delete this job ad and all its applications?')">
+  <button class="danger" type="submit">Delete job ad</button>
+</form>
+{% endblock %}

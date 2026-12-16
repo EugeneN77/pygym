@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS users (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     email         TEXT NOT NULL UNIQUE,            -- stored lower-case
     password_hash TEXT NOT NULL,
+    role          TEXT NOT NULL DEFAULT 'seeker',  -- 'seeker' | 'recruiter'; chosen at sign-up
     created_at    TEXT NOT NULL
 );
 
@@ -51,6 +52,50 @@ CREATE TABLE IF NOT EXISTS email_verifications (
     created_at    TEXT NOT NULL,
     expires_at    TEXT NOT NULL,
     used_at       TEXT
+);
+
+-- Recruiter accounts: the company they hire for.
+CREATE TABLE IF NOT EXISTS companies (
+    user_id       INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    name          TEXT NOT NULL,
+    website       TEXT NOT NULL DEFAULT '',
+    location      TEXT NOT NULL DEFAULT '',
+    about         TEXT NOT NULL DEFAULT '',
+    updated_at    TEXT NOT NULL
+);
+
+-- Job ads recruiters post on this site.
+CREATE TABLE IF NOT EXISTS ads (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    recruiter_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title         TEXT NOT NULL,
+    location      TEXT NOT NULL DEFAULT '',
+    work_mode     TEXT NOT NULL DEFAULT 'onsite',  -- 'onsite' | 'hybrid' | 'remote'
+    employment    TEXT NOT NULL DEFAULT 'full_time',
+    salary        TEXT NOT NULL DEFAULT '',
+    description   TEXT NOT NULL,
+    skills        TEXT NOT NULL DEFAULT '[]',      -- JSON list
+    status        TEXT NOT NULL DEFAULT 'open',    -- 'open' | 'closed'
+    created_at    TEXT NOT NULL,
+    updated_at    TEXT NOT NULL
+);
+
+-- A seeker applying to an ad. The applicant's details are copied at the time of applying, so the
+-- recruiter keeps what they were sent even if the seeker later edits or deletes their profile.
+CREATE TABLE IF NOT EXISTS applications (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    ad_id         INTEGER NOT NULL REFERENCES ads(id) ON DELETE CASCADE,
+    seeker_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    profile_id    INTEGER REFERENCES profiles(id) ON DELETE SET NULL,
+    name          TEXT NOT NULL,
+    email         TEXT NOT NULL,
+    headline      TEXT NOT NULL DEFAULT '',
+    skills        TEXT NOT NULL DEFAULT '[]',
+    cv_text       TEXT NOT NULL,
+    note          TEXT NOT NULL DEFAULT '',
+    status        TEXT NOT NULL DEFAULT 'new',     -- 'new' | 'shortlisted' | 'rejected'
+    created_at    TEXT NOT NULL,
+    UNIQUE (ad_id, seeker_id)
 );
 
 CREATE TABLE IF NOT EXISTS profiles (
@@ -138,6 +183,7 @@ MIGRATIONS = [
     ("runs", "notify_status", "TEXT"),
     ("jobs", "notified_at", "TEXT"),
     ("profiles", "user_id", "INTEGER REFERENCES users(id) ON DELETE CASCADE"),
+    ("users", "role", "TEXT NOT NULL DEFAULT 'seeker'"),
 ]
 
 
@@ -149,6 +195,9 @@ def init_db() -> None:
             if column not in cols:
                 c.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
         c.execute("CREATE INDEX IF NOT EXISTS profiles_user ON profiles(user_id)")
+        c.execute("CREATE INDEX IF NOT EXISTS ads_open ON ads(status, created_at)")
+        c.execute("CREATE INDEX IF NOT EXISTS ads_recruiter ON ads(recruiter_id)")
+        c.execute("CREATE INDEX IF NOT EXISTS applications_ad ON applications(ad_id)")
         c.execute("DELETE FROM sessions WHERE expires_at < ?", (now_iso(),))
         # A run left 'running' by a crash/restart will never finish.
         c.execute(
@@ -160,15 +209,15 @@ def init_db() -> None:
 
 # ---------------------------------------------------------------- users & sessions
 
-def create_user(email: str, password_hash: str) -> int | None:
-    """Create a user; returns None if the email is taken. The very first account takes over any
+def create_user(email: str, password_hash: str, role: str = "seeker") -> int | None:
+    """Create a user; returns None if the email is taken. The first job-seeker account takes over any
     profiles created before accounts existed."""
     with connect() as c:
-        first = c.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0
+        first = c.execute("SELECT COUNT(*) FROM users WHERE role='seeker'").fetchone()[0] == 0 and role == "seeker"
         try:
             cur = c.execute(
-                "INSERT INTO users (email, password_hash, created_at) VALUES (?,?,?)",
-                (email, password_hash, now_iso()),
+                "INSERT INTO users (email, password_hash, role, created_at) VALUES (?,?,?,?)",
+                (email, password_hash, role, now_iso()),
             )
         except sqlite3.IntegrityError:
             return None
@@ -497,3 +546,165 @@ def mark_run_notified(run_id: int) -> None:
     """Jobs from a search the user started themselves don't need emailing; they're already looking."""
     with connect() as c:
         c.execute("UPDATE jobs SET notified_at=? WHERE run_id=? AND notified_at IS NULL", (now_iso(), run_id))
+
+
+# ---------------------------------------------------------------- companies (recruiters)
+
+def get_company(user_id: int) -> dict[str, Any] | None:
+    with connect() as c:
+        r = c.execute("SELECT * FROM companies WHERE user_id=?", (user_id,)).fetchone()
+    return dict(r) if r else None
+
+
+def save_company(user_id: int, name: str, website: str, location: str, about: str) -> None:
+    with connect() as c:
+        c.execute(
+            "INSERT INTO companies (user_id, name, website, location, about, updated_at) VALUES (?,?,?,?,?,?) "
+            "ON CONFLICT(user_id) DO UPDATE SET name=excluded.name, website=excluded.website, "
+            "location=excluded.location, about=excluded.about, updated_at=excluded.updated_at",
+            (user_id, name, website, location, about, now_iso()),
+        )
+
+
+# ---------------------------------------------------------------- ads
+
+AD_FIELDS = ("title", "location", "work_mode", "employment", "salary", "description", "skills")
+
+_AD_SELECT = (
+    "SELECT a.*, co.name AS company, co.website AS company_website, co.about AS company_about, "
+    "(SELECT COUNT(*) FROM applications x WHERE x.ad_id=a.id) AS n_applications, "
+    "(SELECT COUNT(*) FROM applications x WHERE x.ad_id=a.id AND x.status='new') AS n_new_applications "
+    "FROM ads a LEFT JOIN companies co ON co.user_id=a.recruiter_id "
+)
+
+
+def _ad(r: sqlite3.Row) -> dict[str, Any]:
+    d = dict(r)
+    d["skills"] = json.loads(d["skills"])
+    return d
+
+
+def create_ad(recruiter_id: int, values: dict[str, Any]) -> int:
+    now = now_iso()
+    with connect() as c:
+        cur = c.execute(
+            "INSERT INTO ads (recruiter_id, title, location, work_mode, employment, salary, description, skills, "
+            "created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (recruiter_id, *[json.dumps(values[k]) if k == "skills" else values[k] for k in AD_FIELDS], now, now),
+        )
+        return cur.lastrowid
+
+
+def update_ad(ad_id: int, values: dict[str, Any]) -> None:
+    sets = ", ".join(f"{k}=?" for k in AD_FIELDS)
+    with connect() as c:
+        c.execute(
+            f"UPDATE ads SET {sets}, updated_at=? WHERE id=?",
+            (*[json.dumps(values[k]) if k == "skills" else values[k] for k in AD_FIELDS], now_iso(), ad_id),
+        )
+
+
+def set_ad_status(ad_id: int, status: str) -> None:
+    with connect() as c:
+        c.execute("UPDATE ads SET status=?, updated_at=? WHERE id=?", (status, now_iso(), ad_id))
+
+
+def delete_ad(ad_id: int) -> None:
+    with connect() as c:
+        c.execute("DELETE FROM ads WHERE id=?", (ad_id,))
+
+
+def get_ad(ad_id: int) -> dict[str, Any] | None:
+    with connect() as c:
+        r = c.execute(_AD_SELECT + "WHERE a.id=?", (ad_id,)).fetchone()
+    return _ad(r) if r else None
+
+
+def recruiter_ads(recruiter_id: int) -> list[dict[str, Any]]:
+    with connect() as c:
+        rows = c.execute(_AD_SELECT + "WHERE a.recruiter_id=? ORDER BY a.status='closed', a.id DESC",
+                         (recruiter_id,)).fetchall()
+    return [_ad(r) for r in rows]
+
+
+def open_ads(q: str = "", location: str = "", work_mode: str = "", limit: int = 100) -> list[dict[str, Any]]:
+    sql = _AD_SELECT + "WHERE a.status='open'"
+    args: list[Any] = []
+    for word in q.split()[:8]:
+        like = f"%{word.replace('%', '').replace('_', '')}%"
+        sql += " AND (a.title LIKE ? OR a.description LIKE ? OR a.skills LIKE ? OR co.name LIKE ?)"
+        args += [like] * 4
+    if location.strip():
+        sql += " AND a.location LIKE ?"
+        args.append(f"%{location.strip()}%")
+    if work_mode:
+        sql += " AND a.work_mode=?"
+        args.append(work_mode)
+    sql += " ORDER BY a.id DESC LIMIT ?"
+    args.append(limit)
+    with connect() as c:
+        rows = c.execute(sql, args).fetchall()
+    return [_ad(r) for r in rows]
+
+
+# ---------------------------------------------------------------- applications
+
+def create_application(ad_id: int, seeker_id: int, profile: dict[str, Any], email: str, note: str) -> int | None:
+    """Returns None if this seeker already applied to this ad."""
+    prof = profile["profile"]
+    with connect() as c:
+        try:
+            cur = c.execute(
+                "INSERT INTO applications (ad_id, seeker_id, profile_id, name, email, headline, skills, cv_text, "
+                "note, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                (ad_id, seeker_id, profile["id"], prof.get("full_name") or profile["name"], email,
+                 prof.get("headline", ""), json.dumps(prof.get("hard_skills", [])[:30]), profile["cv_text"],
+                 note, now_iso()),
+            )
+        except sqlite3.IntegrityError:
+            return None
+        return cur.lastrowid
+
+
+def _application(r: sqlite3.Row) -> dict[str, Any]:
+    d = dict(r)
+    d["skills"] = json.loads(d["skills"])
+    return d
+
+
+def ad_applications(ad_id: int) -> list[dict[str, Any]]:
+    with connect() as c:
+        rows = c.execute(
+            "SELECT * FROM applications WHERE ad_id=? ORDER BY status='rejected', id DESC", (ad_id,)
+        ).fetchall()
+    return [_application(r) for r in rows]
+
+
+def get_application(app_id: int) -> dict[str, Any] | None:
+    with connect() as c:
+        r = c.execute(
+            "SELECT x.*, a.recruiter_id, a.title AS ad_title FROM applications x JOIN ads a ON a.id=x.ad_id "
+            "WHERE x.id=?", (app_id,)
+        ).fetchone()
+    return _application(r) if r else None
+
+
+def set_application_status(app_id: int, status: str) -> None:
+    with connect() as c:
+        c.execute("UPDATE applications SET status=? WHERE id=?", (status, app_id))
+
+
+def seeker_applications(seeker_id: int) -> list[dict[str, Any]]:
+    with connect() as c:
+        rows = c.execute(
+            "SELECT x.id, x.ad_id, x.status, x.created_at, x.note, a.title, a.location, a.status AS ad_status, "
+            "co.name AS company FROM applications x JOIN ads a ON a.id=x.ad_id "
+            "LEFT JOIN companies co ON co.user_id=a.recruiter_id WHERE x.seeker_id=? ORDER BY x.id DESC",
+            (seeker_id,),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def applied_ad_ids(seeker_id: int) -> set[int]:
+    with connect() as c:
+        return {r[0] for r in c.execute("SELECT ad_id FROM applications WHERE seeker_id=?", (seeker_id,))}

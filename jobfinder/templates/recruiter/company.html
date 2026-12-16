@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Company profile · JobFinder{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Company profile</h1>
+  <p class="muted">Shown to job seekers next to each job you post.</p>
+  {% if error %}<p class="notice bad">{{ error }}</p>{% endif %}
+  <form method="post" action="/recruiter/company" class="stack">
+    <label>Company name <input name="name" value="{{ company.name or '' }}" required maxlength="120" autofocus></label>
+    <div class="row">
+      <label>Website <span class="muted">(optional)</span> <input name="website" value="{{ company.website or '' }}" placeholder="https://example.com" maxlength="200"></label>
+      <label>Headquarters <span class="muted">(optional)</span> <input name="location" value="{{ company.location or '' }}" maxlength="120"></label>
+    </div>
+    <label>About the company <span class="muted">(optional)</span>
+      <textarea name="about" rows="6" maxlength="3000" placeholder="What you do, team size, culture, benefits…">{{ company.about or '' }}</textarea></label>
+    <button type="submit">Save company profile</button>
+  </form>
+</section>
+{% endblock %}

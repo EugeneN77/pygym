@@ -87,10 +87,12 @@ def authenticate(email: str, password: str) -> dict[str, Any] | None:
     return user if verify_password(password, user["password_hash"]) else None
 
 
-def register(email: str, password: str) -> dict[str, Any]:
+def register(email: str, password: str, role: str = "seeker") -> dict[str, Any]:
+    if role not in ("seeker", "recruiter"):
+        raise AuthError("Choose whether you're looking for a job or hiring.")
     email = normalize_email(email)
     check_new_credentials(email, password)
-    uid = db.create_user(email, hash_password(password))
+    uid = db.create_user(email, hash_password(password), role)
     if uid is None:
         raise AuthError("An account with that email already exists. Log in instead.")
     return db.get_user(uid)

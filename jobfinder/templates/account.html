@@ -20,12 +20,12 @@
     <p class="muted">Signed in somewhere you shouldn't be, like a shared computer? Sign out everywhere, including here.</p>
     <form method="post" action="/account/signout-all"><button type="submit" class="ghost tall">Sign out on all devices</button></form>
     <h2 class="spaced">Delete account</h2>
-    <p class="muted">Permanently deletes your account, CVs, profiles, schedules and saved jobs.</p>
+    <p class="muted">{% if user.role == "recruiter" %}Permanently deletes your account, company profile, job ads and the applications sent to them.{% else %}Permanently deletes your account, CVs, profiles, schedules, saved jobs and applications.{% endif %}</p>
     <form method="post" action="/account/delete" class="stack" onsubmit="return confirm('Delete your account and all its data? This cannot be undone.')">
       <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
       <button type="submit" class="danger">Delete my account</button>
     </form>
   </section>
 </div>
-<p><a href="/">← Back to your profiles</a></p>
+<p><a href="/">← Back to {{ "your dashboard" if user.role == "recruiter" else "your profiles" }}</a></p>
 {% endblock %}

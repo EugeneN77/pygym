@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Recruiter dashboard · JobFinder{% endblock %}
+{% block content %}
+<div class="title-row">
+  <div>
+    <h1>{{ company.name if company else 'Welcome' }}</h1>
+    <p class="muted">Recruiter dashboard</p>
+  </div>
+  {% if company %}<a class="btn" href="/recruiter/ads/new">Post a job</a>{% endif %}
+</div>
+{% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
+{% if error %}<p class="notice bad">{{ error }}</p>{% endif %}
+
+{% if not company %}
+<section class="card">
+  <h2>Step 1: tell job seekers about your company</h2>
+  <p class="muted">Your company profile appears next to every job you post. Add it before posting your first job.</p>
+  <a class="btn" href="/recruiter/company">Add company profile</a>
+</section>
+{% else %}
+<section class="card">
+  <div class="title-row">
+    <h2>Your job ads</h2>
+    <a href="/recruiter/company">Edit company profile</a>
+  </div>
+  {% if not ads %}
+    <p class="muted">No job ads yet. <a href="/recruiter/ads/new">Post your first job</a>: it goes on the public job board,
+      and job seekers whose skills fit are matched to it.</p>
+  {% else %}
+  <table class="list">
+    <thead><tr><th>Job</th><th>Status</th><th>Posted</th><th>Applications</th></tr></thead>
+    <tbody>
+    {% for ad in ads %}
+      <tr>
+        <td><a href="/recruiter/ads/{{ ad.id }}">{{ ad.title }}</a><br><span class="muted small">{{ ad.location }}{% if ad.location %} · {% endif %}{{ work_modes[ad.work_mode] }}</span></td>
+        <td><span class="pill {% if ad.status == 'open' %}st-open{% endif %}">{{ ad.status }}</span></td>
+        <td>{{ ad.created_at[:10] }}</td>
+        <td>{{ ad.n_applications }}{% if ad.n_new_applications %} <span class="pill new">{{ ad.n_new_applications }} new</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

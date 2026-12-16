@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Job board · JobFinder{% endblock %}
+{% block content %}
+<div class="title-row">
+  <div>
+    <h1>Job board</h1>
+    <p class="muted">Jobs advertised by recruiters on JobFinder.</p>
+  </div>
+  {% if user and user.role == 'recruiter' %}<a class="btn" href="/recruiter/ads/new">Post a job</a>{% endif %}
+</div>
+<form method="get" action="/jobs" class="card filters">
+  <label>Keywords <input name="q" value="{{ q }}" placeholder="Title, skill or company"></label>
+  <label>Location <input name="location" value="{{ location }}" placeholder="City or country"></label>
+  <label>Work mode
+    <select name="mode">
+      <option value="">Any</option>
+      {% for k, label in work_modes.items() %}<option value="{{ k }}" {% if mode == k %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </label>
+  <button type="submit">Search</button>
+</form>
+<section class="card">
+  {% if not ads %}
+    <p class="muted">No open jobs match{% if q or location or mode %} that search{% endif %} yet.</p>
+  {% endif %}
+  {% for ad in ads %}
+  <article class="ad-row">
+    <div>
+      <h3><a href="/jobs/{{ ad.id }}">{{ ad.title }}</a></h3>
+      <p class="meta">{{ ad.company or 'Company' }}{% if ad.location %} · {{ ad.location }}{% endif %} · {{ work_modes[ad.work_mode] }} · {{ employment[ad.employment] }}{% if ad.salary %} · {{ ad.salary }}{% endif %}</p>
+      <div class="chips">{% for s in ad.skills[:8] %}<span class="chip">{{ s }}</span>{% endfor %}</div>
+    </div>
+    <span class="muted small">{{ ad.created_at[:10] }}</span>
+  </article>
+  {% endfor %}
+</section>
+{% if not user %}
+<p class="muted center">Want jobs like these matched to your CV automatically? <a href="/signup?role=seeker">Create a job seeker account</a></p>
+{% endif %}
+{% endblock %}

@@ -12,16 +12,19 @@ from urllib.parse import urlencode, urlsplit
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 
-from . import ai, auth, db, notifier, scheduler
+from . import ai, auth, db, notifier, routes_board, routes_recruiter, scheduler
 from .cv_parser import CVError, extract_text
+from .web import (
+    ROLES, LoginRequired, VerificationRequired, WrongRole, _client_ip, _redirect, _render, _safe_next,
+    _set_session_cookie, current_user, require_recruiter, require_seeker, require_user, require_verified,
+    require_verified_seeker, templates,
+)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("jobfinder.app")
 
 HERE = Path(__file__).parent
-templates = Jinja2Templates(directory=HERE / "templates")
 _scheduler = scheduler.Scheduler()
 
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -40,6 +43,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="JobFinder", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+app.include_router(routes_recruiter.router)
+app.include_router(routes_board.router)
 
 
 # ------------------------------------------------------------------ security plumbing
@@ -70,35 +75,10 @@ async def security(request: Request, call_next):
     return response
 
 
-class LoginRequired(Exception):
-    pass
-
-
 @app.exception_handler(LoginRequired)
 async def _login_required(request: Request, exc: LoginRequired):
     nxt = request.url.path if request.method == "GET" else "/"
     return _redirect("/login?" + urlencode({"next": nxt}))
-
-
-_UNSET = object()
-
-
-def current_user(request: Request) -> dict | None:
-    user = getattr(request.state, "user", _UNSET)
-    if user is _UNSET:
-        user = request.state.user = auth.session_user(request.cookies.get(auth.SESSION_COOKIE))
-    return user
-
-
-def require_user(request: Request) -> dict:
-    user = current_user(request)
-    if not user:
-        raise LoginRequired()
-    return user
-
-
-class VerificationRequired(Exception):
-    pass
 
 
 @app.exception_handler(VerificationRequired)
@@ -106,45 +86,9 @@ async def _verification_required(request: Request, exc: VerificationRequired):
     return _redirect("/?" + urlencode({"error": "Confirm your email address first: use the link we emailed you."}))
 
 
-def require_verified(user: dict = Depends(require_user)) -> dict:
-    """Logged in and (when the server can send email) with a confirmed email address."""
-    if not auth.can_use_app(user):
-        raise VerificationRequired()
-    return user
-
-
-def _secure_cookies() -> bool:
-    return os.environ.get("APP_BASE_URL", "").startswith("https://")
-
-
-def _set_session_cookie(response: Response, token: str) -> None:
-    response.set_cookie(
-        auth.SESSION_COOKIE, token, max_age=auth.SESSION_DAYS * 86400,
-        httponly=True, samesite="lax", secure=_secure_cookies(), path="/",
-    )
-
-
-def _client_ip(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
-
-
-def _safe_next(nxt: str | None) -> str:
-    # Only same-site paths, never '//evil.com' or 'https://…'.
-    if nxt and nxt.startswith("/") and not nxt.startswith("//") and "\\" not in nxt:
-        return nxt
-    return "/"
-
-
-def _redirect(url: str) -> RedirectResponse:
-    return RedirectResponse(url, status_code=303)
-
-
-def _render(request: Request, name: str, ctx: dict | None = None, status_code: int = 200):
-    ctx = dict(ctx or {})
-    user = current_user(request)
-    ctx.setdefault("user", user)
-    ctx.setdefault("needs_verification", bool(user) and not auth.can_use_app(user))
-    return templates.TemplateResponse(request, name, ctx, status_code=status_code)
+@app.exception_handler(WrongRole)
+async def _wrong_role(request: Request, exc: WrongRole):
+    return _redirect("/")
 
 
 def _own_profile(pid: int, user: dict) -> dict:
@@ -162,20 +106,25 @@ def _back(pid: int, anchor: str, **params: str) -> RedirectResponse:
 # ------------------------------------------------------------------ accounts
 
 @app.get("/signup", response_class=HTMLResponse)
-def signup_page(request: Request, next: str = "/"):
+def signup_page(request: Request, role: str = "", next: str = "/"):
     if current_user(request):
         return _redirect(_safe_next(next))
-    return _render(request, "signup.html", {"next": _safe_next(next)})
+    if role not in ROLES:
+        return _redirect("/")  # choose job seeker or recruiter first
+    return _render(request, "signup.html", {"next": _safe_next(next), "role": role})
 
 
 @app.post("/signup")
-def signup(request: Request, email: str = Form(""), password: str = Form(""), next: str = Form("/")):
+def signup(request: Request, email: str = Form(""), password: str = Form(""), role: str = Form(""),
+           next: str = Form("/")):
+    if role not in ROLES:
+        return _redirect("/")
     ip = _client_ip(request)
-    ctx = {"email": email, "next": _safe_next(next)}
+    ctx = {"email": email, "next": _safe_next(next), "role": role}
     if auth.signup_limiter.blocked(ip):
         return _render(request, "signup.html", {**ctx, "error": "Too many sign-ups from here. Try again later."}, 429)
     try:
-        user = auth.register(email, password)
+        user = auth.register(email, password, role)
     except auth.AuthError as e:
         return _render(request, "signup.html", {**ctx, "error": str(e)}, 400)
     auth.signup_limiter.hit(ip)
@@ -335,13 +284,16 @@ def delete_account(request: Request, password: str = Form(""), user: dict = Depe
 def index(request: Request, notice: str | None = None, error: str | None = None):
     user = current_user(request)
     if not user:
-        return _render(request, "landing.html")
+        return _render(request, "landing.html")  # first visit: choose job seeker or recruiter
+    if user["role"] == "recruiter":
+        qs = urlencode({k: v for k, v in (("notice", notice), ("error", error)) if v})
+        return _redirect("/recruiter" + (f"?{qs}" if qs else ""))
     return _render(request, "index.html", {"profiles": db.list_profiles(user["id"]), "notice": notice, "error": error})
 
 
 @app.post("/profiles")
 def upload_cv(request: Request, cv: UploadFile = File(...), name: str = Form(""),
-              user: dict = Depends(require_verified)):
+              user: dict = Depends(require_verified_seeker)):
     data = cv.file.read(10 * 1024 * 1024 + 1)
     try:
         text = extract_text(cv.filename or "", data)
@@ -361,7 +313,7 @@ def upload_cv(request: Request, cv: UploadFile = File(...), name: str = Form("")
 @app.get("/profiles/{pid}", response_class=HTMLResponse)
 def profile_page(
     request: Request, pid: int, status: str | None = None, welcome: int = 0,
-    notice: str | None = None, error: str | None = None, user: dict = Depends(require_user),
+    notice: str | None = None, error: str | None = None, user: dict = Depends(require_seeker),
 ):
     p = _own_profile(pid, user)
     if status not in JOB_STATUSES:
@@ -387,7 +339,7 @@ def profile_page(
 
 
 @app.post("/profiles/{pid}/skills")
-async def update_skills(request: Request, pid: int, user: dict = Depends(require_user)):
+async def update_skills(request: Request, pid: int, user: dict = Depends(require_seeker)):
     p = _own_profile(pid, user)
     form = await request.form()
     prof = dict(p["profile"])
@@ -419,7 +371,7 @@ def update_schedule(
     keywords: str = Form(""),
     sites: str = Form(""),
     min_score: int = Form(50),
-    user: dict = Depends(require_user),
+    user: dict = Depends(require_seeker),
 ):
     _own_profile(pid, user)
     if frequency not in scheduler.FREQUENCIES:
@@ -446,7 +398,7 @@ def update_schedule(
 
 @app.post("/profiles/{pid}/notifications")
 def update_notifications(pid: int, notify_email: str = Form(""), notify_enabled: str = Form(""),
-                         user: dict = Depends(require_user)):
+                         user: dict = Depends(require_seeker)):
     _own_profile(pid, user)
     email = notify_email.strip()
     if email and not notifier.valid_email(email):
@@ -465,7 +417,7 @@ def update_notifications(pid: int, notify_email: str = Form(""), notify_enabled:
 
 
 @app.post("/profiles/{pid}/notifications/resend")
-def resend_notify_verification(pid: int, user: dict = Depends(require_user)):
+def resend_notify_verification(pid: int, user: dict = Depends(require_seeker)):
     _own_profile(pid, user)
     email = db.get_schedule(pid)["notify_email"]
     if not email or db.is_email_verified(user["id"], email):
@@ -478,7 +430,7 @@ def resend_notify_verification(pid: int, user: dict = Depends(require_user)):
 
 
 @app.post("/profiles/{pid}/notifications/test")
-def test_notification(pid: int, user: dict = Depends(require_user)):
+def test_notification(pid: int, user: dict = Depends(require_seeker)):
     _own_profile(pid, user)
     try:
         notifier.send_test(pid)
@@ -488,7 +440,7 @@ def test_notification(pid: int, user: dict = Depends(require_user)):
 
 
 @app.post("/profiles/{pid}/search")
-def search_now(pid: int, user: dict = Depends(require_verified)):
+def search_now(pid: int, user: dict = Depends(require_verified_seeker)):
     _own_profile(pid, user)
     scheduler.run_search_async(pid, "manual")
     return _redirect(f"/profiles/{pid}#jobs")
@@ -496,7 +448,7 @@ def search_now(pid: int, user: dict = Depends(require_verified)):
 
 @app.post("/profiles/{pid}/jobs/{job_id}/status")
 def job_status(pid: int, job_id: int, status: str = Form(...), back: str = Form(""),
-               user: dict = Depends(require_user)):
+               user: dict = Depends(require_seeker)):
     _own_profile(pid, user)
     if status not in JOB_STATUSES:
         raise HTTPException(400, "Bad status")
@@ -506,7 +458,7 @@ def job_status(pid: int, job_id: int, status: str = Form(...), back: str = Form(
 
 
 @app.post("/profiles/{pid}/delete")
-def delete(pid: int, user: dict = Depends(require_user)):
+def delete(pid: int, user: dict = Depends(require_seeker)):
     _own_profile(pid, user)
     db.delete_profile(pid)
     return _redirect("/")

@@ -10,20 +10,30 @@
 <body>
   <header class="top">
     <a class="brand" href="/">JobFinder</a>
-    <span class="tag">AI job search from your CV</span>
+    <nav class="main-nav">
+      {% if user and user.role == 'recruiter' %}
+        <a href="/recruiter">Dashboard</a>
+        <a href="/recruiter/ads/new">Post a job</a>
+      {% elif user %}
+        <a href="/">My profiles</a>
+        <a href="/applications">My applications</a>
+      {% endif %}
+      <a href="/jobs">Job board</a>
+    </nav>
     <nav class="who">
       {% if user %}
+        <span class="role-tag">{{ 'Recruiter' if user.role == 'recruiter' else 'Job seeker' }}</span>
         <a href="/account">{{ user.email }}</a>
         <form method="post" action="/logout"><button type="submit" class="link">Log out</button></form>
       {% else %}
         <a href="/login">Log in</a>
-        <a href="/signup" class="btn">Sign up</a>
+        <a href="/" class="btn">Sign up</a>
       {% endif %}
     </nav>
   </header>
   {% if needs_verification %}
   <div class="banner">
-    <span>Confirm your email to start searching: we sent a link to <strong>{{ user.email }}</strong>.</span>
+    <span>Confirm your email to {{ 'post jobs' if user.role == 'recruiter' else 'start searching' }}: we sent a link to <strong>{{ user.email }}</strong>.</span>
     <form method="post" action="/verify/resend"><button type="submit" class="link">Send a new link</button></form>
   </div>
   {% endif %}

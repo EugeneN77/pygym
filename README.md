@@ -1,13 +1,27 @@
 # JobFinder
 
-A small web app for job hunting:
+A job site for two kinds of users. On a first visit you choose **"I'm looking for a job"** or **"I'm hiring"**, then create an account of that type.
 
-0. **Create an account** (email and password) and confirm the email address from the link we send. Each person only ever sees their own CVs, profiles and jobs.
-1. **Upload a CV** (PDF, DOCX or TXT). Claude reads it and extracts a structured profile: skills, target job titles, seniority, years of experience, industries, languages and location. You can edit any of it.
-2. **Set search preferences and a schedule**: location, work mode (remote / hybrid / onsite), extra keywords, optional list of sites to restrict to, minimum match score, and how often to search (every 12 hours, daily or weekly at a set UTC time).
-3. **AI search**: on schedule (or with "Search now") Claude uses web search across job boards (LinkedIn, Indeed, Glassdoor, Wellfound...), applicant-tracking sites (Greenhouse, Lever, Workday, Ashby) and company career pages to find open postings that fit the profile. Each posting gets a 0-100 match score, a one-line reason, and matched and missing skills.
-4. **Review results**: new jobs are flagged; mark them saved, applied or dismissed. Postings already found are never reported twice.
-5. **Email notifications** (optional, per profile): after each scheduled search that finds new matches, one summary email lists them, best match first, with links to the postings and back to the site. "Search now" runs don't send email, since you're already looking. A "Send test email" button checks the setup.
+### Job seekers
+
+1. **Create an account** and confirm the email address from the link we send.
+2. **Upload a CV** (PDF, DOCX or TXT). Claude extracts a structured profile: skills, target job titles, seniority, years of experience, industries, languages and location. You can edit all of it.
+3. **Set search preferences and a schedule**: location, work mode, extra keywords, optional list of sites to search only, minimum match score, and how often to search (every 12 hours, daily or weekly).
+4. **AI search** covers two sources:
+   - **Jobs posted on JobFinder** by recruiters, scored against your profile.
+   - **Jobs on the web**: job boards, applicant-tracking sites like Greenhouse and Lever, and company career pages.
+   Each match gets a 0-100 score, a one-line reason, and the skills you have and lack for it. A job is never shown twice.
+5. **Email alerts** (optional): after each scheduled search, one email lists the new matches.
+6. **Job board and applications**: browse jobs posted here and apply with one of your CV profiles plus an optional note. "My applications" shows each one's status: Sent, Shortlisted or Not selected.
+
+### Recruiters
+
+1. **Create a recruiter account** and confirm the email address.
+2. **Add a company profile**: name, website, location and description. It's shown next to every job you post.
+3. **Advertise jobs**: post, edit, close, reopen or delete job ads. Open ads appear on the public job board at `/jobs`, which anyone can browse without logging in, and are matched to job seekers whose skills fit.
+4. **Review applicants**: each ad lists its applicants with their headline, skills and note, with skills the ad asks for highlighted. Open an application to read the full CV, then shortlist or reject. You get an email for each new application.
+
+An application stores a copy of the CV and details the seeker sent. The recruiter keeps what they received even if the seeker later edits or deletes their profile. Seekers are told exactly what is shared, including their email address, before they apply.
 
 ## Accounts and security
 
@@ -17,11 +31,11 @@ A small web app for job hunting:
 - **Sessions** use a random token in an `HttpOnly`, `SameSite=Lax` cookie (`Secure` when `APP_BASE_URL` is https). The server stores only a hash of the token. Sessions last 30 days, and users can sign out on all devices.
 - **Email verification:** when the server can send email, a new account must confirm its address before it can upload a CV or run searches, since searches cost money. Match alerts only go to addresses the account has confirmed. The account email counts once confirmed; any other address gets its own confirmation link first. The link opens a page with a "Confirm" button rather than confirming on load, because mail scanners open links automatically. Links work for 24 hours. Confirmation emails are limited to 4 per hour per account and per recipient address, so no one can use the site to flood an inbox. If email isn't set up (e.g. local development), sign-up confirmation is skipped.
 - **Password reset** emails a one-time link that expires after one hour. Changing or resetting a password signs out every other session. This needs email set up (see below).
-- **Ownership:** every profile belongs to one account. Requests for someone else's profile get the same "not found" as a profile that doesn't exist.
+- **Ownership and roles:** every CV profile, job ad and application belongs to one account. Requests for someone else's get the same "not found" as something that doesn't exist. Job seeker pages are closed to recruiters and vice versa; the role is chosen at sign-up and can't be changed.
 - **Brute-force limits:** 8 failed logins per email or IP in 15 minutes, 10 sign-ups per IP per hour, 5 reset emails per email or IP per hour, and 4 confirmation emails per account or address per hour. The counters live in memory per process.
 - **Cross-site requests:** form posts whose `Origin`/`Referer` is another site are rejected. There are also clickjacking and content-sniffing headers.
 - **Account deletion** removes the account together with its CVs, profiles, schedules and jobs.
-- **Upgrading from a version without accounts:** the first account created takes over any existing profiles.
+- **Upgrading from an older version:** the first job-seeker account created takes over any profiles from before accounts existed. Existing accounts become job-seeker accounts.
 
 ## How the search works
 
@@ -72,4 +86,7 @@ The tests use a fake Claude client, so they need no API key or network.
 
 - **HTTPS**: run it behind a reverse proxy with TLS (e.g. Caddy or nginx), and set `APP_BASE_URL` to the https address so cookies are marked `Secure`.
 - **Changing the account email** isn't supported yet.
+- **Job ad moderation**: ads from any confirmed recruiter go live immediately. A public site would want an approval queue or reporting, plus spam checks.
+- **Paid or featured ads**: posting is free and there's no promoted placement or billing yet.
+- **Recruiters searching candidates**: recruiters only see people who apply to their ads. Letting them search job seekers would need an opt-in "open to work" setting for privacy.
 - **Cost**: each search makes two Claude calls plus up to 10 web searches. Keep the schedule at daily or weekly for many users.

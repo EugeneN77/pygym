@@ -55,7 +55,13 @@ def _clean_header(text: str) -> str:
     return re.sub(r"[\r\n]+", " ", text).strip()[:150]
 
 
+def _abs(url: str) -> str:
+    """Jobs posted on this site are stored with a site-relative link."""
+    return url if url.startswith(("http://", "https://")) else base_url() + url
+
+
 def build_digest(profile_name: str, profile_id: int, to_addr: str, jobs: list[dict[str, Any]]) -> EmailMessage:
+    jobs = [{**j, "url": _abs(j["url"])} for j in jobs]
     shown = jobs[:MAX_JOBS_IN_EMAIL]
     more = len(jobs) - len(shown)
     link = f"{base_url()}/profiles/{profile_id}#jobs"
@@ -243,6 +249,29 @@ font:14px/1.5 sans-serif;color:#1c2230">
 border-radius:6px;font-weight:600;text-decoration:none">Confirm email address</a></p>
 <p style="color:#6b7385">The link works for {hours} hours. If this wasn't you, ignore this email and nothing
 will be sent to this address.</p></div></body></html>""",
+        subtype="html",
+    )
+    send(msg)
+
+
+def send_new_application(to_addr: str, ad: dict[str, Any], applicant_name: str, app_id: int) -> None:
+    link = f"{base_url()}/recruiter/applications/{app_id}"
+    title = _clean_header(ad["title"])
+    msg = EmailMessage()
+    msg["Subject"] = _clean_header(f"New application: {title}")
+    msg["From"] = formataddr(("JobFinder", _from_addr()))
+    msg["To"] = to_addr
+    msg["Message-ID"] = make_msgid(domain=_from_addr().split("@")[-1] or None)
+    msg.set_content(f"{applicant_name} applied to your job ad \"{ad['title']}\".\n\nReview the application: {link}\n")
+    e = html.escape
+    msg.add_alternative(
+        f"""<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#f6f7f9">
+<div style="max-width:520px;margin:0 auto;background:#fff;border:1px solid #e3e6ec;border-radius:10px;padding:24px;
+font:14px/1.5 sans-serif;color:#1c2230">
+<h1 style="font:700 20px sans-serif;margin:0 0 12px">New application</h1>
+<p><strong>{e(applicant_name)}</strong> applied to <strong>{e(ad['title'])}</strong>.</p>
+<p><a href="{e(link, quote=True)}" style="display:inline-block;background:#2f5bea;color:#fff;padding:10px 16px;
+border-radius:6px;font-weight:600;text-decoration:none">Review application</a></p></div></body></html>""",
         subtype="html",
     )
     send(msg)

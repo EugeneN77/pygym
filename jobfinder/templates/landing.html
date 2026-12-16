@@ -1,10 +1,24 @@
 {% extends "base.html" %}
 {% block content %}
-<section class="hero card">
-  <h1>Upload your CV. Get matching jobs on a schedule.</h1>
-  <p class="muted">JobFinder reads your CV and pulls out your skills and target roles. It then searches job boards and
-    company career pages for open positions that fit, scores each one against your profile, and can email you new
-    matches.</p>
-  <p class="actions-row"><a class="btn" href="/signup">Create a free account</a> <a href="/login">or log in</a></p>
+<section class="welcome">
+  <h1>Welcome to JobFinder</h1>
+  <p class="muted">Tell us what brings you here, then create your account.</p>
+  <div class="choices">
+    <a class="choice card" href="/signup?role=seeker">
+      <span class="choice-icon" aria-hidden="true">🔎</span>
+      <strong>I'm looking for a job</strong>
+      <span class="muted">Upload your CV. We pull out your skills, search job boards, company career pages and jobs
+        posted here, and email you the best matches on your schedule.</span>
+      <span class="btn">Continue as a job seeker</span>
+    </a>
+    <a class="choice card" href="/signup?role=recruiter">
+      <span class="choice-icon" aria-hidden="true">🏢</span>
+      <strong>I'm hiring</strong>
+      <span class="muted">Create a company profile and advertise jobs on our job board. Job seekers whose skills fit
+        get matched to your ads, and you review their applications here.</span>
+      <span class="btn">Continue as a recruiter</span>
+    </a>
+  </div>
+  <p class="muted small center">Already have an account? <a href="/login">Log in</a> · Just browsing? <a href="/jobs">See the job board</a></p>
 </section>
 {% endblock %}

@@ -37,6 +37,14 @@ class FakeMessages:
         self.calls.append(kw)
         if "tools" not in kw and kw["output_config"].get("format", {}).get("schema") is ai.PROFILE_SCHEMA:
             return NS(stop_reason="end_turn", content=[text_block(json.dumps(PROFILE))])
+        schema = kw["output_config"].get("format", {}).get("schema")
+        if schema is ai.ADS_SCHEMA:  # scoring ads posted on the site
+            ads = json.loads(kw["messages"][0]["content"].split("<ads>\n", 1)[1].split("\n</ads>")[0])
+            return NS(stop_reason="end_turn", content=[text_block(json.dumps({"matches": [
+                {"ad_id": a["ad_id"], "match_score": 90 if "Python" in a["skills"] else 20,
+                 "match_reason": "Site ad fit.", "matched_skills": ["Python"], "missing_skills": []}
+                for a in ads] + [{"ad_id": 99999, "match_score": 100, "match_reason": "bogus",
+                                  "matched_skills": [], "missing_skills": []}]}))])
         if "tools" in kw:  # research step
             return NS(stop_reason="end_turn", container=None, content=[
                 NS(type="server_tool_use"),
@@ -69,11 +77,11 @@ def fake():
 _n = 0
 
 
-def signup(c, email=None, password="correct horse battery"):
+def signup(c, email=None, password="correct horse battery", role="seeker"):
     global _n
     _n += 1
     email = email or f"user{_n}@example.com"
-    r = c.post("/signup", data={"email": email, "password": password}, follow_redirects=False)
+    r = c.post("/signup", data={"email": email, "password": password, "role": role}, follow_redirects=False)
     assert r.status_code == 303, r.text
     return email
 

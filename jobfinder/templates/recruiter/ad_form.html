@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit job ad' if ad else 'Post a job' }} · JobFinder{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>{{ 'Edit job ad' if ad else 'Post a job' }}</h1>
+  <p class="muted">{% if ad %}Changes go live straight away.{% else %}Your ad goes on the public job board as <strong>{{ company.name }}</strong>, and job seekers whose skills fit are matched to it.{% endif %}</p>
+  {% if error %}<p class="notice bad">{{ error }}</p>{% endif %}
+  <form method="post" action="{{ '/recruiter/ads/%d/edit' % ad.id if ad else '/recruiter/ads' }}" class="stack">
+    <label>Job title <input name="title" value="{{ v.title or '' }}" required maxlength="120" placeholder="e.g. Senior Backend Engineer" autofocus></label>
+    <div class="row">
+      <label>Location <input name="location" value="{{ v.location or '' }}" maxlength="120" placeholder="e.g. London, UK"></label>
+      <label>Work mode
+        <select name="work_mode">{% for k, label in work_modes.items() %}<option value="{{ k }}" {% if v.work_mode == k %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      </label>
+      <label>Type
+        <select name="employment">{% for k, label in employment.items() %}<option value="{{ k }}" {% if v.employment == k %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      </label>
+    </div>
+    <label>Salary <span class="muted">(optional)</span> <input name="salary" value="{{ v.salary or '' }}" maxlength="80" placeholder="e.g. £70,000 – £85,000"></label>
+    <label>Key skills <span class="muted">(comma separated; used to match job seekers)</span>
+      <input name="skills" value="{{ (v.skills or [])|join(', ') }}" placeholder="e.g. Python, PostgreSQL, AWS"></label>
+    <label>Job description
+      <textarea name="description" rows="12" required minlength="30" maxlength="10000" placeholder="The role, responsibilities, requirements, how you work, benefits…">{{ v.description or '' }}</textarea></label>
+    <button type="submit">{{ 'Save changes' if ad else 'Publish job ad' }}</button>
+  </form>
+</section>
+{% endblock %}

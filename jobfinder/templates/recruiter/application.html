@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}{{ a.name }} · JobFinder{% endblock %}
+{% block content %}
+<p><a href="/recruiter/ads/{{ a.ad_id }}#applicants">← {{ a.ad_title }}</a></p>
+<div class="title-row">
+  <div>
+    <h1>{{ a.name }} <span class="pill st-{{ a.status }}">{{ a.status }}</span></h1>
+    <p class="muted">{{ a.headline }} · applied {{ a.created_at[:10] }} · <a href="mailto:{{ a.email }}">{{ a.email }}</a></p>
+  </div>
+  <form method="post" action="/recruiter/applications/{{ a.id }}/status" class="btn-row">
+    {% for s in statuses %}{% if s != a.status %}<button name="status" value="{{ s }}" class="ghost tall">{{ {'new': 'Mark as new', 'shortlisted': 'Shortlist', 'rejected': 'Reject'}[s] }}</button>{% endif %}{% endfor %}
+  </form>
+</div>
+{% if a.note %}
+<section class="card"><h2>Note from the applicant</h2><div class="prose">{{ a.note }}</div></section>
+{% endif %}
+<section class="card">
+  <h2>Skills</h2>
+  <div class="chips">{% for s in a.skills %}<span class="chip">{{ s }}</span>{% endfor %}</div>
+</section>
+<section class="card">
+  <h2>CV</h2>
+  <div class="prose cv">{{ a.cv_text }}</div>
+</section>
+{% endblock %}
