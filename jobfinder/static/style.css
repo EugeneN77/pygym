@@ -69,3 +69,11 @@ table.list th { color: var(--muted); font-weight: 500; font-size: 13px; }
 .score.s1, .score.s0 { border-color: #c4c9d4; }
 .actions { display: flex; flex-direction: column; gap: 6px; }
 @media (max-width: 640px) { .job { grid-template-columns: 52px 1fr; } .actions { flex-direction: row; grid-column: 2; } }
+.notice.bad { background: var(--gap); color: var(--err); }
+.notice.warn { background: var(--gap); color: var(--gap-ink); }
+.bad { color: var(--err); }
+.row.end { align-items: flex-end; }
+.row.end > button { flex: none; }
+button.ghost.tall { padding: 9px 14px; font-size: 15px; }
+button.ghost:disabled { opacity: .5; }
+code { font-size: 13px; }

@@ -6,7 +6,7 @@ import logging
 import threading
 from datetime import datetime, timedelta, timezone
 
-from . import ai, db
+from . import ai, db, notifier
 
 log = logging.getLogger("jobfinder.scheduler")
 
@@ -55,6 +55,14 @@ def run_search(profile_id: int, trigger: str) -> int | None:
     except Exception as e:  # keep the scheduler alive no matter what
         log.exception("search failed for profile %s", profile_id)
         db.finish_run(run_id, error=str(e) or e.__class__.__name__)
+        return run_id
+    try:
+        if trigger == "schedule":
+            notifier.notify_new_matches(profile_id, run_id)
+        else:
+            db.mark_run_notified(run_id)
+    except Exception:
+        log.exception("notification failed for profile %s", profile_id)
     return run_id
 
 

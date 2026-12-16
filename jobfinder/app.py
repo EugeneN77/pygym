@@ -7,13 +7,14 @@ import os
 import re
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import urlencode
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import ai, db, scheduler
+from . import ai, db, notifier, scheduler
 from .cv_parser import CVError, extract_text
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -76,7 +77,10 @@ def upload_cv(request: Request, cv: UploadFile = File(...), name: str = Form("")
 
 
 @app.get("/profiles/{pid}", response_class=HTMLResponse)
-def profile_page(request: Request, pid: int, status: str | None = None, welcome: int = 0):
+def profile_page(
+    request: Request, pid: int, status: str | None = None, welcome: int = 0,
+    notice: str | None = None, error: str | None = None,
+):
     p = _profile_or_404(pid)
     if status not in JOB_STATUSES:
         status = None
@@ -96,6 +100,9 @@ def profile_page(request: Request, pid: int, status: str | None = None, welcome:
             "weekdays": WEEKDAYS,
             "list_fields": LIST_FIELDS,
             "welcome": welcome,
+            "notice": notice,
+            "error": error,
+            "email_configured": notifier.is_configured(),
         },
     )
 
@@ -155,6 +162,28 @@ def update_schedule(
     nxt = scheduler.next_run(frequency, run_time, values["weekday"]).isoformat() if values["enabled"] else None
     db.save_schedule(pid, values, nxt)
     return _redirect(f"/profiles/{pid}#schedule")
+
+
+@app.post("/profiles/{pid}/notifications")
+def update_notifications(pid: int, notify_email: str = Form(""), notify_enabled: str = Form("")):
+    _profile_or_404(pid)
+    email = notify_email.strip()
+    if email and not notifier.valid_email(email):
+        return _redirect(f"/profiles/{pid}?" + urlencode({"error": "That email address doesn't look valid."}) + "#notify")
+    if notify_enabled and not email:
+        return _redirect(f"/profiles/{pid}?" + urlencode({"error": "Enter an email address to turn on notifications."}) + "#notify")
+    db.save_notifications(pid, bool(notify_enabled), email)
+    return _redirect(f"/profiles/{pid}?" + urlencode({"notice": "Notification settings saved."}) + "#notify")
+
+
+@app.post("/profiles/{pid}/notifications/test")
+def test_notification(pid: int):
+    _profile_or_404(pid)
+    try:
+        notifier.send_test(pid)
+    except notifier.NotifyError as e:
+        return _redirect(f"/profiles/{pid}?" + urlencode({"error": str(e)}) + "#notify")
+    return _redirect(f"/profiles/{pid}?" + urlencode({"notice": "Test email sent."}) + "#notify")
 
 
 @app.post("/profiles/{pid}/search")

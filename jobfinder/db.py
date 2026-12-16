@@ -36,7 +36,9 @@ CREATE TABLE IF NOT EXISTS schedules (
     sites         TEXT NOT NULL DEFAULT '',        -- comma separated domains to restrict to (optional)
     min_score     INTEGER NOT NULL DEFAULT 50,
     next_run_at   TEXT,
-    last_run_at   TEXT
+    last_run_at   TEXT,
+    notify_enabled INTEGER NOT NULL DEFAULT 0,
+    notify_email  TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS runs (
@@ -47,7 +49,8 @@ CREATE TABLE IF NOT EXISTS runs (
     started_at    TEXT NOT NULL,
     finished_at   TEXT,
     n_new         INTEGER NOT NULL DEFAULT 0,
-    error         TEXT
+    error         TEXT,
+    notify_status TEXT                             -- e.g. 'emailed 3 jobs' / 'email failed: ...'
 );
 
 CREATE TABLE IF NOT EXISTS jobs (
@@ -66,6 +69,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     missing_skills TEXT NOT NULL DEFAULT '[]',
     status        TEXT NOT NULL DEFAULT 'new',     -- 'new' | 'saved' | 'applied' | 'dismissed'
     found_at      TEXT NOT NULL,
+    notified_at   TEXT,                            -- when this job was included in an email digest
     UNIQUE (profile_id, url)
 );
 """
@@ -88,9 +92,22 @@ def connect() -> Iterator[sqlite3.Connection]:
             conn.close()
 
 
+# Columns added after the first release: (table, column, definition). Applied to older databases.
+MIGRATIONS = [
+    ("schedules", "notify_enabled", "INTEGER NOT NULL DEFAULT 0"),
+    ("schedules", "notify_email", "TEXT NOT NULL DEFAULT ''"),
+    ("runs", "notify_status", "TEXT"),
+    ("jobs", "notified_at", "TEXT"),
+]
+
+
 def init_db() -> None:
     with connect() as c:
         c.executescript(SCHEMA)
+        for table, column, definition in MIGRATIONS:
+            cols = {r["name"] for r in c.execute(f"PRAGMA table_info({table})")}
+            if column not in cols:
+                c.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
         # A run left 'running' by a crash/restart will never finish.
         c.execute(
             "UPDATE runs SET status='error', error='Interrupted by server restart', finished_at=? "
@@ -198,10 +215,24 @@ def finish_run(run_id: int, n_new: int = 0, error: str | None = None) -> None:
         )
 
 
+def set_run_notify_status(run_id: int, text: str) -> None:
+    with connect() as c:
+        c.execute("UPDATE runs SET notify_status=? WHERE id=?", (text[:500], run_id))
+
+
 def list_runs(pid: int, limit: int = 10) -> list[dict[str, Any]]:
     with connect() as c:
         rows = c.execute("SELECT * FROM runs WHERE profile_id=? ORDER BY id DESC LIMIT ?", (pid, limit)).fetchall()
     return [dict(r) for r in rows]
+
+
+def save_notifications(pid: int, enabled: bool, email: str) -> None:
+    with connect() as c:
+        was = c.execute("SELECT notify_enabled FROM schedules WHERE profile_id=?", (pid,)).fetchone()
+        c.execute("UPDATE schedules SET notify_enabled=?, notify_email=? WHERE profile_id=?", (int(enabled), email, pid))
+        if enabled and was and not was[0]:
+            # Turning emails on: only jobs found from now on should be emailed, not the whole backlog.
+            c.execute("UPDATE jobs SET notified_at=? WHERE profile_id=? AND notified_at IS NULL", (now_iso(), pid))
 
 
 # ---------------------------------------------------------------- jobs
@@ -253,3 +284,33 @@ def list_jobs(pid: int, status: str | None = None) -> list[dict[str, Any]]:
 def set_job_status(pid: int, job_id: int, status: str) -> None:
     with connect() as c:
         c.execute("UPDATE jobs SET status=? WHERE id=? AND profile_id=?", (status, job_id, pid))
+
+
+def unnotified_jobs(pid: int) -> list[dict[str, Any]]:
+    """New jobs not yet emailed, best match first."""
+    with connect() as c:
+        rows = c.execute(
+            "SELECT * FROM jobs WHERE profile_id=? AND status='new' AND notified_at IS NULL "
+            "ORDER BY match_score DESC, id",
+            (pid,),
+        ).fetchall()
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["matched_skills"] = json.loads(d["matched_skills"])
+        d["missing_skills"] = json.loads(d["missing_skills"])
+        out.append(d)
+    return out
+
+
+def mark_notified(job_ids: list[int]) -> None:
+    if not job_ids:
+        return
+    with connect() as c:
+        c.executemany("UPDATE jobs SET notified_at=? WHERE id=?", [(now_iso(), i) for i in job_ids])
+
+
+def mark_run_notified(run_id: int) -> None:
+    """Jobs from a search the user started themselves don't need emailing; they're already looking."""
+    with connect() as c:
+        c.execute("UPDATE jobs SET notified_at=? WHERE run_id=? AND notified_at IS NULL", (now_iso(), run_id))
