@@ -44,6 +44,7 @@ An application stores a copy of the CV and details the seeker sent. The recruite
 - **CV → profile**: one Claude call with a JSON-schema structured output.
 - **Profile → jobs**: (1) a research call with Claude's server-side `web_search` tool, which runs several targeted queries and writes up its findings; (2) a structuring call that turns the findings into scored JSON.
 - **Guards against made-up links**: a job is kept only if its URL actually came back in the web-search results. It is also dropped if it was already stored for this profile or scores below your minimum.
+- **Remembering what's been seen**: every posting a profile has seen is remembered, both those shown and those that scored below the minimum. Results are always checked against the full list, so nothing appears twice and poor fits aren't scored again. Claude is also given the 100 most recent web links, so it doesn't spend searches re-finding them. The list of poor fits is cleared when the seeker edits their profile or lowers their minimum score, since either can turn a poor fit into a match.
 
 The scheduler (`jobfinder/scheduler.py`) is a background thread inside the web process. Every 30 seconds it checks for due searches. A profile can only have one search running at a time.
 

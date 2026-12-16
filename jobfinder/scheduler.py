@@ -77,13 +77,16 @@ def run_search(profile_id: int, trigger: str) -> int | None:
             return run_id
         min_score = int(sched["min_score"])
         known = db.known_urls(profile_id)
+
+        def save(found: list[dict]) -> int:
+            # Good matches are shown; poor ones are remembered so they're not found and scored again.
+            db.add_skipped(profile_id, [j for j in found if j["match_score"] < min_score])
+            return db.add_jobs(profile_id, run_id, [j for j in found if j["match_score"] >= min_score])
+
         # 1) Jobs advertised on this site (saved first, so they count even if the web search fails).
-        n = db.add_jobs(profile_id, run_id, [
-            j for j in site_matches(p["profile"], sched, known) if j["match_score"] >= min_score
-        ])
+        n = save(site_matches(p["profile"], sched, known))
         # 2) Jobs found on the web.
-        jobs = ai.search_jobs(p["profile"], sched, known)
-        n += db.add_jobs(profile_id, run_id, [j for j in jobs if j["match_score"] >= min_score])
+        n += save(ai.search_jobs(p["profile"], sched, known, db.recent_urls(profile_id, web_only=True)))
         db.finish_run(run_id, n_new=n)
         log.info("profile %s: %s new jobs", profile_id, n)
     except Exception as e:  # keep the scheduler alive no matter what

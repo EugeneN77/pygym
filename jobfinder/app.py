@@ -355,7 +355,9 @@ async def update_skills(request: Request, pid: int, user: dict = Depends(require
             prof["years_experience"] = max(0, min(60, int(str(form["years_experience"]))))
         except ValueError:
             pass
-    db.update_profile_data(pid, prof)
+    if prof != p["profile"]:
+        db.update_profile_data(pid, prof)
+        db.clear_skipped(pid)  # a changed profile can turn a poor fit into a match
     return _redirect(f"/profiles/{pid}#profile")
 
 
@@ -392,6 +394,8 @@ def update_schedule(
         "min_score": max(0, min(100, min_score)),
     }
     nxt = scheduler.next_run(frequency, run_time, values["weekday"]).isoformat() if values["enabled"] else None
+    if values["min_score"] < int(db.get_schedule(pid)["min_score"]):
+        db.clear_skipped(pid)  # postings skipped under the old, higher bar may now qualify
     db.save_schedule(pid, values, nxt)
     return _redirect(f"/profiles/{pid}#schedule")
 

@@ -204,14 +204,21 @@ def _search_prompt(profile: dict[str, Any], prefs: dict[str, Any], seen: list[st
     return "\n".join(lines)
 
 
-def search_jobs(profile: dict[str, Any], prefs: dict[str, Any], seen_urls: set[str]) -> list[dict[str, Any]]:
-    """Search the web for jobs matching the profile. Returns scored, de-duplicated postings."""
+def search_jobs(
+    profile: dict[str, Any], prefs: dict[str, Any], seen_urls: set[str], recent_urls: list[str] | None = None,
+) -> list[dict[str, Any]]:
+    """Search the web for jobs matching the profile. Returns scored, de-duplicated postings.
+
+    seen_urls: every posting already seen; these are always filtered out of the results.
+    recent_urls: the most recently seen ones, newest first, listed for Claude so it doesn't spend
+    searches re-finding them (the full set can be too long to send)."""
     web_search: dict[str, Any] = {"type": "web_search_20260318", "name": "web_search", "max_uses": 10}
     domains = parse_sites(prefs.get("sites", ""))
     if domains:
         web_search["allowed_domains"] = domains
 
-    seen_list = sorted(seen_urls)[-100:]
+    # Only web links: jobs posted on this site ("/jobs/12") can't turn up in a web search.
+    seen_list = [u for u in (recent_urls or []) if u.startswith(("http://", "https://"))][:100]
     messages: list[dict[str, Any]] = [{"role": "user", "content": _search_prompt(profile, prefs, seen_list)}]
     container_id = None
     result_urls: dict[str, str] = {}  # normalised -> original

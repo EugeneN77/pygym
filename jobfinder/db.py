@@ -137,6 +137,16 @@ CREATE TABLE IF NOT EXISTS runs (
     notify_status TEXT                             -- e.g. 'emailed 3 jobs' / 'email failed: ...'
 );
 
+-- Postings a search found but scored below the profile's minimum. Remembered so later searches don't
+-- pay to find and score them again. Cleared when the profile or its minimum score changes.
+CREATE TABLE IF NOT EXISTS skipped_jobs (
+    profile_id    INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    url           TEXT NOT NULL,
+    match_score   INTEGER NOT NULL,
+    seen_at       TEXT NOT NULL,
+    PRIMARY KEY (profile_id, url)
+);
+
 CREATE TABLE IF NOT EXISTS jobs (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     profile_id    INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
@@ -470,8 +480,39 @@ def save_notifications(pid: int, enabled: bool, email: str) -> None:
 # ---------------------------------------------------------------- jobs
 
 def known_urls(pid: int) -> set[str]:
+    """Every posting this profile has already seen: shown to the user or skipped as a poor fit."""
     with connect() as c:
-        return {r[0] for r in c.execute("SELECT url FROM jobs WHERE profile_id=?", (pid,))}
+        return {r[0] for r in c.execute(
+            "SELECT url FROM jobs WHERE profile_id=? UNION SELECT url FROM skipped_jobs WHERE profile_id=?",
+            (pid, pid),
+        )}
+
+
+def recent_urls(pid: int, limit: int = 100, web_only: bool = False) -> list[str]:
+    """The most recently seen postings (shown or skipped), newest first. With web_only, leaves out
+    jobs posted on this site (stored as "/jobs/<id>")."""
+    web = " AND url LIKE 'http%'" if web_only else ""
+    with connect() as c:
+        rows = c.execute(
+            f"SELECT url, t FROM (SELECT url, found_at AS t, id AS k FROM jobs WHERE profile_id=?{web} "
+            f"UNION ALL SELECT url, seen_at AS t, 0 AS k FROM skipped_jobs WHERE profile_id=?{web}) "
+            "ORDER BY t DESC, k DESC LIMIT ?",
+            (pid, pid, limit),
+        ).fetchall()
+    return [r[0] for r in rows]
+
+
+def add_skipped(pid: int, jobs: list[dict[str, Any]]) -> None:
+    with connect() as c:
+        c.executemany(
+            "INSERT OR IGNORE INTO skipped_jobs (profile_id, url, match_score, seen_at) VALUES (?,?,?,?)",
+            [(pid, j["url"], int(j["match_score"]), now_iso()) for j in jobs],
+        )
+
+
+def clear_skipped(pid: int) -> None:
+    with connect() as c:
+        c.execute("DELETE FROM skipped_jobs WHERE profile_id=?", (pid,))
 
 
 def add_jobs(pid: int, run_id: int, jobs: list[dict[str, Any]]) -> int:
