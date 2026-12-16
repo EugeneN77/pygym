@@ -124,3 +124,10 @@ h2.spaced { margin-top: 24px; }
 .pill.st-new { background: var(--accent); color: var(--accent-ink); }
 details.card > summary { font-weight: 600; }
 .chips + .prose, .meta + .prose { margin-top: 14px; }
+.pill.st-review, .pill.st-checking { background: var(--gap); color: var(--gap-ink); }
+.spaced-top { margin-top: 14px; }
+details.report { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px; }
+details.report summary { color: var(--muted); font-size: 13px; }
+.notice .pill { margin: 0 6px 0 0; }
+.ad-row > .btn { align-self: flex-start; }
+div.notice { margin-bottom: 16px; }

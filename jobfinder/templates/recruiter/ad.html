@@ -1,15 +1,17 @@
 {% extends "base.html" %}
+{% from "_ad_status.html" import ad_status %}
+{% block head %}{% if ad.review == 'pending' and ad.ai_check is none and ad.status == 'open' %}<meta http-equiv="refresh" content="4">{% endif %}{% endblock %}
 {% block title %}{{ ad.title }} · JobFinder{% endblock %}
 {% block content %}
 <p><a href="/recruiter">← Dashboard</a></p>
 {% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
 <div class="title-row">
   <div>
-    <h1>{{ ad.title }} <span class="pill {% if ad.status == 'open' %}st-open{% endif %}">{{ ad.status }}</span></h1>
+    <h1>{{ ad.title }} {{ ad_status(ad) }}</h1>
     <p class="muted">{{ ad.location }}{% if ad.location %} · {% endif %}{{ work_modes[ad.work_mode] }} · {{ employment[ad.employment] }}{% if ad.salary %} · {{ ad.salary }}{% endif %} · posted {{ ad.created_at[:10] }}</p>
   </div>
   <div class="btn-row">
-    {% if ad.status == 'open' %}<a href="/jobs/{{ ad.id }}">View on job board</a>{% endif %}
+    {% if ad.live %}<a href="/jobs/{{ ad.id }}">View on job board</a>{% else %}<a href="/jobs/{{ ad.id }}">Preview</a>{% endif %}
     <a class="btn" href="/recruiter/ads/{{ ad.id }}/edit">Edit</a>
     <form method="post" action="/recruiter/ads/{{ ad.id }}/status">
       {% if ad.status == 'open' %}<button name="status" value="closed" class="ghost tall">Close ad</button>
@@ -18,10 +20,21 @@
   </div>
 </div>
 
+{% if ad.status == 'open' and ad.review == 'pending' and ad.ai_check is none %}
+<p class="notice warn">We're checking your ad before it goes on the job board. This usually takes under a minute; this page updates by itself.</p>
+{% elif ad.status == 'open' and ad.review == 'pending' %}
+<p class="notice warn">{{ ad.review_note or "Your ad is waiting for one of our moderators. It goes on the job board as soon as it's approved, and we'll email you." }}</p>
+{% elif ad.review == 'rejected' %}
+<div class="notice bad">
+  <strong>This ad wasn't approved.</strong> Reason from our moderators: {{ ad.review_note }}<br>
+  <a href="/recruiter/ads/{{ ad.id }}/edit">Edit the ad</a> to fix this and it will be reviewed again.
+</div>
+{% endif %}
+
 <section class="card" id="applicants">
   <h2>Applicants ({{ applications|length }})</h2>
   {% if not applications %}
-    <p class="muted">No applications yet.{% if ad.status == 'open' %} Job seekers whose skills fit are matched to this ad when their searches run.{% endif %}</p>
+    <p class="muted">No applications yet.{% if ad.live %} Job seekers whose skills fit are matched to this ad when their searches run.{% endif %}</p>
   {% endif %}
   {% for a in applications %}
   <article class="job">

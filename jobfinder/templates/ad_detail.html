@@ -1,16 +1,36 @@
 {% extends "base.html" %}
 {% block title %}{{ ad.title }} · JobFinder{% endblock %}
 {% block content %}
+{% from "_ad_status.html" import ad_status %}
 <p><a href="/jobs">← Job board</a></p>
+{% if not ad.live %}
+<p class="notice warn">{{ ad_status(ad) }} This is a preview: the ad isn't on the job board{% if ad.status == 'open' and ad.review == 'pending' %} until it's approved{% endif %}.</p>
+{% endif %}
 {% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
 {% if error %}<p class="notice bad">{{ error }}</p>{% endif %}
 <div class="grid wide-left">
   <section class="card">
-    <h1>{{ ad.title }} {% if ad.status != 'open' %}<span class="pill">closed</span>{% endif %}</h1>
+    <h1>{{ ad.title }}</h1>
     <p class="meta">{{ ad.company or 'Company' }}{% if ad.location %} · {{ ad.location }}{% endif %} · {{ work_modes[ad.work_mode] }} · {{ employment[ad.employment] }}{% if ad.salary %} · {{ ad.salary }}{% endif %}</p>
     {% if ad.skills %}<div class="chips">{% for s in ad.skills %}<span class="chip">{{ s }}</span>{% endfor %}</div>{% endif %}
     <div class="prose">{{ ad.description }}</div>
     <p class="muted small">Posted {{ ad.created_at[:10] }}</p>
+    {% if user and not is_owner and ad.live %}
+    <details class="report">
+      <summary>Report this ad</summary>
+      <form method="post" action="/jobs/{{ ad.id }}/report" class="stack">
+        <label>What's wrong?
+          <select name="reason" required>
+            <option value="">Choose…</option>
+            {% for k, label in report_reasons.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Details <span class="muted">(optional)</span>
+          <textarea name="details" rows="3" maxlength="1000" placeholder="e.g. they asked me to pay for training"></textarea></label>
+        <button type="submit" class="ghost tall">Send report</button>
+      </form>
+    </details>
+    {% endif %}
   </section>
   <aside>
     <section class="card">

@@ -38,6 +38,14 @@ class FakeMessages:
         if "tools" not in kw and kw["output_config"].get("format", {}).get("schema") is ai.PROFILE_SCHEMA:
             return NS(stop_reason="end_turn", content=[text_block(json.dumps(PROFILE))])
         schema = kw["output_config"].get("format", {}).get("schema")
+        if schema is ai.MODERATION_SCHEMA:  # flags ads that lure applicants off the site, approves the rest
+            ad = json.loads(kw["messages"][0]["content"].split("<job_ad>\n", 1)[1].split("\n</job_ad>")[0])["ad"]
+            if "whatsapp" in ad["description"].lower():
+                return NS(stop_reason="end_turn", content=[text_block(json.dumps({
+                    "decision": "flag", "severity": "high", "summary": "Asks applicants to move to WhatsApp.",
+                    "concerns": [{"category": "off_platform_lure", "explanation": "Apply via WhatsApp only."}]}))])
+            return NS(stop_reason="end_turn", content=[text_block(json.dumps({
+                "decision": "approve", "severity": "none", "summary": "Ordinary job ad.", "concerns": []}))])
         if schema is ai.ADS_SCHEMA:  # scoring ads posted on the site
             ads = json.loads(kw["messages"][0]["content"].split("<ads>\n", 1)[1].split("\n</ads>")[0])
             return NS(stop_reason="end_turn", content=[text_block(json.dumps({"matches": [

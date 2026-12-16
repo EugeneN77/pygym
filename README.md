@@ -18,10 +18,29 @@ A job site for two kinds of users. On a first visit you choose **"I'm looking fo
 
 1. **Create a recruiter account** and confirm the email address.
 2. **Add a company profile**: name, website, location and description. It's shown next to every job you post.
-3. **Advertise jobs**: post, edit, close, reopen or delete job ads. Open ads appear on the public job board at `/jobs`, which anyone can browse without logging in, and are matched to job seekers whose skills fit.
+3. **Advertise jobs**: post, edit, close, reopen or delete job ads, up to 20 new ads a day. After a quick check (see [Job ad moderation](#job-ad-moderation)), ads appear on the public job board at `/jobs`, which anyone can browse without logging in, and are matched to job seekers whose skills fit.
 4. **Review applicants**: each ad lists its applicants with their headline, skills and note, with skills the ad asks for highlighted. Open an application to read the full CV, then shortlist or reject. You get an email for each new application.
 
 An application stores a copy of the CV and details the seeker sent. The recruiter keeps what they received even if the seeker later edits or deletes their profile. Seekers are told exactly what is shared, including their email address, before they apply.
+
+## Job ad moderation
+
+`jobfinder/moderation.py`, `jobfinder/routes_admin.py`
+
+- **Every new or edited ad starts "in review"** and isn't on the job board, matched in searches or open to applications. The recruiter sees its status ("Checking…", "In review", "Live", "Not approved") on their dashboard and can preview it.
+- **Claude checks each ad in the background**, usually within seconds. It looks for upfront fees and other scams, requests for bank or ID details, pushing applicants to WhatsApp, Telegram or personal email, discriminatory requirements, misleading pay or roles, and posts that aren't real jobs. Claude never rejects an ad; it only approves it or flags it for a person, with its reasons.
+  - `MODERATION_MODE=auto` (default): ads Claude approves go live at once; flagged ads wait for a moderator.
+  - `MODERATION_MODE=manual`: every ad waits for a moderator, with Claude's notes shown to help.
+  - If the check fails (e.g. the API is down), the ad waits for a moderator. Checks interrupted by a restart are rerun by the scheduler.
+- **Moderators** see a "Moderation" link with a count of waiting ads. The queue at `/admin` shows flagged, unchecked and reported ads. Each review page shows the ad, Claude's findings, any reports, and the recruiter's company and record. Moderators can approve, or reject with a reason the recruiter must be given. The recruiter is emailed either way. A rejected ad can't simply be reopened: the recruiter edits it, and the edit is checked again. Moderator pages return "not found" to everyone else.
+- **Appointing moderators** is only possible on the server, never through the website:
+  ```bash
+  python -m jobfinder.admin grant you@example.com    # the account must exist; any role
+  python -m jobfinder.admin revoke you@example.com
+  python -m jobfinder.admin list
+  ```
+- **Reports:** any signed-in, confirmed user can report a live ad (scam, asks for personal details, discriminatory, misleading, spam, offensive, other), once per ad. A reported ad shows in the moderation queue while it stays up; after 3 reports from different people it comes off the board until a moderator approves it again or dismisses the reports.
+- **Upgrading:** ads posted before moderation existed stay live.
 
 ## Accounts and security
 
@@ -69,6 +88,7 @@ Settings (environment variables):
 | `SMTP_USER` / `SMTP_PASSWORD` | unset | login, if the server needs one |
 | `SMTP_FROM` | `SMTP_USER` | From address on emails |
 | `APP_BASE_URL` | `http://127.0.0.1:8000` | public address of the site, used for links in emails |
+| `MODERATION_MODE` | `auto` | `auto`: ads Claude finds no problem with go live at once; `manual`: a moderator approves every ad |
 
 Any SMTP provider works. For example, with Gmail: `SMTP_HOST=smtp.gmail.com`, `SMTP_USER=you@gmail.com`, and `SMTP_PASSWORD` set to an [app password](https://support.google.com/accounts/answer/185833). For bigger volumes, use SendGrid, Mailgun, Postmark or Amazon SES, which all offer SMTP.
 
@@ -87,7 +107,7 @@ The tests use a fake Claude client, so they need no API key or network.
 
 - **HTTPS**: run it behind a reverse proxy with TLS (e.g. Caddy or nginx), and set `APP_BASE_URL` to the https address so cookies are marked `Secure`.
 - **Changing the account email** isn't supported yet.
-- **Job ad moderation**: ads from any confirmed recruiter go live immediately. A public site would want an approval queue or reporting, plus spam checks.
+- **Moderation extras**: there's no appeal flow beyond editing a rejected ad, no way to ban a recruiter account (delete it in the database for now), and reports of other users or of applications aren't supported.
 - **Paid or featured ads**: posting is free and there's no promoted placement or billing yet.
 - **Recruiters searching candidates**: recruiters only see people who apply to their ads. Letting them search job seekers would need an opt-in "open to work" setting for privacy.
-- **Cost**: each search makes two Claude calls plus up to 10 web searches. Keep the schedule at daily or weekly for many users.
+- **Cost**: each search makes two Claude calls plus up to 10 web searches; each new or edited job ad makes one small Claude call. Keep the schedule at daily or weekly for many users.

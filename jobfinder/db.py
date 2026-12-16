@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS users (
     email         TEXT NOT NULL UNIQUE,            -- stored lower-case
     password_hash TEXT NOT NULL,
     role          TEXT NOT NULL DEFAULT 'seeker',  -- 'seeker' | 'recruiter'; chosen at sign-up
+    is_admin      INTEGER NOT NULL DEFAULT 0,      -- moderator; granted only from the server (python -m jobfinder.admin)
     created_at    TEXT NOT NULL
 );
 
@@ -75,9 +76,26 @@ CREATE TABLE IF NOT EXISTS ads (
     salary        TEXT NOT NULL DEFAULT '',
     description   TEXT NOT NULL,
     skills        TEXT NOT NULL DEFAULT '[]',      -- JSON list
-    status        TEXT NOT NULL DEFAULT 'open',    -- 'open' | 'closed'
+    status        TEXT NOT NULL DEFAULT 'open',    -- 'open' | 'closed': the recruiter's choice
+    -- Moderation. An ad is live on the job board only when status='open' AND review='approved'.
+    review        TEXT NOT NULL DEFAULT 'pending', -- 'pending' | 'approved' | 'rejected'
+    review_note   TEXT NOT NULL DEFAULT '',        -- shown to the recruiter (e.g. the rejection reason)
+    ai_check      TEXT,                            -- JSON from the automatic check, for moderators; NULL while running
+    reviewed_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,  -- NULL when decided automatically
+    reviewed_at   TEXT,
     created_at    TEXT NOT NULL,
     updated_at    TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS ad_reports (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    ad_id         INTEGER NOT NULL REFERENCES ads(id) ON DELETE CASCADE,
+    reporter_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    reason        TEXT NOT NULL,
+    details       TEXT NOT NULL DEFAULT '',
+    created_at    TEXT NOT NULL,
+    resolved_at   TEXT,
+    UNIQUE (ad_id, reporter_id)
 );
 
 -- A seeker applying to an ad. The applicant's details are copied at the time of applying, so the
@@ -173,6 +191,12 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
 
+def _edit_stamp() -> str:
+    """updated_at for job ads. Precise to the microsecond, because it is also the version the automatic check
+    is tied to: an edit in the same second as a finished check must still make that result stale."""
+    return datetime.now(timezone.utc).isoformat(timespec="microseconds")
+
+
 @contextmanager
 def connect() -> Iterator[sqlite3.Connection]:
     with _lock:
@@ -194,6 +218,13 @@ MIGRATIONS = [
     ("jobs", "notified_at", "TEXT"),
     ("profiles", "user_id", "INTEGER REFERENCES users(id) ON DELETE CASCADE"),
     ("users", "role", "TEXT NOT NULL DEFAULT 'seeker'"),
+    ("users", "is_admin", "INTEGER NOT NULL DEFAULT 0"),
+    # Ads that were already live before moderation existed stay approved; new ads are inserted as 'pending'.
+    ("ads", "review", "TEXT NOT NULL DEFAULT 'approved'"),
+    ("ads", "review_note", "TEXT NOT NULL DEFAULT ''"),
+    ("ads", "ai_check", "TEXT"),
+    ("ads", "reviewed_by", "INTEGER REFERENCES users(id) ON DELETE SET NULL"),
+    ("ads", "reviewed_at", "TEXT"),
 ]
 
 
@@ -205,7 +236,8 @@ def init_db() -> None:
             if column not in cols:
                 c.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
         c.execute("CREATE INDEX IF NOT EXISTS profiles_user ON profiles(user_id)")
-        c.execute("CREATE INDEX IF NOT EXISTS ads_open ON ads(status, created_at)")
+        c.execute("CREATE INDEX IF NOT EXISTS ads_open ON ads(status, review, created_at)")
+        c.execute("CREATE INDEX IF NOT EXISTS ad_reports_ad ON ad_reports(ad_id, resolved_at)")
         c.execute("CREATE INDEX IF NOT EXISTS ads_recruiter ON ads(recruiter_id)")
         c.execute("CREATE INDEX IF NOT EXISTS applications_ad ON applications(ad_id)")
         c.execute("DELETE FROM sessions WHERE expires_at < ?", (now_iso(),))
@@ -614,14 +646,20 @@ AD_FIELDS = ("title", "location", "work_mode", "employment", "salary", "descript
 _AD_SELECT = (
     "SELECT a.*, co.name AS company, co.website AS company_website, co.about AS company_about, "
     "(SELECT COUNT(*) FROM applications x WHERE x.ad_id=a.id) AS n_applications, "
-    "(SELECT COUNT(*) FROM applications x WHERE x.ad_id=a.id AND x.status='new') AS n_new_applications "
+    "(SELECT COUNT(*) FROM applications x WHERE x.ad_id=a.id AND x.status='new') AS n_new_applications, "
+    "(SELECT COUNT(*) FROM ad_reports r WHERE r.ad_id=a.id AND r.resolved_at IS NULL) AS n_open_reports "
     "FROM ads a LEFT JOIN companies co ON co.user_id=a.recruiter_id "
 )
+
+
+LIVE = "a.status='open' AND a.review='approved'"
 
 
 def _ad(r: sqlite3.Row) -> dict[str, Any]:
     d = dict(r)
     d["skills"] = json.loads(d["skills"])
+    d["ai_check"] = json.loads(d["ai_check"]) if d.get("ai_check") else None
+    d["live"] = d["status"] == "open" and d["review"] == "approved"
     return d
 
 
@@ -630,24 +668,27 @@ def create_ad(recruiter_id: int, values: dict[str, Any]) -> int:
     with connect() as c:
         cur = c.execute(
             "INSERT INTO ads (recruiter_id, title, location, work_mode, employment, salary, description, skills, "
-            "created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+            "review, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,'pending',?,?)",
             (recruiter_id, *[json.dumps(values[k]) if k == "skills" else values[k] for k in AD_FIELDS], now, now),
         )
         return cur.lastrowid
 
 
 def update_ad(ad_id: int, values: dict[str, Any]) -> None:
+    """Save edits. Edited content is reviewed again, so the ad goes back to 'pending'."""
     sets = ", ".join(f"{k}=?" for k in AD_FIELDS)
     with connect() as c:
         c.execute(
-            f"UPDATE ads SET {sets}, updated_at=? WHERE id=?",
-            (*[json.dumps(values[k]) if k == "skills" else values[k] for k in AD_FIELDS], now_iso(), ad_id),
+            f"UPDATE ads SET {sets}, review='pending', review_note='', ai_check=NULL, reviewed_by=NULL, "
+            "reviewed_at=NULL, updated_at=? WHERE id=?",
+            (*[json.dumps(values[k]) if k == "skills" else values[k] for k in AD_FIELDS], _edit_stamp(), ad_id),
         )
 
 
 def set_ad_status(ad_id: int, status: str) -> None:
     with connect() as c:
-        c.execute("UPDATE ads SET status=?, updated_at=? WHERE id=?", (status, now_iso(), ad_id))
+        # Not updated_at: that marks content edits, and an automatic check running now must still count.
+        c.execute("UPDATE ads SET status=? WHERE id=?", (status, ad_id))
 
 
 def delete_ad(ad_id: int) -> None:
@@ -669,7 +710,7 @@ def recruiter_ads(recruiter_id: int) -> list[dict[str, Any]]:
 
 
 def open_ads(q: str = "", location: str = "", work_mode: str = "", limit: int = 100) -> list[dict[str, Any]]:
-    sql = _AD_SELECT + "WHERE a.status='open'"
+    sql = _AD_SELECT + "WHERE " + LIVE
     args: list[Any] = []
     for word in q.split()[:8]:
         like = f"%{word.replace('%', '').replace('_', '')}%"
@@ -738,7 +779,8 @@ def set_application_status(app_id: int, status: str) -> None:
 def seeker_applications(seeker_id: int) -> list[dict[str, Any]]:
     with connect() as c:
         rows = c.execute(
-            "SELECT x.id, x.ad_id, x.status, x.created_at, x.note, a.title, a.location, a.status AS ad_status, "
+            "SELECT x.id, x.ad_id, x.status, x.created_at, x.note, a.title, a.location, "
+            f"CASE WHEN {LIVE} THEN 'open' ELSE 'closed' END AS ad_status, "
             "co.name AS company FROM applications x JOIN ads a ON a.id=x.ad_id "
             "LEFT JOIN companies co ON co.user_id=a.recruiter_id WHERE x.seeker_id=? ORDER BY x.id DESC",
             (seeker_id,),
@@ -749,3 +791,98 @@ def seeker_applications(seeker_id: int) -> list[dict[str, Any]]:
 def applied_ad_ids(seeker_id: int) -> set[int]:
     with connect() as c:
         return {r[0] for r in c.execute("SELECT ad_id FROM applications WHERE seeker_id=?", (seeker_id,))}
+
+
+def ads_posted_since(recruiter_id: int, since: str) -> int:
+    with connect() as c:
+        return c.execute("SELECT COUNT(*) FROM ads WHERE recruiter_id=? AND created_at>=?",
+                         (recruiter_id, since)).fetchone()[0]
+
+
+# ---------------------------------------------------------------- moderation
+
+def set_admin(user_id: int, is_admin: bool) -> None:
+    with connect() as c:
+        c.execute("UPDATE users SET is_admin=? WHERE id=?", (int(is_admin), user_id))
+
+
+def save_ai_check(ad_id: int, check: dict[str, Any], updated_at: str) -> bool:
+    """Store the automatic check, unless the ad was edited again meanwhile. Returns whether it was stored."""
+    with connect() as c:
+        cur = c.execute("UPDATE ads SET ai_check=? WHERE id=? AND updated_at=? AND review='pending'",
+                        (json.dumps(check), ad_id, updated_at))
+        return cur.rowcount == 1
+
+
+def decide_ad(ad_id: int, review: str, note: str = "", reviewer_id: int | None = None,
+              only_if_updated_at: str | None = None) -> bool:
+    """Approve or reject an ad and close its open reports. Returns whether it changed."""
+    q = "UPDATE ads SET review=?, review_note=?, reviewed_by=?, reviewed_at=? WHERE id=?"
+    args: list[Any] = [review, note, reviewer_id, now_iso(), ad_id]
+    if only_if_updated_at:
+        q += " AND updated_at=? AND review='pending'"
+        args.append(only_if_updated_at)
+    with connect() as c:
+        changed = c.execute(q, args).rowcount == 1
+        if changed:
+            c.execute("UPDATE ad_reports SET resolved_at=? WHERE ad_id=? AND resolved_at IS NULL", (now_iso(), ad_id))
+        return changed
+
+
+def moderation_queue() -> list[dict[str, Any]]:
+    """Ads waiting for a person: pending review (and not withdrawn), or live with open reports."""
+    with connect() as c:
+        rows = c.execute(
+            _AD_SELECT + "WHERE (a.review='pending' AND a.status='open') OR "
+            "(a.review='approved' AND EXISTS (SELECT 1 FROM ad_reports r WHERE r.ad_id=a.id AND r.resolved_at IS NULL)) "
+            "ORDER BY a.updated_at"
+        ).fetchall()
+    return [_ad(r) for r in rows]
+
+
+def unchecked_ads(edited_before: str) -> list[int]:
+    """Open ads still waiting for their automatic check, last edited before the given time."""
+    with connect() as c:
+        rows = c.execute("SELECT id FROM ads WHERE review='pending' AND status='open' AND ai_check IS NULL "
+                         "AND updated_at < ? ORDER BY updated_at LIMIT 20", (edited_before,)).fetchall()
+    return [r["id"] for r in rows]
+
+
+def recently_reviewed(limit: int = 30) -> list[dict[str, Any]]:
+    with connect() as c:
+        rows = c.execute(
+            _AD_SELECT.replace("FROM ads a", ", u.email AS reviewer_email FROM ads a LEFT JOIN users u ON u.id=a.reviewed_by")
+            + "WHERE a.reviewed_at IS NOT NULL ORDER BY a.reviewed_at DESC LIMIT ?", (limit,)
+        ).fetchall()
+    return [_ad(r) for r in rows]
+
+
+def add_report(ad_id: int, reporter_id: int, reason: str, details: str) -> bool:
+    """Returns False if this user already has an open report on this ad."""
+    with connect() as c:
+        try:
+            c.execute("INSERT INTO ad_reports (ad_id, reporter_id, reason, details, created_at) VALUES (?,?,?,?,?)",
+                      (ad_id, reporter_id, reason, details, now_iso()))
+        except sqlite3.IntegrityError:
+            return False
+        return True
+
+
+def open_reports(ad_id: int) -> list[dict[str, Any]]:
+    with connect() as c:
+        rows = c.execute(
+            "SELECT r.*, u.email AS reporter_email FROM ad_reports r JOIN users u ON u.id=r.reporter_id "
+            "WHERE r.ad_id=? AND r.resolved_at IS NULL ORDER BY r.id", (ad_id,)
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def hide_for_review(ad_id: int, note: str) -> None:
+    """Take a live ad off the job board until a moderator looks at it (reports stay open)."""
+    with connect() as c:
+        c.execute("UPDATE ads SET review='pending', review_note=? WHERE id=? AND review='approved'", (note, ad_id))
+
+
+def dismiss_reports(ad_id: int) -> None:
+    with connect() as c:
+        c.execute("UPDATE ad_reports SET resolved_at=? WHERE ad_id=? AND resolved_at IS NULL", (now_iso(), ad_id))

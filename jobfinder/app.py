@@ -13,7 +13,7 @@ from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Upload
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import ai, auth, db, notifier, routes_board, routes_recruiter, scheduler
+from . import ai, auth, db, notifier, routes_admin, routes_board, routes_recruiter, scheduler
 from .cv_parser import CVError, extract_text
 from .web import (
     ROLES, LoginRequired, VerificationRequired, WrongRole, _client_ip, _redirect, _render, _safe_next,
@@ -45,6 +45,7 @@ app = FastAPI(title="JobFinder", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 app.include_router(routes_recruiter.router)
 app.include_router(routes_board.router)
+app.include_router(routes_admin.router)
 
 
 # ------------------------------------------------------------------ security plumbing

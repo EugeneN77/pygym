@@ -85,6 +85,9 @@ def _render(request: Request, name: str, ctx: dict | None = None, status_code: i
     user = current_user(request)
     ctx.setdefault("user", user)
     ctx.setdefault("needs_verification", bool(user) and not auth.can_use_app(user))
+    if user and user.get("is_admin"):
+        from . import db
+        ctx.setdefault("moderation_count", len(db.moderation_queue()))
     return templates.TemplateResponse(request, name, ctx, status_code=status_code)
 
 
@@ -113,4 +116,12 @@ def require_verified_seeker(user: dict = Depends(require_seeker)) -> dict:
 def require_verified_recruiter(user: dict = Depends(require_recruiter)) -> dict:
     if not auth.can_use_app(user):
         raise VerificationRequired()
+    return user
+
+
+def require_admin(user: dict = Depends(require_user)) -> dict:
+    """Moderators only. Everyone else gets a plain 404, so the pages' existence isn't advertised."""
+    from fastapi import HTTPException
+    if not user.get("is_admin"):
+        raise HTTPException(404, "Not found")
     return user

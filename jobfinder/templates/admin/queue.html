@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "_ad_status.html" import ad_status %}
+{% block title %}Moderation · JobFinder{% endblock %}
+{% block content %}
+<h1>Moderation</h1>
+<p class="muted">{% if mode == 'manual' %}Every job ad waits here for a moderator. Claude's notes are there to help.
+  {% else %}Ads Claude finds no problems with go live automatically; flagged ads and reported ads wait here.{% endif %}</p>
+{% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
+
+<section class="card">
+  <h2>Waiting for review ({{ queue|length }})</h2>
+  {% if not queue %}<p class="muted">Nothing to review. 🎉</p>{% endif %}
+  {% for ad in queue %}
+  <article class="ad-row">
+    <div>
+      <h3><a href="/admin/ads/{{ ad.id }}">{{ ad.title }}</a> {{ ad_status(ad) }}
+        {% if ad.n_open_reports %}<span class="pill st-rejected">{{ ad.n_open_reports }} report{{ '' if ad.n_open_reports == 1 else 's' }}</span>{% endif %}</h3>
+      <p class="meta">{{ ad.company or 'No company' }} · {{ ad.location }} · {{ work_modes[ad.work_mode] }} · updated {{ ad.updated_at[:16]|replace('T', ' ') }}</p>
+      {% if ad.ai_check %}
+        <p class="small {% if ad.ai_check.severity in ('medium', 'high') %}bad{% else %}muted{% endif %}">
+          Claude: {{ ad.ai_check.summary }}
+          {% for c in ad.ai_check.concerns %}<span class="chip gap">{{ labels[c.category] }}</span>{% endfor %}
+        </p>
+      {% endif %}
+    </div>
+    <a class="btn" href="/admin/ads/{{ ad.id }}">Review</a>
+  </article>
+  {% endfor %}
+</section>
+
+{% if recent %}
+<section class="card">
+  <h2>Recent decisions</h2>
+  <table class="list">
+    <thead><tr><th>Job ad</th><th>Decision</th><th>By</th><th>When (UTC)</th></tr></thead>
+    <tbody>
+    {% for ad in recent %}
+      <tr>
+        <td><a href="/admin/ads/{{ ad.id }}">{{ ad.title }}</a><br><span class="muted small">{{ ad.company or '' }}</span></td>
+        <td>{{ ad_status(ad) }}</td>
+        <td>{{ ad.reviewer_email or 'Automatic' }}</td>
+        <td>{{ ad.reviewed_at[:16]|replace('T', ' ') }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock %}

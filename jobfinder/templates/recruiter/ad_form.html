@@ -3,7 +3,13 @@
 {% block content %}
 <section class="card narrow">
   <h1>{{ 'Edit job ad' if ad else 'Post a job' }}</h1>
-  <p class="muted">{% if ad %}Changes go live straight away.{% else %}Your ad goes on the public job board as <strong>{{ company.name }}</strong>, and job seekers whose skills fit are matched to it.{% endif %}</p>
+  <p class="muted">{% if ad %}Edited ads are checked again before going back on the job board; this usually takes under a minute.{% else %}Your ad is posted as <strong>{{ company.name }}</strong>. After a quick check, usually under a minute, it goes on the public job board and job seekers whose skills fit are matched to it.{% endif %}</p>
+  <details class="small muted">
+    <summary>What isn't allowed</summary>
+    <p>Asking applicants for money (fees, training, equipment), for bank or ID details before hiring, or to apply through
+      WhatsApp, Telegram or personal email; requirements based on age, sex, race, religion, disability or similar;
+      misleading pay or roles; anything that isn't a real job. Ads like these are rejected.</p>
+  </details>
   {% if error %}<p class="notice bad">{{ error }}</p>{% endif %}
   <form method="post" action="{{ '/recruiter/ads/%d/edit' % ad.id if ad else '/recruiter/ads' }}" class="stack">
     <label>Job title <input name="title" value="{{ v.title or '' }}" required maxlength="120" placeholder="e.g. Senior Backend Engineer" autofocus></label>

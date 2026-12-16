@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "_ad_status.html" import ad_status %}
+{% block title %}Review: {{ ad.title }} · JobFinder{% endblock %}
+{% block content %}
+<p><a href="/admin">← Moderation queue</a></p>
+{% if error %}<p class="notice bad">{{ error }}</p>{% endif %}
+<div class="grid wide-left">
+  <section class="card">
+    <h1>{{ ad.title }} {{ ad_status(ad) }}</h1>
+    <p class="meta">{{ ad.company or 'No company' }}{% if ad.location %} · {{ ad.location }}{% endif %} · {{ work_modes[ad.work_mode] }} · {{ employment[ad.employment] }}{% if ad.salary %} · {{ ad.salary }}{% endif %}</p>
+    {% if ad.skills %}<div class="chips">{% for s in ad.skills %}<span class="chip">{{ s }}</span>{% endfor %}</div>{% endif %}
+    <div class="prose">{{ ad.description }}</div>
+    {% if ad.review_note %}<p class="muted small">Note on this ad: {{ ad.review_note }}</p>{% endif %}
+  </section>
+  <aside>
+    <section class="card">
+      <h2>Decision</h2>
+      <form method="post" action="/admin/ads/{{ ad.id }}/approve">
+        <button type="submit">{% if ad.review == 'approved' %}Keep it live{% else %}Approve and publish{% endif %}</button>
+      </form>
+      <form method="post" action="/admin/ads/{{ ad.id }}/reject" class="stack spaced-top">
+        <label>Reason for the recruiter <span class="muted">(required to reject)</span>
+          <textarea name="reason" rows="3" maxlength="1000" placeholder="e.g. Ads can't ask applicants to pay for training."></textarea></label>
+        <button type="submit" class="danger">Reject</button>
+      </form>
+      {% if reports %}
+      <form method="post" action="/admin/ads/{{ ad.id }}/dismiss-reports" class="spaced-top">
+        <button type="submit" class="ghost tall">Dismiss reports, keep ad as it was</button>
+      </form>
+      {% endif %}
+    </section>
+
+    <section class="card">
+      <h2>Claude's check</h2>
+      {% if ad.ai_check is none %}
+        <p class="muted">Still running…</p>
+      {% else %}
+        <p class="{% if ad.ai_check.severity in ('medium', 'high') %}bad{% endif %}">
+          <strong>{{ 'No concerns' if ad.ai_check.decision == 'approve' else 'Flagged' }}</strong>{% if ad.ai_check.severity != 'none' %} · {{ ad.ai_check.severity }} severity{% endif %}</p>
+        <p>{{ ad.ai_check.summary }}</p>
+        {% for c in ad.ai_check.concerns %}
+          <p class="small"><span class="chip gap">{{ labels[c.category] }}</span> {{ c.explanation }}</p>
+        {% endfor %}
+      {% endif %}
+    </section>
+
+    {% if reports %}
+    <section class="card">
+      <h2>Reports ({{ reports|length }})</h2>
+      {% for r in reports %}
+        <p class="small"><strong>{{ report_reasons[r.reason] }}</strong> · {{ r.created_at[:10] }} · {{ r.reporter_email }}
+          {% if r.details %}<br><span class="muted">“{{ r.details }}”</span>{% endif %}</p>
+      {% endfor %}
+    </section>
+    {% endif %}
+
+    <section class="card">
+      <h2>Recruiter</h2>
+      <p class="small">{{ recruiter.email }} · joined {{ recruiter.created_at[:10] }}</p>
+      {% if company %}<p class="small"><strong>{{ company.name }}</strong>{% if company.website %} · <a href="{{ company.website }}" target="_blank" rel="nofollow noopener noreferrer">{{ company.website }}</a>{% endif %}</p>
+        {% if company.about %}<div class="prose small muted">{{ company.about[:500] }}</div>{% endif %}{% endif %}
+      <p class="small">Other ads: {{ other_ads|length }}{% if other_ads %} ({{ other_ads|selectattr('review', 'equalto', 'rejected')|list|length }} not approved){% endif %}</p>
+    </section>
+  </aside>
+</div>
+{% endblock %}

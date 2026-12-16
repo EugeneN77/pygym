@@ -6,7 +6,7 @@ import logging
 import threading
 from datetime import datetime, timedelta, timezone
 
-from . import ai, auth, db, notifier
+from . import ai, auth, db, moderation, notifier
 
 log = logging.getLogger("jobfinder.scheduler")
 
@@ -111,6 +111,10 @@ def tick(now: datetime | None = None) -> list[int]:
     """Start every due search. Returns the profile ids that were started."""
     now = now or datetime.now(timezone.utc)
     started = []
+    try:
+        moderation.recheck_stuck(now)
+    except Exception:
+        log.exception("could not restart job ad checks")
     for s in db.due_schedules(now.isoformat()):
         nxt = next_run(s["frequency"], s["run_time"], s["weekday"], after=now)
         db.mark_schedule_ran(s["profile_id"], now.replace(microsecond=0).isoformat(), nxt.isoformat())

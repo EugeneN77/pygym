@@ -275,3 +275,32 @@ border-radius:6px;font-weight:600;text-decoration:none">Review application</a></
         subtype="html",
     )
     send(msg)
+
+
+def send_ad_decision(to_addr: str, ad: dict[str, Any], approved: bool, reason: str) -> None:
+    link = f"{base_url()}/recruiter/ads/{ad['id']}"
+    title = _clean_header(ad["title"])
+    if approved:
+        subject, text = f"Your job ad is live: {title}", f"Your job ad \"{ad['title']}\" was approved and is now on the job board."
+    else:
+        subject = f"Your job ad wasn't approved: {title}"
+        text = (f"Your job ad \"{ad['title']}\" wasn't approved.\n\nReason from our moderators: {reason}\n\n"
+                "You can edit the ad to fix this and it will be reviewed again.")
+    msg = EmailMessage()
+    msg["Subject"] = _clean_header(subject)
+    msg["From"] = formataddr(("JobFinder", _from_addr()))
+    msg["To"] = to_addr
+    msg["Message-ID"] = make_msgid(domain=_from_addr().split("@")[-1] or None)
+    msg.set_content(f"{text}\n\nManage the ad: {link}\n")
+    e = html.escape
+    msg.add_alternative(
+        f"""<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#f6f7f9">
+<div style="max-width:520px;margin:0 auto;background:#fff;border:1px solid #e3e6ec;border-radius:10px;padding:24px;
+font:14px/1.5 sans-serif;color:#1c2230">
+<h1 style="font:700 20px sans-serif;margin:0 0 12px">{e(subject)}</h1>
+<p style="white-space:pre-line">{e(text)}</p>
+<p><a href="{e(link, quote=True)}" style="display:inline-block;background:#2f5bea;color:#fff;padding:10px 16px;
+border-radius:6px;font-weight:600;text-decoration:none">Manage the ad</a></p></div></body></html>""",
+        subtype="html",
+    )
+    send(msg)

@@ -8,9 +8,9 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
-from . import db, notifier
+from . import auth, db, moderation, notifier
 from .routes_recruiter import EMPLOYMENT, WORK_MODES
-from .web import _redirect, _render, current_user, require_seeker, require_verified_seeker
+from .web import _redirect, _render, current_user, require_seeker, require_user, require_verified_seeker
 
 log = logging.getLogger("jobfinder.board")
 router = APIRouter()
@@ -34,10 +34,12 @@ def ad_detail(request: Request, ad_id: int, notice: str | None = None, error: st
     ad = db.get_ad(ad_id)
     user = current_user(request)
     is_owner = bool(ad and user and ad["recruiter_id"] == user["id"])
-    if not ad or (ad["status"] != "open" and not is_owner):
+    is_admin = bool(user and user.get("is_admin"))
+    if not ad or (not ad["live"] and not is_owner and not is_admin):
         raise HTTPException(404, "This job ad doesn't exist or has been closed.")
     ctx = {"ad": ad, "is_owner": is_owner, "notice": notice, "error": error,
-           "work_modes": WORK_MODES, "employment": EMPLOYMENT, "profiles": [], "applied": False}
+           "work_modes": WORK_MODES, "employment": EMPLOYMENT, "profiles": [], "applied": False,
+           "report_reasons": moderation.REPORT_REASONS}
     if user and user["role"] == "seeker":
         ctx["profiles"] = db.list_profiles(user["id"])
         ctx["applied"] = ad_id in db.applied_ad_ids(user["id"])
@@ -48,7 +50,7 @@ def ad_detail(request: Request, ad_id: int, notice: str | None = None, error: st
 def apply(ad_id: int, profile_id: int = Form(...), note: str = Form(""),
           user: dict = Depends(require_verified_seeker)):
     ad = db.get_ad(ad_id)
-    if not ad or ad["status"] != "open":
+    if not ad or not ad["live"]:
         raise HTTPException(404, "This job ad doesn't exist or has been closed.")
     profile = db.get_profile(profile_id)
     if not profile or profile["user_id"] != user["id"]:
@@ -71,3 +73,20 @@ def my_applications(request: Request, user: dict = Depends(require_seeker)):
     return _render(request, "applications.html", {
         "applications": db.seeker_applications(user["id"]), "labels": SEEKER_STATUS_LABELS,
     })
+
+
+@router.post("/jobs/{ad_id}/report")
+def report_ad(ad_id: int, reason: str = Form(""), details: str = Form(""), user: dict = Depends(require_user)):
+    ad = db.get_ad(ad_id)
+    if not ad or not ad["live"]:
+        raise HTTPException(404, "This job ad doesn't exist or has been closed.")
+    back = f"/jobs/{ad_id}?"
+    if not auth.can_use_app(user):
+        return _redirect(back + urlencode({"error": "Confirm your email address before reporting ads."}))
+    if ad["recruiter_id"] == user["id"]:
+        return _redirect(back + urlencode({"error": "You can't report your own ad."}))
+    if reason not in moderation.REPORT_REASONS:
+        return _redirect(back + urlencode({"error": "Choose what's wrong with the ad."}))
+    if not moderation.report(ad, user, reason, details.strip()[:1000]):
+        return _redirect(back + urlencode({"notice": "You've already reported this ad. Our moderators will look at it."}))
+    return _redirect(back + urlencode({"notice": "Thanks. Our moderators will review this ad."}))

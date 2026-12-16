@@ -9,7 +9,7 @@ from urllib.parse import urlencode, urlsplit
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
-from . import db
+from . import db, moderation
 from .web import _redirect, _render, require_recruiter, require_verified_recruiter
 
 log = logging.getLogger("jobfinder.recruiter")
@@ -130,11 +130,14 @@ async def create_ad(request: Request, user: dict = Depends(require_verified_recr
     form = {k: str(v) for k, v in (await request.form()).items()}
     try:
         values = parse_ad_form(form)
+        if not moderation.can_post_more(user["id"]):
+            raise ValueError(f"You can post up to {moderation.MAX_ADS_PER_DAY} job ads a day. Try again tomorrow.")
     except ValueError as e:
         return _ad_form(request, user, None, {**form, "skills": form.get("skills", "").split(",")}, str(e), 400)
     ad_id = db.create_ad(user["id"], values)
     log.info("recruiter %s posted ad %s", user["id"], ad_id)
-    return _redirect(f"/recruiter/ads/{ad_id}?" + urlencode({"notice": "Your job ad is live on the job board."}))
+    moderation.check_ad_async(ad_id)
+    return _redirect(f"/recruiter/ads/{ad_id}")
 
 
 @router.get("/ads/{ad_id}", response_class=HTMLResponse)
@@ -142,6 +145,7 @@ def ad_page(request: Request, ad_id: int, notice: str | None = None, user: dict 
     ad = _own_ad(ad_id, user)
     return _render(request, "recruiter/ad.html", {
         "ad": ad, "applications": db.ad_applications(ad_id), "notice": notice,
+        "moderation_mode": moderation.mode(),
         "work_modes": WORK_MODES, "employment": EMPLOYMENT,
     })
 
@@ -159,19 +163,30 @@ async def edit_ad(request: Request, ad_id: int, user: dict = Depends(require_ver
         values = parse_ad_form(form)
     except ValueError as e:
         return _ad_form(request, user, ad, {**form, "skills": form.get("skills", "").split(",")}, str(e), 400)
-    db.update_ad(ad_id, values)
-    return _redirect(f"/recruiter/ads/{ad_id}?" + urlencode({"notice": "Job ad updated."}))
+    if all(ad[k] == values[k] for k in db.AD_FIELDS):
+        return _redirect(f"/recruiter/ads/{ad_id}?" + urlencode({"notice": "No changes to save."}))
+    db.update_ad(ad_id, values)  # edited ads are reviewed again
+    moderation.check_ad_async(ad_id)
+    return _redirect(f"/recruiter/ads/{ad_id}")
 
 
 @router.post("/ads/{ad_id}/status")
 def ad_status(ad_id: int, status: str = Form(...), user: dict = Depends(require_recruiter)):
-    _own_ad(ad_id, user)
+    ad = _own_ad(ad_id, user)
     if status not in ("open", "closed"):
         raise HTTPException(400, "Bad status")
     if status == "open":
         require_verified_recruiter(user)  # re-opening publishes it again
+        if ad["review"] == "rejected":
+            return _redirect(f"/recruiter/ads/{ad_id}?" + urlencode(
+                {"notice": "This ad wasn't approved. Edit it to fix the problem and it will be reviewed again."}))
     db.set_ad_status(ad_id, status)
-    msg = "Job ad reopened." if status == "open" else "Job ad closed: it's no longer on the job board."
+    if status == "closed":
+        msg = "Job ad closed: it's no longer on the job board."
+    elif ad["review"] == "approved":
+        msg = "Job ad reopened: it's back on the job board."
+    else:
+        msg = "Job ad reopened. It goes on the job board once it's approved."
     return _redirect(f"/recruiter/ads/{ad_id}?" + urlencode({"notice": msg}))
 
 

@@ -32,7 +32,7 @@ def new_user(role):
 
 
 @pytest.fixture()
-def recruiter():
+def recruiter(fake):
     c = new_user("recruiter")
     yield c
     c.__exit__(None, None, None)

@@ -1,0 +1,8 @@
+{% macro ad_status(ad) -%}
+{%- if ad.status == 'closed' -%}<span class="pill">Closed</span>
+{%- elif ad.review == 'approved' -%}<span class="pill st-open">Live</span>
+{%- elif ad.review == 'rejected' -%}<span class="pill st-rejected">Not approved</span>
+{%- elif ad.ai_check is none -%}<span class="pill st-checking">Checking…</span>
+{%- else -%}<span class="pill st-review">In review</span>
+{%- endif -%}
+{%- endmacro %}

@@ -19,6 +19,7 @@
         <a href="/applications">My applications</a>
       {% endif %}
       <a href="/jobs">Job board</a>
+      {% if user and user.is_admin %}<a href="/admin">Moderation{% if moderation_count %} <span class="pill new">{{ moderation_count }}</span>{% endif %}</a>{% endif %}
     </nav>
     <nav class="who">
       {% if user %}
