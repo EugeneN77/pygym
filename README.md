@@ -2,11 +2,25 @@
 
 A small web app for job hunting:
 
+0. **Create an account** (email and password). Each person only ever sees their own CVs, profiles and jobs.
 1. **Upload a CV** (PDF, DOCX or TXT). Claude reads it and extracts a structured profile: skills, target job titles, seniority, years of experience, industries, languages and location. You can edit any of it.
 2. **Set search preferences and a schedule**: location, work mode (remote / hybrid / onsite), extra keywords, optional list of sites to restrict to, minimum match score, and how often to search (every 12 hours, daily or weekly at a set UTC time).
 3. **AI search**: on schedule (or with "Search now") Claude uses web search across job boards (LinkedIn, Indeed, Glassdoor, Wellfound...), applicant-tracking sites (Greenhouse, Lever, Workday, Ashby) and company career pages to find open postings that fit the profile. Each posting gets a 0-100 match score, a one-line reason, and matched and missing skills.
 4. **Review results**: new jobs are flagged; mark them saved, applied or dismissed. Postings already found are never reported twice.
 5. **Email notifications** (optional, per profile): after each scheduled search that finds new matches, one summary email lists them, best match first, with links to the postings and back to the site. "Search now" runs don't send email, since you're already looking. A "Send test email" button checks the setup.
+
+## Accounts and security
+
+`jobfinder/auth.py`
+
+- **Passwords** are stored as salted scrypt hashes, never in plain text. The minimum length is 10 characters.
+- **Sessions** use a random token in an `HttpOnly`, `SameSite=Lax` cookie (`Secure` when `APP_BASE_URL` is https). The server stores only a hash of the token. Sessions last 30 days, and users can sign out on all devices.
+- **Password reset** emails a one-time link that expires after one hour. Changing or resetting a password signs out every other session. This needs email set up (see below).
+- **Ownership:** every profile belongs to one account. Requests for someone else's profile get the same "not found" as a profile that doesn't exist.
+- **Brute-force limits:** 8 failed logins per email or IP in 15 minutes, 10 sign-ups per IP per hour, and 5 reset emails per email or IP per hour. The counters live in memory per process.
+- **Cross-site requests:** form posts whose `Origin`/`Referer` is another site are rejected. There are also clickjacking and content-sniffing headers.
+- **Account deletion** removes the account together with its CVs, profiles, schedules and jobs.
+- **Upgrading from a version without accounts:** the first account created takes over any existing profiles.
 
 ## How the search works
 
@@ -55,6 +69,7 @@ The tests use a fake Claude client, so they need no API key or network.
 
 ## Not built yet / next steps
 
-- **Accounts**: there's no login. Anyone who can reach the server can see every profile. Add authentication before putting it on the internet.
+- **HTTPS**: run it behind a reverse proxy with TLS (e.g. Caddy or nginx), and set `APP_BASE_URL` to the https address so cookies are marked `Secure`.
+- **Email verification**: sign-up doesn't confirm that the person owns the email address, and the notification address can be changed to any address. Add a confirmation email before opening the site to the public.
 - **Email address checks**: the notification address isn't confirmed by a verification email, so someone could enter another person's address. Add verification before opening the site to the public.
 - **Cost**: each search makes two Claude calls plus up to 10 web searches. Keep the schedule at daily or weekly for many users.

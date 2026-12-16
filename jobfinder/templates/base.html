@@ -11,6 +11,15 @@
   <header class="top">
     <a class="brand" href="/">JobFinder</a>
     <span class="tag">AI job search from your CV</span>
+    <nav class="who">
+      {% if user %}
+        <a href="/account">{{ user.email }}</a>
+        <form method="post" action="/logout"><button type="submit" class="link">Log out</button></form>
+      {% else %}
+        <a href="/login">Log in</a>
+        <a href="/signup" class="btn">Sign up</a>
+      {% endif %}
+    </nav>
   </header>
   <main>
     {% block content %}{% endblock %}

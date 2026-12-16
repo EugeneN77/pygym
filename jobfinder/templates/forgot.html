@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Reset password · JobFinder{% endblock %}
+{% block content %}
+<section class="card auth">
+  <h1>Reset your password</h1>
+  {% if not email_configured %}
+    <p class="notice warn">Password reset by email isn't available on this server because email isn't set up.
+      Ask the site's administrator for help.</p>
+  {% elif sent %}
+    <p class="notice">If an account exists for that address, we've emailed a link to reset the password. It works for one hour.</p>
+  {% else %}
+    {% if error %}<p class="notice bad">{{ error }}</p>{% endif %}
+    <p class="muted">Enter your account's email and we'll send you a link to choose a new password.</p>
+    <form method="post" action="/forgot" class="stack">
+      <label>Email <input type="email" name="email" value="{{ email or '' }}" autocomplete="email" required autofocus></label>
+      <button type="submit">Send reset link</button>
+    </form>
+  {% endif %}
+  <p class="muted small"><a href="/login">Back to log in</a></p>
+</section>
+{% endblock %}

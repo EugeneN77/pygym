@@ -1,4 +1,4 @@
-"""JobFinder web app: upload a CV, review extracted skills, schedule AI job searches."""
+"""JobFinder web app: accounts, CV upload, extracted skills, scheduled AI job searches."""
 
 from __future__ import annotations
 
@@ -7,17 +7,18 @@ import os
 import re
 from contextlib import asynccontextmanager
 from pathlib import Path
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import ai, db, notifier, scheduler
+from . import ai, auth, db, notifier, scheduler
 from .cv_parser import CVError, extract_text
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+log = logging.getLogger("jobfinder.app")
 
 HERE = Path(__file__).parent
 templates = Jinja2Templates(directory=HERE / "templates")
@@ -41,75 +42,303 @@ app = FastAPI(title="JobFinder", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
 
+# ------------------------------------------------------------------ security plumbing
+
+def _allowed_origins(request: Request) -> set[str]:
+    hosts = {request.headers.get("host", "")}
+    base = os.environ.get("APP_BASE_URL")
+    if base:
+        hosts.add(urlsplit(base).netloc)
+    return {h.lower() for h in hosts if h}
+
+
+@app.middleware("http")
+async def security(request: Request, call_next):
+    # Cross-site request forgery: browsers send Origin (or at least Referer) on form posts.
+    # Reject state-changing requests that come from another site.
+    if request.method not in ("GET", "HEAD", "OPTIONS"):
+        source = request.headers.get("origin") or request.headers.get("referer")
+        if source and source != "null":
+            if urlsplit(source).netloc.lower() not in _allowed_origins(request):
+                return PlainTextResponse("Cross-site request blocked.", status_code=403)
+        elif source == "null":
+            return PlainTextResponse("Cross-site request blocked.", status_code=403)
+    response: Response = await call_next(request)
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "same-origin")
+    return response
+
+
+class LoginRequired(Exception):
+    pass
+
+
+@app.exception_handler(LoginRequired)
+async def _login_required(request: Request, exc: LoginRequired):
+    nxt = request.url.path if request.method == "GET" else "/"
+    return _redirect("/login?" + urlencode({"next": nxt}))
+
+
+_UNSET = object()
+
+
+def current_user(request: Request) -> dict | None:
+    user = getattr(request.state, "user", _UNSET)
+    if user is _UNSET:
+        user = request.state.user = auth.session_user(request.cookies.get(auth.SESSION_COOKIE))
+    return user
+
+
+def require_user(request: Request) -> dict:
+    user = current_user(request)
+    if not user:
+        raise LoginRequired()
+    return user
+
+
+def _secure_cookies() -> bool:
+    return os.environ.get("APP_BASE_URL", "").startswith("https://")
+
+
+def _set_session_cookie(response: Response, token: str) -> None:
+    response.set_cookie(
+        auth.SESSION_COOKIE, token, max_age=auth.SESSION_DAYS * 86400,
+        httponly=True, samesite="lax", secure=_secure_cookies(), path="/",
+    )
+
+
+def _client_ip(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+def _safe_next(nxt: str | None) -> str:
+    # Only same-site paths, never '//evil.com' or 'https://…'.
+    if nxt and nxt.startswith("/") and not nxt.startswith("//") and "\\" not in nxt:
+        return nxt
+    return "/"
+
+
 def _redirect(url: str) -> RedirectResponse:
     return RedirectResponse(url, status_code=303)
 
 
-def _profile_or_404(pid: int) -> dict:
+def _render(request: Request, name: str, ctx: dict | None = None, status_code: int = 200):
+    ctx = dict(ctx or {})
+    ctx.setdefault("user", current_user(request))
+    return templates.TemplateResponse(request, name, ctx, status_code=status_code)
+
+
+def _own_profile(pid: int, user: dict) -> dict:
     p = db.get_profile(pid)
-    if not p:
-        raise HTTPException(404, "Profile not found")
+    if not p or p["user_id"] != user["id"]:
+        raise HTTPException(404, "Profile not found")  # same answer whether it exists or not
     return p
 
 
+def _back(pid: int, anchor: str, **params: str) -> RedirectResponse:
+    qs = ("?" + urlencode(params)) if params else ""
+    return _redirect(f"/profiles/{pid}{qs}#{anchor}")
+
+
+# ------------------------------------------------------------------ accounts
+
+@app.get("/signup", response_class=HTMLResponse)
+def signup_page(request: Request, next: str = "/"):
+    if current_user(request):
+        return _redirect(_safe_next(next))
+    return _render(request, "signup.html", {"next": _safe_next(next)})
+
+
+@app.post("/signup")
+def signup(request: Request, email: str = Form(""), password: str = Form(""), next: str = Form("/")):
+    ip = _client_ip(request)
+    ctx = {"email": email, "next": _safe_next(next)}
+    if auth.signup_limiter.blocked(ip):
+        return _render(request, "signup.html", {**ctx, "error": "Too many sign-ups from here. Try again later."}, 429)
+    try:
+        user = auth.register(email, password)
+    except auth.AuthError as e:
+        return _render(request, "signup.html", {**ctx, "error": str(e)}, 400)
+    auth.signup_limiter.hit(ip)
+    resp = _redirect(_safe_next(next))
+    _set_session_cookie(resp, auth.start_session(user["id"]))
+    return resp
+
+
+@app.get("/login", response_class=HTMLResponse)
+def login_page(request: Request, next: str = "/", notice: str | None = None):
+    if current_user(request):
+        return _redirect(_safe_next(next))
+    return _render(request, "login.html", {"next": _safe_next(next), "notice": notice})
+
+
+@app.post("/login")
+def login(request: Request, email: str = Form(""), password: str = Form(""), next: str = Form("/")):
+    ip, key = _client_ip(request), "email:" + auth.normalize_email(email)
+    ctx = {"email": email, "next": _safe_next(next)}
+    if auth.login_limiter.blocked(ip, key):
+        return _render(request, "login.html",
+                       {**ctx, "error": "Too many failed attempts. Wait 15 minutes, or reset your password."}, 429)
+    user = auth.authenticate(email, password)
+    if not user:
+        auth.login_limiter.hit(ip, key)
+        return _render(request, "login.html", {**ctx, "error": "Wrong email or password."}, 400)
+    auth.login_limiter.clear(key)
+    resp = _redirect(_safe_next(next))
+    _set_session_cookie(resp, auth.start_session(user["id"]))
+    return resp
+
+
+@app.post("/logout")
+def logout(request: Request):
+    auth.end_session(request.cookies.get(auth.SESSION_COOKIE))
+    resp = _redirect("/login")
+    resp.delete_cookie(auth.SESSION_COOKIE, path="/")
+    return resp
+
+
+@app.get("/forgot", response_class=HTMLResponse)
+def forgot_page(request: Request):
+    return _render(request, "forgot.html", {"email_configured": notifier.is_configured()})
+
+
+@app.post("/forgot")
+def forgot(request: Request, email: str = Form("")):
+    email_n = auth.normalize_email(email)
+    ctx = {"email_configured": notifier.is_configured(), "email": email}
+    if not notifier.is_configured():
+        return _render(request, "forgot.html", ctx, 503)
+    ip = _client_ip(request)
+    if auth.reset_limiter.blocked(ip, "email:" + email_n):
+        return _render(request, "forgot.html", {**ctx, "error": "Too many reset requests. Try again later."}, 429)
+    auth.reset_limiter.hit(ip, "email:" + email_n)
+    user = db.get_user_by_email(email_n)
+    if user:
+        try:
+            notifier.send_password_reset(user["email"], auth.create_reset_token(user["id"]), auth.RESET_MINUTES)
+        except notifier.NotifyError:
+            log.exception("password reset email failed")
+    # Same answer whether or not the account exists.
+    return _render(request, "forgot.html", {**ctx, "sent": True})
+
+
+@app.get("/reset", response_class=HTMLResponse)
+def reset_page(request: Request, token: str = ""):
+    valid = auth.reset_user_id(token) is not None
+    return _render(request, "reset.html", {"token": token, "valid": valid}, 200 if valid else 400)
+
+
+@app.post("/reset")
+def reset(request: Request, token: str = Form(""), password: str = Form("")):
+    try:
+        auth.reset_password(token, password)
+    except auth.AuthError as e:
+        return _render(request, "reset.html", {"token": token, "valid": auth.reset_user_id(token) is not None,
+                                               "error": str(e)}, 400)
+    resp = _redirect("/login?" + urlencode({"notice": "Password changed. Log in with your new password."}))
+    resp.delete_cookie(auth.SESSION_COOKIE, path="/")
+    return resp
+
+
+@app.get("/account", response_class=HTMLResponse)
+def account_page(request: Request, notice: str | None = None, error: str | None = None,
+                 user: dict = Depends(require_user)):
+    return _render(request, "account.html", {"notice": notice, "error": error})
+
+
+@app.post("/account/password")
+def change_password(request: Request, current: str = Form(""), new: str = Form(""),
+                    user: dict = Depends(require_user)):
+    if not auth.verify_password(current, user["password_hash"]):
+        return _redirect("/account?" + urlencode({"error": "Your current password is wrong."}))
+    try:
+        auth.check_new_password(new)
+    except auth.AuthError as e:
+        return _redirect("/account?" + urlencode({"error": str(e)}))
+    db.set_password(user["id"], auth.hash_password(new))  # signs out all sessions...
+    resp = _redirect("/account?" + urlencode({"notice": "Password changed. Other devices have been signed out."}))
+    _set_session_cookie(resp, auth.start_session(user["id"]))  # ...so start a fresh one here
+    return resp
+
+
+@app.post("/account/signout-all")
+def signout_all(request: Request, user: dict = Depends(require_user)):
+    db.delete_user_sessions(user["id"])
+    resp = _redirect("/login?" + urlencode({"notice": "Signed out on all devices."}))
+    resp.delete_cookie(auth.SESSION_COOKIE, path="/")
+    return resp
+
+
+@app.post("/account/delete")
+def delete_account(request: Request, password: str = Form(""), user: dict = Depends(require_user)):
+    if not auth.verify_password(password, user["password_hash"]):
+        return _redirect("/account?" + urlencode({"error": "Wrong password; account not deleted."}))
+    db.delete_user(user["id"])  # cascades to sessions, profiles, schedules, runs and jobs
+    resp = _redirect("/login?" + urlencode({"notice": "Your account and all its data have been deleted."}))
+    resp.delete_cookie(auth.SESSION_COOKIE, path="/")
+    return resp
+
+
+# ------------------------------------------------------------------ profiles
+
 @app.get("/", response_class=HTMLResponse)
-def index(request: Request, error: str | None = None):
-    return templates.TemplateResponse(request, "index.html", {"profiles": db.list_profiles(), "error": error})
+def index(request: Request):
+    user = current_user(request)
+    if not user:
+        return _render(request, "landing.html")
+    return _render(request, "index.html", {"profiles": db.list_profiles(user["id"])})
 
 
 @app.post("/profiles")
-def upload_cv(request: Request, cv: UploadFile = File(...), name: str = Form("")):
+def upload_cv(request: Request, cv: UploadFile = File(...), name: str = Form(""),
+              user: dict = Depends(require_user)):
     data = cv.file.read(10 * 1024 * 1024 + 1)
     try:
         text = extract_text(cv.filename or "", data)
         profile = ai.extract_profile(text)
     except (CVError, ai.AIError) as e:
-        return templates.TemplateResponse(
-            request, "index.html", {"profiles": db.list_profiles(), "error": str(e)}, status_code=400
-        )
+        return _render(request, "index.html", {"profiles": db.list_profiles(user["id"]), "error": str(e)}, 400)
     display = name.strip() or profile.get("full_name") or (cv.filename or "My profile")
-    pid = db.create_profile(display[:120], cv.filename or "", text, profile)
+    pid = db.create_profile(user["id"], display[:120], cv.filename or "", text, profile)
     # Sensible defaults for the search, taken from the CV.
     sched = db.get_schedule(pid)
     sched["location"] = (profile.get("locations") or [""])[0]
     db.save_schedule(pid, sched, None)
+    db.save_notifications(pid, False, user["email"])
     return _redirect(f"/profiles/{pid}?welcome=1")
 
 
 @app.get("/profiles/{pid}", response_class=HTMLResponse)
 def profile_page(
     request: Request, pid: int, status: str | None = None, welcome: int = 0,
-    notice: str | None = None, error: str | None = None,
+    notice: str | None = None, error: str | None = None, user: dict = Depends(require_user),
 ):
-    p = _profile_or_404(pid)
+    p = _own_profile(pid, user)
     if status not in JOB_STATUSES:
         status = None
     runs = db.list_runs(pid)
-    return templates.TemplateResponse(
-        request,
-        "profile.html",
-        {
-            "p": p,
-            "prof": p["profile"],
-            "sched": db.get_schedule(pid),
-            "runs": runs,
-            "running": any(r["status"] == "running" for r in runs),
-            "jobs": db.list_jobs(pid, status),
-            "status": status,
-            "statuses": JOB_STATUSES,
-            "weekdays": WEEKDAYS,
-            "list_fields": LIST_FIELDS,
-            "welcome": welcome,
-            "notice": notice,
-            "error": error,
-            "email_configured": notifier.is_configured(),
-        },
-    )
+    return _render(request, "profile.html", {
+        "p": p,
+        "prof": p["profile"],
+        "sched": db.get_schedule(pid),
+        "runs": runs,
+        "running": any(r["status"] == "running" for r in runs),
+        "jobs": db.list_jobs(pid, status),
+        "status": status,
+        "statuses": JOB_STATUSES,
+        "weekdays": WEEKDAYS,
+        "list_fields": LIST_FIELDS,
+        "welcome": welcome,
+        "notice": notice,
+        "error": error,
+        "email_configured": notifier.is_configured(),
+    })
 
 
 @app.post("/profiles/{pid}/skills")
-async def update_skills(request: Request, pid: int):
-    p = _profile_or_404(pid)
+async def update_skills(request: Request, pid: int, user: dict = Depends(require_user)):
+    p = _own_profile(pid, user)
     form = await request.form()
     prof = dict(p["profile"])
     for field in LIST_FIELDS:
@@ -140,8 +369,9 @@ def update_schedule(
     keywords: str = Form(""),
     sites: str = Form(""),
     min_score: int = Form(50),
+    user: dict = Depends(require_user),
 ):
-    _profile_or_404(pid)
+    _own_profile(pid, user)
     if frequency not in scheduler.FREQUENCIES:
         raise HTTPException(400, "Bad frequency")
     if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", run_time):
@@ -165,36 +395,39 @@ def update_schedule(
 
 
 @app.post("/profiles/{pid}/notifications")
-def update_notifications(pid: int, notify_email: str = Form(""), notify_enabled: str = Form("")):
-    _profile_or_404(pid)
+def update_notifications(pid: int, notify_email: str = Form(""), notify_enabled: str = Form(""),
+                         user: dict = Depends(require_user)):
+    _own_profile(pid, user)
     email = notify_email.strip()
     if email and not notifier.valid_email(email):
-        return _redirect(f"/profiles/{pid}?" + urlencode({"error": "That email address doesn't look valid."}) + "#notify")
+        return _back(pid, "notify", error="That email address doesn't look valid.")
     if notify_enabled and not email:
-        return _redirect(f"/profiles/{pid}?" + urlencode({"error": "Enter an email address to turn on notifications."}) + "#notify")
+        return _back(pid, "notify", error="Enter an email address to turn on notifications.")
     db.save_notifications(pid, bool(notify_enabled), email)
-    return _redirect(f"/profiles/{pid}?" + urlencode({"notice": "Notification settings saved."}) + "#notify")
+    return _back(pid, "notify", notice="Notification settings saved.")
 
 
 @app.post("/profiles/{pid}/notifications/test")
-def test_notification(pid: int):
-    _profile_or_404(pid)
+def test_notification(pid: int, user: dict = Depends(require_user)):
+    _own_profile(pid, user)
     try:
         notifier.send_test(pid)
     except notifier.NotifyError as e:
-        return _redirect(f"/profiles/{pid}?" + urlencode({"error": str(e)}) + "#notify")
-    return _redirect(f"/profiles/{pid}?" + urlencode({"notice": "Test email sent."}) + "#notify")
+        return _back(pid, "notify", error=str(e))
+    return _back(pid, "notify", notice="Test email sent.")
 
 
 @app.post("/profiles/{pid}/search")
-def search_now(pid: int):
-    _profile_or_404(pid)
+def search_now(pid: int, user: dict = Depends(require_user)):
+    _own_profile(pid, user)
     scheduler.run_search_async(pid, "manual")
     return _redirect(f"/profiles/{pid}#jobs")
 
 
 @app.post("/profiles/{pid}/jobs/{job_id}/status")
-def job_status(pid: int, job_id: int, status: str = Form(...), back: str = Form("")):
+def job_status(pid: int, job_id: int, status: str = Form(...), back: str = Form(""),
+               user: dict = Depends(require_user)):
+    _own_profile(pid, user)
     if status not in JOB_STATUSES:
         raise HTTPException(400, "Bad status")
     db.set_job_status(pid, job_id, status)
@@ -203,6 +436,7 @@ def job_status(pid: int, job_id: int, status: str = Form(...), back: str = Form(
 
 
 @app.post("/profiles/{pid}/delete")
-def delete(pid: int):
+def delete(pid: int, user: dict = Depends(require_user)):
+    _own_profile(pid, user)
     db.delete_profile(pid)
     return _redirect("/")

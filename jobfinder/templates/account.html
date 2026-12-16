@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Account · JobFinder{% endblock %}
+{% block content %}
+<h1>Your account</h1>
+<p class="muted">{{ user.email }} · member since {{ user.created_at[:10] }}</p>
+{% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
+{% if error %}<p class="notice bad">{{ error }}</p>{% endif %}
+<div class="grid">
+  <section class="card">
+    <h2>Change password</h2>
+    <form method="post" action="/account/password" class="stack">
+      <label>Current password <input type="password" name="current" autocomplete="current-password" required></label>
+      <label>New password <span class="muted">(at least 10 characters)</span>
+        <input type="password" name="new" autocomplete="new-password" required minlength="10" maxlength="256"></label>
+      <button type="submit">Change password</button>
+    </form>
+  </section>
+  <section class="card">
+    <h2>Sessions</h2>
+    <p class="muted">Signed in somewhere you shouldn't be, like a shared computer? Sign out everywhere, including here.</p>
+    <form method="post" action="/account/signout-all"><button type="submit" class="ghost tall">Sign out on all devices</button></form>
+    <h2 class="spaced">Delete account</h2>
+    <p class="muted">Permanently deletes your account, CVs, profiles, schedules and saved jobs.</p>
+    <form method="post" action="/account/delete" class="stack" onsubmit="return confirm('Delete your account and all its data? This cannot be undone.')">
+      <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
+      <button type="submit" class="danger">Delete my account</button>
+    </form>
+  </section>
+</div>
+<p><a href="/">← Back to your profiles</a></p>
+{% endblock %}

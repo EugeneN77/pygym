@@ -1,4 +1,4 @@
-"""SQLite storage for profiles, search schedules, search runs and found jobs."""
+"""SQLite storage for users, sessions, profiles, search schedules, search runs and found jobs."""
 
 from __future__ import annotations
 
@@ -15,8 +15,30 @@ DB_PATH = os.environ.get("JOBFINDER_DB", os.path.join(os.path.dirname(__file__),
 _lock = threading.Lock()
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    email         TEXT NOT NULL UNIQUE,            -- stored lower-case
+    password_hash TEXT NOT NULL,
+    created_at    TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash    TEXT PRIMARY KEY,                -- sha256 of the cookie value; the raw token is never stored
+    user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at    TEXT NOT NULL,
+    expires_at    TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS password_resets (
+    token_hash    TEXT PRIMARY KEY,
+    user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at    TEXT NOT NULL,
+    used_at       TEXT
+);
+
 CREATE TABLE IF NOT EXISTS profiles (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id       INTEGER REFERENCES users(id) ON DELETE CASCADE,
     name          TEXT NOT NULL,
     cv_filename   TEXT,
     cv_text       TEXT NOT NULL,
@@ -98,6 +120,7 @@ MIGRATIONS = [
     ("schedules", "notify_email", "TEXT NOT NULL DEFAULT ''"),
     ("runs", "notify_status", "TEXT"),
     ("jobs", "notified_at", "TEXT"),
+    ("profiles", "user_id", "INTEGER REFERENCES users(id) ON DELETE CASCADE"),
 ]
 
 
@@ -108,6 +131,8 @@ def init_db() -> None:
             cols = {r["name"] for r in c.execute(f"PRAGMA table_info({table})")}
             if column not in cols:
                 c.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+        c.execute("CREATE INDEX IF NOT EXISTS profiles_user ON profiles(user_id)")
+        c.execute("DELETE FROM sessions WHERE expires_at < ?", (now_iso(),))
         # A run left 'running' by a crash/restart will never finish.
         c.execute(
             "UPDATE runs SET status='error', error='Interrupted by server restart', finished_at=? "
@@ -116,25 +141,116 @@ def init_db() -> None:
         )
 
 
+# ---------------------------------------------------------------- users & sessions
+
+def create_user(email: str, password_hash: str) -> int | None:
+    """Create a user; returns None if the email is taken. The very first account takes over any
+    profiles created before accounts existed."""
+    with connect() as c:
+        first = c.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0
+        try:
+            cur = c.execute(
+                "INSERT INTO users (email, password_hash, created_at) VALUES (?,?,?)",
+                (email, password_hash, now_iso()),
+            )
+        except sqlite3.IntegrityError:
+            return None
+        uid = cur.lastrowid
+        if first:
+            c.execute("UPDATE profiles SET user_id=? WHERE user_id IS NULL", (uid,))
+        return uid
+
+
+def get_user(user_id: int) -> dict[str, Any] | None:
+    with connect() as c:
+        r = c.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
+    return dict(r) if r else None
+
+
+def get_user_by_email(email: str) -> dict[str, Any] | None:
+    with connect() as c:
+        r = c.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
+    return dict(r) if r else None
+
+
+def set_password(user_id: int, password_hash: str) -> None:
+    """Change the password and sign the user out everywhere."""
+    with connect() as c:
+        c.execute("UPDATE users SET password_hash=? WHERE id=?", (password_hash, user_id))
+        c.execute("DELETE FROM sessions WHERE user_id=?", (user_id,))
+        c.execute("UPDATE password_resets SET used_at=? WHERE user_id=? AND used_at IS NULL", (now_iso(), user_id))
+
+
+def delete_user(user_id: int) -> None:
+    with connect() as c:
+        c.execute("DELETE FROM users WHERE id=?", (user_id,))
+
+
+def create_session(token_hash: str, user_id: int, expires_at: str) -> None:
+    with connect() as c:
+        c.execute(
+            "INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?,?,?,?)",
+            (token_hash, user_id, now_iso(), expires_at),
+        )
+
+
+def session_user(token_hash: str) -> dict[str, Any] | None:
+    with connect() as c:
+        r = c.execute(
+            "SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?",
+            (token_hash, now_iso()),
+        ).fetchone()
+    return dict(r) if r else None
+
+
+def delete_session(token_hash: str) -> None:
+    with connect() as c:
+        c.execute("DELETE FROM sessions WHERE token_hash=?", (token_hash,))
+
+
+def delete_user_sessions(user_id: int) -> None:
+    with connect() as c:
+        c.execute("DELETE FROM sessions WHERE user_id=?", (user_id,))
+
+
+def create_password_reset(token_hash: str, user_id: int, expires_at: str) -> None:
+    with connect() as c:
+        c.execute(
+            "INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES (?,?,?)",
+            (token_hash, user_id, expires_at),
+        )
+
+
+def valid_password_reset(token_hash: str) -> int | None:
+    """User id for an unused, unexpired reset token."""
+    with connect() as c:
+        r = c.execute(
+            "SELECT user_id FROM password_resets WHERE token_hash=? AND used_at IS NULL AND expires_at>?",
+            (token_hash, now_iso()),
+        ).fetchone()
+    return r[0] if r else None
+
+
 # ---------------------------------------------------------------- profiles
 
-def create_profile(name: str, cv_filename: str, cv_text: str, profile: dict[str, Any]) -> int:
+def create_profile(user_id: int, name: str, cv_filename: str, cv_text: str, profile: dict[str, Any]) -> int:
     with connect() as c:
         cur = c.execute(
-            "INSERT INTO profiles (name, cv_filename, cv_text, profile_json, created_at) VALUES (?,?,?,?,?)",
-            (name, cv_filename, cv_text, json.dumps(profile), now_iso()),
+            "INSERT INTO profiles (user_id, name, cv_filename, cv_text, profile_json, created_at) VALUES (?,?,?,?,?,?)",
+            (user_id, name, cv_filename, cv_text, json.dumps(profile), now_iso()),
         )
         pid = cur.lastrowid
         c.execute("INSERT INTO schedules (profile_id) VALUES (?)", (pid,))
         return pid
 
 
-def list_profiles() -> list[dict[str, Any]]:
+def list_profiles(user_id: int) -> list[dict[str, Any]]:
     with connect() as c:
         rows = c.execute(
             "SELECT p.id, p.name, p.created_at, s.enabled, s.frequency, s.next_run_at, "
             "(SELECT COUNT(*) FROM jobs j WHERE j.profile_id=p.id AND j.status='new') AS n_new "
-            "FROM profiles p JOIN schedules s ON s.profile_id=p.id ORDER BY p.id DESC"
+            "FROM profiles p JOIN schedules s ON s.profile_id=p.id WHERE p.user_id=? ORDER BY p.id DESC",
+            (user_id,),
         ).fetchall()
     return [dict(r) for r in rows]
 

@@ -77,3 +77,11 @@ table.list th { color: var(--muted); font-weight: 500; font-size: 13px; }
 button.ghost.tall { padding: 9px 14px; font-size: 15px; }
 button.ghost:disabled { opacity: .5; }
 code { font-size: 13px; }
+.top .who { margin-left: auto; display: flex; align-items: center; gap: 14px; font-size: 14px; }
+.top .who form { margin: 0; }
+button.link { background: none; border: none; color: var(--accent); padding: 0; font-weight: 500; text-decoration: underline; }
+a.btn { display: inline-block; background: var(--accent); color: var(--accent-ink); padding: 7px 14px; border-radius: 6px; font-weight: 600; text-decoration: none; }
+.hero a.btn { padding: 10px 18px; }
+.actions-row { display: flex; align-items: center; gap: 14px; margin-top: 18px; }
+.card.auth { max-width: 440px; margin: 40px auto; }
+h2.spaced { margin-top: 24px; }

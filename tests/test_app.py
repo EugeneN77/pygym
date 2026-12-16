@@ -66,9 +66,25 @@ def fake():
     return m
 
 
+_n = 0
+
+
+def signup(c, email=None, password="correct horse battery"):
+    global _n
+    _n += 1
+    email = email or f"user{_n}@example.com"
+    r = c.post("/signup", data={"email": email, "password": password}, follow_redirects=False)
+    assert r.status_code == 303, r.text
+    return email
+
+
 @pytest.fixture()
 def client():
+    """A test client already signed in as a fresh user."""
+    from jobfinder import auth
+    auth.login_limiter.reset_all(); auth.signup_limiter.reset_all(); auth.reset_limiter.reset_all()
     with TestClient(app) as c:
+        signup(c)
         yield c
 
 

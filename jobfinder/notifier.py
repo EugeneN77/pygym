@@ -177,3 +177,31 @@ def send_test(profile_id: int) -> None:
     msg = build_digest(p["name"], profile_id, sched["notify_email"], sample)
     msg.replace_header("Subject", _clean_header(f"[Test] JobFinder notifications for {p['name']}"))
     send(msg)
+
+
+def send_password_reset(to_addr: str, token: str, minutes: int) -> None:
+    link = f"{base_url()}/reset?token={token}"
+    msg = EmailMessage()
+    msg["Subject"] = "Reset your JobFinder password"
+    msg["From"] = formataddr(("JobFinder", _from_addr()))
+    msg["To"] = to_addr
+    msg["Message-ID"] = make_msgid(domain=_from_addr().split("@")[-1] or None)
+    msg.set_content(
+        "Someone (hopefully you) asked to reset the password for this JobFinder account.\n\n"
+        f"Choose a new password here (the link works once, for {minutes} minutes):\n{link}\n\n"
+        "If you didn't ask for this, ignore this email; your password won't change.\n"
+    )
+    e = html.escape
+    msg.add_alternative(
+        f"""<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#f6f7f9">
+<div style="max-width:520px;margin:0 auto;background:#fff;border:1px solid #e3e6ec;border-radius:10px;padding:24px;
+font:14px/1.5 sans-serif;color:#1c2230">
+<h1 style="font:700 20px sans-serif;margin:0 0 12px">Reset your password</h1>
+<p>Someone (hopefully you) asked to reset the password for this JobFinder account.</p>
+<p><a href="{e(link, quote=True)}" style="display:inline-block;background:#2f5bea;color:#fff;padding:10px 16px;
+border-radius:6px;font-weight:600;text-decoration:none">Choose a new password</a></p>
+<p style="color:#6b7385">The link works once, for {minutes} minutes. If you didn't ask for this, ignore this email;
+your password won't change.</p></div></body></html>""",
+        subtype="html",
+    )
+    send(msg)
