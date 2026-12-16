@@ -97,6 +97,22 @@ def require_user(request: Request) -> dict:
     return user
 
 
+class VerificationRequired(Exception):
+    pass
+
+
+@app.exception_handler(VerificationRequired)
+async def _verification_required(request: Request, exc: VerificationRequired):
+    return _redirect("/?" + urlencode({"error": "Confirm your email address first: use the link we emailed you."}))
+
+
+def require_verified(user: dict = Depends(require_user)) -> dict:
+    """Logged in and (when the server can send email) with a confirmed email address."""
+    if not auth.can_use_app(user):
+        raise VerificationRequired()
+    return user
+
+
 def _secure_cookies() -> bool:
     return os.environ.get("APP_BASE_URL", "").startswith("https://")
 
@@ -125,7 +141,9 @@ def _redirect(url: str) -> RedirectResponse:
 
 def _render(request: Request, name: str, ctx: dict | None = None, status_code: int = 200):
     ctx = dict(ctx or {})
-    ctx.setdefault("user", current_user(request))
+    user = current_user(request)
+    ctx.setdefault("user", user)
+    ctx.setdefault("needs_verification", bool(user) and not auth.can_use_app(user))
     return templates.TemplateResponse(request, name, ctx, status_code=status_code)
 
 
@@ -161,6 +179,11 @@ def signup(request: Request, email: str = Form(""), password: str = Form(""), ne
     except auth.AuthError as e:
         return _render(request, "signup.html", {**ctx, "error": str(e)}, 400)
     auth.signup_limiter.hit(ip)
+    if auth.verification_required():
+        try:
+            auth.send_verification(user, user["email"], for_signup=True)
+        except auth.AuthError:
+            log.exception("sign-up confirmation email failed")  # the banner offers a resend
     resp = _redirect(_safe_next(next))
     _set_session_cookie(resp, auth.start_session(user["id"]))
     return resp
@@ -241,6 +264,32 @@ def reset(request: Request, token: str = Form(""), password: str = Form("")):
     return resp
 
 
+@app.get("/verify", response_class=HTMLResponse)
+def verify_page(request: Request, token: str = ""):
+    # Confirm with a button (POST), not on page load: mail scanners open links automatically.
+    v = auth.pending_verification(token)
+    return _render(request, "verify.html", {"token": token, "v": v}, 200 if v else 400)
+
+
+@app.post("/verify")
+def verify(request: Request, token: str = Form("")):
+    v = auth.confirm_verification(token)
+    if not v:
+        return _render(request, "verify.html", {"token": token, "v": None}, 400)
+    return _render(request, "verify.html", {"confirmed": v["email"]})
+
+
+@app.post("/verify/resend")
+def resend_verification(request: Request, user: dict = Depends(require_user)):
+    if auth.is_account_verified(user):
+        return _redirect("/")
+    try:
+        auth.send_verification(user, user["email"], for_signup=True)
+    except auth.AuthError as e:
+        return _redirect("/?" + urlencode({"error": str(e)}))
+    return _redirect("/?" + urlencode({"notice": f"We sent a new confirmation link to {user['email']}."}))
+
+
 @app.get("/account", response_class=HTMLResponse)
 def account_page(request: Request, notice: str | None = None, error: str | None = None,
                  user: dict = Depends(require_user)):
@@ -283,16 +332,16 @@ def delete_account(request: Request, password: str = Form(""), user: dict = Depe
 # ------------------------------------------------------------------ profiles
 
 @app.get("/", response_class=HTMLResponse)
-def index(request: Request):
+def index(request: Request, notice: str | None = None, error: str | None = None):
     user = current_user(request)
     if not user:
         return _render(request, "landing.html")
-    return _render(request, "index.html", {"profiles": db.list_profiles(user["id"])})
+    return _render(request, "index.html", {"profiles": db.list_profiles(user["id"]), "notice": notice, "error": error})
 
 
 @app.post("/profiles")
 def upload_cv(request: Request, cv: UploadFile = File(...), name: str = Form(""),
-              user: dict = Depends(require_user)):
+              user: dict = Depends(require_verified)):
     data = cv.file.read(10 * 1024 * 1024 + 1)
     try:
         text = extract_text(cv.filename or "", data)
@@ -333,6 +382,7 @@ def profile_page(
         "notice": notice,
         "error": error,
         "email_configured": notifier.is_configured(),
+        "notify_verified": db.is_email_verified(user["id"], db.get_schedule(pid)["notify_email"]),
     })
 
 
@@ -404,7 +454,27 @@ def update_notifications(pid: int, notify_email: str = Form(""), notify_enabled:
     if notify_enabled and not email:
         return _back(pid, "notify", error="Enter an email address to turn on notifications.")
     db.save_notifications(pid, bool(notify_enabled), email)
+    if email and not db.is_email_verified(user["id"], email) and notifier.is_configured():
+        try:
+            auth.send_verification(user, email)
+        except auth.AuthError as e:
+            return _back(pid, "notify", error=f"Settings saved, but: {e}")
+        return _back(pid, "notify", notice=f"Saved. We sent a confirmation link to {email}; "
+                                           "alerts start once it's confirmed.")
     return _back(pid, "notify", notice="Notification settings saved.")
+
+
+@app.post("/profiles/{pid}/notifications/resend")
+def resend_notify_verification(pid: int, user: dict = Depends(require_user)):
+    _own_profile(pid, user)
+    email = db.get_schedule(pid)["notify_email"]
+    if not email or db.is_email_verified(user["id"], email):
+        return _back(pid, "notify")
+    try:
+        auth.send_verification(user, email)
+    except auth.AuthError as e:
+        return _back(pid, "notify", error=str(e))
+    return _back(pid, "notify", notice=f"We sent a new confirmation link to {email}.")
 
 
 @app.post("/profiles/{pid}/notifications/test")
@@ -418,7 +488,7 @@ def test_notification(pid: int, user: dict = Depends(require_user)):
 
 
 @app.post("/profiles/{pid}/search")
-def search_now(pid: int, user: dict = Depends(require_user)):
+def search_now(pid: int, user: dict = Depends(require_verified)):
     _own_profile(pid, user)
     scheduler.run_search_async(pid, "manual")
     return _redirect(f"/profiles/{pid}#jobs")

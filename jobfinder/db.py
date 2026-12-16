@@ -36,6 +36,23 @@ CREATE TABLE IF NOT EXISTS password_resets (
     used_at       TEXT
 );
 
+-- Addresses a user has proved they can receive mail at (their account email and any notification addresses).
+CREATE TABLE IF NOT EXISTS verified_emails (
+    user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    email         TEXT NOT NULL,                   -- stored lower-case
+    verified_at   TEXT NOT NULL,
+    PRIMARY KEY (user_id, email)
+);
+
+CREATE TABLE IF NOT EXISTS email_verifications (
+    token_hash    TEXT PRIMARY KEY,
+    user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    email         TEXT NOT NULL,
+    created_at    TEXT NOT NULL,
+    expires_at    TEXT NOT NULL,
+    used_at       TEXT
+);
+
 CREATE TABLE IF NOT EXISTS profiles (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id       INTEGER REFERENCES users(id) ON DELETE CASCADE,
@@ -211,6 +228,56 @@ def delete_session(token_hash: str) -> None:
 def delete_user_sessions(user_id: int) -> None:
     with connect() as c:
         c.execute("DELETE FROM sessions WHERE user_id=?", (user_id,))
+
+
+def is_email_verified(user_id: int, email: str) -> bool:
+    with connect() as c:
+        r = c.execute(
+            "SELECT 1 FROM verified_emails WHERE user_id=? AND email=?", (user_id, (email or "").strip().lower())
+        ).fetchone()
+    return r is not None
+
+
+def create_email_verification(token_hash: str, user_id: int, email: str, expires_at: str) -> None:
+    with connect() as c:
+        c.execute(
+            "INSERT INTO email_verifications (token_hash, user_id, email, created_at, expires_at) VALUES (?,?,?,?,?)",
+            (token_hash, user_id, email.strip().lower(), now_iso(), expires_at),
+        )
+
+
+def get_email_verification(token_hash: str) -> dict[str, Any] | None:
+    """An unused, unexpired verification."""
+    with connect() as c:
+        r = c.execute(
+            "SELECT v.*, u.email AS account_email FROM email_verifications v JOIN users u ON u.id=v.user_id "
+            "WHERE v.token_hash=? AND v.used_at IS NULL AND v.expires_at>?",
+            (token_hash, now_iso()),
+        ).fetchone()
+    return dict(r) if r else None
+
+
+def confirm_email_verification(token_hash: str) -> dict[str, Any] | None:
+    """Use up a verification token and mark its address verified. Returns the verification, or None."""
+    with connect() as c:
+        r = c.execute(
+            "SELECT * FROM email_verifications WHERE token_hash=? AND used_at IS NULL AND expires_at>?",
+            (token_hash, now_iso()),
+        ).fetchone()
+        if not r:
+            return None
+        now = now_iso()
+        c.execute("UPDATE email_verifications SET used_at=? WHERE token_hash=?", (now, token_hash))
+        # Any other outstanding links for the same address are no longer needed.
+        c.execute(
+            "UPDATE email_verifications SET used_at=? WHERE user_id=? AND email=? AND used_at IS NULL",
+            (now, r["user_id"], r["email"]),
+        )
+        c.execute(
+            "INSERT OR IGNORE INTO verified_emails (user_id, email, verified_at) VALUES (?,?,?)",
+            (r["user_id"], r["email"], now),
+        )
+        return dict(r)
 
 
 def create_password_reset(token_hash: str, user_id: int, expires_at: str) -> None:

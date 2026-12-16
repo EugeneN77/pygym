@@ -126,9 +126,19 @@
       <label>Email address <input type="email" name="notify_email" value="{{ sched.notify_email }}" placeholder="you@example.com" maxlength="254"></label>
       <button type="submit">Save</button>
       <button type="submit" class="ghost tall" formaction="/profiles/{{ p.id }}/notifications/test"
-        {% if not sched.notify_email or not email_configured %}disabled title="Save an email address first"{% endif %}>Send test email</button>
+        {% if not sched.notify_email or not email_configured or not notify_verified %}disabled title="Save and confirm an email address first"{% endif %}>Send test email</button>
     </div>
   </form>
+  {% if sched.notify_email and email_configured %}
+    {% if notify_verified %}
+      <p class="small ok-text">✓ {{ sched.notify_email }} is confirmed.</p>
+    {% else %}
+      <form method="post" action="/profiles/{{ p.id }}/notifications/resend" class="inline small warn-text">
+        Waiting for {{ sched.notify_email }} to be confirmed. Alerts start once the link we emailed is clicked.
+        <button type="submit" class="link">Resend link</button>
+      </form>
+    {% endif %}
+  {% endif %}
   <p class="muted small">You get one email per scheduled search, only when it finds new matches at or above your minimum score.
     Searches you start with "Search now" don't send email. {% if sched.notify_enabled and not sched.enabled %}<strong>Automatic searches are off</strong>, so no emails will be sent until you turn them on above.{% endif %}</p>
 </section>

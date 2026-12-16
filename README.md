@@ -2,7 +2,7 @@
 
 A small web app for job hunting:
 
-0. **Create an account** (email and password). Each person only ever sees their own CVs, profiles and jobs.
+0. **Create an account** (email and password) and confirm the email address from the link we send. Each person only ever sees their own CVs, profiles and jobs.
 1. **Upload a CV** (PDF, DOCX or TXT). Claude reads it and extracts a structured profile: skills, target job titles, seniority, years of experience, industries, languages and location. You can edit any of it.
 2. **Set search preferences and a schedule**: location, work mode (remote / hybrid / onsite), extra keywords, optional list of sites to restrict to, minimum match score, and how often to search (every 12 hours, daily or weekly at a set UTC time).
 3. **AI search**: on schedule (or with "Search now") Claude uses web search across job boards (LinkedIn, Indeed, Glassdoor, Wellfound...), applicant-tracking sites (Greenhouse, Lever, Workday, Ashby) and company career pages to find open postings that fit the profile. Each posting gets a 0-100 match score, a one-line reason, and matched and missing skills.
@@ -15,9 +15,10 @@ A small web app for job hunting:
 
 - **Passwords** are stored as salted scrypt hashes, never in plain text. The minimum length is 10 characters.
 - **Sessions** use a random token in an `HttpOnly`, `SameSite=Lax` cookie (`Secure` when `APP_BASE_URL` is https). The server stores only a hash of the token. Sessions last 30 days, and users can sign out on all devices.
+- **Email verification:** when the server can send email, a new account must confirm its address before it can upload a CV or run searches, since searches cost money. Match alerts only go to addresses the account has confirmed. The account email counts once confirmed; any other address gets its own confirmation link first. The link opens a page with a "Confirm" button rather than confirming on load, because mail scanners open links automatically. Links work for 24 hours. Confirmation emails are limited to 4 per hour per account and per recipient address, so no one can use the site to flood an inbox. If email isn't set up (e.g. local development), sign-up confirmation is skipped.
 - **Password reset** emails a one-time link that expires after one hour. Changing or resetting a password signs out every other session. This needs email set up (see below).
 - **Ownership:** every profile belongs to one account. Requests for someone else's profile get the same "not found" as a profile that doesn't exist.
-- **Brute-force limits:** 8 failed logins per email or IP in 15 minutes, 10 sign-ups per IP per hour, and 5 reset emails per email or IP per hour. The counters live in memory per process.
+- **Brute-force limits:** 8 failed logins per email or IP in 15 minutes, 10 sign-ups per IP per hour, 5 reset emails per email or IP per hour, and 4 confirmation emails per account or address per hour. The counters live in memory per process.
 - **Cross-site requests:** form posts whose `Origin`/`Referer` is another site are rejected. There are also clickjacking and content-sniffing headers.
 - **Account deletion** removes the account together with its CVs, profiles, schedules and jobs.
 - **Upgrading from a version without accounts:** the first account created takes over any existing profiles.
@@ -70,5 +71,5 @@ The tests use a fake Claude client, so they need no API key or network.
 ## Not built yet / next steps
 
 - **HTTPS**: run it behind a reverse proxy with TLS (e.g. Caddy or nginx), and set `APP_BASE_URL` to the https address so cookies are marked `Secure`.
-- **Email verification**: sign-up doesn't confirm that the person owns the email address, and the notification address can be changed to any address. Add a confirmation email before opening the site to the public.
+- **Changing the account email** isn't supported yet.
 - **Cost**: each search makes two Claude calls plus up to 10 web searches. Keep the schedule at daily or weekly for many users.

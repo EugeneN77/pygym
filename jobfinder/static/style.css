@@ -85,3 +85,7 @@ a.btn { display: inline-block; background: var(--accent); color: var(--accent-in
 .actions-row { display: flex; align-items: center; gap: 14px; margin-top: 18px; }
 .card.auth { max-width: 440px; margin: 40px auto; }
 h2.spaced { margin-top: 24px; }
+.banner { display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap; padding: 10px 24px; background: var(--gap); color: var(--gap-ink); font-size: 14px; }
+.banner form, form.inline { margin: 0; display: inline; }
+.ok-text { color: var(--ok-ink); }
+.warn-text { color: var(--gap-ink); }

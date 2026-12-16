@@ -1,4 +1,4 @@
-"""Accounts: password hashing, login sessions, password-reset tokens and login rate limiting."""
+"""Accounts: password hashing, login sessions, email verification, password-reset tokens and rate limiting."""
 
 from __future__ import annotations
 
@@ -14,11 +14,12 @@ from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from . import db
+from . import db, notifier
 
 SESSION_COOKIE = "jf_session"
 SESSION_DAYS = 30
 RESET_MINUTES = 60
+VERIFY_HOURS = 24
 MIN_PASSWORD = 10
 MAX_PASSWORD = 256
 
@@ -124,6 +125,51 @@ def end_session(token: str | None) -> None:
         db.delete_session(_sha(token))
 
 
+# ------------------------------------------------------------------ email verification
+
+def verification_required() -> bool:
+    """Accounts must confirm their email before using the app, whenever the server can send email.
+    (Without email set up, e.g. in local development, there'd be no way to confirm.)"""
+    return notifier.is_configured()
+
+
+def is_account_verified(user: dict[str, Any]) -> bool:
+    return db.is_email_verified(user["id"], user["email"])
+
+
+def can_use_app(user: dict[str, Any]) -> bool:
+    return not verification_required() or is_account_verified(user)
+
+
+def send_verification(user: dict[str, Any], email: str, for_signup: bool = False) -> None:
+    """Email a confirmation link for `email` (the account address or a notification address)."""
+    email = normalize_email(email)
+    user_key, addr_key = f"user:{user['id']}", f"addr:{email}"
+    if verify_limiter.blocked(user_key, addr_key):
+        raise AuthError("We've sent several confirmation emails recently. Check your inbox and spam folder, "
+                        "or try again in an hour.")
+    token = secrets.token_urlsafe(32)
+    expires = datetime.now(timezone.utc) + timedelta(hours=VERIFY_HOURS)
+    db.create_email_verification(_sha(token), user["id"], email, _iso(expires))
+    verify_limiter.hit(user_key, addr_key)
+    try:
+        notifier.send_verification(email, token, VERIFY_HOURS, for_signup)
+    except notifier.NotifyError as e:
+        raise AuthError(f"We couldn't send the confirmation email. {e}") from e
+
+
+def pending_verification(token: str) -> dict[str, Any] | None:
+    if not token or len(token) > 200:
+        return None
+    return db.get_email_verification(_sha(token))
+
+
+def confirm_verification(token: str) -> dict[str, Any] | None:
+    if not token or len(token) > 200:
+        return None
+    return db.confirm_email_verification(_sha(token))
+
+
 # ------------------------------------------------------------------ password reset
 
 def create_reset_token(user_id: int) -> str:
@@ -188,3 +234,4 @@ class RateLimiter:
 login_limiter = RateLimiter(limit=8, window_seconds=15 * 60)      # failed logins per email / per IP
 signup_limiter = RateLimiter(limit=10, window_seconds=60 * 60)    # sign-ups per IP
 reset_limiter = RateLimiter(limit=5, window_seconds=60 * 60)      # reset emails per email / per IP
+verify_limiter = RateLimiter(limit=4, window_seconds=60 * 60)     # confirmation emails per account / per address

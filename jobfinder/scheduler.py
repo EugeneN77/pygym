@@ -6,7 +6,7 @@ import logging
 import threading
 from datetime import datetime, timedelta, timezone
 
-from . import ai, db, notifier
+from . import ai, auth, db, notifier
 
 log = logging.getLogger("jobfinder.scheduler")
 
@@ -46,6 +46,10 @@ def run_search(profile_id: int, trigger: str) -> int | None:
         sched = db.get_schedule(profile_id)
         if not p or not sched:
             db.finish_run(run_id, error="Profile no longer exists")
+            return run_id
+        owner = db.get_user(p["user_id"]) if p.get("user_id") else None
+        if owner and not auth.can_use_app(owner):
+            db.finish_run(run_id, error="Confirm your email address to run searches")
             return run_id
         jobs = ai.search_jobs(p["profile"], sched, db.known_urls(profile_id))
         jobs = [j for j in jobs if j["match_score"] >= int(sched["min_score"])]

@@ -120,8 +120,9 @@ def test_password_reset_flow(anon, smtp):
     assert "If an account exists" in r.text
     # Unknown address: same response, no email.
     assert "If an account exists" in anon.post("/forgot", data={"email": "ghost@example.com"}).text
-    assert len(smtp.sent) == 1
-    body = smtp.sent[0].get_body(("plain",)).get_content()
+    resets = [m for m in smtp.sent if "Reset" in m["Subject"]]
+    assert len(resets) == 1
+    body = resets[0].get_body(("plain",)).get_content()
     token = re.search(r"/reset\?token=([\w-]+)", body).group(1)
     assert anon.get(f"/reset?token={token}").status_code == 200
     r = anon.post("/reset", data={"token": token, "password": "brand new password"}, follow_redirects=False)

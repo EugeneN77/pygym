@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Confirm email · JobFinder{% endblock %}
+{% block content %}
+<section class="card auth">
+  {% if confirmed %}
+    <h1>Email confirmed</h1>
+    <p class="notice"><strong>{{ confirmed }}</strong> is confirmed.</p>
+    <p><a class="btn" href="/">Continue to JobFinder</a></p>
+  {% elif v %}
+    <h1>Confirm your email</h1>
+    {% if v.email == v.account_email %}
+      <p>Confirm that <strong>{{ v.email }}</strong> is your JobFinder account's email address.</p>
+    {% else %}
+      <p>Confirm that you want JobFinder job-match alerts sent to <strong>{{ v.email }}</strong>.</p>
+      <p class="muted small">Didn't ask for this? Just close this page and nothing will be sent.</p>
+    {% endif %}
+    <form method="post" action="/verify" class="stack">
+      <input type="hidden" name="token" value="{{ token }}">
+      <button type="submit">Confirm {{ v.email }}</button>
+    </form>
+  {% else %}
+    <h1>Link not valid</h1>
+    <p class="notice bad">This confirmation link is invalid, has already been used, or has expired (links work for 24 hours).</p>
+    <p class="muted">Log in to JobFinder to send a new one.</p>
+  {% endif %}
+</section>
+{% endblock %}

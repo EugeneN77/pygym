@@ -4,6 +4,7 @@
   <h1>Upload your CV. Get matching jobs on a schedule.</h1>
   <p class="muted">We read your CV, pull out your skills and target roles, then search job boards and company
     career pages for open positions that fit, scoring each one against your profile.</p>
+  {% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
   {% if error %}<p class="error">{{ error }}</p>{% endif %}
   <form class="upload" method="post" action="/profiles" enctype="multipart/form-data"
         onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='Reading your CV…'">
@@ -13,7 +14,7 @@
     <label>Profile name <span class="muted">(optional)</span>
       <input type="text" name="name" maxlength="120" placeholder="e.g. Data engineer roles">
     </label>
-    <button type="submit">Upload and extract skills</button>
+    <button type="submit" {% if needs_verification %}disabled title="Confirm your email first"{% endif %}>Upload and extract skills</button>
   </form>
 </section>
 

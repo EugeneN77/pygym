@@ -21,6 +21,12 @@
       {% endif %}
     </nav>
   </header>
+  {% if needs_verification %}
+  <div class="banner">
+    <span>Confirm your email to start searching: we sent a link to <strong>{{ user.email }}</strong>.</span>
+    <form method="post" action="/verify/resend"><button type="submit" class="link">Send a new link</button></form>
+  </div>
+  {% endif %}
   <main>
     {% block content %}{% endblock %}
   </main>

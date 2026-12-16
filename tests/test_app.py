@@ -84,8 +84,16 @@ def client():
     from jobfinder import auth
     auth.login_limiter.reset_all(); auth.signup_limiter.reset_all(); auth.reset_limiter.reset_all()
     with TestClient(app) as c:
-        signup(c)
+        mark_verified(signup(c))
         yield c
+
+
+def mark_verified(email):
+    """Skip the confirmation email for tests that aren't about it."""
+    user = db.get_user_by_email(email)
+    with db.connect() as conn:
+        conn.execute("INSERT OR IGNORE INTO verified_emails (user_id, email, verified_at) VALUES (?,?,?)",
+                     (user["id"], email, db.now_iso()))
 
 
 def upload(client):

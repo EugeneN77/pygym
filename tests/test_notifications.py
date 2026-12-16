@@ -101,7 +101,9 @@ def smtp(monkeypatch):
     return FakeSMTP
 
 
-def enable(client, pid, email="ada@example.com"):
+def enable(client, pid, email=None):
+    """Turn on alerts, by default to the (confirmed) account address."""
+    email = email or db.get_user(db.get_profile(pid)["user_id"])["email"]
     r = client.post(f"/profiles/{pid}/notifications", data={"notify_email": email, "notify_enabled": "1"},
                     follow_redirects=False)
     assert r.status_code == 303
@@ -114,7 +116,7 @@ def test_scheduled_run_emails_new_matches_once(client, fake, smtp):
     scheduler.run_search(pid, "schedule")
     assert len(smtp.sent) == 1
     msg = smtp.sent[0]
-    assert msg["To"] == "ada@example.com"
+    assert msg["To"] == db.get_schedule(pid)["notify_email"]
     assert msg["Subject"].startswith("1 new job match for")
     body = msg.get_body(("plain",)).get_content()
     assert "Senior Backend Engineer" in body and "https://boards.greenhouse.io/acme/jobs/1" in body

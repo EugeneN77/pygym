@@ -147,6 +147,11 @@ def notify_new_matches(profile_id: int, run_id: int | None = None) -> int:
     jobs = db.unnotified_jobs(profile_id)
     if not jobs:
         return 0
+    if not db.is_email_verified(p["user_id"], sched["notify_email"]):
+        # Never email an address its owner hasn't confirmed. Jobs stay queued until they do.
+        if run_id:
+            db.set_run_notify_status(run_id, "email not sent: address not confirmed yet")
+        return 0
     try:
         send(build_digest(p["name"], profile_id, sched["notify_email"], jobs))
     except NotifyError as e:
@@ -168,6 +173,8 @@ def send_test(profile_id: int) -> None:
         raise NotifyError("Profile not found.")
     if not valid_email(sched["notify_email"]):
         raise NotifyError("Save a valid email address first.")
+    if not db.is_email_verified(p["user_id"], sched["notify_email"]):
+        raise NotifyError("Confirm this email address first: use the link we emailed to it.")
     sample = db.list_jobs(profile_id)[:3] or [{
         "url": base_url(), "title": "Example: Senior Backend Engineer", "company": "Example Co",
         "location": "Remote", "source": "", "match_score": 85,
@@ -202,6 +209,40 @@ font:14px/1.5 sans-serif;color:#1c2230">
 border-radius:6px;font-weight:600;text-decoration:none">Choose a new password</a></p>
 <p style="color:#6b7385">The link works once, for {minutes} minutes. If you didn't ask for this, ignore this email;
 your password won't change.</p></div></body></html>""",
+        subtype="html",
+    )
+    send(msg)
+
+
+def send_verification(to_addr: str, token: str, hours: int, for_signup: bool) -> None:
+    link = f"{base_url()}/verify?token={token}"
+    if for_signup:
+        subject = "Confirm your email for JobFinder"
+        intro = "Thanks for signing up for JobFinder. Please confirm this is your email address."
+    else:
+        subject = "Confirm this address for JobFinder job alerts"
+        intro = ("A JobFinder user asked to send job-match alerts to this address. "
+                 "Confirm only if you want to receive them.")
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = formataddr(("JobFinder", _from_addr()))
+    msg["To"] = to_addr
+    msg["Message-ID"] = make_msgid(domain=_from_addr().split("@")[-1] or None)
+    msg.set_content(
+        f"{intro}\n\nConfirm here (the link works for {hours} hours):\n{link}\n\n"
+        "If this wasn't you, ignore this email and nothing will be sent to this address.\n"
+    )
+    e = html.escape
+    msg.add_alternative(
+        f"""<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#f6f7f9">
+<div style="max-width:520px;margin:0 auto;background:#fff;border:1px solid #e3e6ec;border-radius:10px;padding:24px;
+font:14px/1.5 sans-serif;color:#1c2230">
+<h1 style="font:700 20px sans-serif;margin:0 0 12px">{e(subject)}</h1>
+<p>{e(intro)}</p>
+<p><a href="{e(link, quote=True)}" style="display:inline-block;background:#2f5bea;color:#fff;padding:10px 16px;
+border-radius:6px;font-weight:600;text-decoration:none">Confirm email address</a></p>
+<p style="color:#6b7385">The link works for {hours} hours. If this wasn't you, ignore this email and nothing
+will be sent to this address.</p></div></body></html>""",
         subtype="html",
     )
     send(msg)
