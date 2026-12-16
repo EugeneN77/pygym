@@ -71,5 +71,4 @@ The tests use a fake Claude client, so they need no API key or network.
 
 - **HTTPS**: run it behind a reverse proxy with TLS (e.g. Caddy or nginx), and set `APP_BASE_URL` to the https address so cookies are marked `Secure`.
 - **Email verification**: sign-up doesn't confirm that the person owns the email address, and the notification address can be changed to any address. Add a confirmation email before opening the site to the public.
-- **Email address checks**: the notification address isn't confirmed by a verification email, so someone could enter another person's address. Add verification before opening the site to the public.
 - **Cost**: each search makes two Claude calls plus up to 10 web searches. Keep the schedule at daily or weekly for many users.
