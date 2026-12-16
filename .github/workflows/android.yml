@@ -11,12 +11,15 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      # Chaquopy needs the same Python version on the build machine as it embeds in the app.
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-      - run: pip install pydantic
-      - name: Rebuild + verify curriculum
-        run: python tools/build_curriculum.py && git diff --exit-code app/src/main/assets/curriculum.json
+          python-version: "3.13"
+      - run: pip install pydantic pytest
+      - name: Rebuild course and verify every example's output
+        run: python tools/build_course.py && git diff --exit-code app/src/main/assets/course.json
+      - name: Test the in-app Python runner
+        run: python -m pytest -q tools/tests
       - name: Test and build APK
         run: ./gradlew testDebugUnitTest assembleRelease
       - uses: actions/upload-artifact@v4

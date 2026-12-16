@@ -2,6 +2,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("com.chaquo.python")
 }
 
 android {
@@ -12,8 +13,9 @@ android {
         applicationId = "com.pygym.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "2.0"
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
 
     buildTypes {
@@ -40,6 +42,12 @@ android {
             test.systemProperty("robolectric.dependency.dir", robolectricDir.get().asFile.absolutePath)
             System.getProperty("screenshots")?.let { test.systemProperty("screenshots", it) }
         }
+    }
+}
+
+chaquopy {
+    defaultConfig {
+        version = "3.13"
     }
 }
 

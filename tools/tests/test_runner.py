@@ -105,3 +105,50 @@ def test_sys_exit(tmp_path):
 def test_check():
     assert r.check("a  \nb\n\n", "a\nb")
     assert not r.check("a\nc", "a\nb")
+
+
+def test_env_and_logging_isolated_between_runs(tmp_path):
+    c = FakeConsole()
+    code = (
+        "import logging, os, sys\n"
+        "logging.basicConfig(level=logging.INFO, format='%(message)s', stream=sys.stdout)\n"
+        "logging.info('first')\n"
+        "os.environ['PYGYM_TEST_VAR'] = '1'\n"
+    )
+    assert r.run(code, c, str(tmp_path))
+    import os
+    assert "PYGYM_TEST_VAR" not in os.environ
+    c2 = FakeConsole()
+    code2 = (
+        "import logging, os, sys\n"
+        "logging.basicConfig(level=logging.WARNING, format='W:%(message)s', stream=sys.stdout)\n"
+        "logging.info('hidden'); logging.warning('second')\n"
+        "print(os.environ.get('PYGYM_TEST_VAR', 'unset'))\n"
+    )
+    assert r.run(code2, c2, str(tmp_path))
+    assert c.stdout == "first\n"
+    assert c2.stdout == "W:second\nunset\n"
+
+
+def test_user_modules_reloaded(tmp_path):
+    (tmp_path / "helper.py").write_text("VALUE = 1\n")
+    c = FakeConsole()
+    assert r.run("import helper\nprint(helper.VALUE)", c, str(tmp_path))
+    (tmp_path / "helper.py").write_text("VALUE = 2\n")
+    c2 = FakeConsole()
+    assert r.run("import helper\nprint(helper.VALUE)", c2, str(tmp_path))
+    assert (c.stdout, c2.stdout) == ("1\n", "2\n")
+
+
+def test_stop_during_sleep(tmp_path):
+    c = FakeConsole()
+    result = {}
+    t = threading.Thread(target=lambda: result.setdefault("ok", r.run("import time\ntime.sleep(30)\nprint('late')", c, str(tmp_path))))
+    t.start()
+    time.sleep(0.3)
+    start = time.monotonic()
+    r.stop()
+    t.join(5)
+    assert not t.is_alive() and time.monotonic() - start < 2
+    assert result["ok"] is False and "Stopped" in c.stderr and "late" not in c.stdout
+    assert time.sleep is r._real_sleep

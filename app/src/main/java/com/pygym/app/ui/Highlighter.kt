@@ -89,3 +89,15 @@ object Highlighter {
         }
     }
 }
+
+/** Live syntax colouring for the editor. The text itself is unchanged, so offsets map 1:1. */
+class PythonVisualTransformation : androidx.compose.ui.text.input.VisualTransformation {
+    private var lastText: String? = null
+    private var lastResult: AnnotatedString? = null
+
+    override fun filter(text: AnnotatedString): androidx.compose.ui.text.input.TransformedText {
+        val raw = text.text
+        val highlighted = if (raw == lastText) lastResult!! else Highlighter.highlight(raw).also { lastText = raw; lastResult = it }
+        return androidx.compose.ui.text.input.TransformedText(highlighted, androidx.compose.ui.text.input.OffsetMapping.Identity)
+    }
+}

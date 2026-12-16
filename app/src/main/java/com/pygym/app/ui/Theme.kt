@@ -13,6 +13,9 @@ val Success = Color(0xFF3FB950)
 val ErrorRed = Color(0xFFF85149)
 val CodeBg = Color(0xFF161B22)
 val CodeFg = Color(0xFFE6EDF3)
+val CodeHeader = Color(0xFF0D1117)
+val ConsoleBg = Color(0xFF0A0F14)
+val Muted = Color(0xFF8B949E)
 
 private val Dark = darkColorScheme(
     primary = PyBlue,
