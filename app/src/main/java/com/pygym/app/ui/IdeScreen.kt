@@ -77,10 +77,12 @@ fun IdeScreen(ide: IdeState, progress: Progress) {
     // Check challenge output when a run of this file ends.
     LaunchedEffect(session, session?.status) {
         val s = session ?: return@LaunchedEffect
-        if (s.owner != "ide:${ide.path}" || challenge == null || challenge.expect.isBlank()) return@LaunchedEffect
+        if (s.owner != "ide:${ide.path}" || challenge == null) return@LaunchedEffect
         if (s.status == RunStatus.FINISHED || s.status == RunStatus.FAILED) {
             delay(RunSessionPublishDelay)
-            val ok = s.status == RunStatus.FINISHED && PythonRunner.outputMatches(s.stdout, challenge.expect)
+            // Open-ended challenges (no fixed output) are solved by a run that finishes without an error.
+            val ok = s.status == RunStatus.FINISHED &&
+                (challenge.expect.isBlank() || PythonRunner.outputMatches(s.stdout, challenge.expect))
             checkResult = ok
             if (ok) progress.markSolved(challenge.id)
         }
@@ -273,9 +275,13 @@ private fun ChallengeBanner(challenge: ChallengeRef, result: Boolean?, solved: B
             if (expanded) {
                 RichText(challenge.prompt)
                 if (challenge.expect.isNotBlank()) OutputBlock(challenge.expect)
-                else Text("Run your program to try it. There's no fixed expected output.", color = Muted, fontSize = 13.sp)
+                else Text("There's no fixed expected output: it counts as solved when your program runs to the end without an error.", color = Muted, fontSize = 13.sp)
             } else if (result == false) {
-                Text("Your output doesn't match the expected output yet. Tap to compare.", color = Muted, fontSize = 13.sp)
+                Text(
+                    if (challenge.expect.isNotBlank()) "Your output doesn't match the expected output yet. Tap to compare."
+                    else "Your program stopped with an error. Fix it and run again.",
+                    color = Muted, fontSize = 13.sp,
+                )
             }
         }
     }
