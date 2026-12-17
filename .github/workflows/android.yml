@@ -22,6 +22,12 @@ jobs:
         run: python -m pytest -q tools/tests
       - name: Test and build APK
         run: ./gradlew testDebugUnitTest assembleRelease
+      - name: Check R8 kept the methods Python calls
+        run: |
+          m=app/build/outputs/mapping/release/mapping.txt
+          grep -q '^com.pygym.app.python.ConsoleBridge -> com.pygym.app.python.ConsoleBridge:' $m
+          grep -q 'void write(java.lang.String,boolean).* -> write$' $m
+          grep -q 'java.lang.String readLine(java.lang.String).* -> readLine$' $m
       - uses: actions/upload-artifact@v4
         with:
           name: PyGym-apk
