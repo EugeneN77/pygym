@@ -33,7 +33,9 @@ class MainActivity : Activity() {
         }
         val keypad = KeypadView(this).apply {
             onKey = { dir -> if (dir == null) gameView.primaryAction() else gameView.turn(dir) }
+            stateOf = { gameView.game.state }
         }
+        gameView.onStateChange = { keypad.invalidate() }
         val touchpad = TouchpadView(this).apply {
             onTurn = { dir -> gameView.turn(dir) }
             onTap = { gameView.primaryAction() }

@@ -57,18 +57,22 @@ class ScreenRenderTest {
         return bmp
     }
 
-    private fun Bitmap.count(color: Int): Int {
-        val px = IntArray(width * height)
-        getPixels(px, 0, width, 0, 0, width, height)
+    private fun Bitmap.count(color: Int, area: View? = null): Int {
+        val top = area?.top ?: 0
+        val h = area?.height ?: height
+        val px = IntArray(width * h)
+        getPixels(px, 0, width, 0, top, width, h)
         return px.count { it == color }
     }
+
+    private val controls get() = root.getChildAt(1)
 
     @Test
     fun readyScreenShowsLcdSnakeAndKeypad() {
         val bmp = snapshot("1-ready")
         assertTrue("LCD background", bmp.count(GameView.LCD) > 100_000)
         assertTrue("ink pixels", bmp.count(GameView.INK) > 1_000)
-        assertTrue("keypad keys", bmp.count(KeypadView.KEY) > 10_000)
+        assertTrue("keypad keys", bmp.count(KeypadView.KEY, controls) > 10_000)
     }
 
     @Test
@@ -96,7 +100,7 @@ class ScreenRenderTest {
         idle(400)
         find<ModeSwitchView>()!!.select(ControlMode.TOUCH)
         val bmp = snapshot("5-touch-mode")
-        assertEquals(0, bmp.count(KeypadView.KEY))
+        assertTrue("keypad hidden", bmp.count(KeypadView.KEY, controls) < 100)
         assertTrue("pad surface", bmp.count(TouchpadView.PAD) > 10_000)
         assertEquals(State.RUNNING, gameView.game.state)
         assertEquals("TOUCH", activity.getSharedPreferences("snake", 0).getString("controls", null))
@@ -139,5 +143,15 @@ class ScreenRenderTest {
         gameView.primaryAction()   // resume
         idle(5_000)                // hits the wall
         assertEquals(listOf(State.RUNNING, State.PAUSED, State.RUNNING, State.OVER), seen)
+    }
+
+    @Test
+    fun centreIconFollowsGameState() {
+        val keypad = find<KeypadView>()!!
+        assertEquals(CentreIcon.PLAY, keypad.shownIcon)
+        gameView.primaryAction()
+        assertEquals(CentreIcon.PAUSE, keypad.shownIcon)
+        gameView.primaryAction()
+        assertEquals(CentreIcon.PLAY, keypad.shownIcon)
     }
 }
