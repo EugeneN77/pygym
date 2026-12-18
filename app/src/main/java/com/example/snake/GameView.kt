@@ -8,7 +8,6 @@ import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
-import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
@@ -31,7 +30,7 @@ class GameView @JvmOverloads constructor(
     var onGameOver: ((score: Int) -> Unit)? = null
 
     private val density = resources.displayMetrics.density
-    private val swipeMin = 24 * density
+    private val swipe = SwipeTracker(threshold = 24 * density)
 
     private val bezelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = BEZEL }
     private val lcdPaint = Paint().apply { color = LCD }
@@ -50,9 +49,6 @@ class GameView @JvmOverloads constructor(
     private var diedAt = 0L
     private var newRecord = false
 
-    private var downX = 0f
-    private var downY = 0f
-    private var swiped = false
 
     private val stepper = object : Runnable {
         override fun run() {
@@ -129,22 +125,9 @@ class GameView @JvmOverloads constructor(
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                downX = e.x; downY = e.y; swiped = false
-            }
-            MotionEvent.ACTION_MOVE -> {
-                val dx = e.x - downX
-                val dy = e.y - downY
-                if (max(abs(dx), abs(dy)) >= swipeMin) {
-                    turn(
-                        if (abs(dx) > abs(dy)) if (dx > 0) Dir.RIGHT else Dir.LEFT
-                        else if (dy > 0) Dir.DOWN else Dir.UP
-                    )
-                    // Re-anchor so one continuous drag can chain several turns.
-                    downX = e.x; downY = e.y; swiped = true
-                }
-            }
-            MotionEvent.ACTION_UP -> if (!swiped) performClick()
+            MotionEvent.ACTION_DOWN -> swipe.down(e.x, e.y)
+            MotionEvent.ACTION_MOVE -> swipe.move(e.x, e.y)?.let(::turn)
+            MotionEvent.ACTION_UP -> if (swipe.up()) performClick()
         }
         return true
     }
