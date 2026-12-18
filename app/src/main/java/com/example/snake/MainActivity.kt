@@ -6,7 +6,9 @@ import android.os.Bundle
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.view.KeyEvent
+import android.view.View
 import android.view.WindowInsets
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.LinearLayout.LayoutParams
 
@@ -31,12 +33,35 @@ class MainActivity : Activity() {
         val keypad = KeypadView(this).apply {
             onKey = { dir -> if (dir == null) gameView.primaryAction() else gameView.turn(dir) }
         }
+        val touchpad = TouchpadView(this).apply {
+            onTurn = { dir -> gameView.turn(dir) }
+            onTap = { gameView.primaryAction() }
+        }
+        val controls = FrameLayout(this).apply {
+            addView(keypad, FrameLayout.LayoutParams(MATCH, MATCH))
+            addView(touchpad, FrameLayout.LayoutParams(MATCH, MATCH))
+        }
+        fun show(mode: ControlMode) {
+            keypad.visibility = if (mode == ControlMode.DPAD) View.VISIBLE else View.GONE
+            touchpad.visibility = if (mode == ControlMode.TOUCH) View.VISIBLE else View.GONE
+        }
+        val savedMode = ControlMode.fromPref(prefs.getString(KEY_CONTROLS, null))
+        show(savedMode)
+        val modeSwitch = ModeSwitchView(this).apply {
+            mode = savedMode
+            onChange = { mode ->
+                show(mode)
+                prefs.edit().putString(KEY_CONTROLS, mode.name).apply()
+            }
+        }
 
+        val dp = resources.displayMetrics.density
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(BODY)
-            addView(gameView, LayoutParams(LayoutParams.MATCH_PARENT, 0, 3f))
-            addView(keypad, LayoutParams(LayoutParams.MATCH_PARENT, 0, 2f))
+            addView(gameView, LayoutParams(MATCH, 0, 3f))
+            addView(controls, LayoutParams(MATCH, 0, 2f))
+            addView(modeSwitch, LayoutParams(MATCH, (44 * dp).toInt()).apply { bottomMargin = (8 * dp).toInt() })
         }
         // Keep content clear of status/navigation bars and display cutouts.
         root.setOnApplyWindowInsetsListener { v, insets ->
@@ -92,6 +117,8 @@ class MainActivity : Activity() {
 
     companion object {
         private const val KEY_HI = "hi"
+        private const val KEY_CONTROLS = "controls"
+        private const val MATCH = LayoutParams.MATCH_PARENT
         const val BODY = 0xFF22262A.toInt()
     }
 }

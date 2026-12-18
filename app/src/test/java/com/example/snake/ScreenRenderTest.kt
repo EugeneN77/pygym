@@ -3,6 +3,8 @@ package com.example.snake
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
@@ -12,6 +14,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -24,9 +27,22 @@ import java.time.Duration
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
 class ScreenRenderTest {
 
-    private val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+    private var activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
     private val root get() = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as LinearLayout
     private val gameView get() = root.getChildAt(0) as GameView
+
+    private fun views(group: ViewGroup = root): List<View> =
+        (0 until group.childCount).map { group.getChildAt(it) }
+            .flatMap { if (it is ViewGroup) listOf(it) + views(it) else listOf(it) }
+
+    private inline fun <reified T : View> find(): T? = views().filterIsInstance<T>().firstOrNull()
+
+    private fun touch(v: View, action: Int, x: Float, y: Float) {
+        val t = SystemClock.uptimeMillis()
+        val e = MotionEvent.obtain(t, t, action, x, y, 0)
+        v.dispatchTouchEvent(e)
+        e.recycle()
+    }
 
     private fun idle(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
 
@@ -72,5 +88,45 @@ class ScreenRenderTest {
         gameView.primaryAction() // pause
         assertEquals(State.PAUSED, gameView.game.state)
         snapshot("4-paused")
+    }
+
+    @Test
+    fun touchModeShowsPadNotKeysAndKeepsGameRunning() {
+        gameView.primaryAction()
+        idle(400)
+        find<ModeSwitchView>()!!.select(ControlMode.TOUCH)
+        val bmp = snapshot("5-touch-mode")
+        assertEquals(0, bmp.count(KeypadView.KEY))
+        assertTrue("pad surface", bmp.count(TouchpadView.PAD) > 10_000)
+        assertEquals(State.RUNNING, gameView.game.state)
+        assertEquals("TOUCH", activity.getSharedPreferences("snake", 0).getString("controls", null))
+    }
+
+    @Test
+    fun touchpadSlideSteersSnake() {
+        find<ModeSwitchView>()!!.select(ControlMode.TOUCH)
+        val pad = find<TouchpadView>()!!
+        val cx = pad.width / 2f
+        val cy = pad.height / 2f
+        touch(pad, MotionEvent.ACTION_DOWN, cx, cy)
+        touch(pad, MotionEvent.ACTION_UP, cx, cy)        // tap starts the game
+        assertEquals(State.RUNNING, gameView.game.state)
+        val startY = gameView.game.snake.first().y
+        touch(pad, MotionEvent.ACTION_DOWN, cx, cy)
+        touch(pad, MotionEvent.ACTION_MOVE, cx, cy - 120f) // slide up
+        idle(200)
+        touch(pad, MotionEvent.ACTION_UP, cx, cy - 120f)   // lifting must not pause
+        assertEquals(State.RUNNING, gameView.game.state)
+        assertEquals(startY - 1, gameView.game.snake.first().y)
+    }
+
+    @Test
+    fun savedModeIsRestoredOnLaunch() {
+        RuntimeEnvironment.getApplication().getSharedPreferences("snake", 0)
+            .edit().putString("controls", "TOUCH").commit()
+        activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        assertEquals(View.GONE, find<KeypadView>()!!.visibility)
+        assertEquals(View.VISIBLE, find<TouchpadView>()!!.visibility)
+        assertEquals(ControlMode.TOUCH, find<ModeSwitchView>()!!.mode)
     }
 }
