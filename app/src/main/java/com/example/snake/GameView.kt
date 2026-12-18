@@ -2,8 +2,10 @@ package com.example.snake
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Shader
 import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.MotionEvent
@@ -29,10 +31,19 @@ class GameView @JvmOverloads constructor(
     /** Called once when a game ends, with the final score. */
     var onGameOver: ((score: Int) -> Unit)? = null
 
+    /** Called whenever [SnakeGame.state] changes because of this view (start, pause, resume, death). */
+    var onStateChange: (() -> Unit)? = null
+
     private val density = resources.displayMetrics.density
     private val swipe = SwipeTracker(threshold = 24 * density)
 
-    private val bezelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = BEZEL }
+    private val casePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Chrome.HIGHLIGHT; style = Paint.Style.STROKE; strokeWidth = density
+    }
+    private val screenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = LCD }
+    private val innerShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val glarePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val lcdPaint = Paint().apply { color = LCD }
     private val inkPaint = Paint().apply { color = INK }
     private val ghostPaint = Paint().apply { color = GHOST }
@@ -83,21 +94,25 @@ class GameView @JvmOverloads constructor(
             State.PAUSED -> {
                 game.togglePause()
                 schedule()
+                onStateChange?.invoke()
             }
         }
         invalidate()
     }
 
     fun pause() {
+        val wasRunning = game.state == State.RUNNING
         game.pause()
         removeCallbacks(stepper)
         invalidate()
+        if (wasRunning) onStateChange?.invoke()
     }
 
     private fun run() {
         newRecord = false
         game.start()
         schedule()
+        onStateChange?.invoke()
     }
 
     private fun schedule() {
@@ -109,6 +124,7 @@ class GameView @JvmOverloads constructor(
         diedAt = SystemClock.uptimeMillis()
         newRecord = game.score > highScore
         onGameOver?.invoke(game.score)
+        onStateChange?.invoke()
         removeCallbacks(blinker)
         post(blinker)
     }
@@ -153,6 +169,18 @@ class GameView @JvmOverloads constructor(
         fieldLeft = lcdLeft + cell
         fieldTop = lcdTop + cell * 5
         framePaint.strokeWidth = max(1f, floor(cell / 5))
+
+        val lcdBottom = lcdTop + lcdH
+        casePaint.shader = LinearGradient(
+            0f, lcdTop - pad, 0f, lcdBottom + pad, CASE_TOP, CASE_BOTTOM, Shader.TileMode.CLAMP,
+        )
+        innerShadowPaint.shader = LinearGradient(
+            0f, lcdTop, 0f, lcdTop + 10 * density, 0x30000000, 0, Shader.TileMode.CLAMP,
+        )
+        glarePaint.shader = LinearGradient(
+            lcdLeft, lcdTop, lcdLeft + lcdW * 0.6f, lcdTop + lcdH * 0.6f,
+            0x1AFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP,
+        )
     }
 
     // ---- drawing -------------------------------------------------------------------------
@@ -162,9 +190,18 @@ class GameView @JvmOverloads constructor(
         val lcdW = cell * (game.cols + 2)
         val lcdH = cell * (game.rows + 6)
 
+        // Case: soft shadow, gradient body, thin highlight edge.
+        val caseRadius = CASE_RADIUS_DP * density
         rect.set(lcdLeft - pad, lcdTop - pad, lcdLeft + lcdW + pad, lcdTop + lcdH + pad)
-        canvas.drawRoundRect(rect, pad * 1.4f, pad * 1.4f, bezelPaint)
-        canvas.drawRect(lcdLeft, lcdTop, lcdLeft + lcdW, lcdTop + lcdH, lcdPaint)
+        Chrome.drawShadow(canvas, rect, caseRadius, density)
+        canvas.drawRoundRect(rect, caseRadius, caseRadius, casePaint)
+        rect.inset(density / 2, density / 2)
+        canvas.drawRoundRect(rect, caseRadius, caseRadius, edgePaint)
+
+        // LCD glass.
+        val lcdRadius = LCD_RADIUS_DP * density
+        rect.set(lcdLeft, lcdTop, lcdLeft + lcdW, lcdTop + lcdH)
+        canvas.drawRoundRect(rect, lcdRadius, lcdRadius, screenPaint)
 
         drawHeader(canvas)
 
@@ -194,6 +231,11 @@ class GameView @JvmOverloads constructor(
             }
             State.RUNNING -> Unit
         }
+
+        // Inner shadow along the top edge and a faint glare, as if under glass.
+        rect.set(lcdLeft, lcdTop, lcdLeft + lcdW, lcdTop + lcdH)
+        canvas.drawRoundRect(rect, lcdRadius, lcdRadius, innerShadowPaint)
+        canvas.drawRoundRect(rect, lcdRadius, lcdRadius, glarePaint)
     }
 
     private fun drawHeader(canvas: Canvas) {
@@ -256,8 +298,11 @@ class GameView @JvmOverloads constructor(
         const val LCD = 0xFFA7B59A.toInt()
         const val INK = 0xFF1E2A1E.toInt()
         const val GHOST = 0xFF9AA88D.toInt()
-        const val BEZEL = 0xFF3A4048.toInt()
+        private const val CASE_TOP = 0xFF3A424B.toInt()
+        private const val CASE_BOTTOM = 0xFF2A3036.toInt()
         private const val BEZEL_DP = 14f
+        private const val CASE_RADIUS_DP = 24f
+        private const val LCD_RADIUS_DP = 6f
         private const val BLINK_MS = 1200L
         private const val BLINK_STEP_MS = 150L
 

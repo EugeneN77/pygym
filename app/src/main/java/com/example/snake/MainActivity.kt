@@ -1,6 +1,7 @@
 package com.example.snake
 
 import android.app.Activity
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.VibrationEffect
@@ -58,7 +59,9 @@ class MainActivity : Activity() {
         val dp = resources.displayMetrics.density
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(BODY)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Chrome.BG_TOP, Chrome.BG_BOTTOM),
+            )
             addView(gameView, LayoutParams(MATCH, 0, 3f))
             addView(controls, LayoutParams(MATCH, 0, 2f))
             addView(modeSwitch, LayoutParams(MATCH, (44 * dp).toInt()).apply { bottomMargin = (8 * dp).toInt() })
@@ -119,6 +122,5 @@ class MainActivity : Activity() {
         private const val KEY_HI = "hi"
         private const val KEY_CONTROLS = "controls"
         private const val MATCH = LayoutParams.MATCH_PARENT
-        const val BODY = 0xFF22262A.toInt()
     }
 }

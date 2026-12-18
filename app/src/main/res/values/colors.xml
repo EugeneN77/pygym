@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="body">#FF22262A</color>
+    <color name="bg_top">#FF23282E</color>
+    <color name="bg_bottom">#FF121417</color>
     <color name="lcd">#FFA7B59A</color>
 </resources>

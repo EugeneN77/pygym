@@ -129,4 +129,15 @@ class ScreenRenderTest {
         assertEquals(View.VISIBLE, find<TouchpadView>()!!.visibility)
         assertEquals(ControlMode.TOUCH, find<ModeSwitchView>()!!.mode)
     }
+
+    @Test
+    fun stateCallbackFiresOnStartPauseAndDeath() {
+        val seen = mutableListOf<State>()
+        gameView.onStateChange = { seen += gameView.game.state }
+        gameView.primaryAction()   // start
+        gameView.primaryAction()   // pause
+        gameView.primaryAction()   // resume
+        idle(5_000)                // hits the wall
+        assertEquals(listOf(State.RUNNING, State.PAUSED, State.RUNNING, State.OVER), seen)
+    }
 }
