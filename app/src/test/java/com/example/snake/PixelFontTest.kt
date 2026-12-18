@@ -33,3 +33,16 @@ class PixelFontTest {
         assertEquals(PixelFont.glyph('A'), PixelFont.glyph('a'))
     }
 }
+
+class HeaderLayoutTest {
+    @Test
+    fun scoreAndHiScoreLeaveAGapOfAtLeastTwoCells() {
+        for (cell in listOf(12f, 24f, 48f, 60f)) {
+            val field = 20 * cell
+            val px = GameView.headerPx(cell, field, "9999", "HI 9999")
+            val used = PixelFont.width("9999", px) + PixelFont.width("HI 9999", px)
+            org.junit.Assert.assertTrue("cell=$cell used=$used field=$field", used <= field - 2 * cell)
+            org.junit.Assert.assertTrue("readable at cell=$cell", px >= 1f)
+        }
+    }
+}

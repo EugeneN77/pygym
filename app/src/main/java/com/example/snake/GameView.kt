@@ -214,11 +214,13 @@ class GameView @JvmOverloads constructor(
     }
 
     private fun drawHeader(canvas: Canvas) {
-        val px = max(1f, floor(cell / 2))
-        val y = lcdTop + cell * 1.25f
-        PixelFont.draw(canvas, "%04d".format(game.score), fieldLeft, y, px, inkPaint)
+        val score = "%04d".format(game.score)
         val hi = "HI %04d".format(max(highScore, game.score))
-        val right = fieldLeft + game.cols * cell
+        val fieldW = game.cols * cell
+        val px = headerPx(cell, fieldW, score, hi)
+        val y = lcdTop + cell + (cell * 3 - PixelFont.HEIGHT * px) / 2
+        PixelFont.draw(canvas, score, fieldLeft, y, px, inkPaint)
+        val right = fieldLeft + fieldW
         PixelFont.draw(canvas, hi, right - PixelFont.width(hi, px), y, px, inkPaint)
     }
 
@@ -275,5 +277,11 @@ class GameView @JvmOverloads constructor(
         private const val BEZEL_DP = 14f
         private const val BLINK_MS = 1200L
         private const val BLINK_STEP_MS = 150L
+
+        /** Pixel size for the score header so [left] and [right] fit with a two-cell gap. */
+        fun headerPx(cell: Float, fieldWidth: Float, left: String, right: String): Float {
+            val units = PixelFont.width(left, 1f) + PixelFont.width(right, 1f)
+            return max(1f, floor(min(cell / 2, (fieldWidth - 2 * cell) / units)))
+        }
     }
 }
