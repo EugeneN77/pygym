@@ -109,7 +109,9 @@ class ScreenRenderTest {
     @Test
     fun touchpadSlideSteersSnake() {
         find<ModeSwitchView>()!!.select(ControlMode.TOUCH)
+        idle(0) // lay out the newly shown pad
         val pad = find<TouchpadView>()!!
+        assertTrue("pad laid out", pad.width > 0)
         val cx = pad.width / 2f
         val cy = pad.height / 2f
         touch(pad, MotionEvent.ACTION_DOWN, cx, cy)
@@ -117,7 +119,9 @@ class ScreenRenderTest {
         assertEquals(State.RUNNING, gameView.game.state)
         val startY = gameView.game.snake.first().y
         touch(pad, MotionEvent.ACTION_DOWN, cx, cy)
+        touch(pad, MotionEvent.ACTION_MOVE, cx + 40f, cy - 60f)
         touch(pad, MotionEvent.ACTION_MOVE, cx, cy - 120f) // slide up
+        snapshot("6-touch-drag")
         idle(200)
         touch(pad, MotionEvent.ACTION_UP, cx, cy - 120f)   // lifting must not pause
         assertEquals(State.RUNNING, gameView.game.state)

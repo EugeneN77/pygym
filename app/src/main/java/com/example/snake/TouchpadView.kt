@@ -2,9 +2,12 @@ package com.example.snake
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.RadialGradient
 import android.graphics.RectF
-import android.graphics.Typeface
+import android.graphics.Shader
+import android.os.SystemClock
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.HapticFeedbackConstants
@@ -22,17 +25,30 @@ class TouchpadView @JvmOverloads constructor(
 
     private val density = resources.displayMetrics.density
     private val tracker = SwipeTracker(threshold = 16 * density)
+    private val trail = ThumbTrail(maxAgeMs = 260)
 
     private val padPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PAD }
     private val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = EDGE; style = Paint.Style.STROKE; strokeWidth = 2 * density
+        color = Chrome.HIGHLIGHT; style = Paint.Style.STROKE; strokeWidth = density
     }
-    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = DOT }
+    private val glowRadius = 44 * density
+    private val glowShader = RadialGradient(
+        0f, 0f, glowRadius, intArrayOf(0x66A7B59A, 0x22A7B59A, 0x00A7B59A), floatArrayOf(0f, 0.45f, 1f),
+        Shader.TileMode.CLAMP,
+    )
+    private val glowMatrix = Matrix()
+    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = glowShader }
+    private val corePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xE6C9D3BF.toInt() }
+    private val trailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = GameView.LCD }
+    private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Chrome.ON_SURFACE_DIM; style = Paint.Style.STROKE
+        strokeWidth = 2 * density; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+    }
     private val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = HINT
+        color = Chrome.ON_SURFACE_DIM
         textAlign = Paint.Align.CENTER
-        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 13f, resources.displayMetrics)
+        typeface = Chrome.font
+        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14f, resources.displayMetrics)
     }
     private val rect = RectF()
 
@@ -46,17 +62,20 @@ class TouchpadView @JvmOverloads constructor(
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        val now = SystemClock.uptimeMillis()
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 activePointer = e.getPointerId(0)
                 lastDir = null
                 tracker.down(e.x, e.y)
                 dotX = e.x; dotY = e.y
+                trail.add(dotX, dotY, now)
             }
             MotionEvent.ACTION_MOVE -> {
                 val i = e.findPointerIndex(activePointer)
                 if (i >= 0) {
                     dotX = e.getX(i); dotY = e.getY(i)
+                    trail.add(dotX, dotY, now)
                     tracker.move(dotX, dotY)?.let { dir ->
                         if (dir != lastDir) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                         lastDir = dir
@@ -86,26 +105,55 @@ class TouchpadView @JvmOverloads constructor(
     }
 
     override fun onDraw(canvas: Canvas) {
-        val m = 16 * density
-        val r = 28 * density
+        val m = 20 * density
+        val r = 32 * density
         rect.set(paddingLeft + m, paddingTop + m, width - paddingRight - m, height - paddingBottom - m)
+        Chrome.drawShadow(canvas, rect, r, density)
         canvas.drawRoundRect(rect, r, r, padPaint)
+        val cx = rect.centerX()
+        val cy = rect.centerY()
+        rect.inset(density / 2, density / 2)
         canvas.drawRoundRect(rect, r, r, edgePaint)
 
-        if (activePointer != NO_POINTER) {
-            canvas.drawCircle(dotX, dotY, 26 * density, dotPaint)
-        } else {
-            val cy = rect.centerY()
-            canvas.drawText("SLIDE TO STEER", rect.centerX(), cy - hintPaint.textSize * 0.2f, hintPaint)
-            canvas.drawText("TAP TO PAUSE", rect.centerX(), cy + hintPaint.textSize * 1.3f, hintPaint)
+        val now = SystemClock.uptimeMillis()
+        for (p in trail.points(now)) {
+            val fade = 1f - p.age
+            trailPaint.alpha = (90 * fade).toInt()
+            canvas.drawCircle(p.x, p.y, 10 * density * fade, trailPaint)
         }
+
+        if (activePointer != NO_POINTER) {
+            glowMatrix.setTranslate(dotX, dotY)
+            glowShader.setLocalMatrix(glowMatrix)
+            canvas.drawCircle(dotX, dotY, glowRadius, glowPaint)
+            canvas.drawCircle(dotX, dotY, 7 * density, corePaint)
+        } else {
+            drawHint(canvas, cx, cy)
+        }
+
+        if (!trail.isEmpty(now)) postInvalidateOnAnimation()
+    }
+
+    /** A small ring with four chevrons (echoing the D-pad) above two hint lines. */
+    private fun drawHint(canvas: Canvas, cx: Float, cy: Float) {
+        val iy = cy - 26 * density
+        val ring = 9 * density
+        canvas.drawCircle(cx, iy, ring, iconPaint)
+        val d = ring + 9 * density
+        val s = 4 * density
+        for (dir in Dir.entries) {
+            val px = cx + dir.dx * d
+            val py = iy + dir.dy * d
+            canvas.drawLine(px - dir.dx * s / 2 - dir.dy * s, py - dir.dy * s / 2 - dir.dx * s, px + dir.dx * s / 2, py + dir.dy * s / 2, iconPaint)
+            canvas.drawLine(px - dir.dx * s / 2 + dir.dy * s, py - dir.dy * s / 2 + dir.dx * s, px + dir.dx * s / 2, py + dir.dy * s / 2, iconPaint)
+        }
+        val line = hintPaint.textSize * 1.4f
+        canvas.drawText("Slide to steer", cx, cy + 22 * density, hintPaint)
+        canvas.drawText("Tap to pause", cx, cy + 22 * density + line, hintPaint)
     }
 
     companion object {
-        const val PAD = 0xFF2E3338.toInt()
-        const val EDGE = 0xFF3D444C.toInt()
-        const val DOT = 0x40C9D3BF
-        const val HINT = 0xFF5F6872.toInt()
+        const val PAD = 0xFF2A2F35.toInt()
         private const val NO_POINTER = -1
     }
 }
