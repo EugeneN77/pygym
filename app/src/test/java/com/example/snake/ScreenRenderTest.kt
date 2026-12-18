@@ -158,4 +158,14 @@ class ScreenRenderTest {
         gameView.primaryAction()
         assertEquals(CentreIcon.PLAY, keypad.shownIcon)
     }
+
+    @Test
+    fun switchThumbSlidesToTouch() {
+        val sw = find<ModeSwitchView>()!!
+        assertEquals(0f, sw.thumbPosition, 0f)
+        sw.select(ControlMode.TOUCH)
+        assertEquals("animates rather than jumps", 0f, sw.thumbPosition, 0f)
+        idle(400)
+        assertEquals(1f, sw.thumbPosition, 0f)
+    }
 }

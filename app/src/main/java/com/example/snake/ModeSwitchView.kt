@@ -1,50 +1,74 @@
 package com.example.snake
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
-import android.graphics.Typeface
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.View
+import android.view.animation.DecelerateInterpolator
 import kotlin.math.min
 
-/** Two-segment `D-PAD | TOUCH` switch for the control mode. */
+/** Segmented `D-pad | Touch` switch with a sliding thumb. */
 class ModeSwitchView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
 ) : View(context, attrs) {
 
-    /** Current mode. Setting it only redraws; user picks go through [select]. */
+    /** Current mode. Setting it jumps the thumb; user picks go through [select], which animates. */
     var mode = ControlMode.DPAD
         set(value) {
             field = value
-            contentDescription = "Controls: ${if (value == ControlMode.DPAD) "D-pad" else "touch pad"}"
+            animator?.cancel()
+            thumbPosition = target(value)
+            describe()
             invalidate()
         }
 
     var onChange: ((ControlMode) -> Unit)? = null
 
+    /** Thumb position: 0 = D-pad, 1 = Touch. Animates between the two. */
+    var thumbPosition = 0f
+        private set
+
+    private var animator: ValueAnimator? = null
+
     private val density = resources.displayMetrics.density
     private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = TRACK }
-    private val thumbPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = THUMB }
+    private val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Chrome.HIGHLIGHT; style = Paint.Style.STROKE; strokeWidth = density
+    }
+    private val thumbPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = GameView.LCD }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
-        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 13f, resources.displayMetrics)
+        typeface = Chrome.font
+        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14f, resources.displayMetrics)
     }
     private val rect = RectF()
     private val pill = RectF()
 
     init {
-        mode = ControlMode.DPAD
+        describe()
     }
 
     fun select(newMode: ControlMode) {
         if (newMode == mode) return
+        val from = thumbPosition
         mode = newMode
+        thumbPosition = from
+        animator = ValueAnimator.ofFloat(from, target(newMode)).apply {
+            duration = SLIDE_MS
+            interpolator = DecelerateInterpolator(1.6f)
+            addUpdateListener {
+                thumbPosition = it.animatedValue as Float
+                invalidate()
+            }
+            start()
+        }
         onChange?.invoke(newMode)
     }
 
@@ -61,31 +85,48 @@ class ModeSwitchView @JvmOverloads constructor(
     override fun performClick(): Boolean = super.performClick()
 
     override fun onDraw(canvas: Canvas) {
-        val w = min(width - 32 * density, 240 * density)
-        val h = min(height.toFloat(), 36 * density)
+        val w = min(width - 32 * density, 232 * density)
+        val h = min(height.toFloat(), 40 * density)
         pill.set((width - w) / 2, (height - h) / 2, (width + w) / 2, (height + h) / 2)
         val r = h / 2
         canvas.drawRoundRect(pill, r, r, trackPaint)
+        rect.set(pill)
+        rect.inset(density / 2, density / 2)
+        canvas.drawRoundRect(rect, r, r, edgePaint)
 
-        val inset = 3 * density
+        val inset = 4 * density
         val half = pill.width() / 2
-        val left = if (mode == ControlMode.DPAD) pill.left else pill.left + half
+        val left = pill.left + half * thumbPosition
         rect.set(left + inset, pill.top + inset, left + half - inset, pill.bottom - inset)
+        Chrome.drawShadow(canvas, rect, r - inset, density * 0.4f)
         canvas.drawRoundRect(rect, r - inset, r - inset, thumbPaint)
 
         val baseline = pill.centerY() - (textPaint.descent() + textPaint.ascent()) / 2
-        label(canvas, "D-PAD", pill.left + half / 2, baseline, mode == ControlMode.DPAD)
-        label(canvas, "TOUCH", pill.left + half * 1.5f, baseline, mode == ControlMode.TOUCH)
+        label(canvas, "D-pad", pill.left + half / 2, baseline, 1f - thumbPosition)
+        label(canvas, "Touch", pill.left + half * 1.5f, baseline, thumbPosition)
     }
 
-    private fun label(canvas: Canvas, text: String, x: Float, y: Float, selected: Boolean) {
-        textPaint.color = if (selected) GameView.INK else TEXT
+    /** [on] = 1 when the thumb sits under this label. */
+    private fun label(canvas: Canvas, text: String, x: Float, y: Float, on: Float) {
+        textPaint.color = blend(Chrome.ON_SURFACE_DIM, GameView.INK, on)
         canvas.drawText(text, x, y, textPaint)
     }
 
+    private fun describe() {
+        contentDescription = "Controls: ${if (mode == ControlMode.DPAD) "D-pad" else "touch pad"}"
+    }
+
+    private fun target(m: ControlMode) = if (m == ControlMode.TOUCH) 1f else 0f
+
     companion object {
-        const val TRACK = 0xFF33393F.toInt()
-        const val THUMB = 0xFFA7B59B.toInt()
-        const val TEXT = 0xFF8A949E.toInt()
+        const val TRACK = 0xFF1B1F23.toInt()
+        private const val SLIDE_MS = 220L
+
+        private fun blend(a: Int, b: Int, t: Float): Int {
+            fun ch(x: Int, y: Int) = (x + (y - x) * t).toInt()
+            return Color.rgb(
+                ch(Color.red(a), Color.red(b)), ch(Color.green(a), Color.green(b)), ch(Color.blue(a), Color.blue(b)),
+            )
+        }
     }
 }
