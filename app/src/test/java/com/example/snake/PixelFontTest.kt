@@ -8,7 +8,8 @@ class PixelFontTest {
 
     @Test
     fun everyCharacterWeDisplayHasAGlyph() {
-        val shown = "0123456789 SNAKE TAP TO PLAY PAUSED GAME OVER SCORE HI"
+        val shown = "0123456789 SNAKE TAP TO PLAY PAUSED GAME OVER SCORE HI " +
+            "SETTINGS SPEED EDGES WALLS WRAP VIBRATE ON OFF CONTROLS ARROWS TOUCH USE D-PAD SWIPE <>"
         for (c in shown) assertNotNull("missing glyph '$c'", PixelFont.glyph(c))
     }
 
