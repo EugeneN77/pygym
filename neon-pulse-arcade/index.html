@@ -358,6 +358,8 @@ function norm(s){const d=JSON.parse(JSON.stringify(DEF));s=s&&typeof s==='object
 function merge(a,b){const nw=(a.u||0)>=(b.u||0)?a:b,old=nw===a?b:a,m=norm(JSON.parse(JSON.stringify(nw)));
  m.unlocked=Math.max(a.unlocked,b.unlocked);for(const k in old.best)m.best[k]=Math.max(m.best[k]||0,old.best[k]);for(const k in old.stars)m.stars[k]=Math.max(m.stars[k]||0,old.stars[k]);m.allDone=!!(a.allDone||b.allDone);return m}
 const DIFF={easy:{dens:1.3,hp:.8,bs:.8,fire:1.3,lives:3,gap:1.15,n:'Easy'},normal:{dens:1,hp:1,bs:1,fire:1,lives:3,gap:1,n:'Normal'},hard:{dens:.75,hp:1.3,bs:1.2,fire:.8,lives:5,gap:.88,n:'Hard'}};
+/* global challenge tuning, applied on top of every difficulty */
+const X={dens:.62,hp:1.5,bs:1.25,fire:.5,grunt:2.3,wall:1.6,gap:.85,dive:1.2,boss:1.3,bossRate:.75};
 let save;try{save=norm(JSON.parse(localStorage.getItem(KEY)))}catch(e){save=norm(null)}
 const cloud={doc:null,ready:false,busy:false,dirty:false,tm:0};
 function persist(){save.u=Date.now();try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}cloud.dirty=true;clearTimeout(cloud.tm);cloud.tm=setTimeout(cloudFlush,1200)}
@@ -425,10 +427,10 @@ function genLevel(n,diff){
  const pool=['drone','zig'];if(n>=4)pool.push('diver');if(n>=7)pool.push('gunner');if(n>=15)pool.push('spinner');if(n>=25)pool.push('tank');
  const ev=[];
  if(boss)return{n,th,boss,t,D,ev,cores:4,pool};
- const gap=(190-t*95)*D.dens,wallP=n<3?0:Math.min(.3,.1+t*.25),walls=[];
+ const gap=(190-t*95)*D.dens*X.dens,wallP=n<2?0:Math.min(.42,(.1+t*.25)*X.wall),walls=[];
  let d=220;
  while(d<LEN-120){
-  if(r()<wallP){const gw=Math.max(72,150-t*55)*D.gap,w={at:d,k:'wall',gw,gx:10+r()*(W-20-gw),mv:n>=20&&r()<.5?(25+t*55)*(r()<.5?-1:1):0};ev.push(w);if(!w.mv)walls.push(w);d+=gap*.8;continue}
+  if(r()<wallP){const gw=Math.max(64,150-t*55)*D.gap*X.gap,w={at:d,k:'wall',gw,gx:10+r()*(W-20-gw),mv:n>=20&&r()<.5?(25+t*55)*(r()<.5?-1:1):0};ev.push(w);if(!w.mv)walls.push(w);d+=gap*.8;continue}
   const type=pool[r()*pool.length|0];let form='single',cnt=1;
   if(type==='drone'){form=['line','column','v'][r()*3|0];cnt=form==='v'?5:4+(r()*2|0)+(t>.5?1:0)}
   else if(type==='zig'){form='column';cnt=3+(r()*2|0)}
@@ -482,13 +484,13 @@ function spawnWave(e){
 }
 function mkEnemy(type,x,y,side,i){
  const L=G.L,t=L.t,S=ESTAT[type];
- const e={type,x,y,x0:x,vx:0,vy:S.vy*(1+t*.35),hp:Math.ceil(S.hp*(1+t*1.2)*L.D.hp),r:S.r,t:0,ph:i*.7,fire:.8+Math.random()*.7,flash:0,ty:90+Math.random()*130,alt:i%2,dive:0};
+ const e={type,x,y,x0:x,vx:0,vy:S.vy*(1+t*.35),hp:Math.ceil(S.hp*(1+t*1.2)*L.D.hp*X.hp),r:S.r,t:0,ph:i*.7,fire:S.fire?.8+Math.random()*.7:.6+Math.random()*X.grunt,flash:0,ty:90+Math.random()*130,alt:i%2,dive:0};
  e.max=e.hp;if(type==='zig')e.vx=side*(90+t*50);
  G.en.push(e);
 }
 function ebullet(x,y,a,s,kind){G.eb.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,r:kind===2?4.5:4,kind})}
 function spawnBoss(){
- const L=G.L,hp=Math.round((80+L.n*3.2)*L.D.hp),r=rng(L.n*31+7),all=['spread','spiral','ring','aimed','summon'];
+ const L=G.L,hp=Math.round((80+L.n*3.2)*L.D.hp*X.boss),r=rng(L.n*31+7),all=['spread','spiral','ring','aimed','summon'];
  for(let i=all.length-1;i>0;i--){const j=r()*(i+1)|0;[all[i],all[j]]=[all[j],all[i]]}
  const k=L.n>=60?4:3,pats=all.slice(0,k);if(!pats.includes('spread')&&!pats.includes('aimed'))pats[0]='aimed';
  G.boss={x:W/2,y:-70,hp,max:hp,t:0,in:false,pats,pi:0,cur:null,pt:0,et:0,k:0,flash:0,r:30,spr:genBoss(L.n),drops:3,pwT:9};
@@ -595,21 +597,22 @@ function moveBullets(dt,edt){
  g.eb=g.eb.filter(b=>!b.dead&&b.y>-30&&b.y<H+20&&b.x>-20&&b.x<W+20);
 }
 function updEnemies(dt){
- const g=G,p=g.p,L=g.L,t=L.t,bs=(120+t*90)*L.D.bs,fi=k=>ESTAT[k].fire*L.D.fire*(1-t*.35);
+ const g=G,p=g.p,L=g.L,t=L.t,bs=(120+t*90)*L.D.bs*X.bs,fi=k=>ESTAT[k].fire*L.D.fire*(1-t*.35)*X.fire;
+ const grunt=(e,dt)=>{e.fire-=dt;if(e.fire<=0&&e.y>20&&e.y<H*.6){e.fire=X.grunt*L.D.fire*(1-t*.3);ebullet(e.x,e.y+8,Math.atan2(p.y-e.y,p.x-e.x),bs*.9,1);sfx('eshot')}};
  for(const e of g.en){
   e.t+=dt;if(e.flash>0)e.flash-=dt;
   switch(e.type){
-   case'drone':e.y+=e.vy*dt;e.x=e.x0+Math.sin(e.t*2.2+e.ph)*22;break;
-   case'zig':e.y+=e.vy*dt;e.x+=e.vx*dt;if(e.x<16){e.x=16;e.vx*=-1}if(e.x>W-16){e.x=W-16;e.vx*=-1}break;
+   case'drone':e.y+=e.vy*dt;e.x=e.x0+Math.sin(e.t*2.2+e.ph)*22;grunt(e,dt);break;
+   case'zig':e.y+=e.vy*dt;e.x+=e.vx*dt;if(e.x<16){e.x=16;e.vx*=-1}if(e.x>W-16){e.x=W-16;e.vx*=-1}grunt(e,dt);break;
    case'diver':
-    if(!e.dive){e.y+=(e.ty*.7-e.y)*Math.min(1,dt*3);if(e.t>1.1){const a=Math.atan2(p.y-e.y,p.x-e.x),s=(220+t*80)*L.D.bs;e.vx=Math.cos(a)*s;e.vy=Math.sin(a)*s;e.dive=1}}
+    if(!e.dive){e.y+=(e.ty*.7-e.y)*Math.min(1,dt*3);if(e.t>1.1){const a=Math.atan2(p.y-e.y,p.x-e.x),s=(220+t*80)*L.D.bs*X.dive;e.vx=Math.cos(a)*s;e.vy=Math.sin(a)*s;e.dive=1}}
     else{e.x+=e.vx*dt;e.y+=e.vy*dt}
     break;
    case'gunner':case'spinner':
     if(e.t<7){e.y+=(e.ty-e.y)*Math.min(1,dt*2);e.x=e.x0+Math.sin(e.t*.9+e.ph)*30}else e.y+=90*dt;
     e.fire-=dt;
     if(e.fire<=0&&e.y>20&&e.t<7){e.fire=fi(e.type);
-     if(e.type==='gunner'){const a=Math.atan2(p.y-e.y,p.x-e.x);ebullet(e.x,e.y+12,a,bs,1);if(t>.4){ebullet(e.x,e.y+12,a-.22,bs,1);ebullet(e.x,e.y+12,a+.22,bs,1)}}
+     if(e.type==='gunner'){const a=Math.atan2(p.y-e.y,p.x-e.x);ebullet(e.x,e.y+12,a,bs,1);if(t>.15){ebullet(e.x,e.y+12,a-.22,bs,1);ebullet(e.x,e.y+12,a+.22,bs,1)}}
      else{const k=6+Math.round(t*6);for(let i=0;i<k;i++)ebullet(e.x,e.y,e.t+i*Math.PI*2/k,bs*.8,2)}
      sfx('eshot')}
     break;
@@ -628,7 +631,7 @@ function updBoss(dt){
  b.pwT-=dt;if(b.pwT<=0){b.pwT=11;drop(PWK[Math.random()*4|0],30+Math.random()*(W-60),TOP+4)}
 }
 function bossEmit(b){
- const g=G,p=g.p,ph2=b.hp<b.max/2,bs=(130+g.L.t*80)*g.L.D.bs,a0=Math.atan2(p.y-b.y,p.x-b.x);
+ const g=G,p=g.p,ph2=b.hp<b.max/2,bs=(130+g.L.t*80)*g.L.D.bs*X.bs,a0=Math.atan2(p.y-b.y,p.x-b.x);
  switch(b.cur){
   case'spread':{const k=ph2?7:5;for(let i=0;i<k;i++)ebullet(b.x,b.y+26,a0+(i-(k-1)/2)*.17,bs,1);b.et=ph2?.6:.85;break}
   case'spiral':{const arms=ph2?3:2;for(let i=0;i<arms;i++)ebullet(b.x,b.y+10,b.t*2.6+i*Math.PI*2/arms,bs*.85,2);b.et=.1;break}
@@ -636,6 +639,7 @@ function bossEmit(b){
   case'aimed':{b.k++;ebullet(b.x,b.y+26,a0,bs*1.25,1);b.et=b.k%3?.12:.6;break}
   case'summon':{if(g.en.length<10)for(const s of[-1,1])mkEnemy(g.L.pool.includes('diver')?'diver':'drone',clamp(b.x+s*50,20,W-20),b.y+10,s,0);b.et=2.4;break}
  }
+ b.et*=X.bossRate;
  sfx('eshot');
 }
 function collide(){
