@@ -30,6 +30,15 @@ class SnakeGame(
     var state = State.READY
         private set
 
+    /** Speed level 1 (slow) to 5 (fast); out-of-range values are clamped. */
+    var speed = 3
+        set(value) {
+            field = value.coerceIn(1, SPEEDS.size)
+        }
+
+    /** When true, leaving one edge re-enters from the opposite edge instead of dying. */
+    var wrap = false
+
     init {
         placeSnake()
     }
@@ -54,7 +63,8 @@ class SnakeGame(
         turns.removeFirstOrNull()?.let { dir = it }
 
         val head = body.first()
-        val next = Cell(head.x + dir.dx, head.y + dir.dy)
+        var next = Cell(head.x + dir.dx, head.y + dir.dy)
+        if (wrap) next = Cell(Math.floorMod(next.x, cols), Math.floorMod(next.y, rows))
         val eats = next == food
         // The tail moves away this step unless we grow, so it is not an obstacle.
         val obstacles = if (eats) body else body.subList(0, body.size - 1)
@@ -85,7 +95,10 @@ class SnakeGame(
         if (state == State.RUNNING) state = State.PAUSED
     }
 
-    fun tickMillis(): Long = max(70, 180 - 8 * score).toLong()
+    fun tickMillis(): Long {
+        val (base, step, floor) = SPEEDS[speed - 1]
+        return max(floor, base - step * score).toLong()
+    }
 
     private fun placeSnake() {
         body.clear()
@@ -110,5 +123,16 @@ class SnakeGame(
         } else {
             food = pickFood(free)
         }
+    }
+
+    private companion object {
+        /** Per speed level: base interval, ms faster per point, fastest interval. */
+        val SPEEDS = listOf(
+            Triple(260, 10, 110),
+            Triple(220, 9, 90),
+            Triple(180, 8, 70),
+            Triple(140, 6, 55),
+            Triple(110, 5, 45),
+        )
     }
 }

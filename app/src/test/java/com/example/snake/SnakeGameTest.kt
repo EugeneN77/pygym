@@ -160,4 +160,67 @@ class SnakeGameTest {
         assertEquals(0, g.score)
         assertEquals(3, g.snake.size)
     }
+
+    @Test
+    fun speedLevelsFollowTable() {
+        val g = started()
+        val expected = mapOf(1 to 260L, 2 to 220L, 3 to 180L, 4 to 140L, 5 to 110L)
+        for ((level, ms) in expected) {
+            g.speed = level
+            assertEquals("level $level", ms, g.tickMillis())
+        }
+        g.speed = 9
+        assertEquals(5, g.speed)
+        g.speed = 0
+        assertEquals(1, g.speed)
+    }
+
+    @Test
+    fun slowLevelStepsAndFloors() {
+        lateinit var g: SnakeGame
+        g = SnakeGame(cols = 40, rows = 5, pickFood = { free ->
+            val h = g.snake.first()
+            Cell(h.x + 1, h.y).takeIf { it in free } ?: free.first()
+        })
+        g.speed = 1
+        g.start()
+        g.tick()
+        assertEquals(250L, g.tickMillis())
+        repeat(15) { g.tick() }
+        assertEquals(110L, g.tickMillis())
+    }
+
+    @Test
+    fun wrapModeCrossesEdge() {
+        val g = started()
+        g.wrap = true
+        repeat(9) { g.tick() }
+        assertEquals(Cell(19, 12), g.snake.first())
+        g.tick()
+        assertEquals(State.RUNNING, g.state)
+        assertEquals(Cell(0, 12), g.snake.first())
+    }
+
+    @Test
+    fun wrapCrossesTopEdge() {
+        val g = started()
+        g.wrap = true
+        g.turn(Dir.UP)
+        repeat(13) { g.tick() }
+        assertEquals(Cell(10, 23), g.snake.first())
+        assertEquals(State.RUNNING, g.state)
+    }
+
+    @Test
+    fun wrapStillDiesOnSelf() {
+        val g = SnakeGame(cols = 4, rows = 3, pickFood = foodAt(Cell(3, 1), Cell(0, 0)))
+        g.wrap = true
+        g.start()
+        g.tick()                       // eats at (3,1), length 4
+        g.turn(Dir.UP); g.tick()       // (3,0)
+        g.tick()                       // wraps to (3,2)
+        assertEquals(State.RUNNING, g.state)
+        g.tick()                       // (3,1) is body
+        assertEquals(State.OVER, g.state)
+    }
 }
