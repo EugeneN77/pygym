@@ -33,7 +33,7 @@ class MenuLayout(left: Float, top: Float, width: Float, height: Float, maxPx: Fl
     fun textY(i: Int) = rowTop(i) + 3 * px
 
     val rightArrowX = left + width - margin - 3 * px
-    val leftArrowX = rightArrowX - (2 + VALUE_UNITS + 2 + 3) * px
+    val leftArrowX = rightArrowX - (3 + VALUE_UNITS + 3 + 3) * px
 
     /** Taps right of here change the value; left of [valueCenter] steps down, right steps up. */
     val valueLeft = leftArrowX
@@ -56,8 +56,8 @@ class MenuLayout(left: Float, top: Float, width: Float, height: Float, maxPx: Fl
     companion object {
         /** Widest value ("ARROWS") in font units. */
         const val VALUE_UNITS = 25
-        /** "CONTROLS"(32) + gap(3) + ◀(3) + pad(2) + value(25) + pad(2) + ▶(3). */
-        const val ROW_UNITS = 70
+        /** "CONTROLS"(32) + gap(4) + ◀(3) + pad(3) + value(25) + pad(3) + ▶(3). */
+        const val ROW_UNITS = 73
         /** title(10) + gap(8) + 4 rows(44) + 3 gaps(9) + gap(8) + hint(5). */
         const val TALL_UNITS = 84
     }

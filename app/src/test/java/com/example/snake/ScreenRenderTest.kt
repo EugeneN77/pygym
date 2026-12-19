@@ -168,4 +168,58 @@ class ScreenRenderTest {
         idle(400)
         assertEquals(1f, sw.thumbPosition, 0f)
     }
+
+    @Test
+    fun settingsScreenRenders() {
+        gameView.openSettings(Settings())
+        val bmp = snapshot("7-settings")
+        assertTrue(gameView.menu != null)
+        assertTrue("selected row bar", bmp.count(GameView.INK, gameView) > 20_000)
+        assertTrue("lcd", bmp.count(GameView.LCD, gameView) > 100_000)
+    }
+
+    @Test
+    fun tapOnValueStepsIt() {
+        val changes = mutableListOf<Settings>()
+        gameView.onMenuChange = { changes += it }
+        gameView.openSettings(Settings())
+        idle(0)
+        val l = gameView.menuLayout
+        val y = l.rowTop(0) + l.rowHeight / 2
+        touch(gameView, MotionEvent.ACTION_DOWN, l.rowRight - 2, y)
+        touch(gameView, MotionEvent.ACTION_UP, l.rowRight - 2, y)
+        assertEquals(4, gameView.menu!!.draft.speed)
+        assertEquals(4, changes.last().speed)
+        // Tapping a label selects that row without changing it.
+        val y2 = l.rowTop(1) + l.rowHeight / 2
+        touch(gameView, MotionEvent.ACTION_DOWN, l.labelX + 2, y2)
+        touch(gameView, MotionEvent.ACTION_UP, l.labelX + 2, y2)
+        assertEquals(MenuRow.EDGES, gameView.menu!!.selected)
+        assertEquals(Edges.WALLS, gameView.menu!!.draft.edges)
+    }
+
+    @Test
+    fun directionsDriveTheMenuWhileOpen() {
+        gameView.openSettings(Settings())
+        gameView.turn(Dir.DOWN)
+        gameView.turn(Dir.RIGHT)
+        assertEquals(MenuRow.EDGES, gameView.menu!!.selected)
+        assertEquals(Edges.WRAP, gameView.menu!!.draft.edges)
+    }
+
+    @Test
+    fun settingsKeepGameInProgress() {
+        gameView.primaryAction()
+        idle(400)
+        val snake = gameView.game.snake.toList()
+        gameView.openSettings(Settings())
+        assertEquals(State.PAUSED, gameView.game.state)
+        idle(1_000)
+        gameView.turn(Dir.RIGHT)
+        val saved = gameView.closeSettings()
+        assertEquals(4, saved!!.speed)
+        assertEquals(null, gameView.menu)
+        assertEquals(State.PAUSED, gameView.game.state)
+        assertEquals(snake, gameView.game.snake)
+    }
 }

@@ -14,7 +14,10 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
-/** Draws the monochrome LCD, runs the game clock and turns swipes/taps into moves. */
+/**
+ * The LCD module: draws the game or the settings screen, runs the game clock and turns
+ * swipes/taps into moves or menu changes.
+ */
 class GameView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
@@ -31,40 +34,59 @@ class GameView @JvmOverloads constructor(
     /** Called once when a game ends, with the final score. */
     var onGameOver: ((score: Int) -> Unit)? = null
 
-    /** Called whenever [SnakeGame.state] changes because of this view (start, pause, resume, death). */
+    /** Called each time the snake eats. */
+    var onEat: (() -> Unit)? = null
+
+    /** Called when the game state changes or the settings screen opens/closes. */
     var onStateChange: (() -> Unit)? = null
+
+    /** Called with the draft whenever a value changes on the settings screen. */
+    var onMenuChange: ((Settings) -> Unit)? = null
+
+    /** The settings screen, while it is open. */
+    var menu: SettingsMenu? = null
+        private set
 
     private val density = resources.displayMetrics.density
     private val swipe = SwipeTracker(threshold = 24 * density)
 
-    private val casePaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Chrome.HIGHLIGHT; style = Paint.Style.STROKE; strokeWidth = density
+    private val framePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = FRAME }
+    private val bevelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = BEVEL; style = Paint.Style.STROKE; strokeWidth = 1.5f * density
     }
     private val screenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = LCD }
+    private val screenEdgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = SCREEN_EDGE; style = Paint.Style.STROKE; strokeWidth = 2.5f * density
+    }
     private val innerShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val glarePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val lcdPaint = Paint().apply { color = LCD }
     private val inkPaint = Paint().apply { color = INK }
     private val ghostPaint = Paint().apply { color = GHOST }
-    private val framePaint = Paint().apply { color = INK; style = Paint.Style.STROKE }
+    private val borderPaint = Paint().apply { color = INK; style = Paint.Style.STROKE }
     private val rect = RectF()
 
     // Layout, recomputed in onSizeChanged.
     private var cell = 1f
     private var lcdLeft = 0f
     private var lcdTop = 0f
+    private var lcdW = 0f
+    private var lcdH = 0f
     private var fieldLeft = 0f
     private var fieldTop = 0f
 
+    /** Where the settings screen draws; also used to hit-test taps on it. */
+    var menuLayout = MenuLayout(0f, 0f, 1f, 1f, 1f)
+        private set
+
     private var diedAt = 0L
     private var newRecord = false
-
+    private var upX = 0f
+    private var upY = 0f
 
     private val stepper = object : Runnable {
         override fun run() {
             if (game.state != State.RUNNING) return
-            game.tick()
+            if (game.tick()) onEat?.invoke()
             if (game.state == State.OVER) endGame() else postDelayed(this, game.tickMillis())
             invalidate()
         }
@@ -83,10 +105,22 @@ class GameView @JvmOverloads constructor(
 
     // ---- control -------------------------------------------------------------------------
 
-    fun turn(dir: Dir) = game.turn(dir)
+    /** Steers the snake, or moves through the settings screen while it is open. */
+    fun turn(dir: Dir) {
+        val m = menu
+        if (m == null) {
+            game.turn(dir)
+            return
+        }
+        val before = m.draft
+        m.move(dir)
+        if (m.draft != before) onMenuChange?.invoke(m.draft)
+        invalidate()
+    }
 
     /** Tap / centre key: start, restart, pause or resume depending on state. */
     fun primaryAction() {
+        if (menu != null) return
         when (game.state) {
             State.READY -> run()
             State.OVER -> if (sinceDeath() >= BLINK_MS) run()
@@ -106,6 +140,23 @@ class GameView @JvmOverloads constructor(
         removeCallbacks(stepper)
         invalidate()
         if (wasRunning) onStateChange?.invoke()
+    }
+
+    /** Shows the settings screen for [current], pausing a running game. */
+    fun openSettings(current: Settings) {
+        pause()
+        menu = SettingsMenu(current)
+        invalidate()
+        onStateChange?.invoke()
+    }
+
+    /** Hides the settings screen and returns its draft (null if it was not open). */
+    fun closeSettings(): Settings? {
+        val draft = menu?.draft ?: return null
+        menu = null
+        invalidate()
+        onStateChange?.invoke()
+        return draft
     }
 
     private fun run() {
@@ -143,74 +194,85 @@ class GameView @JvmOverloads constructor(
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> swipe.down(e.x, e.y)
             MotionEvent.ACTION_MOVE -> swipe.move(e.x, e.y)?.let(::turn)
-            MotionEvent.ACTION_UP -> if (swipe.up()) performClick()
+            MotionEvent.ACTION_UP -> {
+                upX = e.x; upY = e.y
+                if (swipe.up()) performClick()
+            }
         }
         return true
     }
 
     override fun performClick(): Boolean {
         super.performClick()
-        primaryAction()
+        val m = menu
+        if (m == null) {
+            primaryAction()
+        } else {
+            menuLayout.hit(upX, upY)?.let { hit ->
+                m.select(hit.row)
+                val before = m.draft
+                m.step(hit.row, hit.delta)
+                if (m.draft != before) onMenuChange?.invoke(m.draft)
+                invalidate()
+            }
+        }
         return true
     }
 
     // ---- layout --------------------------------------------------------------------------
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        val pad = BEZEL_DP * density
+        val pad = FRAME_DP * density
         val availW = w - paddingLeft - paddingRight - 2 * pad
         val availH = h - paddingTop - paddingBottom - 2 * pad
         // LCD is (cols + 2) x (rows + 6) cells: margins, a header row for the score, the field.
         cell = max(1f, floor(min(availW / (game.cols + 2), availH / (game.rows + 6))))
-        val lcdW = cell * (game.cols + 2)
-        val lcdH = cell * (game.rows + 6)
+        lcdW = cell * (game.cols + 2)
+        lcdH = cell * (game.rows + 6)
         lcdLeft = floor(paddingLeft + (w - paddingLeft - paddingRight - lcdW) / 2)
         lcdTop = floor(paddingTop + (h - paddingTop - paddingBottom - lcdH) / 2)
         fieldLeft = lcdLeft + cell
         fieldTop = lcdTop + cell * 5
-        framePaint.strokeWidth = max(1f, floor(cell / 5))
-
-        val lcdBottom = lcdTop + lcdH
-        casePaint.shader = LinearGradient(
-            0f, lcdTop - pad, 0f, lcdBottom + pad, CASE_TOP, CASE_BOTTOM, Shader.TileMode.CLAMP,
-        )
+        borderPaint.strokeWidth = max(1f, floor(cell / 5))
         innerShadowPaint.shader = LinearGradient(
-            0f, lcdTop, 0f, lcdTop + 10 * density, 0x30000000, 0, Shader.TileMode.CLAMP,
+            0f, lcdTop, 0f, lcdTop + 12 * density, 0x38000000, 0, Shader.TileMode.CLAMP,
         )
-        glarePaint.shader = LinearGradient(
-            lcdLeft, lcdTop, lcdLeft + lcdW * 0.6f, lcdTop + lcdH * 0.6f,
-            0x1AFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP,
-        )
+        menuLayout = MenuLayout(lcdLeft, lcdTop, lcdW, lcdH, maxPx = cell / 2)
     }
 
     // ---- drawing -------------------------------------------------------------------------
 
     override fun onDraw(canvas: Canvas) {
-        val pad = BEZEL_DP * density
-        val lcdW = cell * (game.cols + 2)
-        val lcdH = cell * (game.rows + 6)
-
-        // Case: soft shadow, gradient body, thin highlight edge.
-        val caseRadius = CASE_RADIUS_DP * density
-        rect.set(lcdLeft - pad, lcdTop - pad, lcdLeft + lcdW + pad, lcdTop + lcdH + pad)
-        Chrome.drawShadow(canvas, rect, caseRadius, density)
-        canvas.drawRoundRect(rect, caseRadius, caseRadius, casePaint)
-        rect.inset(density / 2, density / 2)
-        canvas.drawRoundRect(rect, caseRadius, caseRadius, edgePaint)
-
-        // LCD glass.
+        val pad = FRAME_DP * density
+        val frameRadius = FRAME_RADIUS_DP * density
         val lcdRadius = LCD_RADIUS_DP * density
+
+        // Dark frame around the screen, with a lighter bevel line and a soft shadow.
+        rect.set(lcdLeft - pad, lcdTop - pad, lcdLeft + lcdW + pad, lcdTop + lcdH + pad)
+        Chrome.drawShadow(canvas, rect, frameRadius, density)
+        canvas.drawRoundRect(rect, frameRadius, frameRadius, framePaint)
+        rect.inset(-bevelPaint.strokeWidth / 2, -bevelPaint.strokeWidth / 2)
+        canvas.drawRoundRect(rect, frameRadius, frameRadius, bevelPaint)
+
         rect.set(lcdLeft, lcdTop, lcdLeft + lcdW, lcdTop + lcdH)
         canvas.drawRoundRect(rect, lcdRadius, lcdRadius, screenPaint)
 
+        val m = menu
+        if (m != null) drawMenu(canvas, m) else drawGame(canvas)
+
+        rect.set(lcdLeft, lcdTop, lcdLeft + lcdW, lcdTop + lcdH)
+        canvas.drawRoundRect(rect, lcdRadius, lcdRadius, innerShadowPaint)
+        canvas.drawRoundRect(rect, lcdRadius, lcdRadius, screenEdgePaint)
+    }
+
+    private fun drawGame(canvas: Canvas) {
         drawHeader(canvas)
 
-        // Field frame.
         val inset = cell * 0.4f
         canvas.drawRect(
             fieldLeft - inset, fieldTop - inset,
             fieldLeft + game.cols * cell + inset, fieldTop + game.rows * cell + inset,
-            framePaint,
+            borderPaint,
         )
 
         // Unlit pixels give the faint LCD grid.
@@ -231,11 +293,42 @@ class GameView @JvmOverloads constructor(
             }
             State.RUNNING -> Unit
         }
+    }
 
-        // Inner shadow along the top edge and a faint glare, as if under glass.
-        rect.set(lcdLeft, lcdTop, lcdLeft + lcdW, lcdTop + lcdH)
-        canvas.drawRoundRect(rect, lcdRadius, lcdRadius, innerShadowPaint)
-        canvas.drawRoundRect(rect, lcdRadius, lcdRadius, glarePaint)
+    private fun drawMenu(canvas: Canvas, m: SettingsMenu) {
+        val l = menuLayout
+        val cx = lcdLeft + lcdW / 2
+        PixelFont.drawCentered(canvas, "SETTINGS", cx, l.titleY, l.titlePx, inkPaint)
+
+        for (row in MenuRow.entries) {
+            val i = row.ordinal
+            val selected = row == m.selected
+            val top = l.rowTop(i)
+            if (selected) canvas.drawRect(l.rowLeft, top, l.rowRight, top + l.rowHeight, inkPaint)
+            val fg = if (selected) lcdPaint else inkPaint
+            val bg = if (selected) inkPaint else lcdPaint
+            val y = l.textY(i)
+            PixelFont.draw(canvas, row.label, l.labelX, y, l.px, fg)
+            PixelFont.draw(canvas, "<", l.leftArrowX, y, l.px, fg)
+            PixelFont.draw(canvas, ">", l.rightArrowX, y, l.px, fg)
+            if (row == MenuRow.SPEED) {
+                drawSpeedBar(canvas, m.draft.speed, l.valueCenter, y, l.px, fg, bg)
+            } else {
+                PixelFont.drawCentered(canvas, m.valueText(row), l.valueCenter, y, l.px, fg)
+            }
+        }
+        PixelFont.drawCentered(canvas, m.hint(), cx, l.hintY, l.px, inkPaint)
+    }
+
+    /** Five 3x5 blocks: solid up to [level], hollow after. */
+    private fun drawSpeedBar(canvas: Canvas, level: Int, centerX: Float, y: Float, px: Float, fg: Paint, bg: Paint) {
+        val total = Settings.SPEED_LEVELS * 4 - 1
+        var x = centerX - total * px / 2
+        for (i in 1..Settings.SPEED_LEVELS) {
+            canvas.drawRect(x, y, x + 3 * px, y + 5 * px, fg)
+            if (i > level) canvas.drawRect(x + px, y + px, x + 2 * px, y + 4 * px, bg)
+            x += 4 * px
+        }
     }
 
     private fun drawHeader(canvas: Canvas) {
@@ -283,7 +376,7 @@ class GameView @JvmOverloads constructor(
         val top = fieldTop + (game.rows * cell - boxH) / 2
 
         canvas.drawRect(cx - boxW / 2, top, cx + boxW / 2, top + boxH, lcdPaint)
-        canvas.drawRect(cx - boxW / 2, top, cx + boxW / 2, top + boxH, framePaint)
+        canvas.drawRect(cx - boxW / 2, top, cx + boxW / 2, top + boxH, borderPaint)
 
         var y = top + gap
         PixelFont.drawCentered(canvas, title, cx, y, titlePx, inkPaint)
@@ -295,14 +388,15 @@ class GameView @JvmOverloads constructor(
     }
 
     companion object {
-        const val LCD = 0xFFA7B59A.toInt()
-        const val INK = 0xFF1E2A1E.toInt()
-        const val GHOST = 0xFF9AA88D.toInt()
-        private const val CASE_TOP = 0xFF3A424B.toInt()
-        private const val CASE_BOTTOM = 0xFF2A3036.toInt()
-        private const val BEZEL_DP = 14f
-        private const val CASE_RADIUS_DP = 24f
-        private const val LCD_RADIUS_DP = 6f
+        const val LCD = 0xFFC3DA72.toInt()
+        const val INK = 0xFF1C2512.toInt()
+        const val GHOST = 0xFFB6CD66.toInt()
+        private const val FRAME = 0xFF141F45.toInt()
+        private const val BEVEL = 0xFF4767BA.toInt()
+        private const val SCREEN_EDGE = 0xFF0B1230.toInt()
+        private const val FRAME_DP = 12f
+        private const val FRAME_RADIUS_DP = 22f
+        private const val LCD_RADIUS_DP = 10f
         private const val BLINK_MS = 1200L
         private const val BLINK_STEP_MS = 150L
 
