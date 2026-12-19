@@ -13,6 +13,11 @@ class CharacterSpec(
 ) {
     fun moveFor(btn: Btn, stick: Stick): Move? = moves[MoveKey(btn, stick)]
     fun specialFor(stick: Stick): Move? = specials[stick] ?: specials[Stick.NEUTRAL]
+
+    /** This fighter on loop [loop] of the ladder: hits harder and thinks faster. */
+    fun harder(loop: Int): CharacterSpec = if (loop <= 0) this else CharacterSpec(
+        name, moves, specials, walk, backWalk, jumpVy, jumpVx, power * (1f + 0.15f * loop), ai.harder(loop),
+    )
 }
 
 object Roster {
