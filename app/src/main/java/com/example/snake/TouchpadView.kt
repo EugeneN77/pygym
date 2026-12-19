@@ -2,6 +2,7 @@ package com.example.snake
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RadialGradient
@@ -28,24 +29,25 @@ class TouchpadView @JvmOverloads constructor(
     private val trail = ThumbTrail(maxAgeMs = 260)
 
     private val padPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PAD }
+    private val shadePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Chrome.HIGHLIGHT; style = Paint.Style.STROKE; strokeWidth = density
+        color = Chrome.WELL_RIM; style = Paint.Style.STROKE; strokeWidth = 2 * density
     }
     private val glowRadius = 44 * density
     private val glowShader = RadialGradient(
-        0f, 0f, glowRadius, intArrayOf(0x66A7B59A, 0x22A7B59A, 0x00A7B59A), floatArrayOf(0f, 0.45f, 1f),
+        0f, 0f, glowRadius, intArrayOf(0x77C3DA72, 0x26C3DA72, 0x00C3DA72), floatArrayOf(0f, 0.45f, 1f),
         Shader.TileMode.CLAMP,
     )
     private val glowMatrix = Matrix()
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = glowShader }
-    private val corePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xE6C9D3BF.toInt() }
+    private val corePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xF0E4F2B0.toInt() }
     private val trailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = GameView.LCD }
     private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Chrome.ON_SURFACE_DIM; style = Paint.Style.STROKE
+        color = Chrome.LABEL; style = Paint.Style.STROKE
         strokeWidth = 2 * density; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
     }
     private val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Chrome.ON_SURFACE_DIM
+        color = Chrome.LABEL
         textAlign = Paint.Align.CENTER
         typeface = Chrome.font
         textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14f, resources.displayMetrics)
@@ -104,16 +106,21 @@ class TouchpadView @JvmOverloads constructor(
         return true
     }
 
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        val top = paddingTop + 20 * density
+        shadePaint.shader = LinearGradient(0f, top, 0f, top + 28 * density, 0x55000000, 0, Shader.TileMode.CLAMP)
+    }
+
     override fun onDraw(canvas: Canvas) {
         val m = 20 * density
         val r = 32 * density
         rect.set(paddingLeft + m, paddingTop + m, width - paddingRight - m, height - paddingBottom - m)
-        Chrome.drawShadow(canvas, rect, r, density)
+        // Recessed panel: rim, flat floor, shading from the top edge.
+        canvas.drawRoundRect(rect, r, r, edgePaint)
         canvas.drawRoundRect(rect, r, r, padPaint)
+        canvas.drawRoundRect(rect, r, r, shadePaint)
         val cx = rect.centerX()
         val cy = rect.centerY()
-        rect.inset(density / 2, density / 2)
-        canvas.drawRoundRect(rect, r, r, edgePaint)
 
         val now = SystemClock.uptimeMillis()
         for (p in trail.points(now)) {
@@ -153,7 +160,7 @@ class TouchpadView @JvmOverloads constructor(
     }
 
     companion object {
-        const val PAD = 0xFF2A2F35.toInt()
+        const val PAD = 0xFF1C2C62.toInt()
         private const val NO_POINTER = -1
     }
 }

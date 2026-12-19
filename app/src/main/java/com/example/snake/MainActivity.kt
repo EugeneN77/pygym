@@ -16,57 +16,56 @@ import android.widget.LinearLayout.LayoutParams
 class MainActivity : Activity() {
 
     private lateinit var gameView: GameView
+    private lateinit var keypad: KeypadView
+    private lateinit var touchpad: TouchpadView
+    private lateinit var buttons: ButtonRowView
+    private lateinit var settings: Settings
+
     private val prefs by lazy { getSharedPreferences("snake", MODE_PRIVATE) }
+    private val store by lazy { SettingsStore(prefs) }
+    private val beeper = Beeper()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        settings = store.load()
 
         gameView = GameView(this).apply {
             highScore = prefs.getInt(KEY_HI, 0)
             onGameOver = { score ->
-                buzz()
+                if (settings.vibrate) buzz()
+                if (settings.sound) beeper.die()
                 if (score > highScore) {
                     highScore = score
                     prefs.edit().putInt(KEY_HI, score).apply()
                 }
             }
+            onEat = { if (settings.sound) beeper.eat() }
+            onStateChange = { refreshButtons() }
+            onMenuChange = { draft -> showControls(draft.controls) }
         }
-        val keypad = KeypadView(this).apply {
-            onKey = { dir -> if (dir == null) gameView.primaryAction() else gameView.turn(dir) }
-            stateOf = { gameView.game.state }
+        keypad = KeypadView(this).apply {
+            onKey = { dir -> if (dir == null) centreAction() else gameView.turn(dir) }
         }
-        gameView.onStateChange = { keypad.invalidate() }
-        val touchpad = TouchpadView(this).apply {
+        touchpad = TouchpadView(this).apply {
             onTurn = { dir -> gameView.turn(dir) }
-            onTap = { gameView.primaryAction() }
+            onTap = { centreAction() }
         }
+        buttons = ButtonRowView(this).apply { onPress = ::onButton }
         val controls = FrameLayout(this).apply {
             addView(keypad, FrameLayout.LayoutParams(MATCH, MATCH))
             addView(touchpad, FrameLayout.LayoutParams(MATCH, MATCH))
-        }
-        fun show(mode: ControlMode) {
-            keypad.visibility = if (mode == ControlMode.DPAD) View.VISIBLE else View.GONE
-            touchpad.visibility = if (mode == ControlMode.TOUCH) View.VISIBLE else View.GONE
-        }
-        val savedMode = ControlMode.fromPref(prefs.getString(KEY_CONTROLS, null))
-        show(savedMode)
-        val modeSwitch = ModeSwitchView(this).apply {
-            mode = savedMode
-            onChange = { mode ->
-                show(mode)
-                prefs.edit().putString(KEY_CONTROLS, mode.name).apply()
-            }
         }
 
         val dp = resources.displayMetrics.density
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Chrome.BG_TOP, Chrome.BG_BOTTOM),
+                GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Chrome.BODY_TOP, Chrome.BODY_BOTTOM),
             )
+            addView(TopBarView(context), LayoutParams(MATCH, (36 * dp).toInt()))
             addView(gameView, LayoutParams(MATCH, 0, 3f))
+            addView(buttons, LayoutParams(MATCH, (84 * dp).toInt()))
             addView(controls, LayoutParams(MATCH, 0, 2f))
-            addView(modeSwitch, LayoutParams(MATCH, (44 * dp).toInt()).apply { bottomMargin = (8 * dp).toInt() })
         }
         // Keep content clear of status/navigation bars and display cutouts.
         root.setOnApplyWindowInsetsListener { v, insets ->
@@ -83,11 +82,66 @@ class MainActivity : Activity() {
             insets
         }
         setContentView(root)
+        applySettings(settings)
+        refreshButtons()
     }
 
     override fun onPause() {
         super.onPause()
         gameView.pause()
+    }
+
+    override fun onDestroy() {
+        beeper.release()
+        super.onDestroy()
+    }
+
+    @Deprecated("Back closes the settings screen first.")
+    override fun onBackPressed() {
+        if (gameView.menu != null) closeSettings(save = false) else super.onBackPressed()
+    }
+
+    private fun onButton(b: RowButton) {
+        when (b) {
+            RowButton.LEFT -> {
+                settings = settings.copy(sound = !settings.sound)
+                store.save(settings)
+                refreshButtons()
+            }
+            RowButton.CENTRE -> centreAction()
+            RowButton.RIGHT ->
+                if (gameView.menu != null) closeSettings(save = false) else gameView.openSettings(settings)
+        }
+    }
+
+    /** Centre pill, D-pad centre, touch-pad tap: DONE on the settings screen, else play/pause. */
+    private fun centreAction() {
+        if (gameView.menu != null) closeSettings(save = true) else gameView.primaryAction()
+    }
+
+    private fun closeSettings(save: Boolean) {
+        val draft = gameView.closeSettings() ?: return
+        if (save) {
+            // Sound is toggled by its own button, possibly while the menu was open.
+            settings = draft.copy(sound = settings.sound)
+            store.save(settings)
+        }
+        applySettings(settings)
+    }
+
+    private fun applySettings(s: Settings) {
+        gameView.game.speed = s.speed
+        gameView.game.wrap = s.edges == Edges.WRAP
+        showControls(s.controls)
+    }
+
+    private fun showControls(mode: ControlMode) {
+        keypad.visibility = if (mode == ControlMode.DPAD) View.VISIBLE else View.GONE
+        touchpad.visibility = if (mode == ControlMode.TOUCH) View.VISIBLE else View.GONE
+    }
+
+    private fun refreshButtons() {
+        buttons.labels = ButtonRowView.labelsFor(gameView.game.state, gameView.menu != null, settings.sound)
     }
 
     /** Hardware keys: D-pad / arrows, or 2-4-6-8 and 5 like an old keypad phone. */
@@ -99,7 +153,7 @@ class MainActivity : Activity() {
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_6, KeyEvent.KEYCODE_D -> Dir.RIGHT
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_5, KeyEvent.KEYCODE_ENTER,
             KeyEvent.KEYCODE_SPACE -> {
-                if (event.repeatCount == 0) gameView.primaryAction()
+                if (event.repeatCount == 0) centreAction()
                 return true
             }
             else -> return super.onKeyDown(keyCode, event)
@@ -122,7 +176,6 @@ class MainActivity : Activity() {
 
     companion object {
         private const val KEY_HI = "hi"
-        private const val KEY_CONTROLS = "controls"
         private const val MATCH = LayoutParams.MATCH_PARENT
     }
 }

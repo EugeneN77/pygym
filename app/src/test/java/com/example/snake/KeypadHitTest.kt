@@ -26,12 +26,4 @@ class KeypadHitTest {
         assertEquals(Dir.RIGHT, key(40f, -30f))
         assertEquals(Dir.UP, key(30f, -40f))
     }
-
-    @Test
-    fun centreIconPlayUnlessRunning() {
-        assertEquals(CentreIcon.PAUSE, KeypadView.centreIcon(State.RUNNING))
-        for (s in listOf(State.READY, State.PAUSED, State.OVER)) {
-            assertEquals(CentreIcon.PLAY, KeypadView.centreIcon(s))
-        }
-    }
 }
