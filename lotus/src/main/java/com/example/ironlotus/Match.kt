@@ -30,8 +30,14 @@ class Match(val player: Fighter, val enemy: Fighter, val rng: Random) {
         val eThreat = threatTo(enemy)
         player.control(if (live) pIn else Input.NONE, pThreat)
         enemy.control(if (live) eIn else Input.NONE, eThreat)
+        for (f in listOf(player, enemy)) if (f.specialStarted) {
+            f.specialStarted = false
+            emit(Event.Special(f))
+        }
         player.physics()
         enemy.physics()
+        teleport(player)
+        teleport(enemy)
         if (live) {
             val a = contact(player, enemy)
             val b = contact(enemy, player)
@@ -86,12 +92,22 @@ class Match(val player: Fighter, val enemy: Fighter, val rng: Random) {
 
     private fun contact(a: Fighter, d: Fighter): (() -> Unit)? {
         val m = a.move ?: return null
-        if (!a.active || a.moveHit || m.shot != null || d.invulnerable) return null
+        if (!a.active || a.moveHit || m.shot != null || m.reach <= 0f || d.invulnerable) return null
         val dx = (d.x - a.x) * a.facing
         if (dx < -BODY_HALF || dx > m.reach + BODY_HALF) return null
         if (!overlaps(a.y + m.height, m.span, d.y, d.y + d.bodyHeight)) return null
         val hx = a.x + a.facing * minOf(m.reach, dx.coerceAtLeast(0f))
         val hy = a.y + m.height
+        if (d.parrying && m.zone != Zone.LOW) {
+            return {
+                a.moveHit = true
+                val counter = Roster.COUNTER
+                val dmg = (d.move!!.damage * d.spec.power).roundToInt()
+                d.counter(counter)
+                a.hurt(dmg, d.facing, false)
+                emit(Event.Hit(d, a, counter, dmg, hx, hy))
+            }
+        }
         return if (d.guards(m.zone)) {
             {
                 a.moveHit = true
@@ -106,6 +122,15 @@ class Match(val player: Fighter, val enemy: Fighter, val rng: Random) {
                 emit(Event.Hit(a, d, m, dmg, hx, hy))
             }
         }
+    }
+
+    /** A vanishing fighter reappears behind its opponent at the end of startup. */
+    private fun teleport(f: Fighter) {
+        val m = f.move ?: return
+        if (f.state != FState.ATTACK || !m.teleport || f.timer != m.startup) return
+        val foe = foeOf(f)
+        val nx = (foe.x - foe.facing * 22f).coerceIn(WALL, WORLD_W - WALL)
+        f.appear(nx, if (foe.x >= nx) 1 else -1)
     }
 
     private fun updateProjectiles(live: Boolean) {

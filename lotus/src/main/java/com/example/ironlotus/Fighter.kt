@@ -24,6 +24,7 @@ class Fighter(val spec: CharacterSpec, var x: Float, var facing: Int) {
     var holdBack = false
         private set
     var won = false
+    var specialStarted = false
     private var stun = 0
     private var downTimer = 0
     private var airAttackUsed = false
@@ -42,7 +43,9 @@ class Fighter(val spec: CharacterSpec, var x: Float, var facing: Int) {
         Stance.CROUCH -> CROUCH_H
         Stance.AIR -> AIR_H
     }
-    val invulnerable: Boolean get() = state == FState.DOWN || state == FState.KO
+    val invulnerable: Boolean get() =
+        state == FState.DOWN || state == FState.KO || (state == FState.ATTACK && move?.teleport == true)
+    val parrying: Boolean get() = active && move?.parry == true
     val active: Boolean get() {
         val m = move ?: return false
         return state == FState.ATTACK && timer >= m.startup && timer < m.startup + m.active
@@ -96,17 +99,17 @@ class Fighter(val spec: CharacterSpec, var x: Float, var facing: Int) {
             enter(FState.WIN)
             return
         }
-        val special = spec.special
+        val stick = when {
+            input.v < 0 -> Stick.DOWN
+            input.h == facing -> Stick.FORWARD
+            else -> Stick.NEUTRAL
+        }
         when {
-            pressS && special != null -> start(special)
-            pressP || pressK -> {
-                val stick = when {
-                    input.v < 0 -> Stick.DOWN
-                    input.h == facing -> Stick.FORWARD
-                    else -> Stick.NEUTRAL
-                }
-                spec.moveFor(if (pressK) Btn.KICK else Btn.PUNCH, stick)?.let { start(it) }
+            pressS && spec.specials.isNotEmpty() -> spec.specialFor(stick)?.let {
+                start(it)
+                specialStarted = true
             }
+            pressP || pressK -> spec.moveFor(if (pressK) Btn.KICK else Btn.PUNCH, stick)?.let { start(it) }
             input.v > 0 -> {
                 crouched = false
                 airAttackUsed = false
@@ -142,8 +145,24 @@ class Fighter(val spec: CharacterSpec, var x: Float, var facing: Int) {
         moveHit = false
         crouched = m.crouch
         if (!m.air) vx = 0f
+        if (m.launch > 0f) {
+            vy = m.launch
+            vx = facing * m.lunge
+        }
         state = FState.ATTACK
         timer = 0
+    }
+
+    /** Answers a parried strike with [m], which has already landed. */
+    fun counter(m: Move) {
+        start(m)
+        moveHit = true
+    }
+
+    /** Reappears at [nx] facing [dir]. */
+    fun appear(nx: Float, dir: Int) {
+        x = nx
+        facing = dir
     }
 
     /** Moves the fighter one frame and counts down stun. */
@@ -153,7 +172,7 @@ class Fighter(val spec: CharacterSpec, var x: Float, var facing: Int) {
             FState.DOWN -> if (!airborne && --downTimer <= 0) enter(FState.IDLE)
             FState.ATTACK -> {
                 val m = move!!
-                if (m.lunge > 0f) vx = if (timer < m.startup + m.active) facing * m.lunge else 0f
+                if (m.lunge > 0f && !m.air) vx = if (timer < m.startup + m.active) facing * m.lunge else 0f
             }
             else -> Unit
         }

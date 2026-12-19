@@ -46,6 +46,7 @@ enum class Pose {
     IDLE, WALK, CROUCH, GUARD, CROUCH_GUARD, JUMP,
     PUNCH_MID, PUNCH_HIGH, PUNCH_LOW, KICK_MID, KICK_HIGH, SWEEP, AIR_PUNCH, FLY_KICK,
     HIT, DOWN, KO, WIN,
+    PARRY, PALM, KNEE, LUNGE, THROW, CHI, VANISH,
 }
 
 /** A thrown object: travels at [speed] px/frame, centred [height] px above the floor. */
@@ -67,6 +68,12 @@ data class Move(
     val knockdown: Boolean = false,
     val lunge: Float = 0f,
     val shot: Shot? = null,
+    /** Upward speed for a leaping move (it becomes an air move). */
+    val launch: Float = 0f,
+    /** While active, catches any non-low strike and answers with a counter. */
+    val parry: Boolean = false,
+    /** Vanishes during startup and reappears behind the opponent. */
+    val teleport: Boolean = false,
 ) {
     val total: Int get() = startup + active + recovery
 }
@@ -77,6 +84,7 @@ sealed class Event {
     class Hit(val attacker: Fighter, val defender: Fighter, val move: Move, val damage: Int, val x: Float, val y: Float) : Event()
     class Block(val attacker: Fighter, val defender: Fighter, val x: Float, val y: Float) : Event()
     class Throw(val owner: Fighter) : Event()
+    class Special(val owner: Fighter) : Event()
     class Ko(val loser: Fighter) : Event()
     object TimeOver : Event()
 }
