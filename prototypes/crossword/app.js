@@ -20,6 +20,17 @@ const TXT = {
     daily: 'Daily', puzzleN: n => `Puzzle ${n}`, letters: n => `${n} letters`,
     protoNote: 'Prototype: small sample word list and a rough handwriting reader. Progress is kept on this device.',
     langName: 'English',
+    pickStyle: 'Choose a puzzle style', pickStyleSub: 'You can change this any time in Settings.',
+    settings: 'Settings', language: 'Language', style: 'Puzzle style', play: 'Play',
+    descA: 'Clues sit in the squares. Arrows point to the answers.',
+    descB: 'Numbered squares with Across and Down clues.',
+    saved: 'Your choices are remembered on this device.',
+    difficulty: 'Difficulty', easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expert',
+    easyD: 'Short words, about a quarter of the letters filled in, mistakes shown as you go.',
+    mediumD: 'All words, a few letters filled in.',
+    hardD: 'Longer words, no letters filled in.',
+    expertD: 'The longest words, no letters filled in and no reveal.',
+    given: 'That letter is already filled in',
   },
   af: {
     today: 'Vandag', styleA: 'Leidrade in die rooster', styleB: 'Koerantstyl',
@@ -36,6 +47,17 @@ const TXT = {
     daily: 'Daagliks', puzzleN: n => `Raaisel ${n}`, letters: n => `${n} letters`,
     protoNote: 'Prototipe: klein voorbeeld-woordelys en ’n rowwe handskrifleser. Vordering bly op hierdie toestel.',
     langName: 'Afrikaans',
+    pickStyle: 'Kies ’n raaiselstyl', pickStyleSub: 'Jy kan dit enige tyd in Instellings verander.',
+    settings: 'Instellings', language: 'Taal', style: 'Raaiselstyl', play: 'Speel',
+    descA: 'Leidrade staan in die blokkies. Pyltjies wys na die antwoorde.',
+    descB: 'Genommerde blokkies met leidrade Dwars en Af.',
+    saved: 'Jou keuses word op hierdie toestel onthou.',
+    difficulty: 'Moeilikheidsgraad', easy: 'Maklik', medium: 'Gemiddeld', hard: 'Moeilik', expert: 'Kenner',
+    easyD: 'Kort woorde, sowat ’n kwart van die letters ingevul, foute word dadelik gewys.',
+    mediumD: 'Alle woorde, ’n paar letters ingevul.',
+    hardD: 'Langer woorde, geen letters ingevul nie.',
+    expertD: 'Die langste woorde, geen letters ingevul nie en geen wys-hulp nie.',
+    given: 'Daardie letter is reeds ingevul',
   },
 };
 
@@ -44,6 +66,17 @@ try { store = JSON.parse(localStorage.getItem('blokkies:v1')) || {}; } catch (e)
 store.prog ||= {}; store.recent ||= [];
 const save = () => { try { localStorage.setItem('blokkies:v1', JSON.stringify(store)); } catch (e) {} };
 const lang = () => store.lang || 'en';
+const style = () => store.style || 'arrow';
+const styleName = s => t(s === 'arrow' ? 'styleA' : 'styleB');
+// Difficulty changes which words are used, how many letters start filled in,
+// and whether wrong letters are marked straight away.
+const DIFF = {
+  easy: { words: w => w.length <= 6, give: 0.25, live: true, reveal: true },
+  medium: { words: () => true, give: 0.08, live: false, reveal: true },
+  hard: { words: w => w.length >= 4, give: 0, live: false, reveal: true },
+  expert: { words: w => w.length >= 5, give: 0, live: false, reveal: false },
+};
+const diff = () => (DIFF[store.diff] ? store.diff : 'medium');
 const t = (k, ...a) => { const v = TXT[lang()][k]; return typeof v === 'function' ? v(...a) : v; };
 const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
@@ -53,16 +86,26 @@ const cache = new Map();
 const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const locale = () => (lang() === 'af' ? 'af-ZA' : 'en-ZA');
 
-function spec(style, n) {
+function spec(style, n, dd = diff()) {
   const l = lang();
-  const key = n == null ? `${l}:${style}:d:${todayKey()}` : `${l}:${style}:n:${n}`;
-  return { key, style, lang: l, seed: Gen.hash(key), n: n == null ? null : n };
+  const key = n == null ? `${l}:${style}:${dd}:d:${todayKey()}` : `${l}:${style}:${dd}:n:${n}`;
+  return { key, style, lang: l, diff: dd, seed: Gen.hash(key), n: n == null ? null : n };
 }
-const puzzle = sp => { if (!cache.has(sp.key)) cache.set(sp.key, Gen.make(words(sp.lang), sp.seed, sp.style)); return cache.get(sp.key); };
+function puzzle(sp) {
+  if (!cache.has(sp.key)) {
+    const D = DIFF[sp.diff] || DIFF.medium;
+    const P = Gen.make(words(sp.lang).filter(e => D.words(e.w)), sp.seed, sp.style);
+    const rand = Gen.rng(sp.seed ^ 0x5bd1e995);
+    P.given = new Uint8Array(P.R * P.C);
+    for (let i = 0; i < P.given.length; i++) if (P.ty[i] === LET && rand() < D.give) P.given[i] = 1;
+    cache.set(sp.key, P);
+  }
+  return cache.get(sp.key);
+}
 const prog = sp => store.prog[sp.key] || { e: '', t: 0, s: false };
 function entriesOf(sp, P) {
   const e = prog(sp).e, a = new Array(P.R * P.C).fill('');
-  for (let i = 0; i < a.length; i++) if (e[i] && e[i] !== ' ') a[i] = e[i];
+  for (let i = 0; i < a.length; i++) a[i] = P.given[i] ? P.ch[i] : e[i] && e[i] !== ' ' ? e[i] : '';
   return a;
 }
 function status(sp) {
@@ -70,17 +113,18 @@ function status(sp) {
   if (p.s) return t('solved');
   const P = puzzle(sp), e = entriesOf(sp, P);
   let n = 0, f = 0;
-  for (let i = 0; i < e.length; i++) if (P.ty[i] === LET) { n++; if (e[i]) f++; }
+  for (let i = 0; i < e.length; i++) if (P.ty[i] === LET && !P.given[i]) { n++; if (e[i]) f++; }
   return f ? t('pct', Math.round(f / n * 100)) : t('notStarted');
 }
+const diffName = sp => t(DIFF[sp.diff] ? sp.diff : 'medium');
 const titleOf = sp => sp.n == null
   ? `${t('daily')} · ${new Date().toLocaleDateString(locale(), { day: 'numeric', month: 'short' })}`
   : t('puzzleN', sp.n);
 
 /* ---------- colours ---------- */
 const PAL = {
-  light: { paper: '#ffffff', ink: '#15171a', line: '#2a2c30', block: '#17191c', hi: '#fff1a6', cur: '#ffd60a', clue: '#ebe7de', clueInk: '#202328', fill: '#d6d1c6', bad: '#d62839', badBg: '#ffe0e3', num: '#3a3d42', pen: '#1f4fd8' },
-  dark: { paper: '#e6e3dc', ink: '#121315', line: '#2a2c30', block: '#121315', hi: '#f0dc80', cur: '#f5c400', clue: '#d4cfc4', clueInk: '#1b1d21', fill: '#b9b3a6', bad: '#b81f2e', badBg: '#f1c6ca', num: '#33363b', pen: '#1c46c4' },
+  light: { paper: '#ffffff', ink: '#15171a', line: '#2a2c30', block: '#17191c', hi: '#fff1a6', cur: '#ffd60a', clue: '#ebe7de', clueInk: '#202328', fill: '#d6d1c6', bad: '#d62839', badBg: '#ffe0e3', num: '#3a3d42', pen: '#1f4fd8', given: '#7a7e85' },
+  dark: { paper: '#e6e3dc', ink: '#121315', line: '#2a2c30', block: '#121315', hi: '#f0dc80', cur: '#f5c400', clue: '#d4cfc4', clueInk: '#1b1d21', fill: '#b9b3a6', bad: '#b81f2e', badBg: '#f1c6ca', num: '#33363b', pen: '#1c46c4', given: '#6c7077' },
 };
 let K = PAL.light;
 const setPal = () => {
@@ -175,7 +219,8 @@ function drawPaper(ctx, P, st) {
       }
       const L = st.entries && st.entries[i];
       if (L) {
-        ctx.fillStyle = bad ? K.bad : K.ink; ctx.font = `600 24px ${FONT}`; ctx.textAlign = 'center';
+        ctx.fillStyle = bad ? K.bad : P.given && P.given[i] ? K.given : K.ink;
+        ctx.font = `${P.given && P.given[i] ? 400 : 600} 24px ${FONT}`; ctx.textAlign = 'center';
         ctx.fillText(L, x + S / 2, y + (arrow ? 29 : 31));
         if (bad) { ctx.strokeStyle = K.bad; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x + 6, y + S - 6); ctx.lineTo(x + S - 6, y + 6); ctx.stroke(); }
       }
@@ -209,7 +254,27 @@ let view = 'lang';
 function show(id) {
   view = id;
   for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id);
+  applyText();
   if (id === 'home') renderHome();
+  if (id === 'stylepick') renderStyles($('pick-styles'), false, s => { store.style = s; save(); show('home'); });
+  if (id === 'settings') renderSettings();
+}
+
+// Two cards with a live preview of today's puzzle in each style.
+function renderStyles(box, mark, onPick) {
+  box.innerHTML = ['arrow', 'news'].map(s =>
+    `<button class="sty ${mark && s === style() ? 'sel' : ''}" data-s="${s}"><canvas></canvas><b>${styleName(s)}</b><small>${t(s === 'arrow' ? 'descA' : 'descB')}</small><span class="tick">✓</span></button>`).join('');
+  for (const b of box.children) {
+    thumb(b.querySelector('canvas'), spec(b.dataset.s));
+    b.onclick = () => onPick(b.dataset.s);
+  }
+}
+function renderSettings() {
+  for (const l of ['en', 'af']) $('set-' + l).classList.toggle('sel', l === lang());
+  $('set-diff').innerHTML = Object.keys(DIFF).map(d =>
+    `<button class="opt ${d === diff() ? 'sel' : ''}" data-d="${d}"><span>${t(d)}<small>${t(d + 'D')}</small></span><i></i></button>`).join('');
+  for (const b of $('set-diff').children) b.onclick = () => { store.diff = b.dataset.d; save(); renderSettings(); };
+  renderStyles($('set-styles'), true, s => { store.style = s; save(); renderSettings(); });
 }
 function applyText() {
   document.documentElement.lang = lang();
@@ -222,25 +287,23 @@ function thumb(canvas, sp) {
   const c = canvas.getContext('2d'), k = canvas.width / PW;
   c.setTransform(k, 0, 0, k, 0, 0);
   const P = puzzle(sp);
-  drawPaper(c, P, { entries: entriesOf(sp, P), title: titleOf(sp) });
+  drawPaper(c, P, { entries: entriesOf(sp, P), title: `${diffName(sp)} · ${titleOf(sp)}` });
 }
 
 function renderHome() {
-  applyText();
-  $('langbtn').textContent = t('langName');
   $('h-today').textContent = t('today');
   $('h-date').textContent = new Date().toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  for (const style of ['arrow', 'news']) {
-    const card = $('day-' + style), sp = spec(style);
-    thumb(card.querySelector('canvas'), sp);
-    card.querySelector('small').textContent = status(sp);
-  }
-  const rec = store.recent.filter(r => r.lang === lang()).slice(0, 6);
+  const sp = spec(style());
+  thumb($('day').querySelector('canvas'), sp);
+  $('day-style').textContent = `${styleName(style())} · ${t(diff())}`;
+  $('day-status').textContent = status(sp);
+  $('newp-style').textContent = `${styleName(style())} · ${t(diff())}`;
+  const rec = store.recent.filter(r => r.lang === lang() && r.style === style() && r.diff === diff()).slice(0, 6);
   $('recentbox').style.display = rec.length ? '' : 'none';
   $('recent').innerHTML = rec.map((r, k) =>
-    `<button data-k="${k}"><span>${t('puzzleN', r.n)} · ${t(r.style === 'arrow' ? 'styleA' : 'styleB')}</span><small></small></button>`).join('');
+    `<button data-k="${k}"><span>${t('puzzleN', r.n)}</span><small></small></button>`).join('');
   [...$('recent').children].forEach((b, k) => {
-    const sp = spec(rec[k].style, rec[k].n);
+    const sp = spec(rec[k].style, rec[k].n, rec[k].diff);
     b.querySelector('small').textContent = status(sp);
     b.onclick = () => open(sp);
   });
@@ -259,12 +322,15 @@ function renderHome() {
   $('logo').innerHTML = cells.join('');
 }
 
-for (const l of ['en', 'af']) $('pick-' + l).onclick = () => { store.lang = l; save(); show('home'); };
-$('langbtn').onclick = () => show('lang');
-for (const style of ['arrow', 'news']) {
-  $('day-' + style).onclick = () => open(spec(style));
-  $('new-' + style).onclick = () => open(spec(style, 1 + Math.floor(Math.random() * 99999)));
+// First run: language, then style. Afterwards both live in Settings.
+for (const l of ['en', 'af']) {
+  $('pick-' + l).onclick = () => { store.lang = l; save(); show(store.style ? 'home' : 'stylepick'); };
+  $('set-' + l).onclick = () => { store.lang = l; save(); show('settings'); };
 }
+$('setbtn').onclick = () => show('settings');
+$('setback').onclick = () => show('home');
+$('day').onclick = () => open(spec(style()));
+$('newp').onclick = () => open(spec(style(), 1 + Math.floor(Math.random() * 99999)));
 
 /* ---------- play ---------- */
 const cv = $('cv'), ctx = cv.getContext('2d'), stage = $('stage');
@@ -290,7 +356,7 @@ function paint() {
   const w = curWord();
   drawPaper(ctx, V.P, {
     entries: V.e, cur: V.cur, word: w ? new Set(cellsOf(w)) : null, wordId: w ? w.id : -1,
-    wrong: V.wrong, title: titleOf(V.sp), ink: V.ink,
+    wrong: V.wrong, title: `${diffName(V.sp)} · ${titleOf(V.sp)}`, ink: V.ink,
   });
 }
 
@@ -378,6 +444,10 @@ function saveProg() {
   save();
 }
 function after(changed) {
+  if (changed && DIFF[V.sp.diff] && DIFF[V.sp.diff].live) {
+    V.wrong = new Set();
+    V.e.forEach((L, i) => { if (L && L !== V.P.ch[i]) V.wrong.add(i); });
+  }
   if (changed) {
     clearTimeout(saveT); saveT = setTimeout(saveProg, 300);
     if (!V.solved && V.P.ch.every((c, i) => V.P.ty[i] !== LET || V.e[i] === c)) {
@@ -396,12 +466,13 @@ function open(sp) {
   const ws = V.P.words.slice();
   V.order = [...ws.filter(w => !w.d), ...ws.filter(w => w.d)].sort((a, b) => a.d - b.d || a.num - b.num);
   const first = V.order.find(w => cellsOf(w).some(i => !V.e[i])) || V.order[0];
-  select(first.r * V.P.C + first.c, first.d);
+  const fc = cellsOf(first);
+  select(fc.find(i => !V.e[i]) ?? fc[0], first.d);
   if (sp.n != null) {
-    store.recent = [{ lang: sp.lang, style: sp.style, n: sp.n }, ...store.recent.filter(r => !(r.lang === sp.lang && r.style === sp.style && r.n === sp.n))].slice(0, 12);
+    store.recent = [{ lang: sp.lang, style: sp.style, diff: sp.diff, n: sp.n }, ...store.recent.filter(r => !(r.lang === sp.lang && r.style === sp.style && r.diff === sp.diff && r.n === sp.n))].slice(0, 12);
     save();
   }
-  $('ttl').textContent = `${titleOf(sp)} · ${t(sp.style === 'arrow' ? 'styleA' : 'styleB')}`;
+  $('ttl').textContent = `${titleOf(sp)} · ${diffName(sp)}`;
   $('time').textContent = fmt(V.t);
   show('play');
   V.fitted = false;
@@ -423,22 +494,28 @@ const ro = new ResizeObserver(() => { if (view === 'play') resize(); });
 ro.observe(stage);
 
 /* ---------- input: typing ---------- */
+// Next cell in the current word that the player can change (filled-in letters are skipped).
+function stepCell(from, step) {
+  const w = curWord();
+  if (!w) return -1;
+  const cells = cellsOf(w);
+  for (let k = cells.indexOf(from) + step; k >= 0 && k < cells.length; k += step) if (!V.P.given[cells[k]]) return cells[k];
+  return -1;
+}
 function type(L) {
   if (V.cur < 0) return;
   hideChips();
+  if (V.P.given[V.cur]) { const n = stepCell(V.cur, 1); if (n < 0) return; V.cur = n; }
   V.e[V.cur] = L; V.wrong.delete(V.cur);
-  const w = curWord();
-  if (w) { const cells = cellsOf(w), k = cells.indexOf(V.cur); if (k < cells.length - 1) V.cur = cells[k + 1]; }
+  const n = stepCell(V.cur, 1);
+  if (n >= 0) V.cur = n;
   reveal(false); after(true);
 }
 function backspace() {
   if (V.cur < 0) return;
   hideChips();
-  if (V.e[V.cur]) V.e[V.cur] = '';
-  else {
-    const w = curWord();
-    if (w) { const cells = cellsOf(w), k = cells.indexOf(V.cur); if (k > 0) { V.cur = cells[k - 1]; V.e[V.cur] = ''; } }
-  }
+  if (V.e[V.cur] && !V.P.given[V.cur]) V.e[V.cur] = '';
+  else { const p = stepCell(V.cur, -1); if (p >= 0) { V.cur = p; V.e[p] = ''; } }
   V.wrong.delete(V.cur);
   reveal(false); after(true);
 }
@@ -602,6 +679,7 @@ function finishInk() {
   const b = inkBox(strokes);
   const i = cellAt(b.cx, b.cy);
   if (i < 0 || V.P.ty[i] !== LET) { toast(t('writeInSquare')); redraw(); return; }
+  if (V.P.given[i]) { toast(t('given')); redraw(); return; }
   const res = Ink.recognise(strokes);
   if (!res.length) { redraw(); return; }
   V.e[i] = res[0]; V.wrong.delete(i);
@@ -618,7 +696,8 @@ function showChips(i, alts) {
   el.onclick = e => {
     const b = e.target.closest('button');
     if (!b) return;
-    V.e[i] = b.dataset.l; hideChips(); after(true);
+    if (!V.P.given[i]) V.e[i] = b.dataset.l;
+    hideChips(); after(true);
   };
   clearTimeout(chipT); chipT = setTimeout(hideChips, 6000);
 }
@@ -633,7 +712,11 @@ $('prev').onclick = () => jumpWord(-1);
 $('next').onclick = () => jumpWord(1);
 $('kbdbtn').onclick = () => { const off = $('kbd').classList.toggle('off'); $('kbdbtn').classList.toggle('on', !off); };
 $('penbtn').onclick = () => { V.finger = !V.finger; $('penbtn').classList.toggle('on', V.finger); toast(t(V.finger ? 'fingerOn' : 'fingerOff')); };
-$('menubtn').onclick = () => { $('m-clear').textContent = t('clear'); clearArmed = false; $('menu').classList.add('on'); };
+$('menubtn').onclick = () => {
+  const canReveal = DIFF[V.sp.diff].reveal;
+  $('m-letter').hidden = $('m-word').hidden = !canReveal;
+  $('m-clear').textContent = t('clear'); clearArmed = false; $('menu').classList.add('on');
+};
 for (const o of document.querySelectorAll('.over')) o.addEventListener('click', e => { if (e.target === o) o.classList.remove('on'); });
 const closeMenu = () => $('menu').classList.remove('on');
 $('m-check').onclick = () => {
@@ -646,7 +729,7 @@ $('m-word').onclick = () => { const w = curWord(); if (w) for (const i of cellsO
 let clearArmed = false;
 $('m-clear').onclick = () => {
   if (!clearArmed) { clearArmed = true; $('m-clear').textContent = t('clearSure'); return; }
-  V.e = V.e.map(() => ''); V.wrong.clear(); V.solved = false; V.t = 0; closeMenu(); after(true);
+  V.e = V.e.map((x, i) => (V.P.given[i] ? V.P.ch[i] : '')); V.wrong.clear(); V.solved = false; V.t = 0; closeMenu(); after(true);
 };
 $('clue').onclick = () => openSheet();
 $('m-clues').onclick = () => { closeMenu(); openSheet(); };
@@ -694,6 +777,7 @@ if (hot) hot.snapshot(() => ({ view, sp: view === 'play' ? V.sp : null }));
 function start(d) {
   applyText();
   if (!store.lang) show('lang');
+  else if (!store.style) show('stylepick');
   else if (d && d.sp && d.sp.lang === store.lang) open(d.sp);
   else show('home');
 }

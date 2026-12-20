@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Blokkies crossword</title>
-<meta name="claude:search" content="A crossword app prototype with a fresh puzzle every day and endless new puzzles, in English or Afrikaans. Each puzzle is a full A4-sized grid you pinch to zoom, filled in by typing on a built-in keyboard or by handwriting capitals with a stylus. Two grid styles: clues printed inside the squares with arrows (arrowword, Scandinavian style), and a classic numbered newspaper grid with Across and Down clues.">
+<meta name="claude:search" content="A crossword app prototype with a fresh puzzle every day and endless new puzzles, in English or Afrikaans. Each puzzle is a full A4-sized grid you pinch to zoom, filled in by typing on a built-in keyboard or by handwriting capitals with a stylus. Settings choose the language, a difficulty from easy to expert, and one of two grid styles: clues printed inside the squares with arrows (arrowword, Scandinavian style), or a classic numbered newspaper grid with Across and Down clues.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;600&family=Libre+Franklin:wght@400;600;800&display=swap" rel="stylesheet">
@@ -38,13 +38,35 @@ small,.dim{color:var(--dim);font-size:13px}
 .wrap{width:min(760px,100%);margin:0 auto;display:grid;gap:22px}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .chip{border:1px solid #5a5e65;padding:8px 14px;min-height:44px;font-weight:600;font-size:15px}
-.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.card{background:var(--paper);color:var(--pink);text-align:left;padding:10px 10px 14px;display:grid;gap:8px;border-radius:6px}
-.card canvas{width:100%;aspect-ratio:660/933;display:block;background:#fff;border:1px solid #d6d2c9}
-.card b{font-size:16px;line-height:1.2}
-.card small{color:#5b5f66}
-.tag{display:inline-block;background:var(--hl);color:#15171a;font-weight:800;font-size:13px;padding:2px 8px;border-radius:4px;justify-self:start}
-.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.styles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;width:min(560px,100%)}
+.sty{background:var(--paper);color:var(--pink);text-align:left;padding:10px 10px 14px;display:grid;gap:6px;border-radius:8px;outline:4px solid transparent;outline-offset:-1px;align-content:start}
+.sty canvas{width:100%;aspect-ratio:660/933;display:block;border:1px solid #d6d2c9}
+.sty b{font-size:16px;line-height:1.2}
+.sty small{color:#5b5f66;font-size:13px;line-height:1.3}
+.sty.sel{outline-color:var(--hl)}
+.sty .tick{display:none;justify-self:start;background:var(--hl);color:#15171a;font-weight:800;font-size:13px;padding:2px 8px;border-radius:4px}
+.sty.sel .tick{display:inline-block}
+#stylepick{align-items:center;justify-content:center;gap:18px;padding:24px 16px;text-align:center;overflow-y:auto}
+#stylepick h1{font-size:clamp(30px,8vw,40px)}
+#stylepick p{margin:0;color:var(--dim)}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.opt{border:2px solid #4a4e55;padding:14px;min-height:56px;font-weight:800;font-size:18px;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.opt.sel{background:var(--paper);color:var(--pink);border-color:var(--paper)}
+.opts.col{grid-template-columns:minmax(0,1fr)}
+.opt span{display:grid;gap:2px}
+.opt small{font-weight:400;font-size:14px;line-height:1.35;color:inherit;opacity:.8}
+.opt i{width:20px;height:20px;border-radius:50%;border:2px solid currentColor;flex:none}
+.opt.sel i{background:var(--hl);border-color:var(--hl);box-shadow:inset 0 0 0 4px var(--paper)}
+#settings .body{overflow-y:auto;padding:20px 16px 32px;flex:1}
+#settings .wrap{gap:14px}
+#settings h2{margin-top:10px}
+#settings .styles{width:100%}
+.today{background:var(--paper);color:var(--pink);text-align:left;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:14px;padding:12px;border-radius:8px;align-items:center}
+.today canvas{width:100%;aspect-ratio:660/933;display:block;border:1px solid #d6d2c9}
+.today div{display:grid;gap:6px;align-content:center}
+.today b{font-size:20px;line-height:1.15}
+.today small{color:#5b5f66}
+.today .play{background:#15171a;color:#fff;font-weight:800;border-radius:8px;padding:10px 14px;justify-self:start;margin-top:6px}
 .big{background:var(--hl);color:#15171a;font-weight:800;padding:14px 12px;min-height:56px;text-align:left;line-height:1.2}
 .big span{display:block;font-weight:400;font-size:13px}
 #recent{display:grid;gap:8px}
@@ -55,7 +77,7 @@ small,.dim{color:var(--dim);font-size:13px}
 .bar{display:flex;align-items:center;gap:4px;background:var(--bar);padding:4px 6px;padding-top:max(4px,env(safe-area-inset-top))}
 .bar button{min-width:44px;min-height:44px;display:grid;place-items:center}
 .bar button.on{color:var(--hl)}
-#ttl{flex:1;font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:4px}
+#ttl,#setttl{flex:1;font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:4px}
 #time{font-variant-numeric:tabular-nums;color:var(--dim);font-size:14px;padding:0 6px}
 #cluebar{display:flex;align-items:stretch;background:var(--hl);color:#15171a;min-height:56px}
 #cluebar button{min-width:44px;display:grid;place-items:center;border-radius:0}
@@ -115,28 +137,47 @@ small,.dim{color:var(--dim);font-size:13px}
   </div>
 </section>
 
+<section id="stylepick" class="screen">
+  <h1 data-t="pickStyle"></h1>
+  <p data-t="pickStyleSub"></p>
+  <div class="styles" id="pick-styles"></div>
+</section>
+
+<section id="settings" class="screen">
+  <div class="bar">
+    <button id="setback" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div id="setttl" data-t="settings"></div>
+  </div>
+  <div class="body"><div class="wrap">
+    <h2 data-t="language"></h2>
+    <div class="opts">
+      <button class="opt" id="set-en">English<i></i></button>
+      <button class="opt" id="set-af">Afrikaans<i></i></button>
+    </div>
+    <h2 data-t="style"></h2>
+    <div class="styles" id="set-styles"></div>
+    <h2 data-t="difficulty"></h2>
+    <div class="opts col" id="set-diff"></div>
+    <p class="note" data-t="saved"></p>
+  </div></div>
+</section>
+
 <section id="home" class="screen">
   <div class="wrap">
     <div class="top">
       <h1>Blokkies</h1>
-      <button class="chip" id="langbtn">English</button>
+      <button class="iconbtn" id="setbtn" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     </div>
     <div>
       <h2 id="h-today">Today</h2>
       <small id="h-date"></small>
     </div>
-    <div class="cards">
-      <button class="card" id="day-arrow"><span class="tag">A</span><canvas width="330" height="467"></canvas><b data-t="styleA"></b><small></small></button>
-      <button class="card" id="day-news"><span class="tag">B</span><canvas width="330" height="467"></canvas><b data-t="styleB"></b><small></small></button>
-    </div>
+    <button class="today" id="day"><canvas></canvas><div><b id="day-style"></b><small id="day-status"></small><span class="play" data-t="play"></span></div></button>
     <div>
       <h2 data-t="endless"></h2>
       <small data-t="endlessSub"></small>
     </div>
-    <div class="row2">
-      <button class="big" id="new-arrow"><b data-t="newp"></b><span data-t="styleA"></span></button>
-      <button class="big" id="new-news"><b data-t="newp"></b><span data-t="styleB"></span></button>
-    </div>
+    <button class="big" id="newp"><b data-t="newp"></b><span id="newp-style"></span></button>
     <div id="recentbox">
       <h2 data-t="recent"></h2>
       <div id="recent"></div>
