@@ -11,6 +11,7 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.window.OnBackInvokedDispatcher
+import com.pygym.spirewarden.core.Difficulty
 import com.pygym.spirewarden.core.Game
 import com.pygym.spirewarden.core.Host
 import com.pygym.spirewarden.core.Sound
@@ -29,8 +30,17 @@ class MainActivity : Activity() {
             override fun haptic() {
                 view.post { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
             }
-            override fun loadHighScore() = prefs.getInt("high_score", 0)
-            override fun saveHighScore(score: Int) = prefs.edit().putInt("high_score", score).apply()
+            override fun loadHighScore(difficulty: Difficulty): Int {
+                // Builds before the selector kept one best score, from the hard tuning.
+                val legacy = if (difficulty == Difficulty.HARD) prefs.getInt("high_score", 0) else 0
+                return prefs.getInt("high_score_${difficulty.name.lowercase()}", legacy)
+            }
+            override fun saveHighScore(difficulty: Difficulty, score: Int) =
+                prefs.edit().putInt("high_score_${difficulty.name.lowercase()}", score).apply()
+            override fun loadDifficulty(): Difficulty =
+                Difficulty.entries.firstOrNull { it.name == prefs.getString("difficulty", null) } ?: Difficulty.NORMAL
+            override fun saveDifficulty(difficulty: Difficulty) =
+                prefs.edit().putString("difficulty", difficulty.name).apply()
             override fun loadMuted() = prefs.getBoolean("muted", false)
             override fun saveMuted(muted: Boolean) = prefs.edit().putBoolean("muted", muted).apply()
         }

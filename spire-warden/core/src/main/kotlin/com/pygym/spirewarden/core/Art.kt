@@ -71,7 +71,7 @@ object Art {
 
     // ---------------------------------------------------------------- scenery
 
-    fun background(g: Gfx, w: Float, h: Float, t: Float) {
+    fun background(g: Gfx, w: Float, h: Float, t: Float, moon: Boolean = true) {
         g.fillGradientV(0f, 0f, w, h, 0xFF0A0A22.toInt(), 0xFF2B1742.toInt())
         val base = h - Game.RAMPART_H
         for (i in 0 until STAR_N) {
@@ -79,7 +79,13 @@ object Art {
             val a = 0.3f + 0.7f * abs(sin(t * starSpeed[i] + starPhase[i]))
             g.fillCircle(starX[i], starY[i], starR[i], withAlpha(0xFFFFFFFF.toInt(), a))
         }
-        // Moon
+        if (moon) moon(g, w, h)
+
+        // Distant towers of the keep
+        towers(g, w, base, t)
+    }
+
+    private fun moon(g: Gfx, w: Float, h: Float) {
         val mx = w * 0.85f
         val my = h * 0.66f
         g.fillCircle(mx, my, 40f, 0x12FFF3D0)
@@ -88,8 +94,9 @@ object Art {
         g.fillCircle(mx - 7f, my - 5f, 4.4f, 0xFFD3C9A6.toInt())
         g.fillCircle(mx + 6f, my + 5f, 3.5f, 0xFFD3C9A6.toInt())
         g.fillCircle(mx + 3f, my - 10f, 2.2f, 0xFFD3C9A6.toInt())
+    }
 
-        // Distant towers of the keep
+    private fun towers(g: Gfx, w: Float, base: Float, t: Float) {
         val far = 0xFF1C1335.toInt()
         g.fillRect(0f, base - 30f, w, 30f, far)
         tower(g, 28f, base, 20f, 92f, 30f, far, t, 0.3f)
@@ -240,6 +247,14 @@ object Art {
     }
 
     // ---------------------------------------------------------------- HUD
+
+    /** Rounded button background centered on (cx, cy). Use an opaque color. */
+    fun pill(g: Gfx, cx: Float, cy: Float, w: Float, h: Float, color: Int) {
+        val r = h / 2
+        g.fillRect(cx - w / 2 + r, cy - r, w - 2 * r, h, color)
+        g.fillCircle(cx - w / 2 + r, cy, r, color)
+        g.fillCircle(cx + w / 2 - r, cy, r, color)
+    }
 
     fun pauseButton(g: Gfx, x: Float, y: Float) {
         g.fillCircle(x, y, 15f, 0x26FFFFFF)

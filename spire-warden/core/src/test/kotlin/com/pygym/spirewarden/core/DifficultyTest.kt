@@ -3,12 +3,12 @@ package com.pygym.spirewarden.core
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Plays full games with the autopilot and reports how long it survives. */
+/** Plays full games with the autopilots and reports how long they survive on each difficulty. */
 class DifficultyTest {
     data class Result(val seconds: Float, val score: Int, val wave: Int, val ember: Int = 0, val body: Int = 0)
 
-    fun playOne(seed: Long, skilled: Boolean, maxSeconds: Float = 1800f): Result {
-        val g = Game(FakeHost(), seed)
+    fun playOne(seed: Long, skilled: Boolean, level: Difficulty, maxSeconds: Float = 1800f): Result {
+        val g = Game(FakeHost(level), seed)
         g.setViewHeight(720f)
         g.startGame()
         val step: () -> Unit = if (skilled) SkilledBot(g)::step else Bot(g)::step
@@ -21,26 +21,34 @@ class DifficultyTest {
         return Result(t, g.score, g.wave, g.deathsByEmber, g.deathsByBody)
     }
 
-    fun survey(skilled: Boolean, seeds: LongRange = 1L..40L): List<Result> = seeds.map { playOne(it, skilled) }
+    private fun survey(skilled: Boolean, level: Difficulty, seeds: LongRange = 1L..40L) =
+        seeds.map { playOne(it, skilled, level) }
 
     /**
-     * Before the difficulty pass the skilled autopilot survived 167 s on average; the target was
-     * 4x harder (~42 s). Keeps the tuning from drifting back.
+     * The skilled autopilot stands in for a good player. EASY is the original tuning (~167 s);
+     * NORMAL should be about 2x and HARD about 4x harder by mean survival time.
      */
-    @Test(timeout = 120_000)
-    fun skilledPlayerSurvivesAboutAQuarterAsLong() {
-        print(false, survey(false))
-        val r = survey(true)
-        print(true, r)
-        val mean = r.map { it.seconds }.average()
-        assertTrue("skilled mean survival $mean s, expected 35-50 s", mean in 35.0..50.0)
+    @Test(timeout = 300_000)
+    fun difficultiesAreSpacedByMeanSurvival() {
+        val means = HashMap<Difficulty, Double>()
+        for (level in Difficulty.entries) {
+            print("basic  ", level, survey(false, level))
+            val r = survey(true, level)
+            print("skilled", level, r)
+            means[level] = r.map { it.seconds }.average()
+        }
+        val easy = means.getValue(Difficulty.EASY)
+        val normal = means.getValue(Difficulty.NORMAL)
+        val hard = means.getValue(Difficulty.HARD)
+        assertTrue("EASY mean $easy s, expected 130-210 s", easy in 130.0..210.0)
+        assertTrue("NORMAL is ${easy / normal}x harder than EASY, expected 1.6-2.5x", easy / normal in 1.6..2.5)
+        assertTrue("HARD is ${easy / hard}x harder than EASY, expected 3.3-4.8x", easy / hard in 3.3..4.8)
     }
 
-    private fun print(skilled: Boolean, r: List<Result>) {
+    private fun print(bot: String, level: Difficulty, r: List<Result>) {
         val sorted = r.map { it.seconds }.sorted()
-        println("DIFFICULTY ${if (skilled) "skilled" else "basic  "} mean=%.1fs median=%.1fs max=%.0fs score=%.0f wave=%.2f deathsPerMin=%.2f ember=%d body=%d".format(
-            r.map { it.seconds }.average(), sorted[sorted.size / 2], sorted.last(),
-            r.map { it.score }.average(), r.map { it.wave }.average(),
-            3 * 60.0 / r.map { it.seconds }.average(), r.sumOf { it.ember }, r.sumOf { it.body }))
+        println("DIFFICULTY %-6s %s mean=%.1fs median=%.1fs max=%.0fs score=%.0f wave=%.2f ember=%d body=%d".format(
+            level.label, bot, r.map { it.seconds }.average(), sorted[sorted.size / 2], sorted.last(),
+            r.map { it.score }.average(), r.map { it.wave }.average(), r.sumOf { it.ember }, r.sumOf { it.body }))
     }
 }

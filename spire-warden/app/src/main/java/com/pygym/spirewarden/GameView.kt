@@ -30,6 +30,7 @@ class GameView(context: Context, private val game: Game) : SurfaceView(context),
         data class KeyDown(val key: Key) : Ev
         data class KeyUp(val key: Key) : Ev
         data object Pause : Ev
+        data object Back : Ev
         data class Resize(val viewH: Float) : Ev
     }
 
@@ -169,10 +170,10 @@ class GameView(context: Context, private val game: Game) : SurfaceView(context),
         return true
     }
 
-    /** Back pressed: pauses a running game. Returns false when the activity should close. */
+    /** Back pressed: handled by the game unless it is on the title screen, where the app closes. */
     fun back(): Boolean {
-        return if (game.phase == Phase.PLAYING) {
-            post(Ev.Pause); true
+        return if (game.phase != Phase.TITLE) {
+            post(Ev.Back); true
         } else false
     }
 
@@ -190,6 +191,7 @@ class GameView(context: Context, private val game: Game) : SurfaceView(context),
                 is Ev.KeyDown -> game.keyDown(e.key)
                 is Ev.KeyUp -> game.keyUp(e.key)
                 Ev.Pause -> game.pause()
+                Ev.Back -> game.back()
                 is Ev.Resize -> game.setViewHeight(e.viewH)
             }
         }

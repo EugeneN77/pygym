@@ -29,8 +29,10 @@ interface Gfx {
 interface Host {
     fun playSound(sound: Sound) {}
     fun haptic() {}
-    fun loadHighScore(): Int = 0
-    fun saveHighScore(score: Int) {}
+    fun loadHighScore(difficulty: Difficulty): Int = 0
+    fun saveHighScore(difficulty: Difficulty, score: Int) {}
+    fun loadDifficulty(): Difficulty = Difficulty.NORMAL
+    fun saveDifficulty(difficulty: Difficulty) {}
     fun loadMuted(): Boolean = false
     fun saveMuted(muted: Boolean) {}
 }

@@ -10,11 +10,16 @@ import javax.imageio.ImageIO
 import kotlin.math.abs
 import kotlin.random.Random
 
-class FakeHost : Host {
+class FakeHost(private val level: Difficulty = Difficulty.NORMAL) : Host {
     var saved = 0
+    val best = HashMap<Difficulty, Int>()
+    var savedDifficulty: Difficulty? = null
     val sounds = ArrayList<Sound>()
     override fun playSound(sound: Sound) { sounds.add(sound) }
-    override fun saveHighScore(score: Int) { saved = score }
+    override fun loadHighScore(difficulty: Difficulty) = best[difficulty] ?: 0
+    override fun saveHighScore(difficulty: Difficulty, score: Int) { saved = score; best[difficulty] = score }
+    override fun loadDifficulty() = level
+    override fun saveDifficulty(difficulty: Difficulty) { savedDifficulty = difficulty }
 }
 
 /** Simple autopilot: chases the nearest gargoyle's column, dodges embers, always casts. */
@@ -294,6 +299,94 @@ class GameTest {
         }
     }
 
+    // ------------------------------------------------------------ difficulty selector & menus
+
+    private fun tap(g: Game, x: Float, y: Float) {
+        g.touchDown(0, x, y)
+        g.touchUp(0)
+    }
+
+    @Test(timeout = 60_000)
+    fun titleSelectorPicksDifficultyWithoutStarting() {
+        val host = FakeHost()
+        val g = Game(host, 1)
+        g.setViewHeight(720f)
+        assertEquals(Difficulty.NORMAL, g.difficulty)
+
+        tap(g, g.pillX(Difficulty.HARD), g.pillY)
+        assertEquals(Phase.TITLE, g.phase)
+        assertEquals(Difficulty.HARD, g.difficulty)
+        assertEquals(Difficulty.HARD, host.savedDifficulty)
+
+        g.keyDown(Key.LEFT); g.keyUp(Key.LEFT)
+        assertEquals(Difficulty.NORMAL, g.difficulty)
+        g.keyDown(Key.LEFT); g.keyUp(Key.LEFT)
+        g.keyDown(Key.LEFT); g.keyUp(Key.LEFT)
+        assertEquals(Difficulty.EASY, g.difficulty)
+
+        tap(g, Game.W / 2, 300f)
+        assertEquals(Phase.PLAYING, g.phase)
+        g.selectDifficulty(Difficulty.HARD)
+        assertEquals("difficulty is locked during a game", Difficulty.EASY, g.difficulty)
+    }
+
+    @Test(timeout = 60_000)
+    fun rememberedDifficultyIsUsed() {
+        val g = Game(FakeHost(Difficulty.HARD), 1)
+        assertEquals(Difficulty.HARD, g.difficulty)
+    }
+
+    @Test(timeout = 60_000)
+    fun bestScoreIsKeptPerDifficulty() {
+        val host = FakeHost()
+        host.best[Difficulty.HARD] = 5000
+        host.best[Difficulty.EASY] = 900
+        val g = Game(host, 1)
+        g.setViewHeight(720f)
+        assertEquals(0, g.highScore)
+        g.selectDifficulty(Difficulty.HARD)
+        assertEquals(5000, g.highScore)
+        g.selectDifficulty(Difficulty.EASY)
+        assertEquals(900, g.highScore)
+
+        g.startGame()
+        g.enemies.take(30).forEach { g.killEnemy(it, byBolt = true) }
+        g.back()
+        g.back()
+        assertEquals(Phase.TITLE, g.phase)
+        assertEquals(g.score, host.best[Difficulty.EASY])
+        assertEquals(5000, host.best[Difficulty.HARD])
+    }
+
+    @Test(timeout = 60_000)
+    fun backAndMenuButtonsReturnToTitle() {
+        val (g, _) = newGame()
+        g.run(1f)
+        assertTrue(g.back())
+        assertEquals(Phase.PAUSED, g.phase)
+        assertTrue(g.back())
+        assertEquals(Phase.TITLE, g.phase)
+        assertTrue(g.enemies.isEmpty())
+        assertFalse("back on the title closes the app", g.back())
+
+        g.startGame()
+        g.pause()
+        tap(g, Game.W / 2, g.menuBtnY - 5f)
+        assertEquals(Phase.TITLE, g.phase)
+
+        g.startGame()
+        var guard = 0
+        while (g.phase != Phase.GAME_OVER && guard++ < 20000) {
+            if (g.playerAlive && g.invuln <= 0f) g.embers.add(Ember(g.playerX, g.playerY, 0f, 0f))
+            g.update(dt)
+        }
+        tap(g, Game.W / 2, g.menuBtnY - 5f)
+        assertEquals("menu needs the game-over delay", Phase.GAME_OVER, g.phase)
+        g.run(1.3f)
+        tap(g, Game.W / 2, g.menuBtnY - 5f)
+        assertEquals(Phase.TITLE, g.phase)
+    }
+
     // ------------------------------------------------------------ screenshots
 
     private fun shot(g: Game, name: String) {
@@ -311,8 +404,14 @@ class GameTest {
     fun screenshots() {
         val host = FakeHost()
         val g = Game(host, 11)
+        g.setViewHeight(560f)
+        g.run(1.0f) // "TAP TO START" is in its visible blink phase
+        shot(g, "1_title_short")
+        g.setViewHeight(800f)
+        g.selectDifficulty(Difficulty.HARD)
+        shot(g, "1_title_tall")
+        g.selectDifficulty(Difficulty.NORMAL)
         g.setViewHeight(760f)
-        g.run(0.6f)
         shot(g, "1_title")
 
         g.startGame()

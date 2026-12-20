@@ -46,17 +46,11 @@ class Game(private val host: Host, seed: Long = System.nanoTime()) {
         const val PAUSE_BTN_X = W - 26f
         const val PAUSE_BTN_Y = 34f
 
-        // Difficulty at wave 1.
-        const val D_INTERVAL = 0.95f
-        const val D_DIVERS = 6
-        const val D_DIVE_SPEED = 200f
-        const val D_STEER = 170f
-        const val D_EMBER_SPEED = 275f
-        const val D_SHOTS = 4
-        const val D_AIM_LEAD = 0.7f
-        const val D_SNIPE_INTERVAL = 1.2f
-        const val D_RAID_CHANCE = 0.3f
-        const val RESPAWN_GRACE = 1.0f
+        /** Below this playfield height the title screen drops its extras to fit the menu. */
+        const val COMPACT_H = 660f
+        const val PILL_W = 92f
+        const val PILL_H = 26f
+        const val PILL_GAP = 102f
 
         /** Columns occupied in each row, top to bottom: 2, 6, 8, 10, 10, 10 = 46 gargoyles. */
         val ROW_COLS: Array<IntArray> = arrayOf(
@@ -95,7 +89,9 @@ class Game(private val host: Host, seed: Long = System.nanoTime()) {
 
     var score = 0
         private set
-    var highScore = host.loadHighScore()
+    var difficulty = host.loadDifficulty()
+        private set
+    var highScore = host.loadHighScore(difficulty)
         private set
     private var newBest = false
     var muted = host.loadMuted()
@@ -163,14 +159,16 @@ class Game(private val host: Host, seed: Long = System.nanoTime()) {
     // Difficulty
     // =====================================================================
 
-    // Wave-1 values, ramping up each wave. Tuned with DifficultyTest's skilled autopilot.
-    private val diveInterval: Float get() = max(0.45f, D_INTERVAL - 0.1f * (wave - 1))
-    private val maxDivers: Int get() = min(D_DIVERS + (wave - 1) / 2, 9)
-    private val diveSpeed: Float get() = min(D_DIVE_SPEED + 10f * (wave - 1), 280f)
-    private val maxSteer: Float get() = min(D_STEER + 6f * (wave - 1), 220f)
-    private val emberSpeed: Float get() = min(D_EMBER_SPEED + 12f * (wave - 1), 340f)
-    private val shotsMax: Int get() = min(D_SHOTS + (wave - 1) / 2, 5)
-    private val snipeInterval: Float get() = max(0.6f, D_SNIPE_INTERVAL - 0.08f * (wave - 1))
+    // Wave-1 values come from the selected Difficulty and ramp up each wave.
+    private val d: Difficulty get() = difficulty
+    private val diveInterval: Float get() = max(d.minInterval, d.diveInterval - d.intervalRamp * (wave - 1))
+    private val maxDivers: Int get() = min(d.divers + (wave - 1) / 2, d.diversCap)
+    private val diveSpeed: Float get() = min(d.diveSpeed + 10f * (wave - 1), d.diveSpeedCap)
+    private val maxSteer: Float get() = min(d.steer + 6f * (wave - 1), d.steerCap)
+    private val emberSpeed: Float get() = min(d.emberSpeed + 12f * (wave - 1), d.emberSpeedCap)
+    private val shotsMax: Int get() = min(d.shots + (wave - 1) / 2, 5)
+    private val snipeInterval: Float get() =
+        if (d.snipeInterval <= 0f) 0f else max(0.6f, d.snipeInterval - 0.08f * (wave - 1))
 
     val aliveCount: Int get() = enemies.count { it.alive }
     private val aggressive: Boolean get() = aliveCount in 1..5
@@ -204,7 +202,7 @@ class Game(private val host: Host, seed: Long = System.nanoTime()) {
         playerX = W / 2
         playerAlive = true
         deadT = 0f
-        invuln = RESPAWN_GRACE
+        invuln = d.respawnGrace
         moveId = -1
         dragTarget = -1f
     }
@@ -236,7 +234,7 @@ class Game(private val host: Host, seed: Long = System.nanoTime()) {
         phaseT = 0f
         if (score >= highScore && score > 0) {
             highScore = score
-            host.saveHighScore(highScore)
+            host.saveHighScore(difficulty, highScore)
         }
     }
 
@@ -246,12 +244,38 @@ class Game(private val host: Host, seed: Long = System.nanoTime()) {
             touchesDown.clear()
             moveId = -1
             keyLeft = false; keyRight = false; keyFire = false
-            if (score >= highScore && score > 0) host.saveHighScore(score)
+            if (score >= highScore && score > 0) host.saveHighScore(difficulty, score)
         }
     }
 
     private fun resume() {
         if (phase == Phase.PAUSED) phase = Phase.PLAYING
+    }
+
+    /** Abandons the current game (keeping its best score) and returns to the title screen. */
+    fun toTitle() {
+        if (score >= highScore && score > 0) host.saveHighScore(difficulty, score)
+        phase = Phase.TITLE
+        phaseT = 0f
+        enemies.clear()
+        embers.clear()
+        rings.clear()
+        popups.clear()
+        particles.forEach { it.active = false }
+        rune = null
+        boltActive = false
+        touchCancelAll()
+        keyLeft = false; keyRight = false; keyFire = false
+    }
+
+    /** Chooses the difficulty for the next game. Only on the title screen. */
+    fun selectDifficulty(level: Difficulty) {
+        if (phase != Phase.TITLE || level == difficulty) return
+        difficulty = level
+        highScore = host.loadHighScore(level)
+        newBest = false
+        host.saveDifficulty(level)
+        sound(Sound.CAST)
     }
 
     private fun toggleMute() {
@@ -267,15 +291,36 @@ class Game(private val host: Host, seed: Long = System.nanoTime()) {
     // Input (call on the game thread)
     // =====================================================================
 
-    val soundBtnY: Float get() = if (phase == Phase.PAUSED) h * 0.62f else h * 0.90f
+    // Title and menu layout, anchored to the rampart so it fits every screen height.
+    val soundBtnY: Float get() = if (phase == Phase.PAUSED) h * 0.62f else rampartTop - 18f
+    val menuBtnY: Float get() = if (phase == Phase.PAUSED) h * 0.70f else h * 0.76f
+    val pillY: Float get() = rampartTop - 98f
+    fun pillX(level: Difficulty): Float = W / 2 + (level.ordinal - 1) * PILL_GAP
 
-    private fun hitSoundButton(x: Float, y: Float) = abs(x - W / 2) < 80f && abs(y - (soundBtnY - 5f)) < 20f
+    private fun hitButton(x: Float, y: Float, cy: Float) = abs(x - W / 2) < 80f && abs(y - cy) < 20f
+
+    private fun hitPill(x: Float, y: Float): Difficulty? =
+        if (abs(y - pillY) > 20f) null
+        else Difficulty.entries.firstOrNull { abs(x - pillX(it)) < PILL_GAP / 2 }
 
     fun touchDown(id: Int, x: Float, y: Float) {
         when (phase) {
-            Phase.TITLE -> if (hitSoundButton(x, y)) toggleMute() else startGame()
-            Phase.PAUSED -> if (hitSoundButton(x, y)) toggleMute() else resume()
-            Phase.GAME_OVER -> if (phaseT > 1.2f) startGame()
+            Phase.TITLE -> {
+                val pill = hitPill(x, y)
+                when {
+                    pill != null -> selectDifficulty(pill)
+                    hitButton(x, y, soundBtnY) -> toggleMute()
+                    else -> startGame()
+                }
+            }
+            Phase.PAUSED -> when {
+                hitButton(x, y, soundBtnY) -> toggleMute()
+                hitButton(x, y, menuBtnY) -> toTitle()
+                else -> resume()
+            }
+            Phase.GAME_OVER -> if (phaseT > 1.2f) {
+                if (hitButton(x, y, menuBtnY)) toTitle() else startGame()
+            }
             Phase.PLAYING -> {
                 if (hypot(x - PAUSE_BTN_X, y - PAUSE_BTN_Y) < 26f) {
                     pause()
@@ -316,8 +361,16 @@ class Game(private val host: Host, seed: Long = System.nanoTime()) {
 
     fun keyDown(k: Key) {
         when (k) {
-            Key.LEFT -> keyLeft = true
-            Key.RIGHT -> keyRight = true
+            Key.LEFT -> {
+                keyLeft = true
+                if (phase == Phase.TITLE) selectDifficulty(Difficulty.entries[max(0, difficulty.ordinal - 1)])
+            }
+            Key.RIGHT -> {
+                keyRight = true
+                if (phase == Phase.TITLE) {
+                    selectDifficulty(Difficulty.entries[min(Difficulty.entries.size - 1, difficulty.ordinal + 1)])
+                }
+            }
             Key.FIRE -> {
                 keyFire = true
                 when (phase) {
@@ -340,11 +393,14 @@ class Game(private val host: Host, seed: Long = System.nanoTime()) {
         }
     }
 
-    /** Back button: pauses a running game. Returns false when the app should close. */
-    fun back(): Boolean {
-        return if (phase == Phase.PLAYING) {
-            pause(); true
-        } else false
+    /**
+     * Back button: pauses a running game; from the pause or game-over screen goes to the title.
+     * Returns false on the title screen, where the app should close.
+     */
+    fun back(): Boolean = when (phase) {
+        Phase.PLAYING -> { pause(); true }
+        Phase.PAUSED, Phase.GAME_OVER -> { toTitle(); true }
+        Phase.TITLE -> false
     }
 
     // =====================================================================
@@ -475,7 +531,7 @@ class Game(private val host: Host, seed: Long = System.nanoTime()) {
 
     /** Perched gargoyles with a clear line below them drop embers at the warden. */
     private fun updateSnipers(dt: Float) {
-        if (!playerAlive || introT < INTRO_TIME || clearT >= 0f) return
+        if (snipeInterval <= 0f || !playerAlive || introT < INTRO_TIME || clearT >= 0f) return
         snipeTimer -= dt
         if (snipeTimer > 0f) return
         snipeTimer = snipeInterval * (0.6f + rng.nextFloat() * 0.8f)
@@ -498,7 +554,7 @@ class Game(private val host: Host, seed: Long = System.nanoTime()) {
         if (perched.isEmpty()) return
 
         val dreads = perched.filter { it.kind == EnemyKind.DREAD }
-        if (dreads.isNotEmpty() && rng.nextFloat() < D_RAID_CHANCE) {
+        if (dreads.isNotEmpty() && rng.nextFloat() < d.raidChance) {
             val d = dreads[rng.nextInt(dreads.size)]
             val escorts = perched
                 .filter { it.kind == EnemyKind.HORNED && abs(it.col - d.col) <= 2 }
@@ -605,7 +661,7 @@ class Game(private val host: Host, seed: Long = System.nanoTime()) {
         e.nextShotY = e.y + 30f + rng.nextFloat() * 60f
     }
 
-    private fun shotCount() = 2 + rng.nextInt(max(1, shotsMax - 1))
+    private fun shotCount() = d.minShots + rng.nextInt(max(1, shotsMax - d.minShots + 1))
 
     private fun tryFire(e: Enemy) {
         if (e.shotsLeft > 0 && e.y >= e.nextShotY && e.y > 0f && e.y < playerY - 70f && playerAlive) {
@@ -613,10 +669,10 @@ class Game(private val host: Host, seed: Long = System.nanoTime()) {
             e.nextShotY = e.y + 28f + rng.nextFloat() * 30f
             // Aim where the warden will be, leading a moving target.
             val t = (playerY - e.y) / emberSpeed
-            val target = playerX + playerVx * t * D_AIM_LEAD + (rng.nextFloat() - 0.5f) * 24f
-            val vx = ((target - e.x) / t).coerceIn(-120f, 120f)
+            val target = playerX + playerVx * t * d.aimLead + (rng.nextFloat() - 0.5f) * 24f
+            val vx = ((target - e.x) / t * d.aimAccuracy).coerceIn(-d.aimClamp, d.aimClamp)
             embers.add(Ember(e.x, e.y + 8f, vx, emberSpeed))
-            if (e.kind == EnemyKind.DREAD) {
+            if (e.kind == EnemyKind.DREAD && d.raidSpread) {
                 // Raid leaders fire a three-way spread.
                 embers.add(Ember(e.x, e.y + 8f, vx - 60f, emberSpeed * 0.95f))
                 embers.add(Ember(e.x, e.y + 8f, vx + 60f, emberSpeed * 0.95f))
@@ -626,7 +682,7 @@ class Game(private val host: Host, seed: Long = System.nanoTime()) {
     }
 
     private fun updateDive(e: Enemy, dt: Float) {
-        if (playerAlive && e.y < playerY - 80f) {
+        if (playerAlive && e.y < playerY - d.steerCutoff) {
             val desired = ((playerX - e.x) * 1.6f).coerceIn(-maxSteer, maxSteer)
             e.vx += (desired - e.vx) * min(1f, 2.2f * dt)
         }
@@ -860,7 +916,8 @@ class Game(private val host: Host, seed: Long = System.nanoTime()) {
     // =====================================================================
 
     fun draw(g: Gfx) {
-        Art.background(g, W, h, time)
+        // On short screens the title menu needs the space where the moon sits.
+        Art.background(g, W, h, time, moon = phase != Phase.TITLE || h >= COMPACT_H)
         Art.rampart(g, W, h, rampartTop)
 
         if (phase != Phase.TITLE) {
@@ -938,19 +995,35 @@ class Game(private val host: Host, seed: Long = System.nanoTime()) {
 
     private fun blink(rate: Float = 2f) = ((time * rate).toInt() % 2) == 0
 
-    private fun drawSoundButton(g: Gfx) {
-        g.text(if (muted) "SOUND: OFF" else "SOUND: ON", W / 2, soundBtnY, 12f, 0xFFB9AEE0.toInt(), Align.CENTER)
+    private fun drawButton(g: Gfx, label: String, cy: Float) {
+        Art.pill(g, W / 2, cy - 4f, 150f, 26f, 0xFF2E2150.toInt())
+        g.text(label, W / 2, cy, 12f, 0xFFE6DDF5.toInt(), Align.CENTER)
+    }
+
+    private fun drawSoundButton(g: Gfx) = drawButton(g, if (muted) "SOUND: OFF" else "SOUND: ON", soundBtnY)
+
+    private fun drawDifficultyPills(g: Gfx) {
+        g.text("DIFFICULTY", W / 2, pillY - 22f, 10f, 0xFF7CF5C4.toInt(), Align.CENTER)
+        for (level in Difficulty.entries) {
+            val selected = level == difficulty
+            val cx = pillX(level)
+            Art.pill(g, cx, pillY, PILL_W, PILL_H, if (selected) 0xFFFFD25A.toInt() else 0xFF2E2150.toInt())
+            g.text(level.label, cx, pillY + 4.5f, 12f,
+                if (selected) 0xFF2A1640.toInt() else 0xFFB9AEE0.toInt(), Align.CENTER)
+        }
     }
 
     private fun drawTitle(g: Gfx) {
         val gold = 0xFFFFD25A.toInt()
-        g.text("SPIRE", W / 2 + 2f, h * 0.19f + 2f, 46f, 0xFF3A1F00.toInt(), Align.CENTER)
-        g.text("SPIRE", W / 2, h * 0.19f, 46f, gold, Align.CENTER)
-        g.text("WARDEN", W / 2 + 2f, h * 0.19f + 46f, 46f, 0xFF3A1F00.toInt(), Align.CENTER)
-        g.text("WARDEN", W / 2, h * 0.19f + 44f, 46f, gold, Align.CENTER)
-        g.text("THE GARGOYLE FLOCK DESCENDS", W / 2, h * 0.19f + 68f, 10f, 0xFFE6DDF5.toInt(), Align.CENTER)
+        val shadow = 0xFF3A1F00.toInt()
+        val ty = h * 0.17f
+        g.text("SPIRE", W / 2 + 2f, ty + 2f, 46f, shadow, Align.CENTER)
+        g.text("SPIRE", W / 2, ty, 46f, gold, Align.CENTER)
+        g.text("WARDEN", W / 2 + 2f, ty + 46f, 46f, shadow, Align.CENTER)
+        g.text("WARDEN", W / 2, ty + 44f, 46f, gold, Align.CENTER)
+        g.text("THE GARGOYLE FLOCK DESCENDS", W / 2, ty + 68f, 10f, 0xFFE6DDF5.toInt(), Align.CENTER)
 
-        val top = h * 0.42f
+        val top = max(ty + 102f, h * 0.40f)
         val c1 = W * 0.27f
         val c2 = W * 0.53f
         val c3 = W * 0.78f
@@ -962,16 +1035,18 @@ class Game(private val host: Host, seed: Long = System.nanoTime()) {
             Triple(EnemyKind.IMP, "40", "80"),
             Triple(EnemyKind.BAT, "30", "60"),
         )
-        rows.forEachIndexed { i, (k, p, d) ->
-            val y = top + 30f + i * 32f
+        rows.forEachIndexed { i, (k, p, dv) ->
+            val y = top + 28f + i * 30f
             Art.gargoyle(g, k, c1, y - 4f, 0f, 0.5f + 0.5f * sin(time * 6f + i), time + i)
             g.text(p, c2, y, 13f, 0xFFFFFFFF.toInt(), Align.CENTER)
-            g.text(d, c3, y, 13f, 0xFFFFFFFF.toInt(), Align.CENTER)
+            g.text(dv, c3, y, 13f, 0xFFFFFFFF.toInt(), Align.CENTER)
         }
-        val tips = top + 30f + 4 * 32f + 2f
-        g.text("CHAIN DIVING KILLS FOR UP TO x4", W / 2, tips, 10f, 0xFFE6DDF5.toInt(), Align.CENTER)
-        g.text("CATCH RUNES FOR A SHIELD", W / 2, tips + 16f, 10f, 0xFFE6DDF5.toInt(), Align.CENTER)
-        if (blink()) g.text("TAP TO START", W / 2, h * 0.83f, 18f, 0xFFFFFFFF.toInt(), Align.CENTER)
+        if (h >= COMPACT_H) {
+            g.text("CHAIN DIVE KILLS x4 \u00B7 RUNES GRANT SHIELDS", W / 2, top + 144f, 10f, 0xFFE6DDF5.toInt(), Align.CENTER)
+        }
+
+        drawDifficultyPills(g)
+        if (blink()) g.text("TAP TO START", W / 2, rampartTop - 52f, 18f, 0xFFFFFFFF.toInt(), Align.CENTER)
         drawSoundButton(g)
     }
 
@@ -980,15 +1055,18 @@ class Game(private val host: Host, seed: Long = System.nanoTime()) {
         g.text("PAUSED", W / 2, h * 0.45f, 30f, 0xFFFFD25A.toInt(), Align.CENTER)
         g.text("TAP TO RESUME", W / 2, h * 0.52f, 13f, 0xFFFFFFFF.toInt(), Align.CENTER)
         drawSoundButton(g)
-        g.text("PRESS BACK TO QUIT", W / 2, h * 0.70f, 10f, 0xFFB9AEE0.toInt(), Align.CENTER)
+        drawButton(g, "MAIN MENU", menuBtnY)
     }
 
     private fun drawGameOver(g: Gfx) {
         g.fillRect(0f, 0f, W, h, 0x66000000)
         g.text("GAME OVER", W / 2, h * 0.43f, 32f, 0xFFFF6B6B.toInt(), Align.CENTER)
         g.text("SCORE ${pad(score)}", W / 2, h * 0.49f, 15f, 0xFFFFFFFF.toInt(), Align.CENTER)
-        g.text("REACHED WAVE $wave", W / 2, h * 0.53f, 11f, 0xFFE6DDF5.toInt(), Align.CENTER)
+        g.text("${difficulty.label} \u00B7 REACHED WAVE $wave", W / 2, h * 0.53f, 11f, 0xFFE6DDF5.toInt(), Align.CENTER)
         if (newBest && blink(3f)) g.text("NEW BEST!", W / 2, h * 0.58f, 16f, 0xFFFFD25A.toInt(), Align.CENTER)
-        if (phaseT > 1.2f && blink()) g.text("TAP TO PLAY AGAIN", W / 2, h * 0.66f, 15f, 0xFFFFFFFF.toInt(), Align.CENTER)
+        if (phaseT > 1.2f) {
+            if (blink()) g.text("TAP TO PLAY AGAIN", W / 2, h * 0.66f, 15f, 0xFFFFFFFF.toInt(), Align.CENTER)
+            drawButton(g, "MAIN MENU", menuBtnY)
+        }
     }
 }
