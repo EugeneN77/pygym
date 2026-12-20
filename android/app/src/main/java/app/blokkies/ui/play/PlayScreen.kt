@@ -167,7 +167,10 @@ fun PlayScreen(
             }
         }
         if (ui.chips.isNotEmpty()) Chips(ui.chips, s, vm::onChip)
-        if (settings.keyboardShown) LetterKeyboard(onKey = vm::onType, onDelete = vm::onBackspace, deleteLabel = s.delete)
+        if (settings.keyboardShown) LetterKeyboard(
+            onKey = vm::onType, onDelete = vm::onBackspace, onPrev = { vm.onNextWord(-1) }, onNext = { vm.onNextWord(1) },
+            deleteLabel = s.delete, prevLabel = s.prevClue, nextLabel = s.nextClue,
+        )
         else Spacer(Modifier.navigationBarsPadding())
     }
 

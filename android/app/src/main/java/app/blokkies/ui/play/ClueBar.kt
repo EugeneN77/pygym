@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -27,7 +28,7 @@ import app.blokkies.ui.Strings
 import app.blokkies.ui.theme.AppIcons
 import app.blokkies.ui.theme.LocalChrome
 
-/** The current clue in a yellow bar, with previous and next. Tap the clue for the full list. */
+/** The current clue in a yellow bar, with previous and next clue buttons. Tap the clue for the full list. */
 @Composable
 fun ClueBar(style: Style, word: Word?, s: Strings, onPrev: () -> Unit, onNext: () -> Unit, onOpen: () -> Unit) {
     val c = LocalChrome.current
@@ -53,7 +54,11 @@ fun ClueBar(style: Style, word: Word?, s: Strings, onPrev: () -> Unit, onNext: (
 
 @Composable
 private fun Arrow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
-    Box(Modifier.width(44.dp).fillMaxHeight().clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(icon, contentDescription = label, tint = LocalChrome.current.ink)
+    // A darker tile so the arrows read as buttons, not decoration.
+    Box(
+        Modifier.width(52.dp).fillMaxHeight().background(Color(0x24000000)).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = label, tint = LocalChrome.current.ink, modifier = Modifier.size(30.dp))
     }
 }

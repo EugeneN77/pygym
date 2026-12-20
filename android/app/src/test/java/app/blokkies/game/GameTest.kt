@@ -185,4 +185,70 @@ class GameTest {
         g.nextWord(1)
         assertEquals(order.first(), g.currentWord())
     }
+
+    private fun typeWord(g: Game, p: Puzzle, w: app.blokkies.puzzle.Word) {
+        g.select(w)
+        repeat(w.length) {
+            if (p.cellsOf(w).none { g.entries[it] == ' ' }) return
+            g.type(p.solution[g.cursor])
+        }
+    }
+
+    @Test
+    fun finishingAWordJumpsToTheNextUnfinishedOne() {
+        val p = puzzle(Difficulty.HARD)
+        val g = Game(p, Difficulty.HARD)
+        val o = g.orderedWords
+        typeWord(g, p, o[1])
+        typeWord(g, p, o[0])
+        assertEquals("skips the finished word 2", o[2], g.currentWord())
+        assertEquals(p.cellsOf(o[2])[0], g.cursor)
+    }
+
+    @Test
+    fun typingTheLastSquareWithGapsGoesBackToTheFirstGap() {
+        val p = puzzle(Difficulty.HARD)
+        val g = Game(p, Difficulty.HARD)
+        val w = g.orderedWords.first { it.length >= 3 }
+        val c = p.cellsOf(w)
+        g.select(w)
+        g.tap(c.last())
+        g.type('A')
+        assertEquals(w, g.currentWord())
+        assertEquals(c[0], g.cursor)
+    }
+
+    @Test
+    fun correctingAFinishedWordStaysInItUntilTheEnd() {
+        val p = puzzle(Difficulty.HARD)
+        val g = Game(p, Difficulty.HARD)
+        val w = g.orderedWords[0]
+        val c = p.cellsOf(w)
+        typeWord(g, p, w)
+        g.select(w)
+        g.type('Q')
+        assertEquals(w, g.currentWord())
+        assertEquals(c[1], g.cursor)
+        for (k in 1 until c.size) g.type(p.solution[c[k]])
+        assertEquals(g.orderedWords[1], g.currentWord())
+    }
+
+    @Test
+    fun finishingTheLastWordStaysPut() {
+        val p = puzzle(Difficulty.HARD)
+        val g = Game(p, Difficulty.HARD)
+        for (w in g.orderedWords) typeWord(g, p, w)
+        assertTrue(g.solved)
+        assertEquals(g.orderedWords.last(), g.currentWord())
+    }
+
+    @Test
+    fun writingTheLastLetterJumpsToo() {
+        val p = puzzle(Difficulty.HARD)
+        val g = Game(p, Difficulty.HARD)
+        val o = g.orderedWords
+        g.select(o[0])
+        for (i in p.cellsOf(o[0])) assertTrue(g.write(i, p.solution[i]))
+        assertEquals(o[1], g.currentWord())
+    }
 }

@@ -107,8 +107,18 @@ class Game(val puzzle: Puzzle, val difficulty: Difficulty, saved: String? = null
     fun type(c: Char) {
         if (cursor < 0) return
         if (puzzle.given[cursor]) cursor = stepCell(cursor, 1).takeIf { it >= 0 } ?: return
+        val word = currentWord()
+        val wasFull = word != null && isFull(word)
         set(cursor, c)
-        stepCell(cursor, 1).takeIf { it >= 0 }?.let { cursor = it }
+        val next = stepCell(cursor, 1)
+        val jump = word != null && isFull(word) && (!wasFull || next < 0)
+        when {
+            // The answer is in (or a finished one was typed over to its end): go to the next open clue.
+            jump && nextOpenWord(word!!) != null -> select(nextOpenWord(word)!!)
+            next >= 0 -> cursor = next
+            // Typed the last square but earlier ones are still empty: back to the first gap.
+            word != null && !isFull(word) -> select(word)
+        }
         afterChange()
     }
 
@@ -125,8 +135,11 @@ class Game(val puzzle: Puzzle, val difficulty: Difficulty, saved: String? = null
     /** Handwriting: puts [c] in [cell]. Returns false for squares that can't be written in. */
     fun write(cell: Int, c: Char): Boolean {
         if (cell !in 0 until puzzle.size || !puzzle.isLetter(cell) || puzzle.given[cell]) return false
-        set(cell, c)
         if (cell != cursor) moveTo(cell)
+        val word = currentWord()
+        val wasFull = word != null && isFull(word)
+        set(cell, c)
+        if (word != null && !wasFull && isFull(word)) nextOpenWord(word)?.let { select(it) }
         afterChange()
         return true
     }
@@ -179,6 +192,14 @@ class Game(val puzzle: Puzzle, val difficulty: Difficulty, saved: String? = null
             k += step
         }
         return -1
+    }
+
+    private fun isFull(w: Word) = puzzle.cellsOf(w).none { entries[it] == ' ' }
+
+    /** The next word after [from] in Next order that still has an empty square, or null. */
+    private fun nextOpenWord(from: Word): Word? {
+        val k = orderedWords.indexOf(from)
+        return (1 until orderedWords.size).map { orderedWords[(k + it) % orderedWords.size] }.firstOrNull { !isFull(it) }
     }
 
     private fun wrongCells(): Set<Int> =
