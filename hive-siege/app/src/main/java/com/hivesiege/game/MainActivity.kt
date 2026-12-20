@@ -1,10 +1,12 @@
 package com.hivesiege.game
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.window.OnBackInvokedDispatcher
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
@@ -24,6 +26,22 @@ class MainActivity : Activity() {
         gameView = GameView(this, Game(highScore = store.load()), sfx, store)
         setContentView(gameView)
         hideSystemBars()
+
+        if (Build.VERSION.SDK_INT >= 33) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) {
+                if (!gameView.handleBack()) finish()
+            }
+        }
+    }
+
+    // Only reached below API 33; API 33+ goes through the OnBackInvokedDispatcher callback above.
+    @SuppressLint("GestureBackNavigation")
+    @Deprecated("Used only below API 33; newer versions use OnBackInvokedDispatcher.")
+    override fun onBackPressed() {
+        if (!gameView.handleBack()) {
+            @Suppress("DEPRECATION")
+            super.onBackPressed()
+        }
     }
 
     override fun onResume() {

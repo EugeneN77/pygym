@@ -71,4 +71,29 @@ class GameViewTouchTest {
         assertEquals(0, g.playerShots.size)
         touch(v, MotionEvent.ACTION_UP, 500f)
     }
+
+    @Test
+    fun back_duringPlay_pausesInsteadOfExiting() {
+        val (v, g) = setup()
+        g.startGame()
+        assertTrue("back is consumed while playing", v.handleBack())
+        assertTrue(v.paused)
+        assertFalse("second back exits", v.handleBack())
+    }
+
+    @Test
+    fun back_onTitle_exits() {
+        val (v, _) = setup()
+        assertFalse(v.handleBack())
+    }
+
+    @Test
+    fun thumbZone_isExcludedFromEdgeBackGesture() {
+        val (v, _) = setup()
+        val rects = v.gestureExclusion()
+        assertTrue(rects.isNotEmpty())
+        assertEquals(2400, rects[0].bottom)
+        assertEquals(0, rects[0].left)
+        assertEquals(1080, rects[0].right)
+    }
 }

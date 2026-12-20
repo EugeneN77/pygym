@@ -3,6 +3,7 @@ package com.hivesiege.game
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Rect
 import android.os.Build
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
@@ -80,6 +81,32 @@ class GameView(
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         viewport = Viewport(w, h)
+        if (Build.VERSION.SDK_INT >= 29) systemGestureExclusionRects = gestureExclusion()
+    }
+
+    /**
+     * The bottom strip where the thumb drags (at most 200dp, the system's limit). Edge swipes
+     * there steer the ship instead of triggering the system back gesture.
+     */
+    fun gestureExclusion(): List<Rect> {
+        val w = viewport.widthPx
+        val h = viewport.heightPx
+        val maxH = (EXCLUSION_DP * resources.displayMetrics.density).toInt()
+        return listOf(Rect(0, (h - maxH).coerceAtLeast(0), w, h))
+    }
+
+    /** Back pauses a game in progress instead of quitting. Returns true if it was consumed. */
+    fun handleBack(): Boolean = synchronized(game) {
+        val inPlay = game.state == GameState.PLAYING || game.state == GameState.DYING ||
+            game.state == GameState.WAVE_CLEAR
+        if (inPlay && !paused) {
+            game.release()
+            paused = true
+            store?.save(game.highScore)
+            true
+        } else {
+            false
+        }
     }
 
     private fun maybeStart() {
@@ -208,5 +235,6 @@ class GameView(
         /** Ship moves this many logical units per logical unit of finger travel. */
         const val DRAG_GAIN = 1.25f
         private const val MIN_FRAME_MS = 6L
+        private const val EXCLUSION_DP = 200
     }
 }
