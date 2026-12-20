@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 /** A short message shown at the bottom of the page. */
 sealed interface Toast {
@@ -250,7 +251,11 @@ class PlayViewModel(
         }
     }
 
-    private fun snapshot(): Progress? = game?.let { Progress(it.entriesString(), seconds, it.solved) }
+    private fun snapshot(): Progress? = game?.let {
+        val done = it.progress()
+        val percent = if (done > 0f) (done * 100).roundToInt().coerceAtLeast(1) else 0
+        Progress(it.entriesString(), seconds, it.solved, percent)
+    }
 
     private fun saveNow() {
         val p = snapshot() ?: return

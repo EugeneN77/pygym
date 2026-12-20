@@ -5,9 +5,12 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
 
-/** One puzzle's saved state: a char per square (' ' = empty), seconds spent, and solved. */
+/**
+ * One puzzle's saved state: a char per square (' ' = empty), seconds spent, solved, and how
+ * much of it is filled in (0-100, at least 1 once any letter is in) for the Home screen.
+ */
 @Serializable
-data class Progress(val entries: String, val seconds: Int, val solved: Boolean)
+data class Progress(val entries: String, val seconds: Int, val solved: Boolean, val percent: Int = 0)
 
 /** Keeps each puzzle's progress in its own small JSON file. */
 class ProgressStore(private val dir: File) {
