@@ -16,6 +16,8 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0"
+        // Real phones are ARM; x86_64 keeps 64-bit emulators working. Drops 32-bit x86 only.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 
     // The debug key is committed so every build installs over the last one without
