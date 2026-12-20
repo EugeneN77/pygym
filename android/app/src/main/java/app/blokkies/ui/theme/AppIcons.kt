@@ -30,6 +30,7 @@ object AppIcons {
     val zoomIn = icon("zoomIn", "M12 5v14M5 12h14")
     val zoomOut = icon("zoomOut", "M5 12h14")
     val fit = icon("fit", "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5")
+    val list = icon("list", "M9 6h11M9 12h11M9 18h11", "M4.5 6h.01M4.5 12h.01M4.5 18h.01")
     val delete = icon("delete", "M9 5h11v14H9l-6-7z", "M12 9l5 6M17 9l-5 6")
     val settings = icon(
         "settings", dot(12f, 12f, 3f),

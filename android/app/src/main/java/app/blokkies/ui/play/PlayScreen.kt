@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,7 +20,6 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -42,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -54,6 +55,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -124,15 +126,12 @@ fun PlayScreen(
             .focusRequester(focus).focusable()
             .onPreviewKeyEvent { onKey(it, vm) },
     ) {
-        TopBar(s.playTitle(vm.spec), ui.seconds, settings.keyboardShown, ui.canReveal, s,
+        TopBar(s.playTitle(vm.spec), ui.seconds, ui.canReveal, s,
             onBack = { vm.onPause(); onBack() },
-            onKeyboard = { onSettings { it.copy(keyboardShown = !it.keyboardShown) } },
-            onCheck = vm::onCheck, onRevealLetter = vm::onRevealLetter, onRevealWord = vm::onRevealWord,
-            onClues = { sheet = true }, onClear = vm::onClear,
+            onCheck = vm::onCheck, onRevealLetter = vm::onRevealLetter, onRevealWord = vm::onRevealWord, onClear = vm::onClear,
         )
         val p = ui.puzzle
-        if (p != null) ClueBar(p.style, ui.word, s, onPrev = { vm.onNextWord(-1) }, onNext = { vm.onNextWord(1) }, onOpen = { sheet = true })
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        Box(Modifier.weight(1f).fillMaxWidth().testTag("page")) {
             if (p == null) CircularProgressIndicator(Modifier.align(Alignment.Center), color = c.hl)
             else PageCanvas(
                 ui = ui, title = s.pageTitle(vm.spec), colors = c.page, fingerWrites = settings.fingerWrites, view = view,
@@ -146,31 +145,29 @@ fun PlayScreen(
                     }
                 },
             )
-            Column(Modifier.align(Alignment.BottomEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Floating(AppIcons.zoomIn, s.zoomIn) { view.zoomBy(scope, 1.5f) }
-                Floating(AppIcons.zoomOut, s.zoomOut) { view.zoomBy(scope, 1 / 1.5f) }
-                Floating(AppIcons.fit, s.wholePage) { view.fit(scope) }
-            }
-            Box(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
-                Floating(AppIcons.pen, s.pen, on = settings.fingerWrites) {
-                    val on = !settings.fingerWrites
-                    onSettings { it.copy(fingerWrites = on) }
-                    vm.onFingerToggled(on)
-                }
-            }
             toastText?.let {
                 Text(
                     it, color = Color.White, fontSize = 15.sp, textAlign = TextAlign.Center,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp, start = 72.dp, end = 72.dp)
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp)
                         .clip(RoundedCornerShape(10.dp)).background(Color(0xFF0C0D0E)).padding(horizontal = 16.dp, vertical = 12.dp),
                 )
             }
         }
+        // The dock: everything for moving around sits here, by the thumbs and the keyboard.
         if (ui.chips.isNotEmpty()) Chips(ui.chips, s, vm::onChip)
-        if (settings.keyboardShown) LetterKeyboard(
-            onKey = vm::onType, onDelete = vm::onBackspace, onPrev = { vm.onNextWord(-1) }, onNext = { vm.onNextWord(1) },
-            deleteLabel = s.delete, prevLabel = s.prevClue, nextLabel = s.nextClue,
+        else ToolRow(
+            s, fingerWrites = settings.fingerWrites, keyboardOn = settings.keyboardShown,
+            onPen = {
+                val on = !settings.fingerWrites
+                onSettings { it.copy(fingerWrites = on) }
+                vm.onFingerToggled(on)
+            },
+            onKeyboard = { onSettings { it.copy(keyboardShown = !it.keyboardShown) } },
+            onClues = { sheet = true },
+            onZoomOut = { view.zoomBy(scope, 1 / 1.5f) }, onFit = { view.fit(scope) }, onZoomIn = { view.zoomBy(scope, 1.5f) },
         )
+        if (p != null) ClueBar(p.style, ui.word, s, onPrev = { vm.onNextWord(-1) }, onNext = { vm.onNextWord(1) }, onOpen = { sheet = true })
+        if (settings.keyboardShown) LetterKeyboard(onKey = vm::onType, onDelete = vm::onBackspace, deleteLabel = s.delete)
         else Spacer(Modifier.navigationBarsPadding())
     }
 
@@ -213,9 +210,8 @@ private fun onKey(e: KeyEvent, vm: PlayViewModel): Boolean {
 
 @Composable
 private fun TopBar(
-    title: String, seconds: Int, keyboardOn: Boolean, canReveal: Boolean, s: Strings,
-    onBack: () -> Unit, onKeyboard: () -> Unit, onCheck: () -> Unit, onRevealLetter: () -> Unit,
-    onRevealWord: () -> Unit, onClues: () -> Unit, onClear: () -> Unit,
+    title: String, seconds: Int, canReveal: Boolean, s: Strings,
+    onBack: () -> Unit, onCheck: () -> Unit, onRevealLetter: () -> Unit, onRevealWord: () -> Unit, onClear: () -> Unit,
 ) {
     val c = LocalChrome.current
     var menu by remember { mutableStateOf(false) }
@@ -229,8 +225,7 @@ private fun TopBar(
             title, color = c.text, fontWeight = FontWeight.W600, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(start = 4.dp),
         )
-        Text(formatTime(seconds), color = c.dim, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 6.dp))
-        IconButton(onClick = onKeyboard) { Icon(AppIcons.keyboard, s.keyboard, tint = if (keyboardOn) c.hl else c.text) }
+        Text(formatTime(seconds), color = c.dim, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 8.dp))
         Box {
             IconButton(onClick = { clearArmed = false; menu = true }) { Icon(AppIcons.menu, s.menu, tint = c.text) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = c.paper, shape = RoundedCornerShape(12.dp)) {
@@ -245,7 +240,6 @@ private fun TopBar(
                     item(s.revealLetter, f = onRevealLetter)
                     item(s.revealWord, f = onRevealWord)
                 }
-                item(s.clues, f = onClues)
                 item(if (clearArmed) s.clearSure else s.clear, keepOpen = !clearArmed) {
                     if (clearArmed) onClear() else clearArmed = true
                 }
@@ -254,20 +248,51 @@ private fun TopBar(
     }
 }
 
+/** Pen and keyboard switches, the clue list, and zoom: one row right above the clue. */
 @Composable
-private fun Floating(icon: ImageVector, label: String, on: Boolean = false, onClick: () -> Unit) {
+private fun ToolRow(
+    s: Strings, fingerWrites: Boolean, keyboardOn: Boolean,
+    onPen: () -> Unit, onKeyboard: () -> Unit, onClues: () -> Unit,
+    onZoomOut: () -> Unit, onFit: () -> Unit, onZoomIn: () -> Unit,
+) {
+    val c = LocalChrome.current
+    Row(
+        Modifier.fillMaxWidth().height(DOCK_ROW).background(c.bar).padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Tool(AppIcons.pen, s.pen, on = fingerWrites, onClick = onPen)
+        Tool(AppIcons.keyboard, s.keyboard, on = keyboardOn, onClick = onKeyboard)
+        Row(
+            Modifier.weight(1f).height(44.dp).padding(horizontal = 4.dp).clip(RoundedCornerShape(10.dp)).background(c.key)
+                .clickable(onClick = onClues),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+        ) {
+            Icon(AppIcons.list, s.clues, tint = c.text, modifier = Modifier.size(20.dp))
+            Text(
+                s.clues, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.W600, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 6.dp).clearAndSetSemantics { },
+            )
+        }
+        Tool(AppIcons.zoomOut, s.zoomOut, onClick = onZoomOut)
+        Tool(AppIcons.fit, s.wholePage, onClick = onFit)
+        Tool(AppIcons.zoomIn, s.zoomIn, onClick = onZoomIn)
+    }
+}
+
+@Composable
+private fun Tool(icon: ImageVector, label: String, on: Boolean = false, onClick: () -> Unit) {
     val c = LocalChrome.current
     Box(
-        Modifier.size(46.dp).clip(CircleShape).background(if (on) c.hl else Color(0xD1141517)).clickable(onClick = onClick),
+        Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(if (on) c.hl else c.key).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, label, tint = if (on) c.ink else c.text) }
+    ) { Icon(icon, label, tint = if (on) c.ink else c.text, modifier = Modifier.size(22.dp)) }
 }
 
 @Composable
 private fun Chips(chips: List<Char>, s: Strings, onChip: (Char) -> Unit) {
     val c = LocalChrome.current
     Row(
-        Modifier.fillMaxWidth().background(c.bar).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 6.dp),
+        Modifier.fillMaxWidth().height(DOCK_ROW).background(c.bar).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(s.notRight, color = c.dim, fontSize = 13.sp, modifier = Modifier.padding(end = 4.dp))
@@ -277,3 +302,5 @@ private fun Chips(chips: List<Char>, s: Strings, onChip: (Char) -> Unit) {
         ) { Text(ch.toString(), color = c.ink, fontWeight = FontWeight.W800, fontSize = 20.sp) }
     }
 }
+
+private val DOCK_ROW = 52.dp

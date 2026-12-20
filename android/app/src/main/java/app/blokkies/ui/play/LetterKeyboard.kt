@@ -1,7 +1,6 @@
 package app.blokkies.ui.play
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,12 +36,9 @@ import androidx.compose.ui.unit.sp
 import app.blokkies.ui.theme.AppIcons
 import app.blokkies.ui.theme.LocalChrome
 
-/** A–Z in QWERTY order, previous and next clue, and Delete. Keys act on press, like a real keyboard. */
+/** A–Z in QWERTY order, plus Delete. Keys act on press, like a real keyboard. */
 @Composable
-fun LetterKeyboard(
-    onKey: (Char) -> Unit, onDelete: () -> Unit, onPrev: () -> Unit, onNext: () -> Unit,
-    deleteLabel: String, prevLabel: String, nextLabel: String, modifier: Modifier = Modifier,
-) {
+fun LetterKeyboard(onKey: (Char) -> Unit, onDelete: () -> Unit, deleteLabel: String, modifier: Modifier = Modifier) {
     val c = LocalChrome.current
     Column(
         modifier.fillMaxWidth().background(c.bar).navigationBarsPadding().padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 8.dp),
@@ -50,20 +46,11 @@ fun LetterKeyboard(
     ) {
         for (row in listOf("QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM")) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)) {
-                val last = row.length == 7
-                if (last) Key(prevLabel, dark = true, onPress = onPrev) {
-                    Icon(AppIcons.back, contentDescription = null, tint = it, modifier = Modifier.size(24.dp))
-                }
                 for (k in row) Key(k.toString(), onPress = { onKey(k) }) {
                     Text(k.toString(), fontWeight = FontWeight.W600, fontSize = 19.sp, color = it)
                 }
-                if (last) {
-                    Key(nextLabel, dark = true, onPress = onNext) {
-                        Icon(AppIcons.forward, contentDescription = null, tint = it, modifier = Modifier.size(24.dp))
-                    }
-                    Key(deleteLabel, wide = true, onPress = onDelete) {
-                        Icon(AppIcons.delete, contentDescription = null, tint = it, modifier = Modifier.size(22.dp))
-                    }
+                if (row.length == 7) Key(deleteLabel, wide = true, onPress = onDelete) {
+                    Icon(AppIcons.delete, contentDescription = null, tint = it, modifier = Modifier.size(22.dp))
                 }
             }
         }
@@ -74,7 +61,6 @@ fun LetterKeyboard(
 private fun RowScope.Key(
     label: String,
     wide: Boolean = false,
-    dark: Boolean = false,
     onPress: () -> Unit,
     content: @Composable (androidx.compose.ui.graphics.Color) -> Unit,
 ) {
@@ -86,8 +72,7 @@ private fun RowScope.Key(
             .widthIn(max = if (wide) 84.dp else 58.dp)
             .height(46.dp)
             .clip(RoundedCornerShape(7.dp))
-            .background(if (down) c.hl else if (dark) c.bar else c.key)
-            .then(if (dark && !down) Modifier.border(1.dp, c.key, RoundedCornerShape(7.dp)) else Modifier)
+            .background(if (down) c.hl else c.key)
             .pointerInput(onPress) {
                 detectTapGestures(onPress = {
                     down = true
