@@ -42,6 +42,72 @@ class Bot(private val g: Game) {
     }
 }
 
+/**
+ * Skilled autopilot, a stand-in for a good player: predicts where each ember and diver will
+ * cross the warden's row, picks the safest reachable spot, and leads its shots.
+ */
+class SkilledBot(private val g: Game) {
+    private var left = false
+    private var right = false
+
+    private fun danger(cx: Float): Float {
+        var d = 0f
+        val py = g.playerY
+        for (b in g.embers) {
+            if (b.vy <= 0f) continue
+            val t = (py - b.y) / b.vy
+            if (t < -0.05f || t > 1.2f) continue
+            val xAt = b.x + b.vx * t
+            val dx = (xAt - cx) / 13f
+            d += kotlin.math.exp(-dx * dx) * (1.5f / (t + 0.15f))
+        }
+        for (e in g.enemies) {
+            if (!e.diving || e.y < py - 220f || e.y > py + 20f) continue
+            val vy = maxOf(e.vy, 60f)
+            val t = ((py - e.y) / vy).coerceAtLeast(0f)
+            val xAt = e.x + e.vx * minOf(t, 0.6f)
+            val dx = (xAt - cx) / 26f
+            d += kotlin.math.exp(-dx * dx) * (2.5f / (t + 0.2f))
+        }
+        return d
+    }
+
+    private fun aimX(): Float? {
+        val px = g.playerX
+        val boltY = g.playerY - 30f
+        // Prefer divers in front of us, then the closest perched column.
+        val diver = g.enemies.filter { it.diving && it.y < g.playerY - 90f && it.y > 0f }.maxByOrNull { it.y }
+        if (diver != null) {
+            val t = (boltY - diver.y) / Game.BOLT_SPEED
+            return diver.x + diver.vx * t
+        }
+        return g.enemies.filter { it.alive }.minByOrNull { abs(it.x - px) }?.x
+    }
+
+    fun step() {
+        if (g.phase != Phase.PLAYING) return
+        g.keyDown(Key.FIRE)
+        val px = g.playerX
+        val aim = aimX() ?: px
+        var best = px
+        var bestCost = Float.MAX_VALUE
+        var cx = px - 70f
+        while (cx <= px + 70f) {
+            if (cx in 14f..(Game.W - 14f)) {
+                val cost = danger(cx) * 10f + abs(cx - aim) * 0.02f + abs(cx - px) * 0.01f
+                if (cost < bestCost) { bestCost = cost; best = cx }
+            }
+            cx += 5f
+        }
+        set(best < px - 2f, best > px + 2f)
+    }
+
+    private fun set(l: Boolean, r: Boolean) {
+        if (l != left) { if (l) g.keyDown(Key.LEFT) else g.keyUp(Key.LEFT); left = l }
+        if (r != right) { if (r) g.keyDown(Key.RIGHT) else g.keyUp(Key.RIGHT); right = r }
+    }
+}
+
 class GameTest {
     private val dt = 1f / 60f
 
@@ -197,7 +263,7 @@ class GameTest {
         var bestWave = 0
         for (seed in 1L..6L) {
             val (g, _) = newGame(seed)
-            val bot = Bot(g)
+            val bot = SkilledBot(g)
             var games = 0
             g.run(600f) {
                 bot.step()

@@ -46,6 +46,18 @@ class Game(private val host: Host, seed: Long = System.nanoTime()) {
         const val PAUSE_BTN_X = W - 26f
         const val PAUSE_BTN_Y = 34f
 
+        // Difficulty at wave 1.
+        const val D_INTERVAL = 0.95f
+        const val D_DIVERS = 6
+        const val D_DIVE_SPEED = 200f
+        const val D_STEER = 170f
+        const val D_EMBER_SPEED = 275f
+        const val D_SHOTS = 4
+        const val D_AIM_LEAD = 0.7f
+        const val D_SNIPE_INTERVAL = 1.2f
+        const val D_RAID_CHANCE = 0.3f
+        const val RESPAWN_GRACE = 1.0f
+
         /** Columns occupied in each row, top to bottom: 2, 6, 8, 10, 10, 10 = 46 gargoyles. */
         val ROW_COLS: Array<IntArray> = arrayOf(
             intArrayOf(3, 6),
@@ -98,6 +110,9 @@ class Game(private val host: Host, seed: Long = System.nanoTime()) {
         private set
     var playerAlive = true
         private set
+    private var playerVx = 0f
+    internal var deathsByEmber = 0
+    internal var deathsByBody = 0
     private var deadT = 0f
     var invuln = 0f
         private set
@@ -125,6 +140,7 @@ class Game(private val host: Host, seed: Long = System.nanoTime()) {
     private var introT = INTRO_TIME
     private var clearT = -1f
     private var diveTimer = 2f
+    private var snipeTimer = 2f
 
     val embers = ArrayList<Ember>()
     var rune: Rune? = null
@@ -147,12 +163,14 @@ class Game(private val host: Host, seed: Long = System.nanoTime()) {
     // Difficulty
     // =====================================================================
 
-    private val diveInterval: Float get() = max(0.7f, 2.6f - 0.18f * (wave - 1))
-    private val maxDivers: Int get() = min(2 + (wave + 1) / 2, 7)
-    private val diveSpeed: Float get() = min(150f + 10f * (wave - 1), 240f)
-    private val maxSteer: Float get() = min(110f + 5f * (wave - 1), 170f)
-    private val emberSpeed: Float get() = min(190f + 12f * (wave - 1), 300f)
-    private val shotsMax: Int get() = min(1 + (wave + 1) / 2, 4)
+    // Wave-1 values, ramping up each wave. Tuned with DifficultyTest's skilled autopilot.
+    private val diveInterval: Float get() = max(0.45f, D_INTERVAL - 0.1f * (wave - 1))
+    private val maxDivers: Int get() = min(D_DIVERS + (wave - 1) / 2, 9)
+    private val diveSpeed: Float get() = min(D_DIVE_SPEED + 10f * (wave - 1), 280f)
+    private val maxSteer: Float get() = min(D_STEER + 6f * (wave - 1), 220f)
+    private val emberSpeed: Float get() = min(D_EMBER_SPEED + 12f * (wave - 1), 340f)
+    private val shotsMax: Int get() = min(D_SHOTS + (wave - 1) / 2, 5)
+    private val snipeInterval: Float get() = max(0.6f, D_SNIPE_INTERVAL - 0.08f * (wave - 1))
 
     val aliveCount: Int get() = enemies.count { it.alive }
     private val aggressive: Boolean get() = aliveCount in 1..5
@@ -186,7 +204,7 @@ class Game(private val host: Host, seed: Long = System.nanoTime()) {
         playerX = W / 2
         playerAlive = true
         deadT = 0f
-        invuln = 1.5f
+        invuln = RESPAWN_GRACE
         moveId = -1
         dragTarget = -1f
     }
@@ -207,6 +225,7 @@ class Game(private val host: Host, seed: Long = System.nanoTime()) {
         introT = 0f
         clearT = -1f
         diveTimer = 1.2f
+        snipeTimer = 2.0f
         embers.clear()
         placePerched()
         sound(Sound.WAVE_START)
@@ -351,6 +370,7 @@ class Game(private val host: Host, seed: Long = System.nanoTime()) {
         updateBolt(dt)
         updateFormation(dt)
         updateDiveLaunch(dt)
+        updateSnipers(dt)
         updateEnemies(dt)
         updateEmbers(dt)
         checkBodyCollisions()
@@ -360,7 +380,8 @@ class Game(private val host: Host, seed: Long = System.nanoTime()) {
 
     private fun updatePlayer(dt: Float) {
         if (invuln > 0f) invuln -= dt
-        if (!playerAlive) return
+        if (!playerAlive) { playerVx = 0f; return }
+        val prevX = playerX
         var dir = 0f
         if (keyLeft) dir -= 1f
         if (keyRight) dir += 1f
@@ -376,6 +397,7 @@ class Game(private val host: Host, seed: Long = System.nanoTime()) {
             playerX += d.coerceIn(-step, step)
         }
         playerX = playerX.coerceIn(14f, W - 14f)
+        if (dt > 0f) playerVx += ((playerX - prevX) / dt - playerVx) * min(1f, 8f * dt)
 
         boltCooldown -= dt
         val firing = keyFire || touchesDown.isNotEmpty()
@@ -451,13 +473,32 @@ class Game(private val host: Host, seed: Long = System.nanoTime()) {
         diveTimer = if (aggressive) 0.3f + rng.nextFloat() * 0.4f else diveInterval * (0.6f + rng.nextFloat() * 0.8f)
     }
 
+    /** Perched gargoyles with a clear line below them drop embers at the warden. */
+    private fun updateSnipers(dt: Float) {
+        if (!playerAlive || introT < INTRO_TIME || clearT >= 0f) return
+        snipeTimer -= dt
+        if (snipeTimer > 0f) return
+        snipeTimer = snipeInterval * (0.6f + rng.nextFloat() * 0.8f)
+        val shooters = enemies.filter { e ->
+            e.state == EState.PERCHED && (e.row + 1 until ROWS).none { r -> isPerched(r, e.col) }
+        }
+        if (shooters.isEmpty()) return
+        // Favor the ones closest to the warden's column.
+        val e = shooters.sortedBy { abs(it.x - playerX) }.take(3).let { it[rng.nextInt(it.size)] }
+        val speed = emberSpeed * 0.8f
+        val t = (playerY - e.y) / speed
+        val target = playerX + playerVx * t * 0.5f + (rng.nextFloat() - 0.5f) * 40f
+        embers.add(Ember(e.x, e.y + 8f, ((target - e.x) / t).coerceIn(-90f, 90f), speed))
+        sound(Sound.EMBER)
+    }
+
     /** Sends one gargoyle (or a raid of a Dread and its escorts) down at the rampart. */
     internal fun launchDive() {
         val perched = enemies.filter { it.state == EState.PERCHED }
         if (perched.isEmpty()) return
 
         val dreads = perched.filter { it.kind == EnemyKind.DREAD }
-        if (dreads.isNotEmpty() && rng.nextFloat() < 0.22f) {
+        if (dreads.isNotEmpty() && rng.nextFloat() < D_RAID_CHANCE) {
             val d = dreads[rng.nextInt(dreads.size)]
             val escorts = perched
                 .filter { it.kind == EnemyKind.HORNED && abs(it.col - d.col) <= 2 }
@@ -492,7 +533,7 @@ class Game(private val host: Host, seed: Long = System.nanoTime()) {
         e.leader = leader
         e.offX = offX
         e.offY = offY
-        e.shotsLeft = 1 + rng.nextInt(shotsMax)
+        e.shotsLeft = shotCount()
         e.nextShotY = 0f
         e.wobblePhase = rng.nextFloat() * 6.28f
         e.vx = 0f
@@ -564,18 +605,28 @@ class Game(private val host: Host, seed: Long = System.nanoTime()) {
         e.nextShotY = e.y + 30f + rng.nextFloat() * 60f
     }
 
+    private fun shotCount() = 2 + rng.nextInt(max(1, shotsMax - 1))
+
     private fun tryFire(e: Enemy) {
         if (e.shotsLeft > 0 && e.y >= e.nextShotY && e.y > 0f && e.y < playerY - 70f && playerAlive) {
             e.shotsLeft--
-            e.nextShotY = e.y + 35f + rng.nextFloat() * 40f
-            val vx = ((playerX - e.x) * 0.35f).coerceIn(-70f, 70f) + e.vx * 0.15f
+            e.nextShotY = e.y + 28f + rng.nextFloat() * 30f
+            // Aim where the warden will be, leading a moving target.
+            val t = (playerY - e.y) / emberSpeed
+            val target = playerX + playerVx * t * D_AIM_LEAD + (rng.nextFloat() - 0.5f) * 24f
+            val vx = ((target - e.x) / t).coerceIn(-120f, 120f)
             embers.add(Ember(e.x, e.y + 8f, vx, emberSpeed))
+            if (e.kind == EnemyKind.DREAD) {
+                // Raid leaders fire a three-way spread.
+                embers.add(Ember(e.x, e.y + 8f, vx - 60f, emberSpeed * 0.95f))
+                embers.add(Ember(e.x, e.y + 8f, vx + 60f, emberSpeed * 0.95f))
+            }
             sound(Sound.EMBER)
         }
     }
 
     private fun updateDive(e: Enemy, dt: Float) {
-        if (playerAlive && e.y < playerY - 110f) {
+        if (playerAlive && e.y < playerY - 80f) {
             val desired = ((playerX - e.x) * 1.6f).coerceIn(-maxSteer, maxSteer)
             e.vx += (desired - e.vx) * min(1f, 2.2f * dt)
         }
@@ -595,7 +646,7 @@ class Game(private val host: Host, seed: Long = System.nanoTime()) {
                 // The last few gargoyles keep attacking instead of returning to roost.
                 e.x = 40f + rng.nextFloat() * (W - 80f)
                 e.vx = 0f
-                e.shotsLeft = 1 + rng.nextInt(shotsMax)
+                e.shotsLeft = shotCount()
                 e.nextShotY = 40f + rng.nextFloat() * 60f
                 e.t = 0f
             } else {
@@ -672,6 +723,7 @@ class Game(private val host: Host, seed: Long = System.nanoTime()) {
             return
         }
         playerAlive = false
+        if (by == null) deathsByEmber++ else deathsByBody++
         deadT = 0f
         streak = 0
         boltActive = false
