@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Blokkies crossword</title>
+<meta name="claude:search" content="A crossword app prototype with a fresh puzzle every day and endless new puzzles, in English or Afrikaans. Each puzzle is a full A4-sized grid you pinch to zoom, filled in by typing on a built-in keyboard or by handwriting capitals with a stylus. Two grid styles: clues printed inside the squares with arrows (arrowword, Scandinavian style), and a classic numbered newspaper grid with Across and Down clues.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;600&family=Libre+Franklin:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--desk:light-dark(#2a2d31,#141517);--bar:light-dark(#1f2124,#0c0d0e);--key:light-dark(#43474d,#2a2d31);--text:#f4f2ee;--dim:#b9b6af;--hl:#ffd60a;--red:#ff5a5f;--paper:light-dark(#fff,#e6e3dc);--pink:#15171a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--desk);color:var(--text);font:16px/1.45 "Libre Franklin",system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;border-radius:10px}
+button:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.screen{position:fixed;inset:0;display:none;flex-direction:column}
+.screen.on{display:flex}
+h1{font-weight:800;font-size:clamp(40px,11vw,52px);line-height:1.05;margin:0;letter-spacing:-.02em}
+h2{font-size:20px;font-weight:800;margin:0}
+small,.dim{color:var(--dim);font-size:13px}
+
+/* language */
+#lang{align-items:center;justify-content:center;gap:28px;padding:24px;text-align:center}
+#logo{display:grid;grid-template-columns:repeat(8,34px);grid-template-rows:repeat(5,34px);gap:2px}
+#logo i{background:var(--paper);color:var(--pink);font:800 20px/34px "Libre Franklin";font-style:normal}
+#logo i.y{background:var(--hl)}
+#lang p{margin:0;font-size:17px;color:var(--dim)}
+.langs{display:grid;gap:12px;width:min(340px,100%)}
+.langs button{background:var(--paper);color:var(--pink);font-weight:800;font-size:22px;padding:18px;min-height:64px}
+.langs button span{display:block;font-weight:400;font-size:14px;color:#555}
+
+/* home */
+#home{overflow-y:auto;padding:max(16px,env(safe-area-inset-top)) 16px 32px}
+.wrap{width:min(760px,100%);margin:0 auto;display:grid;gap:22px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.chip{border:1px solid #5a5e65;padding:8px 14px;min-height:44px;font-weight:600;font-size:15px}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.card{background:var(--paper);color:var(--pink);text-align:left;padding:10px 10px 14px;display:grid;gap:8px;border-radius:6px}
+.card canvas{width:100%;aspect-ratio:660/933;display:block;background:#fff;border:1px solid #d6d2c9}
+.card b{font-size:16px;line-height:1.2}
+.card small{color:#5b5f66}
+.tag{display:inline-block;background:var(--hl);color:#15171a;font-weight:800;font-size:13px;padding:2px 8px;border-radius:4px;justify-self:start}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.big{background:var(--hl);color:#15171a;font-weight:800;padding:14px 12px;min-height:56px;text-align:left;line-height:1.2}
+.big span{display:block;font-weight:400;font-size:13px}
+#recent{display:grid;gap:8px}
+#recent button{display:flex;justify-content:space-between;gap:10px;background:var(--bar);padding:12px 14px;min-height:48px;text-align:left}
+.note{font-size:13px;color:var(--dim);margin:0}
+
+/* play */
+.bar{display:flex;align-items:center;gap:4px;background:var(--bar);padding:4px 6px;padding-top:max(4px,env(safe-area-inset-top))}
+.bar button{min-width:44px;min-height:44px;display:grid;place-items:center}
+.bar button.on{color:var(--hl)}
+#ttl{flex:1;font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:4px}
+#time{font-variant-numeric:tabular-nums;color:var(--dim);font-size:14px;padding:0 6px}
+#cluebar{display:flex;align-items:stretch;background:var(--hl);color:#15171a;min-height:56px}
+#cluebar button{min-width:44px;display:grid;place-items:center;border-radius:0}
+#clue{flex:1;text-align:left;padding:6px 4px;font-size:16px;line-height:1.25;font-weight:600}
+#clue small{display:block;color:#5a4b00;font-size:13px;font-weight:600}
+#stage{flex:1;position:relative;overflow:hidden;touch-action:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.float{position:absolute;display:grid;gap:8px}
+.float button{width:46px;height:46px;background:rgba(20,21,23,.82);display:grid;place-items:center;border-radius:50%}
+.float button.on{background:var(--hl);color:#15171a}
+#zoom{right:12px;bottom:12px}
+#penbox{left:12px;bottom:12px}
+#chips{display:none;align-items:center;gap:6px;padding:6px 8px;background:var(--bar);overflow-x:auto}
+#chips.on{display:flex}
+#chips span{font-size:13px;color:var(--dim);flex:none;padding-right:4px}
+#chips button{flex:none;min-width:44px;min-height:44px;background:var(--paper);color:var(--pink);font-weight:800;font-size:20px}
+#kbd{background:var(--bar);padding:6px 4px max(8px,env(safe-area-inset-bottom));display:grid;gap:6px}
+#kbd.off{display:none}
+#kbd div{display:flex;gap:5px;justify-content:center}
+#kbd button{flex:1;max-width:58px;min-height:46px;background:var(--key);font-weight:600;font-size:19px;border-radius:7px}
+#kbd button.wide{max-width:84px;flex:1.5}
+#kbd button:active{background:var(--hl);color:#15171a}
+
+/* overlays */
+.over{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:5}
+.over.on{display:flex}
+#menu{justify-content:flex-end;align-items:flex-start;padding:56px 8px 0;background:transparent}
+#menu div{background:var(--paper);color:var(--pink);border-radius:12px;padding:6px;display:grid;min-width:220px;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+#menu button{text-align:left;padding:12px 14px;min-height:46px;font-weight:600}
+#menu button:hover{background:#f0ede6}
+#sheet{align-items:flex-end}
+#sheet>div{background:var(--paper);color:var(--pink);width:100%;max-height:78%;overflow-y:auto;border-radius:16px 16px 0 0;padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:4px 20px}
+#sheet h2{position:sticky;top:-16px;background:var(--paper);padding:8px 0}
+#sheet button{display:flex;gap:10px;text-align:left;padding:8px 6px;min-height:44px;line-height:1.3;width:100%}
+#sheet button b{min-width:2.2em}
+#sheet button.done{color:#8a8d92;text-decoration:line-through}
+#sheet button.cur{background:#fff1a6}
+#done{align-items:center;justify-content:center;padding:24px}
+#done div{background:var(--paper);color:var(--pink);border-radius:16px;padding:28px 24px;text-align:center;display:grid;gap:14px;width:min(340px,100%)}
+#done h1{font-size:44px}
+#done .big{text-align:center}
+#done .chip{border-color:#c8c4bb}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0c0d0e;color:#fff;padding:12px 16px;border-radius:10px;font-size:15px;max-width:calc(100% - 32px);z-index:9;display:none;text-align:center}
+#toast.on{display:block}
+@media (min-width:700px){#kbd button{min-height:50px}}
+</style>
+</head>
+<body>
+
+<section id="lang" class="screen">
+  <div id="logo" aria-hidden="true"></div>
+  <h1>Blokkies</h1>
+  <p>Choose your language · Kies jou taal</p>
+  <div class="langs">
+    <button id="pick-en">English<span>Crossword puzzles in English</span></button>
+    <button id="pick-af">Afrikaans<span>Blokkiesraaisels in Afrikaans</span></button>
+  </div>
+</section>
+
+<section id="home" class="screen">
+  <div class="wrap">
+    <div class="top">
+      <h1>Blokkies</h1>
+      <button class="chip" id="langbtn">English</button>
+    </div>
+    <div>
+      <h2 id="h-today">Today</h2>
+      <small id="h-date"></small>
+    </div>
+    <div class="cards">
+      <button class="card" id="day-arrow"><span class="tag">A</span><canvas width="330" height="467"></canvas><b data-t="styleA"></b><small></small></button>
+      <button class="card" id="day-news"><span class="tag">B</span><canvas width="330" height="467"></canvas><b data-t="styleB"></b><small></small></button>
+    </div>
+    <div>
+      <h2 data-t="endless"></h2>
+      <small data-t="endlessSub"></small>
+    </div>
+    <div class="row2">
+      <button class="big" id="new-arrow"><b data-t="newp"></b><span data-t="styleA"></span></button>
+      <button class="big" id="new-news"><b data-t="newp"></b><span data-t="styleB"></span></button>
+    </div>
+    <div id="recentbox">
+      <h2 data-t="recent"></h2>
+      <div id="recent"></div>
+    </div>
+    <p class="note" data-t="protoNote"></p>
+  </div>
+</section>
+
+<section id="play" class="screen">
+  <div class="bar">
+    <button id="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div id="ttl"></div>
+    <span id="time">0:00</span>
+    <button id="kbdbtn" class="on" aria-label="Keyboard"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></button>
+    <button id="menubtn" aria-label="Menu"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button>
+  </div>
+  <div id="cluebar">
+    <button id="prev" aria-label="Previous clue"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button id="clue"></button>
+    <button id="next" aria-label="Next clue"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div class="float" id="penbox">
+      <button id="penbtn" aria-label="Write with finger"><svg viewBox="0 0 24 24"><path d="M4 20l4.5-1L19 8.5 15.5 5 5 15.5z"/><path d="M13.5 7l3.5 3.5"/></svg></button>
+    </div>
+    <div class="float" id="zoom">
+      <button id="zin" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button id="zout" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+      <button id="zfit" aria-label="Whole page"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    </div>
+  </div>
+  <div id="chips"></div>
+  <div id="kbd"></div>
+</section>
+
+<div class="over" id="menu"><div>
+  <button id="m-clues" data-t="clues"></button>
+  <button id="m-check" data-t="check"></button>
+  <button id="m-letter" data-t="revealL"></button>
+  <button id="m-word" data-t="revealW"></button>
+  <button id="m-clear" data-t="clear"></button>
+</div></div>
+<div class="over" id="sheet"><div id="sheetin"></div></div>
+<div class="over" id="done"><div>
+  <h1 data-t="solvedT"></h1>
+  <p id="donetime"></p>
+  <button class="big" id="d-next" data-t="next"></button>
+  <button class="chip" id="d-home" data-t="home"></button>
+</div></div>
+<div id="toast"></div>
+
+<script src="words.js"></script>
+<script src="gen.js"></script>
+<script src="ink.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
