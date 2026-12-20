@@ -11,4 +11,6 @@ data class Settings(
     val difficulty: Difficulty = Difficulty.MEDIUM,
     val fingerWrites: Boolean = false,
     val keyboardShown: Boolean = true,
+    /** The "pen found" hint has been shown. */
+    val penSeen: Boolean = false,
 )

@@ -23,6 +23,7 @@ class SettingsRepository(private val context: Context) {
         val difficulty = stringPreferencesKey("difficulty")
         val finger = booleanPreferencesKey("finger")
         val keyboard = booleanPreferencesKey("keyboard")
+        val penSeen = booleanPreferencesKey("penSeen")
     }
 
     val settings: Flow<Settings> = context.store.data.map(::read)
@@ -37,6 +38,7 @@ class SettingsRepository(private val context: Context) {
             prefs[K.difficulty] = s.difficulty.code
             prefs[K.finger] = s.fingerWrites
             prefs[K.keyboard] = s.keyboardShown
+            prefs[K.penSeen] = s.penSeen
         }
     }
 
@@ -46,5 +48,6 @@ class SettingsRepository(private val context: Context) {
         difficulty = Difficulty.entries.firstOrNull { it.code == p[K.difficulty] } ?: Difficulty.MEDIUM,
         fingerWrites = p[K.finger] ?: false,
         keyboardShown = p[K.keyboard] ?: true,
+        penSeen = p[K.penSeen] ?: false,
     )
 }
