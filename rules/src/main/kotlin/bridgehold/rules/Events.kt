@@ -20,7 +20,7 @@ class Events {
         size = 0
     }
 
-    internal fun add(kind: EventKind, u: Float = 0f, depth: Float = 0f, value: Float = 0f) {
+    fun add(kind: EventKind, u: Float = 0f, depth: Float = 0f, value: Float = 0f) {
         if (size == CAPACITY) return
         this.kind[size] = kind
         this.u[size] = u

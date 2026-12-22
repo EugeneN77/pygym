@@ -140,6 +140,97 @@ def make_star():
     white.save(OUT / "star.png", optimize=True)
 
 
+# ---------------------------------------------------------------- sounds
+
+RATE = 44100
+NOISE = np.random.default_rng(11)
+
+
+def seconds(length):
+    return np.arange(int(RATE * length)) / RATE
+
+
+def tone(length, start, end=None, shape="sine", bend=1.0):
+    """A note that slides from one pitch to another."""
+    t = seconds(length)
+    along = (t / length) ** bend
+    pitch = start * ((end or start) / start) ** along
+    phase = np.cumsum(pitch) / RATE
+    if shape == "sine":
+        return np.sin(2 * np.pi * phase)
+    if shape == "triangle":
+        return 2 * np.abs(2 * (phase % 1) - 1) - 1
+    # A square wave softened by leaving out the harshest overtones.
+    return sum(np.sin(2 * np.pi * phase * n) / n for n in (1, 3, 5, 7)) * 0.9
+
+
+def noise(length, low, high):
+    """Noise that only has pitches between low and high."""
+    n = int(RATE * length)
+    spectrum = np.fft.rfft(NOISE.standard_normal(n))
+    pitch = np.fft.rfftfreq(n, 1 / RATE)
+    spectrum *= 1 / (1 + (pitch / high) ** 4) * (1 - 1 / (1 + (pitch / max(low, 1)) ** 4))
+    out = np.fft.irfft(spectrum, n)
+    return out / np.abs(out).max()
+
+
+def fade(sound, attack=0.003, power=2.0):
+    n = len(sound)
+    shape = (1 - np.arange(n) / n) ** power
+    a = max(1, int(RATE * attack))
+    shape[:a] *= np.arange(a) / a
+    return sound * shape
+
+
+def mix(*parts):
+    """Adds sounds together. Each part is (start time, loudness, sound)."""
+    out = np.zeros(max(int(RATE * at) + len(sound) for at, _, sound in parts))
+    for at, loud, sound in parts:
+        i = int(RATE * at)
+        out[i : i + len(sound)] += loud * sound
+    return out
+
+
+def tune(notes, step, length, shape="triangle"):
+    return mix(*[(i * step, 1.0, fade(tone(length, 440 * 2 ** (n / 12), shape=shape), 0.005, 1.6)) for i, n in enumerate(notes)])
+
+
+def save_sound(name, sound, peak=0.85):
+    sound = sound / np.abs(sound).max() * peak
+    end = min(len(sound), 400)
+    sound[-end:] *= np.linspace(1, 0, end)
+    with wave.open(str(OUT / "sound" / f"{name}.wav"), "wb") as file:
+        file.setnchannels(1)
+        file.setsampwidth(2)
+        file.setframerate(RATE)
+        file.writeframes((sound * 32767).astype("<i2").tobytes())
+
+
+def make_sounds():
+    (OUT / "sound").mkdir(exist_ok=True)
+    save_sound("shot", mix((0, 1.0, fade(noise(0.13, 300, 3800), 0.001, 4)), (0, 0.9, fade(tone(0.11, 340, 90), 0.001, 2.5))))
+    save_sound("mech", mix((0, 1.0, fade(noise(0.2, 120, 2200), 0.001, 3)), (0, 1.2, fade(tone(0.2, 210, 48), 0.001, 2)), (0.05, 0.6, fade(noise(0.13, 200, 3000), 0.001, 3))))
+    save_sound("gate", mix((0, 0.8, fade(tone(0.16, 880, 1320), 0.004, 2.5)), (0, 0.35, fade(tone(0.16, 1760, 2640), 0.004, 3))))
+    save_sound("gate_on", tune([0, 7, 12], 0.06, 0.22, "sine"))
+    save_sound("gate_off", fade(tone(0.32, 420, 150, "square"), 0.006, 1.5))
+    save_sound("splat", mix((0, 1.0, fade(noise(0.14, 150, 1500), 0.001, 3)), (0, 0.8, fade(tone(0.12, 260, 80), 0.001, 2))))
+    save_sound("hurt", mix((0, 1.0, fade(tone(0.2, 320, 130, "square"), 0.002, 2)), (0, 0.5, fade(noise(0.1, 200, 1800), 0.001, 3))))
+    save_sound("card", mix((0, 1.0, fade(tone(0.05, 660), 0.002, 1)), (0.045, 1.0, fade(tone(0.14, 990), 0.002, 2.4))))
+    save_sound("bonus", tune([3, 7, 10, 15, 19], 0.055, 0.3))
+    save_sound("minus", mix((0, 1.0, fade(tone(0.14, 300, 240, "square"), 0.003, 1.2)), (0.13, 1.0, fade(tone(0.24, 200, 130, "square"), 0.003, 1.6))))
+    crack = [(0.004 * i + 0.03 * NOISE.random(), 0.5, fade(tone(0.05, 2200 + 2600 * NOISE.random()), 0.001, 4)) for i in range(5)]
+    save_sound("ice", mix((0, 0.8, fade(noise(0.08, 2200, 9000), 0.001, 4)), *crack))
+    shards = [(0.02 + 0.5 * NOISE.random() ** 1.6, 0.35, fade(tone(0.12, 1500 + 3800 * NOISE.random()), 0.001, 3)) for _ in range(34)]
+    save_sound("ice_break", mix((0, 1.4, fade(noise(0.55, 500, 9000), 0.001, 3)), (0, 1.2, fade(tone(0.35, 160, 45), 0.001, 2)), *shards))
+    save_sound("boss_hit", mix((0, 1.0, fade(tone(0.12, 190, 90, "square"), 0.001, 2.5)), (0, 0.6, fade(noise(0.08, 400, 3000), 0.001, 4))))
+    save_sound("boss_swing", mix((0, 1.5, fade(tone(0.55, 95, 32), 0.002, 1.8)), (0, 1.0, fade(noise(0.4, 40, 700), 0.002, 2.4)), (0, 0.4, fade(noise(0.12, 400, 4000), 0.001, 3))))
+    booms = [(0.13 * i, 1.0 - 0.1 * i, fade(noise(0.6, 40, 1300 - 180 * i), 0.002, 2.6)) for i in range(5)]
+    save_sound("boss_die", mix((0, 1.0, fade(tone(1.0, 240, 34, "square"), 0.004, 1.4)), *booms))
+    save_sound("win", mix((0, 1.0, tune([3, 3, 3, 7, 10], 0.13, 0.3)), (0.62, 0.8, fade(mix(*[(0, 1.0, tone(0.9, 440 * 2 ** (n / 12), shape="triangle")) for n in (3, 7, 10, 15)]), 0.01, 1.6))))
+    save_sound("lose", mix((0, 1.0, tune([3, 2, 1], 0.24, 0.3)), (0.72, 1.0, fade(tone(0.9, 440 * 2 ** (0 / 12), 440 * 2 ** (-3 / 12), "triangle"), 0.01, 1.4))))
+    save_sound("click", mix((0, 1.0, fade(tone(0.06, 720, 520), 0.002, 2.5)), (0, 0.3, fade(noise(0.02, 1500, 6000), 0.001, 3))))
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     make_font("numbers", 88, 7, 1024)
@@ -148,4 +239,5 @@ if __name__ == "__main__":
     make_waves()
     make_panel()
     make_star()
-    print("\n".join(f"{p.stat().st_size:>8} {p.name}" for p in sorted(OUT.iterdir())))
+    make_sounds()
+    print("\n".join(f"{p.stat().st_size:>8} {p.relative_to(OUT)}" for p in sorted(OUT.rglob("*.*"))))

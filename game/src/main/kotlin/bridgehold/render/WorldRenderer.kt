@@ -26,6 +26,7 @@ import kotlin.math.min
 /** Draws a [Battle]. Only ever reads it. */
 class WorldRenderer(numbers: BitmapFont) : Disposable {
     val camera = BridgeCamera()
+    val effects = Effects()
 
     /** 0 draws everything. Up to 3 draws less on slower phones, never changing the rules. */
     var detail = 0
@@ -65,13 +66,11 @@ class WorldRenderer(numbers: BitmapFont) : Disposable {
     private val water = Mesh(true, 4, 6, VertexAttribute(Usage.Position, 3, "a_position"))
     private val gates = List(Bridge.GATE_DEPTHS.size) { gateMesh(it) }
     private val gateLit = FloatArray(gates.size)
-    private val gateFlash = FloatArray(gates.size)
 
     private val slabs = texture("deck.png")
     private val waves = texture("waves.png")
     private val squadView = SquadView()
     private var time = 0f
-    private var sinceShot = 1f
     private var battleShown: Battle? = null
     private val tint = Color()
     private val eyeOnScreen = Vector3()
@@ -96,12 +95,16 @@ class WorldRenderer(numbers: BitmapFont) : Disposable {
         if (battle !== battleShown) {
             battleShown = battle
             squadView.reset()
+            effects.clear()
             for (i in battle.gates.indices) gateLit[i] = if (battle.gates[i].lit) 1f else 0f
         }
         time += seconds
-        sinceShot += seconds
+        effects.update(seconds)
         squadView.update(battle.squad, seconds)
-        camera.follow(Bridge.worldX(battle.squad.u, 0f), seconds)
+        camera.follow(
+            Bridge.worldX(battle.squad.u, 0f), seconds,
+            effects.shake * MathUtils.sin(time * 71f), effects.shake * MathUtils.sin(time * 83f + 1f),
+        )
 
         for (model in figures) model.clear()
         zombieShadows.clear()
@@ -109,6 +112,7 @@ class WorldRenderer(numbers: BitmapFont) : Disposable {
         placeScenery(battle, theme)
         placeSquad()
         placeHorde(battle)
+        placeGhosts()
         placeBoss(battle, theme)
         placeSideLanes(battle)
         for (model in figures) model.upload()
@@ -129,7 +133,9 @@ class WorldRenderer(numbers: BitmapFont) : Disposable {
         drawIce(gl, battle, theme)
         for (i in battle.gates.indices.reversed()) drawGate(gl, battle.gates[i], i, seconds)
         placeBullets(battle)
+        placeBits()
         glow.draw(gl, camera.view)
+        writePops(gl)
         gl.glDisable(GL20.GL_DEPTH_TEST)
         gl.glDisable(GL20.GL_CULL_FACE)
     }
@@ -156,7 +162,7 @@ class WorldRenderer(numbers: BitmapFont) : Disposable {
     }
 
     private fun placeSquad() {
-        val recoil = (1f - sinceShot * 9f).coerceIn(0f, 1f) * 0.07f
+        val recoil = (1f - effects.sinceVolley * 9f).coerceIn(0f, 1f) * 0.07f
         for (i in 0 until squadView.shown) {
             soldiers.add(squadView.x[i], squadView.z[i] + recoil, phase = time * 9f + i * 1.3f, turn = 0f)
         }
@@ -187,6 +193,28 @@ class WorldRenderer(numbers: BitmapFont) : Disposable {
         }
     }
 
+    private fun placeGhosts() {
+        val ghosts = effects.ghosts
+        for (i in 0 until ghosts.size) {
+            val along = ghosts.age[i] / Ghosts.SECONDS
+            farZombies.add(
+                ghosts.x[i], ghosts.z[i], ghosts.turn[i], size = 1.12f * (1f - along * along), flash = 1f,
+                height = 2.6f * along * (1f - 0.5f * along), lean = -0.9f * along,
+            )
+        }
+    }
+
+    private fun placeBits() {
+        val bits = effects.bits
+        for (i in 0 until bits.size) {
+            val life = bits.life[i]
+            glow.add(
+                bits.x[i], bits.y[i], bits.z[i], bits.width[i], bits.width[i], bits.colour[i], min(1f, life * 2f) * (if (bits.cover[i] in 0.1f..0.7f) 0.6f else 1f),
+                cover = if (bits.cover[i] > 0f) 1f else 0f, hard = if (bits.cover[i] > 0.7f) 1f else 0f,
+            )
+        }
+    }
+
     private fun placeBoss(battle: Battle, theme: Theme) {
         val giant = battle.boss ?: return
         if (!giant.alive) return
@@ -197,7 +225,7 @@ class WorldRenderer(numbers: BitmapFont) : Disposable {
         } else 0f
         boss.add(
             Bridge.worldX(giant.u, giant.depth), curvedZ(giant.u, giant.depth), size = 1.05f,
-            phase = if (giant.swinging) 0.001f else time * 4.2f, flash = giant.hurt * 0.45f, lean = strike, tint = theme.bossTint,
+            phase = if (giant.swinging) 0.001f else time * 4.2f, flash = giant.hurt * 0.25f, lean = strike, tint = theme.bossTint,
         )
     }
 
@@ -323,6 +351,25 @@ class WorldRenderer(numbers: BitmapFont) : Disposable {
         }
     }
 
+    /** Numbers that float up from the squad, always facing the camera. */
+    private fun writePops(gl: GL20) {
+        val up = camera.view.up
+        for (pop in effects.pops) {
+            val along = pop.age / Effects.POP_SECONDS
+            val big = if (pop.value > 9) 1.5f else 1f
+            val size = big * 0.8f * min(1f, 0.5f + along * 5f) * min(1f, (1f - along) * 4f)
+            val rise = 2.1f + 1.9f * along
+            text.add(pop.text, size, if (pop.value < 0) MINUS_TEXT else if (pop.value > 9) BONUS_TEXT else PLUS_TEXT) { across, high, out ->
+                out[0] = pop.x + across
+                out[1] = rise + up.y * high
+                out[2] = pop.z + up.z * high
+            }
+        }
+        gl.glDisable(GL20.GL_DEPTH_TEST)
+        text.draw(gl, camera.view)
+        gl.glEnable(GL20.GL_DEPTH_TEST)
+    }
+
     private fun drawIce(gl: GL20, battle: Battle, theme: Theme) {
         val block = battle.lanes.ice ?: return
         gl.glEnable(GL20.GL_BLEND)
@@ -348,14 +395,13 @@ class WorldRenderer(numbers: BitmapFont) : Disposable {
 
     private fun drawGate(gl: GL20, gate: Gate, index: Int, seconds: Float) {
         gateLit[index] += ((if (gate.lit) 1f else 0f) - gateLit[index]) * min(1f, seconds * 10f)
-        gateFlash[index] = (gateFlash[index] - seconds * 4f).coerceAtLeast(0f)
         gl.glEnable(GL20.GL_BLEND)
         gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
         gl.glDisable(GL20.GL_CULL_FACE)
         gateShader.bind()
         gateShader.setUniformMatrix("u_view", camera.view.combined)
         gateShader.setUniformf("u_lit", gateLit[index])
-        gateShader.setUniformf("u_flash", gateFlash[index])
+        gateShader.setUniformf("u_flash", effects.gateFlash[index])
         gateShader.setUniformf("u_time", time)
         gateShader.setUniformf("u_ratio", 2f * Bridge.halfWidth(gate.depth) / GATE_HEIGHTS[index])
         gates[index].render(gateShader, GL20.GL_TRIANGLES)
@@ -438,14 +484,11 @@ class WorldRenderer(numbers: BitmapFont) : Disposable {
         private val PLUS_CARD = rgb(0x35A8F5)
         private val MINUS_CARD = rgb(0xF0483C)
         private val BONUS_CARD = rgb(0xFFC21A)
+        private val PLUS_TEXT = rgb(0x9BE8FF)
+        private val MINUS_TEXT = rgb(0xFF8A7A)
+        private val BONUS_TEXT = rgb(0xFFE070)
 
         /** Bullets change colour with every lit gate they pass. */
         private val BULLETS = listOf(0xFFD24A, 0xFF9A2E, 0xFF5A9A, 0xB48CFF).map { rgb(it) }
-
-        /** Rows curve: the middle is further away than the sides, more so in the distance. */
-        fun curvedZ(u: Float, depth: Float): Float {
-            val side = min(abs(u), 1f)
-            return -depth + 0.35f * Bridge.halfWidth(depth) * MathUtils.clamp(depth / 14f, 0f, 1f) * side * side
-        }
     }
 }

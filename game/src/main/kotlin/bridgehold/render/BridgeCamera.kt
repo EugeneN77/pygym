@@ -3,9 +3,17 @@ package bridgehold.render
 import bridgehold.rules.Bridge
 import com.badlogic.gdx.graphics.PerspectiveCamera
 import com.badlogic.gdx.math.MathUtils
+import kotlin.math.abs
 import kotlin.math.atan
 import kotlin.math.exp
 import kotlin.math.max
+import kotlin.math.min
+
+/** Rows curve: the middle is further away than the sides, more so in the distance. */
+fun curvedZ(u: Float, depth: Float): Float {
+    val side = min(abs(u), 1f)
+    return -depth + 0.35f * Bridge.halfWidth(depth) * MathUtils.clamp(depth / 14f, 0f, 1f) * side * side
+}
 
 /** Looks up the bridge from behind and above the squad. World x is right, y is up, -z is up the bridge. */
 class BridgeCamera {

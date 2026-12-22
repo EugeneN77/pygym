@@ -48,8 +48,11 @@ fun main(args: Array<String>) {
                     while (battle.seconds < moment && battle.result == Result.PLAYING) {
                         battle.targetU = player.targetU(battle)
                         battle.step()
-                        // Only the last second needs drawing, for things that move smoothly.
-                        if (moment - battle.seconds < 0.5f) renderer.render(battle, Theme.forLevel(level), Battle.STEP)
+                        // Only the last moment needs drawing, for things that move smoothly.
+                        if (moment - battle.seconds < 1.5f) {
+                            renderer.effects.onEvents(battle.events)
+                            renderer.render(battle, Theme.forLevel(level), Battle.STEP)
+                        }
                     }
                     renderer.render(battle, Theme.forLevel(level), 0f)
                     saveScreen("$folder/level$level-${moment.toInt()}s.png")
