@@ -45,17 +45,17 @@ class HordeTest {
     }
 
     @Test
-    fun `each wave is tougher than the last`() {
+    fun `each wave has its own health`() {
         val battle = Battle(
-            quietLevel().copy(waves = 2, columns = 4, zombieHealth = 2f, healthGrowth = 3f, startDepth = 30f, waveGap = 5),
+            quietLevel().copy(waveHealth = listOf(2f, 6f), columns = 4, startDepth = 30f, waveGap = 5),
         )
         battle.step()
-        assertEquals(setOf(2f, 6f), (0 until battle.horde.size).map { battle.horde.health[it] }.toSet())
+        assertEquals(setOf(0 to 2f, 1 to 6f), (0 until battle.horde.size).map { battle.horde.wave[it] to battle.horde.health[it] }.toSet())
     }
 
     @Test
     fun `zombies over the limit wait off the bridge and none are lost`() {
-        val battle = Battle(quietLevel().copy(waves = 1, rowsPerWave = 60, columns = 40, startDepth = 5f))
+        val battle = Battle(quietLevel().copy(rowsPerWave = 60, columns = 40, startDepth = 5f))
         battle.step()
         assertEquals(Horde.CAPACITY, battle.horde.size)
         assertEquals(2400, battle.horde.size + battle.horde.waiting)

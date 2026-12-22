@@ -15,16 +15,13 @@ data class LevelSpec(
     val iceHealth: List<Int>,
     /** How many +99 cards each broken ice block releases. */
     val bonusCards: Int,
-    val waves: Int,
+    /** Health of a walker in each wave. Its length is the number of waves. */
+    val waveHealth: List<Float>,
     val rowsPerWave: Int,
     /** Zombies side by side in one row. */
     val columns: Int,
     /** Empty rows between two waves. */
     val waveGap: Int,
-    /** Health of a walker in the first wave. */
-    val zombieHealth: Float,
-    /** Each wave has this many times the health of the one before it. */
-    val healthGrowth: Float,
     /** Depth units per second. */
     val hordeSpeed: Float,
     /** Where the first row starts. */

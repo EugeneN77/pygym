@@ -16,6 +16,19 @@ class BossTest {
     }
 
     @Test
+    fun `boss steps onto the bridge only after the whole horde has`() {
+        for (level in Levels.all.filter { it.bossHealth > 0 }) {
+            val battle = Battle(level)
+            while (battle.result == Result.PLAYING && battle.boss!!.depth > Bridge.FAR_DEPTH) battle.step()
+            // Nobody shoots here, so the squad may be overrun first. Then there is nothing to check.
+            if (battle.result == Result.PLAYING) assertEquals(0, battle.horde.waiting, "level ${level.number}")
+        }
+        val slow = Battle(quietLevel(squad = 500, boss = 100).copy(waveHealth = List(4) { 1f }, rowsPerWave = 12, hordeSpeed = 1.2f, startDepth = 40f))
+        slow.runUntil(60f) { boss!!.depth <= Bridge.FAR_DEPTH }
+        assertEquals(0, slow.horde.waiting)
+    }
+
+    @Test
     fun `boss turns gates grey`() {
         val battle = Battle(oneWave(1, 1, startDepth = 12f, speed = 0f, boss = 100_000).copy(gates = listOf(5, 20)))
         battle.runUntil(5f) { horde.size == 0 }
@@ -46,11 +59,11 @@ class BossTest {
     }
 
     @Test
-    fun `one volley takes at most a twentieth of the boss's health`() {
-        val battle = Battle(oneWave(squad = 100_000, zombies = 1, startDepth = 10f, speed = 0f, boss = 1000))
-        battle.runUntil(5f) { boss!!.shownHealth < 1000 }
+    fun `one volley takes at most a sixtieth of the boss's health`() {
+        val battle = Battle(oneWave(squad = 100_000, zombies = 1, startDepth = 10f, speed = 0f, boss = 6000))
+        battle.runUntil(5f) { boss!!.shownHealth < 6000 }
         battle.run(0.2f)
-        assertEquals(950, battle.boss!!.shownHealth)
+        assertEquals(5900, battle.boss!!.shownHealth)
     }
 
     @Test

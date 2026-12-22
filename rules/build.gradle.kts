@@ -15,6 +15,7 @@ kotlin {
 }
 
 dependencies {
+    testFixturesImplementation(kotlin("stdlib"))
     testImplementation(libs.junit)
     testRuntimeOnly(libs.junit.launcher)
 }

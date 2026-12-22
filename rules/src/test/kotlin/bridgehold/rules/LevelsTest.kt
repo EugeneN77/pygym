@@ -37,6 +37,12 @@ class LevelsTest {
     }
 
     @Test
+    fun `later waves are never weaker than earlier ones`() {
+        val odd = levels.filter { it.waveHealth != it.waveHealth.sorted() }.map { it.number }
+        assertEquals(emptyList<Int>(), odd)
+    }
+
+    @Test
     fun `first level of each new element has a hint`() {
         for (n in listOf(1, 2, 3, 5, 6, 8, 11, 13, 16, 21)) {
             assertTrue(levels[n - 1].hint.isNotBlank(), "level $n has no hint")

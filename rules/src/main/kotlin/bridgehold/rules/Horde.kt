@@ -23,6 +23,9 @@ class Horde(private val spec: LevelSpec, private val random: Random) {
 
     /** Stays with a zombie for life, so each one can look and walk differently. */
     val id = IntArray(CAPACITY)
+
+    /** Which wave each zombie came with, counting from 0. */
+    val wave = IntArray(CAPACITY)
     var size = 0
         private set
 
@@ -32,13 +35,13 @@ class Horde(private val spec: LevelSpec, private val random: Random) {
     val total: Int
 
     private val homeU = FloatArray(CAPACITY)
-    private class Row(val offset: Float, val kind: ZombieKind, val count: Int, val health: Float)
+    private class Row(val offset: Float, val kind: ZombieKind, val count: Int, val wave: Int)
 
     private val rows = ArrayDeque<Row>()
     private var travelled = 0f
     private var nextId = 0
 
-    /** Where the boss starts: a little behind the last row. */
+    /** Just behind where the last row starts. */
     val tailDepth: Float
 
     // Zombies sorted into one-unit slices of depth, so bullets only look at nearby ones.
@@ -48,16 +51,14 @@ class Horde(private val spec: LevelSpec, private val random: Random) {
 
     init {
         var offset = spec.startDepth
-        var health = spec.zombieHealth
-        repeat(spec.waves) { wave ->
+        spec.waveHealth.forEachIndexed { wave, health ->
             repeat(spec.rowsPerWave) { row ->
                 val runners = wave + row > 1 && random.nextFloat() < spec.runnerShare
-                rows += if (runners) Row(offset, ZombieKind.RUNNER, max(1, spec.columns / 2), health)
-                else Row(offset, ZombieKind.WALKER, spec.columns, health)
+                rows += if (runners) Row(offset, ZombieKind.RUNNER, max(1, spec.columns / 2), wave)
+                else Row(offset, ZombieKind.WALKER, spec.columns, wave)
                 offset += ROW_GAP
             }
             offset += spec.waveGap * ROW_GAP
-            health *= spec.healthGrowth
         }
         tailDepth = offset - spec.waveGap * ROW_GAP + 3f
         total = rows.sumOf { it.count }
@@ -73,7 +74,7 @@ class Horde(private val spec: LevelSpec, private val random: Random) {
             return nearest
         }
 
-    internal fun add(u: Float, depth: Float, kind: ZombieKind, health: Float) {
+    internal fun add(u: Float, depth: Float, kind: ZombieKind, health: Float, wave: Int = 0) {
         if (size == CAPACITY) return
         this.u[size] = u
         homeU[size] = u
@@ -81,6 +82,7 @@ class Horde(private val spec: LevelSpec, private val random: Random) {
         this.kind[size] = kind
         this.health[size] = health
         hurt[size] = 0f
+        this.wave[size] = wave
         id[size] = nextId++
         size++
     }
@@ -100,7 +102,7 @@ class Horde(private val spec: LevelSpec, private val random: Random) {
             val armoured = row.kind == ZombieKind.WALKER && random.nextFloat() < spec.armourShare
             val kind = if (armoured) ZombieKind.ARMOURED else row.kind
             val wobble = if (row.count == 1) 0f else (random.nextFloat() - 0.5f) * 0.5f
-            add(spread, at + wobble, kind, row.health * kind.health)
+            add(spread, at + wobble, kind, spec.waveHealth[row.wave] * kind.health, row.wave)
         }
         return true
     }
@@ -177,6 +179,7 @@ class Horde(private val spec: LevelSpec, private val random: Random) {
         kind[i] = kind[last]
         hurt[i] = hurt[last]
         id[i] = id[last]
+        wave[i] = wave[last]
     }
 
     private fun sliceOf(depth: Float) = depth.toInt().coerceIn(0, SLICES - 1)

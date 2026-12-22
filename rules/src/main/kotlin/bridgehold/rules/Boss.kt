@@ -33,7 +33,7 @@ class Boss(val fullHealth: Int, private val speed: Float, depth: Float) {
             volleyIds[slot] = volley
             volleyDamage[slot] = 0f
         }
-        val taken = min(damage, fullHealth / 20f - volleyDamage[slot])
+        val taken = min(damage, fullHealth * MOST_PER_VOLLEY - volleyDamage[slot])
         if (taken <= 0f) return
         volleyDamage[slot] += taken
         health = max(0f, health - taken)
@@ -60,5 +60,8 @@ class Boss(val fullHealth: Int, private val speed: Float, depth: Float) {
         const val HALF_WIDTH = 1.3f
         const val REACH = 1.6f
         const val SWING_SECONDS = 1.2f
+
+        /** Share of the boss's health one volley can take, so that every boss fight lasts a while. */
+        private const val MOST_PER_VOLLEY = 1f / 60f
     }
 }

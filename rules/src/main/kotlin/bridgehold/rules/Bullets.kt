@@ -49,7 +49,7 @@ class Bullets(private val gates: List<Gate>) {
         this.volleySize[size] = volleySize
         this.volley[size] = volley
         this.boosts[size] = boosts
-        kills[size] = MAX_KILLS
+        kills[size] = if (boosts > 0) KILLS_AFTER_GATE else MAX_KILLS
         size++
     }
 
@@ -105,7 +105,7 @@ class Bullets(private val gates: List<Gate>) {
             halfU[i] = width
             volleySize[i] = together
             boosts[i]++
-            kills[i] = MAX_KILLS
+            kills[i] = KILLS_AFTER_GATE
         }
     }
 
@@ -128,9 +128,13 @@ class Bullets(private val gates: List<Gate>) {
     companion object {
         const val CAPACITY = 512
         const val SPEED = 45f
-        const val MAX_PER_VOLLEY = 64
+        const val MAX_PER_VOLLEY = 40
 
-        /** Zombies one bullet can go through. Stops one lucky volley from emptying the bridge. */
-        const val MAX_KILLS = 5
+        /**
+         * Zombies one bullet can kill. This caps kills per volley, so holding the horde back always
+         * takes steady shooting, however large the multipliers get.
+         */
+        const val MAX_KILLS = 3
+        const val KILLS_AFTER_GATE = 1
     }
 }

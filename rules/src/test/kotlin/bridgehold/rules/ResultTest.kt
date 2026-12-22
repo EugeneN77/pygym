@@ -26,6 +26,7 @@ class ResultTest {
         val battle = Battle(oneWave(squad = 300, zombies = 5, startDepth = 6f, speed = 1f, boss = 2000))
         battle.runUntil(15f) { horde.size == 0 }
         assertEquals(Result.PLAYING, battle.result)
+        battle.boss!!.depth = 55f
         battle.runUntil(60f) { result != Result.PLAYING }
         assertEquals(Result.WON, battle.result)
         assertEquals(1, battle.eventsOf(EventKind.BOSS_DIED))

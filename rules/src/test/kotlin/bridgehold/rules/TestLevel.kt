@@ -15,15 +15,15 @@ fun quietLevel(
 ) = LevelSpec(
     number = 1, startSquad = squad, cardRate = cardRate, minusEvery = minusEvery, minusValue = 10,
     gates = gates, iceHealth = ice, bonusCards = bonusCards,
-    waves = 1, rowsPerWave = 1, columns = 1, waveGap = 0,
-    zombieHealth = 1e9f, healthGrowth = 1f, hordeSpeed = 0f, startDepth = 58f,
+    waveHealth = listOf(1e9f), rowsPerWave = 1, columns = 1, waveGap = 0,
+    hordeSpeed = 0f, startDepth = 58f,
     runnerShare = 0f, armourShare = 0f, bossHealth = boss, twoStars = 10, threeStars = 20, hint = "",
 )
 
 /** A level whose only wave is already on the doorstep. */
 fun oneWave(squad: Int, zombies: Int, health: Float = 1f, startDepth: Float = 3f, speed: Float = 2f, boss: Int = 0) =
     quietLevel(squad = squad, boss = boss).copy(
-        columns = zombies, zombieHealth = health, startDepth = startDepth, hordeSpeed = speed,
+        columns = zombies, waveHealth = listOf(health), startDepth = startDepth, hordeSpeed = speed,
     )
 
 fun Battle.run(seconds: Float) = repeat((seconds * 60).toInt()) { step() }

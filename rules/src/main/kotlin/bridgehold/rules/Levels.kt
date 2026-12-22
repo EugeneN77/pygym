@@ -29,9 +29,9 @@ object Levels {
 
         fun int(name: String): Int = read(name, "a whole number", text(name), String::toIntOrNull)
         fun float(name: String): Float = read(name, "a number", text(name), String::toFloatOrNull)
-        fun ints(name: String): List<Int> =
-            text(name).split(';').filter { it.isNotBlank() }
-                .map { read(name, "a whole number", it.trim(), String::toIntOrNull) }
+        private fun items(name: String) = text(name).split(';').map { it.trim() }.filter { it.isNotEmpty() }
+        fun ints(name: String) = items(name).map { read(name, "a whole number", it, String::toIntOrNull) }
+        fun floats(name: String) = items(name).map { read(name, "a number", it, String::toFloatOrNull) }
 
         fun toLevel() = LevelSpec(
             number = int("number"),
@@ -42,12 +42,10 @@ object Levels {
             gates = ints("gates"),
             iceHealth = ints("iceHealth"),
             bonusCards = int("bonusCards"),
-            waves = int("waves"),
+            waveHealth = floats("waveHealth"),
             rowsPerWave = int("rowsPerWave"),
             columns = int("columns"),
             waveGap = int("waveGap"),
-            zombieHealth = float("zombieHealth"),
-            healthGrowth = float("healthGrowth"),
             hordeSpeed = float("hordeSpeed"),
             startDepth = float("startDepth"),
             runnerShare = float("runnerShare"),

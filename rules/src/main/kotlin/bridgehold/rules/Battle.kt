@@ -15,7 +15,7 @@ class Battle(val spec: LevelSpec, seed: Int = spec.number) {
     val gates = spec.gates.mapIndexed { i, multiplier -> Gate(multiplier, Bridge.GATE_DEPTHS[i]) }
     val bullets = Bullets(gates)
     val lanes = SideLanes(spec)
-    val boss = if (spec.bossHealth > 0) Boss(spec.bossHealth, spec.hordeSpeed * 0.9f, horde.tailDepth) else null
+    val boss = if (spec.bossHealth > 0) Boss(spec.bossHealth, spec.hordeSpeed * BOSS_PACE, bossStart()) else null
     val events = Events()
     var result = Result.PLAYING
         private set
@@ -25,6 +25,12 @@ class Battle(val spec: LevelSpec, seed: Int = spec.number) {
     private var untilVolley = 0.3f
     private var untilMechVolley = 0.3f
     private var bossDeathReported = false
+
+    /** Far enough back that the quicker boss steps onto the bridge just after the last row. */
+    private fun bossStart(): Float {
+        val tail = horde.tailDepth
+        return if (tail <= Bridge.FAR_DEPTH) tail else Bridge.FAR_DEPTH + (tail - Bridge.FAR_DEPTH) * BOSS_PACE
+    }
 
     init {
         for (gate in gates) gate.lit = nearestEnemy() >= gate.depth
@@ -128,6 +134,9 @@ class Battle(val spec: LevelSpec, seed: Int = spec.number) {
         /** Seconds per [step]. */
         const val STEP = 1f / 60f
         const val VOLLEY_SECONDS = 0.45f
+
+        /** The boss walks this many times faster than the horde. */
+        private const val BOSS_PACE = 1.7f
 
         /** Where the freed mech stands. */
         const val MECH_U = 0.6f
