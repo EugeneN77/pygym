@@ -2,7 +2,7 @@
 
 Working title: **Bridgehold** (the final name is the owner's decision)
 
-Status: waiting for approval
+Status: approved 2026-12-22
 
 ## Why
 
