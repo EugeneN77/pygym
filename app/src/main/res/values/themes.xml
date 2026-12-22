@@ -1,0 +1,4 @@
+<resources>
+    <style name="Theme.BulkCompress" parent="android:Theme.Material.Light.NoActionBar" />
+    <color name="launcher_background">#00696B</color>
+</resources>
