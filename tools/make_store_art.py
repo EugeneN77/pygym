@@ -62,10 +62,11 @@ def icon_layers(size):
     """Background and foreground. Phones cut different shapes, and only the middle two thirds are always visible."""
     back = glow(size, size, (size * 0.5, size * 0.42), (96, 190, 255), (22, 70, 170))
     boss = trimmed("boss")
-    head = boss.crop((round(boss.width * 0.06), 0, round(boss.width * 0.8), round(boss.height * 0.62)))
-    head = outlined(fit(head, width=round(size * 0.64)), max(1, size // 110))
+    head = boss.crop((round(boss.width * 0.06), 0, boss.width, round(boss.height * 0.62)))
+    head = outlined(fit(head, width=round(size * 0.81)), max(1, size // 110))
     front = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    front.alpha_composite(head, ((size - head.width) // 2 - round(size * 0.045), round(size * 0.21)))
+    # Both sides run past the visible part, so no cut edge shows.
+    front.alpha_composite(head, (round(size * 0.117), round(size * 0.21)))
     # The bust runs out of the picture at the bottom.
     front.paste((0, 0, 0, 0), (0, round(size * 0.21) + head.height - 3 * max(1, size // 110), size, size))
     return back, front

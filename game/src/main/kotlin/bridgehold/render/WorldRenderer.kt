@@ -178,7 +178,7 @@ class WorldRenderer(numbers: BitmapFont) : Disposable {
         for (i in 0 until horde.size) {
             val depth = horde.depth[i]
             val id = horde.id[i]
-            if (detail >= 2 && depth > (if (detail == 2) 30f else 16f) && id % 2 == 0) continue
+            if (!isDrawn(id, depth, detail)) continue
             val u = horde.u[i]
             val kind = horde.kind[i]
             val x = Bridge.worldX(u, depth)
@@ -363,7 +363,7 @@ class WorldRenderer(numbers: BitmapFont) : Disposable {
             val along = pop.age / Effects.POP_SECONDS
             val big = if (pop.value > 9) 1.5f else 1f
             val size = big * 0.8f * min(1f, 0.5f + along * 5f) * min(1f, (1f - along) * 4f)
-            val rise = 2.1f + 1.9f * along
+            val rise = 3f + 1.7f * along
             text.add(pop.text, size, if (pop.value < 0) MINUS_TEXT else if (pop.value > 9) BONUS_TEXT else PLUS_TEXT) { across, high, out ->
                 out[0] = pop.x + across
                 out[1] = rise + up.y * high
@@ -479,6 +479,14 @@ class WorldRenderer(numbers: BitmapFont) : Disposable {
     }
 
     companion object {
+        /** On slow phones, half of the distant zombies are left out. */
+        internal fun isDrawn(id: Int, depth: Float, detail: Int): Boolean {
+            val from = when (detail) { 2 -> 30f; 3 -> 16f; else -> return true }
+            return depth < from || (id * SCRAMBLE ushr 16) % 2 != 0
+        }
+
+        /** Spreads neighbouring ids far apart, so that the gaps look random instead of forming lines. */
+        private const val SCRAMBLE = 0x2545F491
         private val SIDES = floatArrayOf(-1f, 1f)
         private val GATE_HEIGHTS = floatArrayOf(1.7f, 2.4f, 3.3f)
         private const val GATE_BASE = 0.12f

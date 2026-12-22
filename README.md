@@ -38,7 +38,7 @@ Edit `rules/src/main/resources/levels.csv`, one line per level, then:
 ./gradlew :rules:test                  # fails if a level can't be won, or can be won by standing still
 ```
 
-`./gradlew :tools:tuner:run --args=write` works out new zombie and boss health for all levels and overwrites those columns.
+`./gradlew :tools:tuner:run --args=write` works out new zombie health, boss health and star goals for all levels and overwrites those columns.
 
 ## Making a release
 
