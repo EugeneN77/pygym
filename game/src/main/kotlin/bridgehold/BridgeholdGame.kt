@@ -35,6 +35,7 @@ class BridgeholdGame : ApplicationListener {
     var now = 0f
         private set
     private lateinit var speaker: Speaker
+    private val governor = FrameGovernor()
 
     override fun create() {
         progress = Progress.load(store().getString(SAVE, null))
@@ -79,6 +80,8 @@ class BridgeholdGame : ApplicationListener {
 
     override fun render() {
         val seconds = Gdx.graphics.deltaTime
+        governor.frame(seconds)
+        world.detail = governor.detail
         update(seconds)
         draw(seconds)
     }

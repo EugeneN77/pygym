@@ -32,3 +32,10 @@ tasks.register<JavaExec>("playTest") {
     mainClass = "bridgehold.desktop.PlayTestKt"
     workingDir = rootDir
 }
+
+/** Draws the models used in the icon and store pictures. See Artwork.kt. */
+tasks.register<JavaExec>("artwork") {
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass = "bridgehold.desktop.ArtworkKt"
+    workingDir = rootDir
+}
