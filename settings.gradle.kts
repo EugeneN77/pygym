@@ -12,4 +12,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "bridgehold"
-include(":rules", ":tools:tuner")
+include(":rules", ":game", ":desktop", ":tools:tuner")
