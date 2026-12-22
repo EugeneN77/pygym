@@ -24,10 +24,21 @@ class BridgeCamera {
         private set
     private var x = 0f
 
-    fun fit(width: Int, height: Int) {
+    /** The spot on the bridge at the centre of the screen. */
+    private var aimDepth = 0f
+
+    /** Keeps the top [clear] pixels free of anything important, for the bar shown there. */
+    fun fit(width: Int, height: Int, clear: Float = 0f) {
         val aspect = width / height.toFloat()
-        // Wide enough for all three lanes, and tall enough to reach the last gate.
-        val halfHeight = max(HALF_VIEW / SQUAD_DISTANCE / aspect, LEAST_HALF_HEIGHT)
+        val sin = MathUtils.sinDeg(PITCH)
+        val cos = MathUtils.cosDeg(PITCH)
+        // Screen heights below run from -1 at the bottom to 1 at the top.
+        val gateAt = 1f - 2f * clear / height - 0.02f
+        val gateDistance = SQUAD_DISTANCE + LAST_GATE * cos - GATE_TOP * sin
+        val gateRise = LAST_GATE * sin + GATE_TOP * cos
+        // Wide enough for all three lanes, and tall enough to hold both the squad and the last gate.
+        val halfHeight = max(HALF_VIEW / SQUAD_DISTANCE / aspect, gateRise / (gateAt * gateDistance - SQUAD_AT * SQUAD_DISTANCE))
+        aimDepth = max((gateRise - gateAt * halfHeight * gateDistance) / sin, -SQUAD_HIGHEST * halfHeight * SQUAD_DISTANCE / sin)
         view.viewportWidth = width.toFloat()
         view.viewportHeight = height.toFloat()
         view.fieldOfView = 2f * atan(halfHeight) * MathUtils.radiansToDegrees
@@ -46,8 +57,8 @@ class BridgeCamera {
     private fun place(shakeX: Float, shakeY: Float) {
         val cos = MathUtils.cosDeg(PITCH)
         val sin = MathUtils.sinDeg(PITCH)
-        val reach = SQUAD_DISTANCE + AIM_DEPTH * cos
-        view.position.set(x + shakeX, reach * sin + shakeY, reach * cos - AIM_DEPTH)
+        val reach = SQUAD_DISTANCE + aimDepth * cos
+        view.position.set(x + shakeX, reach * sin + shakeY, reach * cos - aimDepth)
         view.direction.set(0f, -sin, -cos)
         view.up.set(0f, cos, -sin)
         view.update()
@@ -57,10 +68,12 @@ class BridgeCamera {
         const val PITCH = 41f
         const val SQUAD_DISTANCE = 21f
 
-        /** The spot on the bridge at the centre of the screen. */
-        const val AIM_DEPTH = 10f
+        /** The lowest and highest the squad may appear on the screen. */
+        const val SQUAD_AT = -0.6f
+        const val SQUAD_HIGHEST = -0.5f
+        const val GATE_TOP = 3.1f
+        val LAST_GATE = Bridge.GATE_DEPTHS.last()
         const val FOLLOW = 0.1f
         val HALF_VIEW = Bridge.halfWidth(0f) + 2.75f
-        const val LEAST_HALF_HEIGHT = 0.47f
     }
 }

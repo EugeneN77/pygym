@@ -155,6 +155,20 @@ uniform sampler2D u_texture;
 void main() { o_color = texture(u_texture, v_at) * v_color; if (o_color.a < 0.02) discard; }""",
     )
 
+    /** Flat pictures and text, for libGDX's SpriteBatch. */
+    fun sprites() = make(
+        "sprites",
+        """
+in vec4 a_position; in vec4 a_color; in vec2 a_texCoord0;
+uniform mat4 u_projTrans;
+out vec2 v_at; out vec4 v_color;
+void main() { v_at = a_texCoord0; v_color = a_color; v_color.a *= 255.0 / 254.0; gl_Position = u_projTrans * a_position; }""",
+        """
+in vec2 v_at; in vec4 v_color;
+uniform sampler2D u_texture;
+void main() { o_color = texture(u_texture, v_at) * v_color; }""",
+    )
+
     /** Soft glowing shapes: bullets, sparks, smoke and flashes. */
     fun glow() = make(
         "glow",

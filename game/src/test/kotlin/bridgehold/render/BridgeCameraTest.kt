@@ -3,6 +3,8 @@ package bridgehold.render
 import bridgehold.rules.Bridge
 import bridgehold.rules.SideLanes
 import bridgehold.rules.Squad
+import bridgehold.ui.Frame
+import bridgehold.ui.HudLayout
 import com.badlogic.gdx.math.Vector3
 import com.badlogic.gdx.utils.GdxNativesLoader
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -64,5 +66,17 @@ class BridgeCameraTest {
                 assertTrue(at.x in -1f..1f, "side $side at depth $depth is at ${at.x} with the squad at $u")
             }
         }
+    }
+
+    @ParameterizedTest
+    @CsvSource("1080,2400,110", "1080,1920,0", "720,1600,80", "1536,2048,0", "1080,2640,140", "480,800,0")
+    fun `the last gate is clear of the bar at the top`(w: Int, h: Int, cutOut: Int) {
+        val hud = HudLayout(Frame(w.toFloat(), h.toFloat(), cutOut.toFloat()))
+        val camera = BridgeCamera().apply { fit(w, h, clear = h - hud.bar.y) }
+        val gateTop = Vector3(0f, 2.9f, -44f).prj(camera.view.combined)
+        val pixels = (gateTop.y + 1f) / 2f * h
+        assertTrue(pixels < hud.bar.y, "gate top at $pixels, bar starts at ${hud.bar.y}")
+        val squad = camera.see(0f, 0f)
+        assertTrue(squad.y in -0.65f..-0.35f, "squad at ${squad.y}")
     }
 }

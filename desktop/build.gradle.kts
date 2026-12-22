@@ -25,3 +25,10 @@ tasks.register<JavaExec>("screenshots") {
     mainClass = "bridgehold.desktop.ScreenshotsKt"
     workingDir = rootDir
 }
+
+/** Walks through the whole app with real touch events and checks what happens. See PlayTest.kt. */
+tasks.register<JavaExec>("playTest") {
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass = "bridgehold.desktop.PlayTestKt"
+    workingDir = rootDir
+}

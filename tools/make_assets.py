@@ -140,6 +140,39 @@ def make_star():
     white.save(OUT / "star.png", optimize=True)
 
 
+def make_icon(name, draw_on):
+    """A white 128-pixel picture. [draw_on] draws at four times that size, 255 for solid and 0 for gaps."""
+    big = Image.new("L", (512, 512), 0)
+    draw_on(ImageDraw.Draw(big))
+    white = Image.new("RGBA", (128, 128), (255, 255, 255, 0))
+    white.putalpha(big.resize((128, 128), Image.LANCZOS))
+    white.save(OUT / f"{name}.png", optimize=True)
+
+
+def gear(draw):
+    for i in range(8):
+        a = i * math.pi / 4
+        points = [(-46, 150), (46, 150), (34, 236), (-34, 236)]
+        draw.polygon([(256 + x * math.cos(a) - y * math.sin(a), 256 + x * math.sin(a) + y * math.cos(a)) for x, y in points], fill=255)
+    draw.ellipse((86, 86, 426, 426), fill=255)
+    draw.ellipse((186, 186, 326, 326), fill=0)
+
+
+def lock(draw):
+    draw.rounded_rectangle((146, 60, 366, 330), radius=110, fill=255)
+    draw.rounded_rectangle((200, 114, 312, 330), radius=56, fill=0)
+    draw.rounded_rectangle((96, 226, 416, 460), radius=48, fill=255)
+    draw.ellipse((226, 296, 286, 356), fill=0)
+    draw.rounded_rectangle((242, 330, 270, 404), radius=12, fill=0)
+
+
+def hand(draw):
+    draw.rounded_rectangle((206, 30, 282, 330), radius=38, fill=255)
+    for i, top in enumerate((190, 206, 232)):
+        draw.rounded_rectangle((270 + 54 * i, top, 332 + 54 * i, 360), radius=31, fill=255)
+    draw.polygon([(206, 280), (440, 290), (436, 400), (392, 490), (238, 490), (110, 330), (104, 290), (132, 262), (166, 272), (206, 318)], fill=255)
+
+
 # ---------------------------------------------------------------- sounds
 
 RATE = 44100
@@ -234,10 +267,13 @@ def make_sounds():
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     make_font("numbers", 88, 7, 1024)
-    make_font("text", 44, 0, 512)
+    make_font("text", 60, 0, 1024)
     make_deck()
     make_waves()
     make_panel()
     make_star()
+    make_icon("gear", gear)
+    make_icon("lock", lock)
+    make_icon("hand", hand)
     make_sounds()
     print("\n".join(f"{p.stat().st_size:>8} {p.relative_to(OUT)}" for p in sorted(OUT.rglob("*.*"))))

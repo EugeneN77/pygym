@@ -3,6 +3,7 @@ package bridgehold.render
 import bridgehold.rules.Battle
 import bridgehold.rules.Boss
 import bridgehold.rules.Bridge
+import bridgehold.rules.Bullets
 import bridgehold.rules.CardKind
 import bridgehold.rules.Gate
 import bridgehold.rules.SideLanes
@@ -72,6 +73,9 @@ class WorldRenderer(numbers: BitmapFont) : Disposable {
     private val squadView = SquadView()
     private var time = 0f
     private var battleShown: Battle? = null
+
+    /** The front of the squad, which the soldier count floats above. */
+    val squadFront: Float get() = squadView.front
     private val tint = Color()
     private val eyeOnScreen = Vector3()
 
@@ -85,13 +89,15 @@ class WorldRenderer(numbers: BitmapFont) : Disposable {
         setWrap(Texture.TextureWrap.Repeat, Texture.TextureWrap.Repeat)
     }
 
-    fun resize(width: Int, height: Int) = camera.fit(width, height)
+    /** [clear] is how many pixels at the top are covered by the bar. */
+    fun resize(width: Int, height: Int, clear: Float) = camera.fit(width, height, clear)
 
     /** Where a point in the world appears on the screen, in pixels from the bottom left. */
     fun onScreen(x: Float, y: Float, depth: Float): Vector3 =
         camera.view.project(eyeOnScreen.set(x, y, -depth), 0f, 0f, camera.view.viewportWidth, camera.view.viewportHeight)
 
-    fun render(battle: Battle, theme: Theme, seconds: Float) {
+    /** [ahead] is how long ago the battle's latest step was, so that fast bullets move evenly at any frame rate. */
+    fun render(battle: Battle, theme: Theme, seconds: Float, ahead: Float = 0f) {
         if (battle !== battleShown) {
             battleShown = battle
             squadView.reset()
@@ -99,7 +105,6 @@ class WorldRenderer(numbers: BitmapFont) : Disposable {
             for (i in battle.gates.indices) gateLit[i] = if (battle.gates[i].lit) 1f else 0f
         }
         time += seconds
-        effects.update(seconds)
         squadView.update(battle.squad, seconds)
         camera.follow(
             Bridge.worldX(battle.squad.u, 0f), seconds,
@@ -132,7 +137,7 @@ class WorldRenderer(numbers: BitmapFont) : Disposable {
         text.draw(gl, camera.view)
         drawIce(gl, battle, theme)
         for (i in battle.gates.indices.reversed()) drawGate(gl, battle.gates[i], i, seconds)
-        placeBullets(battle)
+        placeBullets(battle, ahead)
         placeBits()
         glow.draw(gl, camera.view)
         writePops(gl)
@@ -263,10 +268,10 @@ class WorldRenderer(numbers: BitmapFont) : Disposable {
         }
     }
 
-    private fun placeBullets(battle: Battle) {
+    private fun placeBullets(battle: Battle, ahead: Float) {
         val bullets = battle.bullets
         for (i in 0 until bullets.size) {
-            val depth = bullets.depth[i]
+            val depth = bullets.depth[i] + ahead * Bullets.SPEED
             val u = bullets.u[i]
             val boost = min(bullets.boosts[i], BULLETS.lastIndex)
             // Along a lane that spreads with distance, "straight ahead" leans outwards.

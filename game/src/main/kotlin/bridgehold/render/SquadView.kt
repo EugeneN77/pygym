@@ -12,6 +12,10 @@ class SquadView {
     var shown = 0
         private set
 
+    /** Depth of the front row. */
+    var front = 0f
+        private set
+
     fun reset() {
         shown = 0
     }
@@ -38,6 +42,7 @@ class SquadView {
             z[i] += (placeZ - z[i]) * (1f - exp(-seconds * 9f))
         }
         shown = wanted
+        front = rows * 0.3f * GAP * 1.45f
     }
 
     companion object {
