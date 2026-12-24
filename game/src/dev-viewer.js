@@ -8,9 +8,10 @@ import { Rig, NB } from './render/rig.js';
 import { Animator } from './render/anim.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
+const blank = () => { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; return t; };
 window.init = async (w, h) => {
   await Promise.all(['600', '700', '800'].map(x => document.fonts.load(`${x} 20px "Barlow Condensed"`)));
-  const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(w, h); document.body.append(r.domElement);
+  const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true }); r.setSize(w, h); document.body.append(r.domElement);
   r.shadowMap.enabled = true; r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.25;
   const sc = new THREE.Scene(); sc.background = new THREE.Color('#8fa3b5');
   sc.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), .04).texture; sc.environmentIntensity = .5;
@@ -21,10 +22,10 @@ window.init = async (w, h) => {
   window.shot = o => {
     for (const m of [...sc.children]) if (m.userData.p) sc.remove(m);
     const n = o.players.length, data = new Float32Array(NB * 3 * 4 * n), bones = new THREE.DataTexture(data, NB * 3, n, THREE.RGBAFormat, THREE.FloatType);
-    const mats = {};
+    const mats = {}; sc.background = o.clear ? null : new THREE.Color('#8fa3b5'); g.visible = !o.clear; r.setClearColor(0, 0); sun.castShadow = !o.clear;
     o.players.forEach((q, i) => {
       const team = TEAMS.find(t => t.id === q.team), p = team.players[q.no - 1], b = A.build(p, i), kit = q.alt ? team.alt : team.kit;
-      const M = mats[q.team + !!q.alt] ||= (() => { const pm = playerMaterials(A, noise, bones, { fabric: true, msaa: true }); return { ...pm, body: pm.body(kit, kitOverlay(team, kit), numberAtlas(team, 512)) }; })();
+      const M = mats[q.team + !!q.alt] ||= (() => { const pm = playerMaterials(A, noise, bones, { fabric: true, msaa: true }); return { ...pm, body: pm.body(o.plain ? { ...kit, style: 'plain', main: '#dcdcdc', trim: '#c8c8c8', shorts: '#26282c' } : kit, o.plain ? blank() : kitOverlay(team, kit), numberAtlas(team, 512)) }; })();
       const body = new THREE.Mesh(b.body[o.lod || 0], M.body), hair = new THREE.Mesh(b.hair, M.hair);
       body.customDepthMaterial = M.depth; body.castShadow = body.receiveShadow = true; hair.receiveShadow = true;
       for (const m of [body, hair]) { m.frustumCulled = false; m.userData.p = 1; sc.add(m); }

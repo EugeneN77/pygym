@@ -80,3 +80,11 @@ test('random button mashing never leaves the match stuck', () => {
     assert.ok(m.over);
   }
 });
+
+test('everyone is in place before the ball is thrown into a lineout', () => {
+  const m = make({ auto: true });
+  for (const x of [35, -35]) for (const team of [0, 1]) {
+    m.startLineout(team, x, 10); while (!m.thrown) m.step();
+    for (const p of m.players) if (p.no <= 8) assert.ok(Math.hypot(p.x - p.goal.x, p.z - p.goal.z) < .8, `no. ${p.no} is out of place`);
+  }
+});

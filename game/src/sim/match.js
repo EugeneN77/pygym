@@ -66,17 +66,25 @@ export class Match {
     b.vx = (x - b.x) / hang; b.vz = (z - b.z) / hang; b.vy = (G * hang * hang / 2 - b.y + .9) / hang; b.land = { x, z, t: hang }; this.emit('kick');
   }
 
+  /* The picture cuts to a set piece, so nobody has to jog 40 m to reach it. */
+  gather(near) {
+    for (const p of this.players) {
+      const dx = p.x - p.goal.x, dz = p.z - p.goal.z, l = Math.hypot(dx, dz);
+      if (l > near) { p.x = p.goal.x + dx / l * near; p.z = p.goal.z + dz / l * near; p.vx = p.vz = 0; }
+    }
+  }
+
   startScrum(team, x, z, why) {
     this.clearActions(); this.poss = team; this.phases = 0; this.stats[team].scrums++;
     const s = this.spot = { x: clamp(x, -HALF_W + 9, HALF_W - 9), z: clamp(z, -GOAL + 6, GOAL - 6) };
     this.setPhase('scrum', 6.2); this.push = 0; this.say(why || 'Scrum', `${this.teams[team].name} feed`, 2.4); this.emit('whistle', { short: true });
-    Object.assign(this.ball, { held: this.man(team, 9), mode: 'held', to: null }); setPieceShape(this, 'scrum', s, team); this.control = null;
+    Object.assign(this.ball, { held: this.man(team, 9), mode: 'held', to: null }); setPieceShape(this, 'scrum', s, team); this.gather(5); this.control = null;
   }
   startLineout(team, x, z) {
     this.clearActions(); this.poss = team; this.phases = 0; this.stats[team].lineouts++;
     const s = this.spot = { x: Math.sign(x) * HALF_W, z: clamp(z, -GOAL + 5, GOAL - 5) };
     this.setPhase('lineout', 5.6); this.say('Lineout', `${this.teams[team].name} throw`, 2); this.emit('whistle', { short: true });
-    Object.assign(this.ball, { held: this.man(team, 2), mode: 'held', to: null }); setPieceShape(this, 'lineout', s, team); this.control = null; this.thrown = false;
+    Object.assign(this.ball, { held: this.man(team, 2), mode: 'held', to: null }); setPieceShape(this, 'lineout', s, team); this.gather(4); this.control = null; this.thrown = false;
   }
   penalty(team, x, z, why) {
     this.stats[1 - team].penalties++; this.emit('whistle', {}); const d = this.dir(team), px = clamp(x, -30, 30), pz = clamp(z, -46, 44);
@@ -111,7 +119,7 @@ export class Match {
     this.tryAt = { x: clamp(p.x, -HALF_W + 2, HALF_W - 2), team: t }; this.scorer = p; this.setPhase('try', 5.4); this.say('TRY!', `${p.info.name} · ${this.teams[t].name}`, 4.6); this.emit('try', { team: t });
     this.act(p, 'dive', .75); p.busy = 1.7; this.control = null;
     const b = this.ball; b.held = p;
-    for (const q of this.players) if (q !== p) { q.action = null; q.busy = 0; if (q.team === t && dist(p, q) < 45) q.goal = { x: p.x + Math.cos(q.no * 2.4) * (1.4 + q.no * .13), z: p.z - d * (1 + Math.abs(Math.sin(q.no * 2.4)) * 1.6), pace: .8, look: p }; else q.goal = { x: q.x * .8, z: q.z + this.dir(q.team) * -1, pace: .25 }; }
+    for (const q of this.players) if (q !== p) { q.action = null; q.busy = 0; if (q.team === t && dist(p, q) < 45) q.goal = { x: p.x + Math.cos(q.no * 2.4) * (1.4 + q.no * .13), z: p.z - d * (1 + Math.abs(Math.sin(q.no * 2.4)) * 1.6), pace: .8, look: p }; else { const near = dist(q, p) < 9, sx = Math.sign(q.x - p.x) || 1; q.goal = { x: clamp(near ? p.x + sx * 9 : q.x, -33, 33), z: near ? d * (GOAL - 5) : q.z - d * 2, pace: near ? .5 : .2 }; } }
   }
 
   // ------------------------------------------------------------ passing
@@ -137,14 +145,14 @@ export class Match {
     Object.assign(b, { x: p.x + s * .35, y: p.action === 'crouch' ? .35 : 1.05, z: p.z, held: null, mode: 'pass', to: q, from: p.team, passer: p, tl: t });
     b.vx = (tx - b.x) / t; b.vz = (tz - b.z) / t; b.vy = (1.15 - b.y + G * t * t / 2) / t; b.target = { x: tx, z: tz };
     // screen left is +x for a player facing +z, i.e. his own left
-    this.act(p, s * d > 0 ? 'passL' : 'passR', .5); p.busy = .22; this.stats[p.team].passes++; this.emit('pass'); if (p.team === 0 && !this.auto) this.control = q; q.goal = { x: tx, z: tz, pace: 1 }; return true;
+    this.act(p, s * d > 0 ? 'passL' : 'passR', .5); p.busy = .22; this.stats[p.team].passes++; this.hands = (this.hands || 0) + 1; this.emit('pass'); if (p.team === 0 && !this.auto) this.control = q; q.goal = { x: tx, z: tz, pace: 1 }; return true;
   }
 
   // ------------------------------------------------------------ contact
   tryTackle(d, c) {
     const u = !this.auto && d.team === 0, now = this.time, step = now - (c.stepAt ?? -9) < .38;
     const cs = Math.hypot(c.vx, c.vz), rel = ((d.x - c.x) * c.vx + (d.z - c.z) * c.vz) / (dist(d, c) * cs + .01); // 1 = in front of the runner
-    let p = TACKLE + (d.str - c.str) * .5 + (d === this.control ? .1 : 0) + (u ? this.diff.userTackle : d.team === 1 && !this.auto ? this.diff.tackle : 0) - (step ? .30 : 0) - (rel < -.3 ? .12 : 0) - Math.max(0, cs - 7.5) * .05;
+    let p = TACKLE + (d.str - c.str) * .5 + (d === this.control ? .1 : 0) + (u ? this.diff.userTackle : d.team === 1 && !this.auto ? this.diff.tackle : 0) - (step ? .30 : 0) - (rel < -.3 ? .12 : 0) - Math.max(0, cs - 7.5) * .05 + (rel > .8 && !step && this.hands <= 1 ? .2 : 0); // one-out and straight is easy to read
     const help = this.side(d.team).filter(q => q !== d && this.free(q) && dist(q, c) < 2).length; p = clamp(p + help * .14, .15, .97);
     if (this.rng.chance(p)) return this.completeTackle(d, c);
     this.stats[d.team].missed++; this.act(d, 'tackle', .7); d.busy = 1.5; d.vx *= .4; d.vz *= .4; c.immune[d.id] = now + 1.6; c.immune.any = now + 1; c.vx *= .95; c.vz *= .95; c.fendUntil = now + .45; this.emit('missed', { p: c }); return false;
@@ -159,11 +167,11 @@ export class Match {
   startRuck(x, z) {
     const { c, d } = this.tackle, t = c.team, dr = this.dir(t); this.phases++; this.spot = { x: clamp(x, -HALF_W + 1.5, HALF_W - 1.5), z };
     const near = tm => this.side(tm).filter(p => p !== c && p !== d && this.free(p) && p.no !== 9 && p.no !== 15 && p.no !== 10).sort((a, b) => dist(a, this.spot) - (a.no <= 8 ? 5 : 0) - dist(b, this.spot) + (b.no <= 8 ? 5 : 0));
-    const at = near(t).slice(0, 3), df = near(1 - t).slice(0, 2); this.ruckers = [...at, ...df];
+    this.crash = this.hands <= 1 ? Math.min((this.crash || 0) + 1, 6) : 0; const at = near(t).slice(0, 3), df = near(1 - t).slice(0, 2); this.ruckers = [...at, ...df];
     at.forEach((p, i) => { p.bind = true; p.goal = { x: this.spot.x + (i - 1) * .75, z: z - dr * (i === 1 ? .55 : .8), face: dr > 0 ? 0 : Math.PI, pace: 1 }; });
     df.forEach((p, i) => { p.bind = true; p.goal = { x: this.spot.x + (i - .5) * .8, z: z + dr * .75, face: dr > 0 ? Math.PI : 0, pace: 1 }; });
     const eta = l => l.length ? dist(l[0], this.spot) / l[0].max : 3, adv = eta(at) - eta(df);
-    this.ruckWon = !this.rng.chance(clamp(.045 + adv * .16, .02, .42)); this.ruckPen = this.rng.chance(.045);
+    this.ruckWon = !this.rng.chance(clamp(.045 + adv * .16 + Math.max(0, this.crash - 1) * .035, .02, .42)); this.ruckPen = this.rng.chance(.045);
     Object.assign(this.ball, { held: null, mode: 'ground', x: this.spot.x, y: .12, z: z - dr * .7, vx: 0, vy: 0, vz: 0, to: null });
     this.setPhase('ruck', this.rng.range(1.1, 1.7) + clamp(eta(at), 0, 1.4) * .5); this.control = null;
   }
@@ -171,7 +179,7 @@ export class Match {
   /** Ball is available at the base: the scrum-half (or nearest man) waits for a pass or a snipe. */
   halfback(team, x, z) {
     const n = this.man(team, 9); let h = n; if (!this.free(n) || dist(n, { x, z }) > 14) h = this.side(team).filter(p => this.free(p) && !p.bind).sort((a, b) => dist(a, { x, z }) - dist(b, { x, z }))[0] || n;
-    this.poss = team; this.half9 = h; h.busy = 0; h.action = null; this.base = { x, z }; h.goal = { x, z, pace: 1 }; this.setPhase('base', 7); this.decide = this.time + this.rng.range(.35, 1.0); if (team === 0 && !this.auto) this.control = h; return h;
+    this.poss = team; this.half9 = h; h.busy = 0; h.action = null; this.base = { x, z }; h.goal = { x, z, pace: 1 }; this.setPhase('base', 7); this.hands = 0; this.decide = this.time + this.rng.range(.35, 1.0); if (team === 0 && !this.auto) this.control = h; return h;
   }
 
   turnover(team, x, z, text) { this.stats[team].turnovers++; this.say('Turnover!', text || this.teams[team].name, 1.8); this.emit('turnover', { team }); this.halfback(team, x, z); }
@@ -216,7 +224,7 @@ export class Match {
     const lx = (input.left ? 1 : 0) - (input.right ? 1 : 0), run = input.run; // screen left = +x
     if (edge('passL') && this.pass(c, 1)) return; if (edge('passR') && this.pass(c, -1)) return;
     if (lx && lx !== c.lastLx && Math.hypot(c.vx, c.vz) > 3.5 && this.time - (c.stepAt ?? -9) > 1.4) { c.stepAt = this.time; this.emit('step'); } c.lastLx = lx;
-    const v = run ? 1 : lx ? .72 : 0, a = run ? (lx ? .72 : 0) : lx ? 1.25 : 0; c.steer = { x: Math.sin(a) * lx * c.max * v, z: Math.cos(a) * c.max * v }; c.goal = null;
+    const v = run ? 1 : lx ? .94 : 0, a = run ? (lx ? .66 : 0) : lx ? 1.15 : 0; c.steer = { x: Math.sin(a) * lx * c.max * v, z: Math.cos(a) * c.max * v }; c.goal = null;
   }
 
   intoTouch(team, x, z) { this.emit('touch'); if (this.checkTime()) return; this.startLineout(team, x, z); }

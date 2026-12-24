@@ -14,11 +14,26 @@ const HAIR_VERT = SKIN_VERT.replace('in vec4 aBi, aBw; ', 'in float aSpine; ').r
 const wrapSSS = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
   'vec3 irradiance = dotNL * directLight.color;',
   `float rawNL = dot(geometryNormal, directLight.direction);
-	vec3 irradiance = mix(vec3(dotNL), saturate((vec3(rawNL) + vec3(.34, .12, .06)) / vec3(1.34, 1.12, 1.06)), gSSS) * directLight.color;`);
+	vec3 irradiance = mix(vec3(dotNL), saturate((vec3(rawNL) + vec3(.17, .06, .03)) / vec3(1.17, 1.06, 1.03)), gSSS) * directLight.color;`);
 if (!wrapSSS.includes('gSSS')) console.warn('three.js lighting chunk changed: skin scattering disabled');
 
+// hairline and beard line, per pixel, in rest-pose metres (landmarks measured by tools/build_players.py)
+const FACE = /* glsl */`
+uniform float uFace[8]; // eye, mouth, nose base, chin, ear lobe heights; ear front, lips, skull centre depths
+float hairMask(vec3 r, float n, float lift) {
+  float a = atan(abs(r.x), r.z - uFace[7]), h = uFace[0] + .066;
+  h = mix(h, uFace[0] + .060, smoothstep(.22, .42, a)); h = mix(h, uFace[0] + .030, smoothstep(.46, .72, a)); h = mix(h, uFace[4] + .028, smoothstep(.78, .98, a));
+  h = mix(h, uFace[4] - .004, smoothstep(1.35, 1.8, a)); h = mix(h, uFace[4] - .024, smoothstep(2.1, 2.9, a));
+  return smoothstep(-.004, .012, r.y - h - lift + (n - .5) * .016); }
+float beardMask(vec3 r, float n) {
+  float f = clamp((r.z - uFace[5]) / (uFace[6] - uFace[5]), 0., 1.), u = mix(uFace[0] - .004, uFace[4] + .022, smoothstep(0., .14, f));
+  u = mix(u, uFace[1] + .020, smoothstep(.14, .38, f)); u = mix(u, uFace[1] + .012, smoothstep(.38, .66, f)); u = mix(u, uFace[2] - .003, smoothstep(.70, .84, f));
+  float l = mix(uFace[4] - .030, uFace[3] - .030, smoothstep(0., .34, f)); l = mix(l, uFace[3] - .034, f);
+  return smoothstep(-.004, .011, u - r.y + (n - .5) * .013) * smoothstep(-.010, .018, r.y - l + (n - .5) * .012) * smoothstep(-.012, -.002, r.z - uFace[5]) * smoothstep(.75, 1.2, length(vec2(r.x / .027, (r.y - uFace[1]) / .0085))); }
+`;
+
 export function playerMaterials(assets, noise, bones, quality) {
-  const common = { uBones: { value: bones }, uNoise: { value: noise } };
+  const common = { uBones: { value: bones }, uNoise: { value: noise }, uFace: { value: assets.meta.face } };
   const body = (kit, overlay, numbers) => {
     const m = new THREE.MeshStandardMaterial({ roughness: .8, metalness: 0, envMapIntensity: 1 });
     const c = h => ({ value: new THREE.Color(h) });
@@ -35,7 +50,8 @@ out vec4 vAux; out vec4 vMask; out vec3 vRest; out vec2 vSkinUv; flat out vec4 f
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 uniform highp sampler2DArray uSkins; uniform sampler2D uKit, uNum, uNoise; uniform vec3 uMain, uSecond, uTrim, uNumCol, uShorts, uSocks, uSockTop; uniform float uHoops;
 in vec4 vAux; in vec4 vMask; in vec3 vRest; in vec2 vSkinUv; flat in vec4 fA, fTint, fBoot, fHair;
-float gRough, gSSS, gBump; vec2 gBumpUv;
+${FACE}
+float gRough, gSSS, gBump, gScalp = 0.; vec2 gBumpUv;
 vec3 bump(vec3 n, vec3 p, vec2 q, float k) {
   vec2 dx = dFdx(q), dy = dFdy(q); float h = texture(uNoise, q).r;
   float hx = (texture(uNoise, q + dx).r - h) * k, hy = (texture(uNoise, q + dy).r - h) * k;
@@ -47,13 +63,13 @@ vec3 col = uMain; vec4 nz = texture(uNoise, vRest.xy * 3. + fBoot.w);
 if (part == 0) {
   vec3 sk = texture(uSkins, vec3(vSkinUv.x, 1. - vSkinUv.y, fA.y)).rgb * fTint.rgb;
   vec4 st = texture(uNoise, vSkinUv * 26.); float strand = .55 + .45 * st.b;
-  float scalp = vMask.x * fHair.w; sk = mix(sk, fHair.rgb * .55 + sk * .12, scalp * strand * .85);
-  float ba = fA.w == 1. ? .24 : fA.w == 2. ? .42 : fA.w == 3. ? .6 : fA.w == 4. ? .62 * smoothstep(1.565, 1.579, vRest.y) : 0.;
-  sk = mix(sk, fHair.rgb * .5 + sk * .15, smoothstep(.05, .95, vMask.y) * ba * strand);
+  float jit = texture(uNoise, vSkinUv * 9.).b, scalp = fHair.w > 0. ? hairMask(vRest, mix(jit, st.a, .5), fHair.w < .9 ? .010 : 0.) * step(.5, vRest.y - uFace[4] + .53) : 0.; if (fHair.w < .9) scalp *= .8; gScalp = scalp; sk = mix(sk, fHair.rgb * .55 + sk * .12, scalp * strand * .85);
+  float ba = fA.w == 1. ? .24 : fA.w == 2. ? .42 : fA.w == 3. ? .6 : fA.w == 4. ? .62 * smoothstep(uFace[1] + .002, uFace[1] + .008, vRest.y) : 0.;
+  float brd = ba > 0. ? beardMask(vRest, mix(jit, st.a, .5)) * (1. - vMask.z) : 0.; sk = mix(sk, fHair.rgb * .6 + sk * .15, brd * ba * strand); gScalp = max(gScalp, brd * ba);
   sk *= mix(vec3(1.), vec3(1.05, .82, .8), vMask.z * .5);
   sk *= .93 + .14 * nz.g; col = sk; gSSS = 1. - scalp; gRough = mix(.58, .40, smoothstep(.45, .7, nz.g)) + scalp * .25; }
 else if (part == 1) {
-  float sleeve = step(1., t);
+  float sleeve = step(1.004, t);
   vec3 b = uMain;
   if (uHoops > .5) { float h = sleeve > .5 ? (t - 1.) * 2.05 + .1 : (vRest.y - .9) / .098; float w = fwidth(h); b = mix(uMain, uSecond, smoothstep(.5 - w, .5 + w, abs(fract(h * .5) * 2. - 1.))); }
   vec2 q = vec2(back > .5 ? .5 - vRest.x : .5 + vRest.x, clamp((vRest.y - .78) / 1., 0., 1.));
@@ -64,7 +80,7 @@ else if (part == 1) {
     if (uHoops > .5) b = mix(b, uSecond, .0); b = mix(b, uNumCol, smoothstep(.3, .7, a)); }
   b = mix(b, uTrim, step(.965, t) * (1. - sleeve) * step(abs(vRest.x), .105)); b = mix(b, uTrim, step(1.925, t));
   col = b * (.95 + .1 * nz.g); gBump = mix(.0035, .0075, smoothstep(1.32, 1.05, vRest.y)) * (1. - sleeve * .4); gRough = .74; }
-else if (part == 2) { col = uShorts * (.95 + .1 * nz.g); float sd = abs(vRest.x) - .172 - t * .036; col = mix(col, uTrim, smoothstep(0., .006, sd) * step(abs(vAux.w), .45) * .9); gBump = .007; gRough = .76; gBumpUv = vRest.xy * vec2(3.1, 1.7) + fBoot.w; }
+else if (part == 2) { col = uShorts * (.95 + .1 * nz.g); gBump = .007; gRough = .76; gBumpUv = vRest.xy * vec2(3.1, 1.7) + fBoot.w; }
 else if (part == 3) { float r = .95 + .07 * step(.5, fract(vRest.x * 160.)); col = mix(uSocks, uSockTop, step(t, .1) + step(abs(t - .19), .022)) * r; gBump = .004; gRough = .88; }
 else if (part == 4) { col = fBoot.rgb; float sole = step(t, .16); col = mix(col, vec3(.05), sole); float str = step(abs(fract((vRest.z + t * .05) * 40.) - .5), .15) * step(.25, t) * step(t, .55) * step(abs(vRest.z - .02 + t * .05), .036) * step(abs(vAux.w), .75); col = mix(col, dot(fBoot.rgb, vec3(.33)) > .4 ? vec3(.04) : vec3(.9), str); gRough = .38; }
 else { vec2 e = vec2((fTint.w + clamp(vSkinUv.x, .01, .99)) / 8., (880. + (1. - clamp(vSkinUv.y, .01, .99)) * 128.) / 1024.); col = texture(uSkins, vec3(e, 0.)).rgb * .85; gRough = .12; }
@@ -72,34 +88,37 @@ diffuseColor.rgb = col;`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
         .replace('#include <normal_fragment_maps>', quality.fabric ? 'if (gBump > 0.) normal = bump(normal, -vViewPosition, gBumpUv, gBump);' : '')
         .replace('#include <lights_physical_pars_fragment>', wrapSSS)
-        .replace('#include <aomap_fragment>', `{ float ao = mix(1., vAux.z / 255., .9); reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= ao * ao; reflectedLight.directDiffuse *= mix(1., ao, .35);
+        .replace('#include <aomap_fragment>', `{ float ao = mix(1., vAux.z / 255., .9); reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= ao * ao; reflectedLight.directDiffuse *= mix(1., ao, .35); reflectedLight.directSpecular *= 1. - gScalp * .92; reflectedLight.indirectSpecular *= 1. - gScalp * .92;
   if (part == 1 || part == 2) reflectedLight.directDiffuse += diffuseColor.rgb * pow(1. - saturate(dot(normal, normalize(vViewPosition))), 4.) * .06; }`);
     };
     m.customProgramCacheKey = () => 'player-body' + quality.fabric;
     return m;
   };
 
-  const hair = new THREE.MeshStandardMaterial({ roughness: .55, side: THREE.DoubleSide, alphaTest: .5, alphaToCoverage: !!quality.msaa });
+  const hair = new THREE.MeshStandardMaterial({ roughness: .55, side: THREE.DoubleSide, alphaTest: .5, alphaToCoverage: !!quality.msaa,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor }); // coverage from alpha, but the canvas itself stays opaque
   hair.onBeforeCompile = s => {
     Object.assign(s.uniforms, common, { uHairTex: { value: assets.hairTex } });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
 ${HAIR_VERT}
-in vec4 aKind, iHair, iBoot; out vec2 vHuv; out vec4 vKind; out vec3 vHp; flat out vec4 fHair, fCap; flat out float fB; mat4 gSkin;`)
+in vec4 aKind, iHair, iBoot; in vec3 aRest; out vec2 vHuv; out vec4 vKind; out vec3 vHp; flat out vec4 fHair, fCap; flat out float fB; mat4 gSkin;`)
       .replace('#include <beginnormal_vertex>', 'gSkin = skinM(); vec3 objectNormal = mat3(gSkin) * normal;')
-      .replace('#include <begin_vertex>', 'vec3 transformed = (gSkin * vec4(position, 1.)).xyz; vHuv = uv; vKind = aKind; vHp = position; fHair = iHair; fCap = iBoot; fB = iA.w;');
+      .replace('#include <begin_vertex>', 'vec3 transformed = (gSkin * vec4(position, 1.)).xyz; vHuv = uv; vKind = aKind; vHp = aRest; fHair = iHair; fCap = iBoot; fB = iA.w;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-uniform sampler2D uHairTex, uNoise; in vec2 vHuv; in vec4 vKind; in vec3 vHp; flat in vec4 fHair, fCap; flat in float fB; float gRough;`)
+uniform sampler2D uHairTex, uNoise; in vec2 vHuv; in vec4 vKind; in vec3 vHp; flat in vec4 fHair, fCap; flat in float fB; float gRough;
+${FACE}`)
       .replace('#include <map_fragment>', /* glsl */`
 int kind = int(vKind.x + .5); gRough = .5; float al = 1.;
-if (kind == 0) { vec4 h = texture(uHairTex, vec2(vHuv.x, 1. - vHuv.y)); al = h.a * 1.25; diffuseColor.rgb = fHair.rgb * (.35 + 1.45 * h.r * h.r * 1.6); }
-else if (kind == 1) { vec2 q = vHuv * 21. * vKind.w; vec4 n = texture(uNoise, q); float s = mix(n.b, n.a, .35), clump = texture(uNoise, q * .23).g;
-  float dens = smoothstep(.05, .95, vKind.z); al = (s * .8 + clump * .5) * mix(.35, 1., dens) + dens * .45 - .42 - vKind.y * .72; al = smoothstep(.0, .3, al) * step(.02, vKind.z);
-  diffuseColor.rgb = fHair.rgb * (.38 + .75 * vKind.y) * (.7 + .6 * s); gRough = .72; }
+if (kind == 0) { vec4 h = texture(uHairTex, vec2(vHuv.x, 1. - vHuv.y)); al = h.a * 1.25; float sn = texture(uNoise, vHuv * vec2(23., 1.3)).b; diffuseColor.rgb = fHair.rgb * (.42 + 1.15 * h.r) * (.78 + .44 * sn); }
+else if (kind == 1 || kind == 3) { vec2 q = vHuv * 21. * vKind.w; vec4 n = texture(uNoise, q); float s = mix(n.b, n.a, .35), clump = texture(uNoise, q * .23).g;
+  float dens = (kind == 1 ? hairMask(vHp, n.a, 0.) : beardMask(vHp, n.a)) * step(.02, vKind.z), tip = vKind.y;
+  al = dens < .03 ? 0. : smoothstep(0., .3, (s * .8 + clump * .5) * mix(.45, 1., dens) + dens * .5 - .48 - tip * .74);
+  diffuseColor.rgb = fHair.rgb * (.52 + .62 * tip) * (.74 + .52 * s); gRough = .8; }
 else { vec2 g = vHuv * vec2(8., 4.4); g.x += step(1., mod(g.y, 2.)) * .5; vec2 f = (fract(g) - .5) * 2.; float pad = 1. - smoothstep(.45, 1., pow(pow(abs(f.x), 3.) + pow(abs(f.y), 3.), .333)); diffuseColor.rgb = fCap.rgb * mix(.32, 1.05, pad); gRough = .62; }
 diffuseColor.a = al;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif (kind != 2) normal *= faceDirection;')
-      .replace('#include <aomap_fragment>', 'if (kind == 1) { float a = .35 + .65 * vKind.y; reflectedLight.indirectDiffuse *= a; }');
+      .replace('#include <aomap_fragment>', 'if (kind == 1 || kind == 3) { float a = .45 + .55 * vKind.y; reflectedLight.indirectDiffuse *= a; } if (kind != 2) { reflectedLight.indirectSpecular *= .08; reflectedLight.directSpecular *= kind == 0 ? .22 : .06; }');
   };
   hair.customProgramCacheKey = () => 'player-hair';
 

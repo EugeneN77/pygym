@@ -1,0 +1,216 @@
+// The 3D view of a match: scene, light, players, ball, cameras and quality scaling.
+import * as THREE from 'three';
+import { PlayerAssets } from './playerAssets.js';
+import { playerMaterials } from './playerMaterials.js';
+import { noiseTexture, kitOverlay, numberAtlas, canvas } from './textures.js';
+import { Rig, NB } from './rig.js';
+import { Animator, hasClip } from './anim.js';
+import { Stadium } from './stadium.js';
+
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
+const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
+export const QUALITY = {
+  high: { dpr: 2, msaa: true, shadow: 2048, fabric: true, lod: [7.5, 17], fur: 6, skin: 1024, hiPitch: true, num: 256 },
+  medium: { dpr: 1.6, msaa: true, shadow: 1536, fabric: true, lod: [4.5, 15], fur: 4, skin: 512, hiPitch: true, num: 256 },
+  low: { dpr: 1.1, msaa: false, shadow: 1024, fabric: false, lod: [2.5, 9], fur: 3, skin: 512, hiPitch: false, num: 128 },
+};
+
+export class View {
+  constructor(el, quality = 'high') {
+    this.q = QUALITY[quality]; this.quality = quality;
+    const r = this.r = new THREE.WebGLRenderer({ canvas: el, antialias: this.q.msaa, powerPreference: 'high-performance' });
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.info.autoReset = true;
+    this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(40, 1, .2, 420); this.scale = 1; this.camP = new THREE.Vector3(0, 7, -20); this.camT = new THREE.Vector3(); this.fov = 40; this.shake = 0; this.actors = []; this.mode = 'menu'; this.modeT = 0; this.slow = 0; this.frames = 0;
+    this.resize();
+  }
+
+  async load(base, onProgress = () => {}) {
+    let n = 0; const total = 13, tick = () => onProgress(++n / total), max = this.r.capabilities.getMaxAnisotropy();
+    const tex = async (f, srgb, rep = true, flip = true) => { const b = await (await fetch(base + f)).blob(), im = await createImageBitmap(b, { imageOrientation: flip ? 'flipY' : 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); tick(); const t = new THREE.Texture(im); Object.assign(t, { colorSpace: srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace, flipY: false, anisotropy: Math.min(max, this.quality === 'low' ? 4 : 12), minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true }); if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+    this.noise = noiseTexture();
+    const [A, grass, grassN, crowd, day, dusk] = await Promise.all([PlayerAssets.load(base, { skinSize: this.q.skin, onProgress: tick }), tex('grass.webp', true), tex('grass_n.webp', false), tex('crowd.webp', true, false), tex('sky_day.webp', true), tex('sky_dusk.webp', true)]);
+    this.A = A; crowd.anisotropy = 2; this.sky = { day, dusk };
+    this.stadium = new Stadium({ grass, grassN, crowd, noise: this.noise, hi: this.q.hiPitch }); this.scene.add(this.stadium.group);
+    this.buildSky(); this.buildLights(); this.buildBall(); this.buildMarkers(); this.buildFx(); onProgress(1);
+  }
+
+  buildSky() {
+    // the panorama covers the upper hemisphere (plus a little below the horizon)
+    this.skyU = { uS: { value: this.sky.day }, uRot: { value: 0 }, uGain: { value: 1 }, uTint: { value: new THREE.Color('#fff') } };
+    this.skyMesh = new THREE.Mesh(new THREE.SphereGeometry(390, 40, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: this.skyU, vertexShader: 'out vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.); gl_Position = p; }',
+      fragmentShader: `uniform sampler2D uS; uniform float uRot, uGain; uniform vec3 uTint; in vec3 vD;\n#include <common>\nvoid main() { vec3 d = normalize(vD); float u = atan(d.z, d.x) / 6.2831853 + .5 + uRot, v = clamp(1. - acos(clamp(d.y, -1., 1.)) / 3.14159265 * 1024. / 540., 0.004, .996); vec2 q = vec2(u, v); vec2 dx = dFdx(q), dy = dFdy(q); if (abs(dx.x) > .5) dx.x = 0.; if (abs(dy.x) > .5) dy.x = 0.; vec3 c = textureGrad(uS, q, dx, dy).rgb; gl_FragColor = vec4(c * uTint * uGain, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` }));
+    this.skyMesh.frustumCulled = false; this.skyMesh.renderOrder = -1; this.scene.add(this.skyMesh);
+  }
+  buildLights() {
+    this.sun = new THREE.DirectionalLight('#fff', 3); this.sun.castShadow = true; this.sun.shadow.mapSize.set(this.q.shadow, this.q.shadow); this.sun.shadow.radius = 2.2; this.sun.shadow.bias = -.0004; this.sun.shadow.normalBias = .03;
+    this.fill = new THREE.DirectionalLight('#dfe9ff', 0); this.fill2 = new THREE.DirectionalLight('#dfe9ff', 0); this.scene.add(this.sun, this.sun.target, this.fill, this.fill2);
+    this.pmrem = new THREE.PMREMGenerator(this.r);
+  }
+  setTime(night) {
+    this.night = night; const s = this.skyU;
+    if (night) { s.uS.value = this.sky.dusk; s.uRot.value = .02; s.uGain.value = .22; s.uTint.value.set('#8fa2e0'); this.sunDir = new THREE.Vector3(-.52, .80, -.50).normalize(); this.sun.color.set('#f4f7ff'); this.sun.intensity = 3.3; this.fill.position.set(60, 60, 30); this.fill.intensity = 1.15; this.fill2.position.set(-20, 50, 80); this.fill2.intensity = .85; this.r.toneMappingExposure = 1.0; this.scene.environmentIntensity = .9; }
+    else { s.uS.value = this.sky.day; s.uRot.value = -.17; s.uGain.value = 1.15; s.uTint.value.set('#ffffff'); this.sunDir = new THREE.Vector3(-.56, .70, -.44).normalize(); this.sun.color.set('#fff0d8'); this.sun.intensity = 4.1; this.fill.intensity = 0; this.fill2.intensity = 0; this.r.toneMappingExposure = .92; this.scene.environmentIntensity = 1.0; }
+    this.fill.visible = this.fill2.visible = night;
+    this.stadium.setLight(night, this.sunDir, night ? new THREE.Color('#000') : new THREE.Color('#fff1dc').multiplyScalar(.62), night ? new THREE.Color('#dfe6ff').multiplyScalar(.2) : new THREE.Color('#cfdcf0').multiplyScalar(.58));
+    this.envDirty = true;
+  }
+  bakeEnv() { // reflections and ambient light come from the real stadium around the pitch
+    const hide = [...this.actors.flatMap(a => [a.body, a.hair]), this.ball, this.blobs, this.ring, ...this.arrows, this.grassFx].filter(Boolean), was = hide.map(o => o.visible); hide.forEach(o => o.visible = false);
+    this.scene.environment = null; const tm = this.r.toneMapping, sh = this.sun.castShadow; this.sun.castShadow = false; this.r.toneMapping = THREE.NoToneMapping; const gain = this.skyU.uGain.value; this.skyU.uGain.value = gain * (this.night ? 1.6 : 2.3); const c = this.pmrem.fromScene(this.scene, .02, .5, 500, { size: 128, position: new THREE.Vector3(0, 4, 0) }); this.r.toneMapping = tm; this.skyU.uGain.value = gain; this.sun.castShadow = sh; this.scene.environment = c.texture; this.envRT?.dispose(); this.envRT = c; hide.forEach((o, i) => o.visible = was[i]); this.envDirty = false;
+  }
+
+  buildBall() {
+    const g = new THREE.SphereGeometry(1, 36, 24); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = .096 * Math.pow(1 - y * y, .56); const l = Math.hypot(p.getX(i), p.getZ(i)) || 1; p.setXYZ(i, p.getX(i) / l * k * (l > 1e-4 ? 1 : 0), y * .145, p.getZ(i) / l * k * (l > 1e-4 ? 1 : 0)); } g.computeVertexNormals();
+    const c = canvas(512, 256), x = c.getContext('2d'); x.fillStyle = '#f3f3ef'; x.fillRect(0, 0, 512, 256); for (let i = 0; i < 4; i++) { x.fillStyle = i % 2 ? '#12315f' : '#c9252d'; x.beginPath(); x.ellipse(i * 128 + 64, 0, 52, 74, 0, 0, 7); x.ellipse(i * 128 + 64, 256, 52, 74, 0, 0, 7); x.fill(); x.fillStyle = 'rgba(40,40,40,.5)'; x.fillRect(i * 128 - 1, 0, 2, 256); } x.fillStyle = '#14243f'; x.font = '700 40px "Barlow Condensed",sans-serif'; x.textAlign = 'center'; for (const k of [64, 320]) x.fillText('TEST', k, 142);
+    this.ball = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace, anisotropy: 4 }), roughness: .55 })); this.ball.castShadow = true; this.scene.add(this.ball);
+  }
+  buildMarkers() {
+    const mk = (draw, s) => { const c = canvas(256, 256); draw(c.getContext('2d')); const m = new THREE.Mesh(new THREE.PlaneGeometry(s, s).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace, anisotropy: 8 }), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false })); m.position.y = .03; m.visible = false; m.renderOrder = 1; this.scene.add(m); return m; };
+    this.ring = mk(x => { x.lineWidth = 15; x.strokeStyle = '#ffffff'; x.beginPath(); x.arc(128, 128, 100, 0, 7); x.stroke(); x.lineWidth = 34; x.strokeStyle = 'rgba(255,255,255,.18)'; x.beginPath(); x.arc(128, 128, 78, 0, 7); x.stroke(); }, 2.0);
+    this.arrows = [0, 1].map(() => mk(x => { x.lineWidth = 12; x.strokeStyle = '#ffd34d'; x.setLineDash([44, 26]); x.beginPath(); x.arc(128, 128, 96, 0, 7); x.stroke(); }, 1.7));
+    // soft contact shadows
+    const c = canvas(64, 64), x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,.62)'); gr.addColorStop(.5, 'rgba(0,0,0,.24)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+    this.blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 64); this.blobs.frustumCulled = false; this.blobs.count = 0; this.scene.add(this.blobs);
+  }
+  buildFx() { // turf kicked up by boots and tackles
+    const N = 160, g = new THREE.BufferGeometry(); this.fx = { p: new Float32Array(N * 3), v: new Float32Array(N * 3), life: new Float32Array(N), i: 0, N }; g.setAttribute('position', new THREE.BufferAttribute(this.fx.p, 3)); g.setAttribute('aL', new THREE.BufferAttribute(this.fx.life, 1));
+    this.grassFx = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uH: { value: 600 } }, vertexShader: 'in float aL; uniform float uH; out float vL; void main() { vL = aL; vec4 p = viewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; gl_PointSize = aL > 0. ? uH * .045 / -p.z : 0.; }', fragmentShader: 'in float vL; void main() { vec2 q = gl_PointCoord - .5; if (abs(q.x * .8 + q.y * .5) > .13 || length(q) > .5) discard; gl_FragColor = vec4(mix(vec3(.10, .16, .04), vec3(.13, .09, .04), step(.5, fract(vL * 7.))), min(1., vL * 3.)); }' })); this.grassFx.frustumCulled = false; this.scene.add(this.grassFx);
+  }
+  spray(x, z, n, pow, vx = 0, vz = 0) { const f = this.fx; for (let k = 0; k < n; k++) { const i = f.i = (f.i + 1) % f.N, a = Math.random() * 6.28, s = Math.random() * pow; f.p.set([x + Math.cos(a) * .15, .04, z + Math.sin(a) * .15], i * 3); f.v.set([Math.cos(a) * s * .6 + vx * .2, 1 + Math.random() * pow, Math.sin(a) * s * .6 + vz * .2], i * 3); f.life[i] = .7 + Math.random() * .4; } }
+
+  // ------------------------------------------------------------ squads
+  clearActors() { for (const a of this.actors) { this.scene.remove(a.body, a.hair); a.geos.forEach(g => g.dispose()); a.hair.geometry.dispose(); } this.actors = []; this.mats?.forEach(m => m.dispose()); this.texs?.forEach(t => t.dispose()); this.boneTex?.dispose(); this.blobs.count = 0; }
+  /** list: [{team, kit, player}], built a few per frame so the page never freezes */
+  async setSquad(list, onProgress = () => {}) {
+    const token = this.squadToken = {}; const n = list.length, data = new Float32Array(NB * 3 * 4 * n), bones = new THREE.DataTexture(data, NB * 3, n, THREE.RGBAFormat, THREE.FloatType); bones.needsUpdate = true;
+    const pm = playerMaterials(this.A, this.noise, bones, this.q), kits = new Map(), mats = [pm.hair, pm.depth], texs = [], actors = []; let t = performance.now();
+    for (let i = 0; i < n; i++) {
+      const { team, kit, player } = list[i], key = team.id + kit.main; if (!kits.has(key)) { const o = kitOverlay(team, kit), num = numberAtlas(team, this.q.num), m = pm.body(kit, o, num); texs.push(o, num); mats.push(m); kits.set(key, m); }
+      const b = this.A.build(player, i, { furLayers: this.q.fur }), body = new THREE.Mesh(b.body[1], kits.get(key)), hair = new THREE.Mesh(b.hair, pm.hair); body.customDepthMaterial = pm.depth; body.castShadow = body.receiveShadow = true; hair.receiveShadow = true;
+      for (const m of [body, hair]) { m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; }
+      actors.push({ player, team, body, hair, geos: b.body, rig: new Rig(b.joints), an: new Animator((i * .37) % 1), scale: b.scale, x: 0, z: 0, h: 0, px: 0, pz: 0, lod: 1 }); onProgress((i + 1) / n);
+      if (performance.now() - t > 24) { await new Promise(r => setTimeout(r)); t = performance.now(); if (this.squadToken !== token) { actors.forEach(a => a.geos.forEach(g => g.dispose())); return false; } }
+    }
+    this.clearActors(); this.actors = actors; this.mats = mats; this.texs = texs; this.bones = data; this.boneTex = bones; for (const a of actors) this.scene.add(a.body, a.hair); return true;
+  }
+
+  // ------------------------------------------------------------ menu line-up and pre-match walk past the team
+  /** the selected team's stars, facing the camera; shift moves them out from under the menu panel */
+  showcase(dt) {
+    const n = this.actors.length, port = this.aspect < .8; this.modeT += dt; const gap = .92;
+    this.actors.forEach((a, i) => { const u = i - (n - 1) / 2; a.x = -u * gap; a.z = Math.abs(u) * .34; a.h = Math.PI + u * -.09; a.lod = 0; this.poseActor(a, i, { speed: 0, fwd: 1, look: Math.sin(this.modeT * .5 + i) * 6 }, dt); });
+    const w = Math.sin(this.modeT * .22) * .35; this.ball.position.set(.32, .1, -.55); this.ball.quaternion.setFromAxisAngle(V3.set(0, 0, 1), Math.PI / 2); this.ring.visible = this.arrows[0].visible = this.arrows[1].visible = false; this.finishActors();
+    const d = port ? 9.5 : 8.3; this.drive(V1.set(w, 1.5, -d), V2.set(0, port ? 1.08 : 1.03, 0), port ? 42 : 27, 6, dt);
+  }
+  /** one team shoulder to shoulder on halfway; returns the id of the player in the middle of the shot */
+  walkPast(t, secs, m, dt) {
+    const u = clamp(t / secs, 0, 1), e = u * u * (3 - 2 * u) * .35 + u * .65, port = this.aspect < .8, X = lerp(9.6, -9.6, e);
+    m.players.forEach((p, i) => { const a = this.actors[i], k = p.no - 1; if (p.team === 0) { a.x = 9.1 - k * 1.3; a.z = 0; a.h = Math.PI; } else { a.x = 9.1 - k * 1.3; a.z = 9; a.h = Math.PI; } a.lod = p.team === 0 && Math.abs(a.x - X) < 1.8 ? 0 : p.team === 0 ? 1 : 2; this.poseActor(a, i, { speed: 0, fwd: 1, action: k % 4 === 3 ? null : 'anthem', at: 0, look: clamp((a.x - X) * -7, -14, 14) }, dt); });
+    this.ball.position.set(0, .1, -2); this.ring.visible = this.arrows[0].visible = this.arrows[1].visible = false; this.finishActors(); this.drive(V1.set(X - .5, 1.66, port ? -4.3 : -3.5), V2.set(X + .1, 1.42, 0), port ? 42 : 34, 7, dt); return clamp(Math.round((9.1 - this.camT.x) / 1.3), 0, 14);
+  }
+
+  // ------------------------------------------------------------ per frame
+  /** remember positions before a simulation step, so rendering can interpolate between steps */
+  snapshot(m) { m.players.forEach((p, i) => { const a = this.actors[i]; if (a) { a.px = p.x; a.pz = p.z; } }); const b = m.ball; this.bp = [b.x, b.y, b.z]; }
+
+  poseActor(a, i, s, dt) { const P = a.an.update(dt, s); a.rig.solve(P, a.x, a.z, a.h, this.bones, i); a.visible = true; }
+
+  updateMatch(m, dt, alpha) {
+    const cp = this.cam.position, bl = m.ball;
+    m.players.forEach((p, i) => {
+      const a = this.actors[i]; if (!a) return; const jump = Math.abs(p.x - a.px) + Math.abs(p.z - a.pz) > 2; a.x = jump ? p.x : lerp(a.px, p.x, alpha); a.z = jump ? p.z : lerp(a.pz, p.z, alpha); a.h = p.h;
+      const v = Math.hypot(p.vx, p.vz), has = bl.held === p; let action = p.action, at = Math.min(p.at, 1);
+      if ((action === 'fall' || action === 'fallL') && p.at >= 1) { action = action === 'fall' ? 'down' : 'downL'; at = 0; } else if ((action === 'dive') && p.at >= 1) { action = 'dive'; at = 1; } else if (action === 'tackle' && p.at >= 1) { action = 'prone'; at = 0; } else if (action === 'crouch' && v > 1.5) action = null;
+      if (!action && has && p.fendUntil > m.time) { action = 'fend'; at = 0; }
+      if (!action && m.phase === 'lineout' && has && p.no === 2) { action = 'throw'; at = 0; }
+      if (action && !hasClip(action)) action = null;
+      const rel = Math.atan2(p.vx, p.vz) - p.h, still = v < .3, loose = m.phase === 'open' && !has;
+      const s = { speed: ['fall', 'fallL', 'down', 'downL', 'prone', 'dive', 'getup', 'scrum', 'ruck'].includes(action) ? 0 : v, fwd: still ? 1 : Math.cos(rel), strafe: still ? 0 : Math.sin(rel), action, at, carry: has && !action ? (v > 7.2 && m.time - (p.gotAt || 0) > .5 ? 1 : 2) : 0, ready: p.ready && loose && p.team !== m.poss, tired: p.stam < .5 && v < .5, lean: clamp((p.turn || 0) * v * 3.2, -16, 16) * -1 };
+      this.poseActor(a, i, s, dt);
+      const d = Math.hypot(a.x - cp.x, a.z - cp.z), L = this.q.lod; a.lod = d < L[0] ? 0 : d < L[1] ? 1 : 2; if (v > 7.5 && Math.random() < dt * 2.2) this.spray(a.x, a.z, 1, 1.5, -p.vx, -p.vz);
+    });
+    this.placeBall(m, alpha, dt); this.placeMarkers(m, dt); this.finishActors(dt);
+  }
+
+  finishActors() {
+    const M = new THREE.Matrix4(); let n = 0; for (const a of this.actors) { a.body.visible = a.hair.visible = !!a.visible; if (!a.visible) continue; if (a.body.geometry !== a.geos[a.lod]) a.body.geometry = a.geos[a.lod]; const j = a.rig.p; // one blob under the body, one under each foot
+      const hip = j[1]; for (const [k, s] of hip < .55 ? [[2, 1.5]] : [[17, .62], [21, .62]]) { const y = j[k * 3 + 1], sc = s * (hip < .55 ? 1 : clamp(1.1 - y * 1.6, .25, 1)); M.makeScale(sc, 1, sc * (hip < .55 ? 1 : 1.25)).setPosition(j[k * 3], .015, j[k * 3 + 2]); this.blobs.setMatrixAt(n++, M); } }
+    this.blobs.count = Math.min(n, 64); this.blobs.instanceMatrix.needsUpdate = true; if (this.boneTex) this.boneTex.needsUpdate = true;
+  }
+
+  placeBall(m, alpha, dt) {
+    const b = m.ball, B = this.ball, h = b.held && this.actors[b.held.id]; let x, y, z; B.visible = true;
+    if (h) {
+      const R = h.rig, two = h.an.last || !(Math.hypot(b.held.vx, b.held.vz) > 7.2 && m.time - (b.held.gotAt || 0) > .5), p1 = R.point(9, 0, -.09, .04, V1), p2 = R.point(13, 0, -.09, .04, V2);
+      if (two) { x = (p1.x + p2.x) / 2; y = (p1.y + p2.y) / 2; z = (p1.z + p2.z) / 2; Q1.setFromUnitVectors(UP, V3.set(p1.x - p2.x, p1.y - p2.y, p1.z - p2.z).normalize()); }
+      else { const e = R.point(12, 0, 0, 0, V1); V3.set(p2.x - e.x, p2.y - e.y, p2.z - e.z).normalize(); Q1.setFromUnitVectors(UP, V3); const c = R.point(3, -.05, -.02, .17, V4); x = lerp(e.x, p2.x, .72); y = lerp(e.y, p2.y, .72); z = lerp(e.z, p2.z, .72); x = lerp(x, c.x, .28); y = lerp(y, c.y, .28); z = lerp(z, c.z, .28); }
+      B.quaternion.slerp(Q1, 1 - Math.exp(-dt * 30)); B.position.set(x, Math.max(y, .1), z); this.ballBlend = 1;
+    } else {
+      x = lerp(this.bp[0], b.x, alpha); y = lerp(this.bp[1], b.y, alpha); z = lerp(this.bp[2], b.z, alpha); if (Math.abs(x - b.x) + Math.abs(z - b.z) > 3) { x = b.x; y = b.y; z = b.z; }
+      // ease out of the hands at release
+      this.ballBlend = Math.max(0, (this.ballBlend || 0) - dt * 7); const k = this.ballBlend; if (b.mode === 'pass' || b.mode === 'throw' || b.mode === 'kick') { x = lerp(x, B.position.x, k * .8); y = lerp(y, B.position.y, k * .8); z = lerp(z, B.position.z, k * .8); }
+      B.position.set(x, Math.max(y, .1), z);
+      if (b.mode === 'pass' || b.mode === 'throw') { V3.set(b.vx, 0, b.vz).normalize(); Q1.setFromUnitVectors(UP, V3); Q2.setFromAxisAngle(UP, b.spin); B.quaternion.copy(Q1).multiply(Q2); }
+      else if (b.mode === 'tee') { B.quaternion.setFromAxisAngle(V3.set(1, 0, 0), -.16); B.position.y = .2; }
+      else if (b.mode === 'ground') { Q1.setFromAxisAngle(V3.set(1, 0, .2).normalize(), Math.PI / 2); B.quaternion.slerp(Q1, .3); }
+      else B.quaternion.setFromAxisAngle(V3.set(1, .1, 0).normalize(), b.spin);
+    }
+  }
+
+  placeMarkers(m, dt) {
+    const c = m.control && !['try', 'halftime', 'fulltime', 'goalkick', 'scrum', 'lineout', 'kickoff'].includes(m.phase) ? this.actors[m.control.id] : null, R = this.ring; R.visible = !!c; if (c) { R.position.x = c.x; R.position.z = c.z; const s = 1 + Math.sin(performance.now() / 180) * .04; R.scale.setScalar(s); }
+    const T = m.targets(); this.targets = T; T.forEach((t, i) => { const a = t && this.actors[t.id], o = this.arrows[i]; o.visible = !!a; if (a) { o.position.x = a.x; o.position.z = a.z; o.rotation.y += dt * (i ? -1.6 : 1.6); } });
+  }
+
+  // ------------------------------------------------------------ cameras (always looking up-field from behind the user's team)
+  setMode(mode) { if (this.mode !== mode) { this.mode = mode; this.modeT = 0; this.cut = true; } }
+  matchCamera(m, dt) {
+    this.modeT += dt; const b = this.ball.position, port = this.aspect < .8, P = this.wantP ||= new THREE.Vector3(), T = this.wantT ||= new THREE.Vector3(); let fov = port ? 58 : this.h < 500 ? 37 : 41, k = 3.6, back = port ? 12.5 : this.h < 500 ? 10.2 : 10.8, up = port ? 6.4 : 4.3;
+    const att = m.poss === 0, held = m.ball.held; let fz = b.z, fx = b.x;
+    if (m.phase === 'goalkick') {
+      const K = m.kick, a = K.face, d = m.dir(K.team), s = Math.sin(a), c = Math.cos(a), fly = m.ball.mode === 'goal' || K.done;
+      if (d > 0) { P.set(K.x - s * 11.4 + c * .3, 3.6, K.z - c * 11.4 - s * .3); T.set(lerp(K.x, 0, .5), port ? 3.2 : 2.2, lerp(K.z, 50, .5)); fov = port ? 60 : 38; if (fly) { T.set(b.x * .8, clamp(b.y * .7, 3, 9), 50); } }
+      else { P.set(clamp(K.x * .35, -9, 9), 5.2, -58.5); T.set(K.x * .8, 2.2, K.z); fov = port ? 62 : 40; if (fly) T.set(lerp(K.x, b.x, .6), clamp(b.y * .6, 2, 7), Math.max(b.z, -46)); } k = 2.6;
+    } else if (m.phase === 'try') {
+      const s = m.scorer, t = m.pt, d = m.dir(s.team), side = s.x > 0 ? -1 : 1, face = t > 2.3; // first from behind the dive, then the scorer's face
+      if (face !== this.faceCut) { this.faceCut = face; this.cut = true; }
+      if (!face) { const zb = Math.abs(s.x) < 9 && d > 0 ? Math.max(s.z - 6, 51) : s.z - 6; P.set(s.x + side * (3.2 + t * .5), 1.8 + t * .15, d > 0 ? zb : s.z - 8.5); T.set(s.x, .9, s.z + .3); fov = port ? 60 : 38; }
+      else { const h = this.actors[s.id].h, a = h + side * .45, r = (port ? 3.9 : 3.3) + (t - 2.3) * .12; P.set(s.x + Math.sin(a) * r, 1.62, s.z + Math.cos(a) * r); T.set(s.x - Math.cos(a) * (port ? 0 : .55), 1.38, s.z + Math.sin(a) * (port ? 0 : .55)); fov = port ? 44 : 32; }
+      k = 4;
+    } else {
+      if (m.phase === 'kickoff' || m.phase === 'dropout') { back = 17; up = 5.8; if (m.kickTeam === 1) fz = Math.min(fz, 0) - 6; }
+      else if (m.ball.mode === 'kick') { back = 15; up = 6.4; fz = lerp(b.z, m.ball.land?.z ?? b.z, .45); fx = lerp(b.x, m.ball.land?.x ?? b.x, .45); }
+      else if (m.phase === 'scrum' || m.phase === 'lineout') { back = 12.5; up = 5.2; fx = m.spot.x * (m.phase === 'lineout' ? .74 : .95); fz = m.spot.z; k = 2.4; }
+      else if (!att) { back = port ? 16 : 15; up = port ? 7 : 5.8; } else if (held && Math.hypot(held.vx, held.vz) > 8) { fov += 3; back -= .8; }
+      if (['ruck', 'base', 'tackled'].includes(m.phase)) { k = 2.6; back += 1; up += .5; }
+      const lx = clamp(fx * (port ? .93 : .84), -31, 31); P.set(lx, up, Math.max(fz - back, -67)); T.set(lerp(lx, fx, .55), port ? .6 : 1.1, fz + (port ? 6 : 6.5));
+      if (P.z <= -66.9) P.y += clamp(back - (fz + 67), 0, 9) * .5;
+    }
+    this.drive(P, T, fov, k, dt);
+    if (!['ruck', 'base', 'tackled', 'open', 'try', 'goalkick'].includes(m.phase) && this.lastPhase !== m.phase && ['goalkick', 'try'].includes(this.lastPhase)) this.cut = true; if (m.phase === 'goalkick' && this.lastPhase !== 'goalkick') this.cut = true; if (['kickoff', 'scrum', 'lineout'].includes(m.phase) && this.lastPhase !== m.phase) this.cut = true; this.lastPhase = m.phase;
+  }
+  drive(P, T, fov, k, dt) {
+    if (this.cut) { this.camP.copy(P); this.camT.copy(T); this.fov = fov; this.cut = false; } else { const c = this.camP, t = this.camT; c.x = damp(c.x, P.x, k * .8, dt); c.y = damp(c.y, P.y, k * .6, dt); c.z = damp(c.z, P.z, k, dt); t.x = damp(t.x, T.x, k, dt); t.y = damp(t.y, T.y, k, dt); t.z = damp(t.z, T.z, k * 1.1, dt); this.fov = damp(this.fov, fov, 2, dt); }
+    this.shake = Math.max(0, this.shake - dt * 2.4); const s = this.shake * this.shake * .12, n = performance.now() / 1000; this.cam.position.copy(this.camP); this.cam.position.x += Math.sin(n * 47) * s + Math.sin(n * .8) * .02; this.cam.position.y += Math.sin(n * 39 + 1) * s + Math.sin(n * 1.1) * .015; this.cam.lookAt(this.camT); if (Math.abs(this.cam.fov - this.fov) > .01) { this.cam.fov = this.fov; this.cam.updateProjectionMatrix(); }
+  }
+
+  /** keep the shadow map tight on what the camera sees */
+  fitShadow(focus, r) { this.sun.shadow.radius = r < 14 ? 4 : 1.5; const s = this.sun, c = s.shadow.camera, texel = 2 * r / this.q.shadow, x = Math.round(focus.x / texel) * texel, z = Math.round(focus.z / texel) * texel; s.target.position.set(x, 0, z); s.target.updateMatrixWorld(); s.position.copy(this.sunDir).multiplyScalar(60).add(s.target.position); if (c.right !== r) { c.left = -r; c.right = r; c.top = r; c.bottom = -r; c.near = 5; c.far = 110; c.updateProjectionMatrix(); } }
+
+  render(dt, excite = .1) {
+    const f = this.fx; let any = false; for (let i = 0; i < f.N; i++) if (f.life[i] > 0) { any = true; f.life[i] -= dt; f.v[i * 3 + 1] -= 9.8 * dt; for (let k = 0; k < 3; k++) f.p[i * 3 + k] += f.v[i * 3 + k] * dt; if (f.p[i * 3 + 1] < .01) { f.p[i * 3 + 1] = .01; f.v.fill(0, i * 3, i * 3 + 3); } } this.grassFx.visible = any; if (any) { this.grassFx.geometry.attributes.position.needsUpdate = true; this.grassFx.geometry.attributes.aL.needsUpdate = true; }
+    if (this.envDirty) this.bakeEnv(); this.stadium.update(dt, this.cam, excite); this.r.render(this.scene, this.cam); this.frames++;
+  }
+  /** lower or raise internal resolution to hold the frame rate */
+  adapt(dt) {
+    this.avg = this.avg ? this.avg * .95 + dt * .05 : dt; if ((this.nAdapt = (this.nAdapt || 0) + 1) < 45) return; this.nAdapt = 0; const fps = 1 / this.avg; let s = this.scale; if (fps < 50) s = Math.max(.5, s * (fps < 35 ? .84 : .93)); else if (fps > 57.5) s = Math.min(1, s * 1.04); if (Math.abs(s - this.scale) > .015) { this.scale = s; this.resize(); }
+  }
+  /** move the picture off-centre (fractions of the screen) so panels do not cover it */
+  setShift(x, y) { this.shift = [x, y]; this.applyShift(); }
+  applyShift() { const [x, y] = this.shift || [0, 0]; if (x || y) this.cam.setViewOffset(this.w, this.h, -x * this.w, -y * this.h, this.w, this.h); else this.cam.clearViewOffset(); }
+  resize() { const e = this.r.domElement, w = e.clientWidth || innerWidth, h = e.clientHeight || innerHeight; this.aspect = w / h; this.r.setPixelRatio(Math.min(devicePixelRatio || 1, this.q.dpr) * this.scale); this.r.setSize(w, h, false); this.cam.aspect = this.aspect; this.cam.updateProjectionMatrix(); this.w = w; this.h = h; this.applyShift(); if (this.grassFx) this.grassFx.material.uniforms.uH.value = h * this.r.getPixelRatio(); }
+  /** world point to CSS pixels, or null when behind the camera */
+  project(x, y, z) { V3.set(x, y, z).project(this.cam); return V3.z > 1 ? null : { x: (V3.x + 1) / 2 * this.w, y: (1 - V3.y) / 2 * this.h }; }
+  headOf(id) { const a = this.actors[id]; if (!a) return null; const j = a.rig.p; return this.project(j[15], j[16] + .34, j[17]); }
+}
+const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3(), V4 = new THREE.Vector3(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);

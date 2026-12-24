@@ -324,6 +324,8 @@ nosev = moved(T('nose/nose-volume-incr')) | moved(T('nose/nose-point-up'))
 beard = st(-.16, .14, upper - yy) * st(-.12, .22, yy - lower) * (~nosev) * (V0[:, 2] > ear_front - .12) * (1 - lips) * (~ear) * (np.arange(len(V0)) < NB)
 beard *= (wmat[:, bi['head']] + wmat[:, bi['neck_01']]) > .5
 scalp *= ~ear
+# generous patch for the beard shells; the exact line is drawn per pixel by the renderer from the landmarks in meta.face
+beardp = ((upper + .45 > yy) & (yy > lower - .4) & ~nosev & ~ear & (V0[:, 2] > ear_front - .25) & (np.arange(len(V0)) < NB) & (wmat[:, bi['head']] + wmat[:, bi['neck_01']] > .5)).astype(float)
 print('landmarks eye %.2f mouth %.2f nose %.2f chin %.2f ear %.2f' % (eyey, mouth[1], nose_low, chin_low, ear_low), 'beard', int((beard > .5).sum()), 'scalp', int((scalp > .5).sum()))
 
 # ---------------------------------------------------------------- ambient occlusion
@@ -443,7 +445,7 @@ def shell(name, mask, thresh):
 
 
 shell('scalp', scalp, .15)
-shell('beard', beard, .06)
+shell('beard', beardp, .5)
 
 # scrum cap: a clean shell of revolution fitted around scalp and ears
 hv = np.arange(NB)[(wmat[:NB, bi['head']] > .6) & (yy[:NB] > ear_low - .1)]
@@ -545,7 +547,8 @@ for n, h in hairs.items():
         d = h['delta'][k]
         if np.abs(d).max() > .004:
             put(f'h.{n}.m.{k}', q16(d, QD))
-meta = dict(sections=sections, bones=BONES, parent=PARENT, q=Q, qd=QD, cy=cy, morphs=MK, n=len(base),
+fy = lambda y: float((y - ground) / 10)
+meta = dict(sections=sections, face=[fy(eyey), fy(mouth[1]), fy(nose_low), fy(chin_low), fy(ear_low), float(ear_front / 10), float(zf / 10), float(hc[2] / 10)], bones=BONES, parent=PARENT, q=Q, qd=QD, cy=cy, morphs=MK, n=len(base),
             collar=float((neckj[1] - ground) / 10), hem=float((HEM - ground) / 10), hip=float((hip - ground) / 10),
             sleeve=SLEEVE, height=float((head_top - ground) / 10), welds=int(wid.max() + 1))
 j = json.dumps(meta).encode()

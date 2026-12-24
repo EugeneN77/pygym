@@ -1,0 +1,127 @@
+// Screens, main loop, HUD. Simulation lives in sim/, drawing in render/.
+import { View } from './render/view.js';
+import { Match, STEP, NO_INPUT } from './sim/match.js';
+import { TEAMS, POS, teamById, pickKits } from './data/teams.js';
+import { Input } from './ui/input.js';
+import { Sound } from './ui/sound.js';
+
+const $ = s => document.querySelector(s), body = document.body, esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const store = { get() { try { return JSON.parse(localStorage.getItem('rugby26') || '{}'); } catch { return {}; } }, set(v) { try { localStorage.setItem('rugby26', JSON.stringify(v)); } catch {} } };
+const coarse = matchMedia('(pointer:coarse)').matches;
+const autoQuality = () => coarse ? ((navigator.hardwareConcurrency || 4) >= 8 && (navigator.deviceMemory || 4) >= 6 ? 'medium' : 'low') : 'high';
+const params = new URLSearchParams(location.search);
+const opt = { a: 'RSA', b: 'NZL', night: false, diff: 'normal', len: 150, gfx: autoQuality(), sound: true, seen: {}, ...store.get() };
+if (params.get('gfx')) opt.gfx = params.get('gfx'); if (!teamById(opt.a)) opt.a = 'RSA'; if (!teamById(opt.b)) opt.b = 'NZL';
+const save = () => store.set(opt), touch = () => body.classList.contains('touch');
+if (coarse) body.classList.add('touch');
+
+const G = window.__game = { state: 'loading', view: null, m: null, acc: 0, excite: .1, cheer: 0 }, sound = new Sound(); sound.on = opt.sound;
+const input = new Input({ pad: $('#pad'), passL: $('#passL'), passR: $('#passR'), stage: body, onPause: () => G.state === 'play' ? pause() : G.state === 'paused' ? resume() : 0, onAny: () => { if (G.state === 'intro') G.introT = 1e3; } });
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch') body.classList.add('touch'); else if (e.pointerType === 'mouse' && !coarse) body.classList.remove('touch'); }, true);
+
+// ---------------------------------------------------------------- boot
+async function boot() {
+  try {
+    await Promise.all(['500', '600', '700', '800'].map(w => document.fonts.load(`${w} 20px "Barlow Condensed"`).catch(() => {})));
+    await makeView(); $('#loading').style.opacity = 0; setTimeout(() => $('#loading').hidden = true, 400); showMenu(); requestAnimationFrame(frame);
+  } catch (e) { console.error(e); $('#loadmsg').textContent = /webgl/i.test(e.message) ? 'This game needs WebGL 2. Update your browser or switch on hardware acceleration.' : 'Could not load the game files. Check your connection and reload.'; }
+}
+async function makeView() {
+  if (G.view) { const old = $('#view'), c = old.cloneNode(); G.view.r.dispose(); G.view.r.forceContextLoss?.(); old.replaceWith(c); }
+  const v = new View($('#view'), opt.gfx); await v.load('assets/', p => $('#loadbar').style.width = p * 100 + '%'); G.view = v; v.stadium.setTeams(teamById(opt.a), teamById(opt.b), pickKits(teamById(opt.a), teamById(opt.b))); v.setTime(opt.night); v.stadium.drawScreen(null);
+}
+addEventListener('resize', () => { G.view?.resize(); layout(); });
+
+// ---------------------------------------------------------------- menu
+let edit = 'a';
+const shirt = (t, k = t.kit) => `<svg viewBox="0 0 40 38" aria-hidden="true"><defs><clipPath id="s${t.id}"><path d="M13 2 4 6 0 16l7 3 1-2v20h24V17l1 2 7-3-4-10-9-4q-7 5-14 0z"/></clipPath></defs><g clip-path="url(#s${t.id})"><path fill="${k.main}" d="M0 0h40v38H0z"/>${k.style === 'hoops' ? [6, 16, 26].map(y => `<path fill="${k.second}" d="M0 ${y}h40v5H0z"/>`).join('') : ''}<path d="M13 2q7 5 14 0" fill="none" stroke="${k.trim}" stroke-width="3"/><path d="M0 14.5l7.5 3M40 14.5l-7.5 3" stroke="${k.trim}" stroke-width="2.5"/></g><path d="M13 2 4 6 0 16l7 3 1-2v20h24V17l1 2 7-3-4-10-9-4q-7 5-14 0z" fill="none" stroke="rgba(255,255,255,.28)"/></svg>`;
+const OPTS = [['night', 'Kick-off', [[false, 'Afternoon'], [true, 'Floodlit']]], ['len', 'Match', [[90, '3 min'], [150, '5 min'], [300, '10 min']]], ['diff', 'Level', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']]], ['gfx', 'Graphics', [['low', 'Fast'], ['medium', 'Balanced'], ['high', 'Best']]]];
+function optionButtons(el, keys) { el.innerHTML = OPTS.filter(o => keys.includes(o[0])).map(([k, l, v]) => `<div><label>${l}</label>${v.map(([x, t], i) => `<button data-k="${k}" data-i="${i}" aria-pressed="${opt[k] === x}">${t}</button>`).join('')}</div>`).join(''); }
+function drawMenu() {
+  $('#slotA span').textContent = teamById(opt.a).name; $('#slotB span').textContent = teamById(opt.b).name; $('#slotA').setAttribute('aria-selected', edit === 'a'); $('#slotB').setAttribute('aria-selected', edit === 'b');
+  $('#teams').innerHTML = TEAMS.map(t => `<button data-t="${t.id}" class="${t.id === opt.a ? 'a' : ''} ${t.id === opt.b ? 'b' : ''}">${shirt(t)}${esc(t.name)}</button>`).join(''); optionButtons($('#opts'), ['night', 'len', 'diff', 'gfx']);
+}
+function showMenu() { G.state = 'menu'; G.m = null; hide('#hud', '#sheet'); $('#menu').hidden = false; body.dataset.screen = 'menu'; input.enabled = false; clearTags(); drawMenu(); layout(); star(); G.view.modeT = 0; G.view.cut = true; }
+function layout() { const v = G.view; if (!v) return; if (G.state !== 'menu') return v.setShift(0, 0); const r = $('#menu').getBoundingClientRect(); v.aspect < .8 ? v.setShift(0, -(r.height * .86) / v.h / 2) : v.setShift((r.width * .86) / v.w / 2, 0); }
+let starTimer; function star() { clearTimeout(starTimer); starTimer = setTimeout(async () => {
+  const id = opt[edit], t = teamById(id), other = teamById(opt[edit === 'a' ? 'b' : 'a']), kits = edit === 'a' ? pickKits(t, other) : pickKits(other, t).reverse(), n = G.view.aspect < .8 ? 3 : G.view.w - $('#menu').offsetWidth < 560 ? 3 : 5; const s = t.players.filter(p => p.captain).concat(t.players.filter(p => p.star && !p.captain)).concat(t.players.filter(p => !p.star && !p.captain)).slice(0, n), order = n === 5 ? [3, 1, 0, 2, 4] : [1, 0, 2];
+  if (await G.view.setSquad(order.map(i => ({ team: t, kit: kits[0], player: s[i] }))) && G.state === 'menu') { clearTags(); order.forEach((i, k) => tag('s' + k, 'star', `${esc(s[i].last)}<small>${POS[s[i].no]}</small>`)); }
+}, 60); }
+$('#teams').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; sound.start(); sound.play({ type: 'ui' }); const o = edit === 'a' ? 'b' : 'a'; if (opt[o] === b.dataset.t) opt[o] = opt[edit]; opt[edit] = b.dataset.t; save(); drawMenu(); star(); });
+for (const k of ['A', 'B']) $('#slot' + k).addEventListener('click', () => { edit = k.toLowerCase(); sound.play({ type: 'ui' }); drawMenu(); star(); });
+$('#opts').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setOption(b); });
+async function setOption(b) { const k = b.dataset.k, v = OPTS.find(o => o[0] === k)[2][b.dataset.i][0]; if (opt[k] === v) return; opt[k] = v; save(); drawMenu(); if (k === 'night') G.view.setTime(v); if (k === 'gfx') { G.state = 'loading'; $('#loading').hidden = false; $('#loading').style.opacity = 1; $('#loadmsg').textContent = 'Changing graphics'; await makeView(); $('#loading').hidden = true; showMenu(); } }
+$('#play').addEventListener('click', start); $('#howto').addEventListener('click', () => controls(() => hide('#sheet')));
+
+// ---------------------------------------------------------------- match flow
+async function start() {
+  if (G.state !== 'menu') return; G.state = 'loading'; sound.start(); if (touch()) goFull(); clearTags(); $('#menu').hidden = true; const L = $('#loading'); L.hidden = false; L.style.opacity = 1; $('#loadmsg').textContent = 'Teams coming out'; $('#loadbar').style.width = 0;
+  const A = teamById(opt.a), B = teamById(opt.b), kits = pickKits(A, B), v = G.view; v.setShift(0, 0); await new Promise(r => setTimeout(r, 30));
+  await v.setSquad([A, B].flatMap((t, i) => t.players.map(player => ({ team: t, kit: kits[i], player }))), p => $('#loadbar').style.width = p * 100 + '%'); v.stadium.setTeams(A, B, kits); v.setTime(opt.night);
+  G.kits = kits; newMatch(); L.style.opacity = 0; setTimeout(() => L.hidden = true, 400); intro();
+  try { G.lock = await navigator.wakeLock?.request('screen'); } catch {}
+}
+function goFull() { try { const p = document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); p?.then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {}); } catch {} }
+function newMatch() {
+  const A = teamById(opt.a), B = teamById(opt.b); G.m = new Match({ teams: [A, B], halfSeconds: opt.len, difficulty: opt.diff, seed: +(params.get('seed') || 0) || (Math.random() * 1e9) | 0, auto: params.has('auto') }); G.acc = 0; G.cheer = .5; G.lastScore = G.lastClk = ''; G.view.snapshot(G.m); G.view.cut = true;
+  body.style.setProperty('--a', A.colors[0]); const bd = $('#board'); bd.querySelector('.a b').textContent = A.short; bd.querySelector('.b b').textContent = B.short; bd.querySelector('.a i').style.background = G.kits[0].main; bd.querySelector('.b i').style.background = G.kits[1].main; G.view.stadium.drawScreen(G.m); $('#board .s').textContent = '0 – 0'; $('#board .clk').textContent = "0'";
+}
+function intro() { G.state = 'intro'; G.introT = 0; $('#hud').hidden = false; body.dataset.screen = 'intro'; input.enabled = true; input.clear(); G.view.cut = true; G.introId = -1; $('#touch').style.visibility = 'hidden'; hint(touch() ? 'Tap to skip' : 'Press <kbd>Space</kbd> to skip'); clearTags(); }
+addEventListener('pointerdown', e => { if (G.state === 'intro' && !e.target.closest('#pause')) G.introT = 1e3; });
+function play() { G.state = 'play'; body.dataset.screen = 'play'; $('#touch').style.visibility = ''; $('#card').classList.remove('on'); hint(''); input.enabled = true; input.clear(); G.view.cut = true; for (const a of G.view.actors) a.an.first = true; G.view.snapshot(G.m); hide('#sheet'); if (!opt.seen.keys) { opt.seen.keys = 1; save(); G.state = 'paused'; controls(resume); } }
+function pause() { if (G.state !== 'play') return; G.state = 'paused'; sound.suspend(true); sheet(`<h2>Paused</h2><div class="row"><button class="primary" data-act="resume">Resume</button><button data-act="keys">Controls</button><button data-act="sound">Sound ${opt.sound ? 'on' : 'off'}</button><button data-act="quit">Leave match</button></div>`, { resume, keys: () => controls(pauseAgain), sound: b => { opt.sound = !opt.sound; save(); sound.setOn(opt.sound); b.textContent = `Sound ${opt.sound ? 'on' : 'off'}`; }, quit: () => { sound.suspend(false); showMenu(); } }); }
+const pauseAgain = () => { G.state = 'play'; pause(); };
+function resume() { hide('#sheet'); sound.suspend(false); input.clear(); G.last = 0; G.state = 'play'; }
+function hide(...s) { s.forEach(x => $(x).hidden = true); }
+function sheet(html, acts) { const b = $('#sheet .box'); b.innerHTML = html; $('#sheet').hidden = false; b.onclick = e => { const x = e.target.closest('[data-act]'); if (x) { sound.play({ type: 'ui' }); acts[x.dataset.act]?.(x); } }; b.querySelector('.primary')?.focus({ preventScroll: true }); }
+function controls(done) {
+  const t = touch(); sheet(`<h2>Controls</h2><dl class="keys">${(t ? [['Left thumb', 'Run left, run, run right'], ['Right thumb', 'Pass left, pass right']] : [['<kbd>↑</kbd>', 'Run'], ['<kbd>←</kbd><kbd>→</kbd>', 'Run left, run right'], ['<kbd>A</kbd>', 'Pass left'], ['<kbd>D</kbd>', 'Pass right']]).map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><p>${t ? 'Slide your left thumb across the pad to swerve without lifting it. ' : 'Hold ↑ with ← or → to swerve. '}Tackles and rucks are automatic. Without the ball, Run chases the ball carrier and the pass buttons switch player. For kicks at goal, press Run when the marker is in the green.</p><div class="row"><button class="primary" data-act="ok">Got it</button></div>`, { ok: done });
+}
+function statsHtml(m) { const [a, b] = m.stats, p = a.possession + b.possession || 1, pc = Math.round(a.possession / p * 100), rows = [[a.tries, 'Tries', b.tries], [pc + '%', 'Possession', 100 - pc + '%'], [Math.round(a.metres), 'Metres made', Math.round(b.metres)], [a.passes, 'Passes', b.passes], [`${a.tackles}/${a.tackles + a.missed}`, 'Tackles made', `${b.tackles}/${b.tackles + b.missed}`], [a.turnovers, 'Turnovers won', b.turnovers]], T = i => m.tryScorers.filter(s => s.team === i).map(s => `${esc(s.name)} ${s.min}'`).join(', ');
+  return `<div class="score"><span>${esc(m.teams[0].name)}</span><b>${m.score[0]} – ${m.score[1]}</b><span>${esc(m.teams[1].name)}</span></div><table class="stats">${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}${m.tryScorers.length ? `<tr class="tries"><td>${T(0)}</td><td>Try scorers</td><td>${T(1)}</td></tr>` : ''}</table>`; }
+function breakSheet() { const m = G.m; if (m.phase === 'halftime') { G.state = 'break'; sheet(`<h2>Half-time</h2>${statsHtml(m)}<div class="row"><button class="primary" data-act="go">Second half</button></div>`, { go: () => { m.secondHalf(); G.view.snapshot(m); for (const a of G.view.actors) a.an.first = true; play(); } }); }
+  else { G.state = 'break'; const d = m.score[0] - m.score[1]; sheet(`<h2>${d > 0 ? `${esc(m.teams[0].name)} win` : d < 0 ? `${esc(m.teams[1].name)} win` : 'All square'}</h2>${statsHtml(m)}<div class="row"><button class="primary" data-act="again">Play again</button><button data-act="menu">Change teams</button></div>`, { again: () => { hide('#sheet'); newMatch(); intro(); }, menu: showMenu }); } input.clear(); }
+$('#pause').addEventListener('click', () => G.state === 'intro' ? (G.introT = 1e3) : pause()); document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play') pause(); });
+
+// ---------------------------------------------------------------- HUD
+const tags = new Map(); function clearTags() { $('#tags').innerHTML = ''; tags.clear(); }
+function tag(k, cls, html) { let t = tags.get(k); if (!t) { const e = document.createElement('div'); e.innerHTML = '<span></span>'; $('#tags').append(e); tags.set(k, t = { e, s: e.firstChild }); } if (t.html !== html) t.s.innerHTML = t.html = html; if (t.cls !== cls) t.s.className = t.cls = cls; return t; }
+function put(k, p) { const t = tags.get(k); if (!t) return; const on = !!p && p.x > -60 && p.x < G.view.w + 60 && p.y > 0; t.e.style.visibility = on ? 'visible' : 'hidden'; if (on) t.e.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`; }
+let hintTxt = ''; function hint(h) { if (h === hintTxt) return; hintTxt = h; const e = $('#hint'); if (h) e.innerHTML = h; e.classList.toggle('on', !!h); }
+function card(p) { const c = $('#card'); if (!p) return c.classList.remove('on'); if (c._id !== p.info) { c._id = p.info; c.querySelector('b').textContent = p.no; c.querySelector('strong').textContent = p.info.name; c.querySelector('span').textContent = POS[p.no] + (p.info.captain ? ', captain' : ''); c.querySelector('b').style.background = G.m.teams[p.team].colors[0] === '#ffffff' ? '#8d1b2c' : G.m.teams[p.team].colors[0]; } c.classList.add('on'); }
+const K = { run: () => touch() ? '<kbd>Run</kbd>' : '<kbd>↑</kbd>', pass: () => touch() ? '<kbd>Pass</kbd>' : '<kbd>A</kbd> or <kbd>D</kbd>' };
+/** each tip is shown only the first few times it applies */
+function tip(m) { const u = m.auto ? null : m.phase === 'goalkick' && m.kick.team === 0 && m.kick.set && !m.kick.locked ? ['kick', `Press ${K.run()} when the marker is in the green`, 9] : m.phase === 'scrum' && m.pt > 1.6 ? ['scrum', `Tap ${K.run()} to push`, 4] : m.phase === 'base' && m.ball.held?.team === 0 ? ['base', touch() ? '<kbd>Pass</kbd> left or right, or <kbd>Run</kbd> it yourself' : `${K.pass()} to pass, ${K.run()} to run it yourself`, 5] : m.phase === 'open' && m.ball.held?.team === 1 ? ['def', `Hold ${K.run()} to chase the ball carrier`, 3] : m.phase === 'open' && m.ball.held?.team === 0 && m.time - m.ball.held.gotAt < 2.4 ? ['att', touch() ? 'Hold <kbd>Run</kbd>. <kbd>Pass</kbd> before you are tackled' : `Hold ${K.run()} to run, ${K.pass()} to pass`, 3] : null;
+  if (!u) { G.tip = null; return ''; } if (G.tip !== u[0]) { G.tip = u[0]; G.tipOk = (opt.seen[u[0]] || 0) < u[2]; if (G.tipOk) { opt.seen[u[0]] = (opt.seen[u[0]] || 0) + 1; save(); } } return G.tipOk ? u[1] : ''; }
+
+function hud() {
+  const m = G.m, v = G.view, sc = m.score.join(' – '), cl = Math.floor(m.minute) + "'"; if (G.lastScore !== sc) { G.lastScore = sc; $('#board .s').textContent = sc; v.stadium.drawScreen(m, m.phase === 'try' ? 'TRY!' : null); } if (G.lastClk !== cl) { G.lastClk = cl; $('#board .clk').textContent = cl; v.stadium.drawScreen(m, m.phase === 'try' ? 'TRY!' : null); }
+  const b = m.banner, B = $('#banner'), bt = b ? b.text + b.sub : ''; if (G.bt !== bt) { G.bt = bt; if (b) { B.querySelector('b').textContent = b.text; B.querySelector('span').textContent = b.sub; } B.classList.toggle('big', !!b && b.text === 'TRY!'); B.classList.toggle('on', !!b && !m.over && m.phase !== 'halftime'); }
+  const calm = ['open', 'base', 'tackled', 'ruck'].includes(m.phase), me = calm && m.control, c = m.ball.held; card(m.phase === 'try' ? m.scorer : me || (m.phase === 'goalkick' ? m.kicker : null));
+  tag('me', 'me', me ? `<b>${me.no}</b>${esc(me.info.last)}` : ''); put('me', me && v.headOf(me.id)); const T = v.targets || [null, null];
+  ['toL', 'toR'].forEach((k, i) => { const t = calm && T[i]; tag(k, 'to', t ? (i ? `${esc(t.info.last)}<kbd>${touch() ? '›' : 'D'}</kbd>` : `<kbd>${touch() ? '‹' : 'A'}</kbd>${esc(t.info.last)}`) : ''); put(k, t && v.headOf(t.id)); });
+  const f = calm && c && c.team === 1 ? c : null; tag('foe', 'foe', f ? `${f.no} ${esc(f.info.last)}` : ''); put('foe', f && v.headOf(f.id)); hint(tip(m));
+  const k = m.phase === 'goalkick' && m.kick.team === 0 && !m.auto && m.kick.set ? m.kick : null, M = $('#meter'); M.classList.toggle('on', !!k && (!k.locked || k.t < .8)); if (k) { const w = Math.min(98, .97 / m.kickSpread(k) * 100); M.children[0].style.width = w + '%'; M.children[0].style.marginLeft = -w / 2 + '%'; if (!k.locked) M.children[1].style.left = 50 - k.aim * 50 + '%'; }
+  const P = $('#push'), s = m.phase === 'scrum' && m.engaged; P.classList.toggle('on', s); if (s) { const d = Math.max(-1, Math.min(1, (m.drive || 0) / 1.6)) * 50; P.firstChild.style.left = (d < 0 ? 50 + d : 50) + '%'; P.firstChild.style.width = Math.abs(d) + '%'; }
+}
+
+function onEvents(m) {
+  for (const e of m.events) { const near = Math.max(.25, 1 - Math.hypot(m.ball.x - G.view.cam.position.x, m.ball.z - G.view.cam.position.z) / 70); sound.play(e, near);
+    if (e.type === 'tackle') { G.view.shake = Math.min(1, .5 + near * .5); G.view.spray(e.x, e.z, 12, 2.6); if (m.tackle.c.team === 0 || m.tackle.d === m.control) navigator.vibrate?.(28); G.cheer = Math.max(G.cheer, .3); } else if (e.type === 'missed') G.cheer = Math.max(G.cheer, .55); else if (e.type === 'try') { G.cheer = e.team === 0 ? 1.25 : .7; navigator.vibrate?.([60, 40, 90]); G.view.stadium.drawScreen(m, 'TRY!'); } else if (e.type === 'goal') G.cheer = 1; else if (e.type === 'turnover' || e.type === 'offload') G.cheer = Math.max(G.cheer, .7); else if (e.type === 'thud') G.view.spray(m.ball.x, m.ball.z, 3, 1.5); }
+  m.events.length = 0;
+}
+
+// ---------------------------------------------------------------- loop
+function frame(t) {
+  requestAnimationFrame(frame); if (G.state === 'loading') { G.last = t; return; } let dt = G.last ? (t - G.last) / 1000 : 1 / 60; G.last = t; const raw = dt; dt = Math.min(dt, .1); step(dt); if (raw < .25 && !document.hidden) G.view.adapt(raw);
+}
+function step(dt) {
+  const v = G.view, m = G.m, s = G.state;
+  if (s === 'menu') { v.showcase(dt); v.actors.forEach((a, i) => put('s' + i, v.headOf(i))); v.fitShadow({ x: 0, z: 1 }, 6); v.render(dt, .12); return; }
+  if (s === 'intro') { const D = 13; G.introT += dt; const id = v.walkPast(G.introT, D, m, dt); if (id !== G.introId) { G.introId = id; card(m.players[id]); } v.fitShadow({ x: v.camT.x, z: 3 }, 12); sound.crowd(.45); v.render(dt, .35); if (G.introT > D + .4) play(); return; }
+  const live = s === 'play'; if (live) { G.acc += dt * (m.phase === 'try' && m.pt < .9 ? .5 : 1); let n = 0; while (G.acc >= STEP && n++ < 8) { v.snapshot(m); m.step(m.auto ? NO_INPUT : input.read()); G.acc -= STEP; onEvents(m); } if (n >= 8) G.acc = 0; }
+  const paused = s === 'paused', d = paused ? 0 : dt; if (!paused) { v.updateMatch(m, d, live ? Math.min(1, G.acc / STEP) : 1); v.matchCamera(m, d); hud(); }
+  G.cheer = Math.max(0, G.cheer - d * .22); const c = m.ball.held, z = c ? c.z * m.dir(c.team) : 0, ex = Math.min(1, .1 + Math.max(0, z - 22) / 28 * .4 + (c && Math.hypot(c.vx, c.vz) > 8 ? .12 : 0) + G.cheer); G.excite += (ex - G.excite) * Math.min(1, d * 3); sound.crowd(G.excite);
+  const r = v.aspect < .8 ? 22 : 26; v.fitShadow({ x: v.camT.x, z: v.camT.z + 4 }, m.phase === 'try' ? 12 : r); if (!paused || G.dirty !== s) v.render(d, G.excite * .9); G.dirty = s; if (live && (m.phase === 'halftime' || m.phase === 'fulltime') && m.pt > 1.4) breakSheet();
+}
+G.step = step; G.input = input; G.start = start; G.play = play; G.opt = opt; boot();

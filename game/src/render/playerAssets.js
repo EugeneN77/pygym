@@ -85,7 +85,7 @@ export class PlayerAssets {
 
     const inst = {
       iA: new THREE.InstancedBufferAttribute(new Float32Array([row, L.layer, p.no - 1, L.beard]), 4),
-      iHair: new THREE.InstancedBufferAttribute(new Float32Array([...L.hair, p.hair === 'bald' ? 0 : 1]), 4),
+      iHair: new THREE.InstancedBufferAttribute(new Float32Array([...L.hair, p.hair === 'bald' ? 0 : FUR[p.hair] ? 1 : .5]), 4),
       iTint: new THREE.InstancedBufferAttribute(new Float32Array([...L.tint, L.eye]), 4),
       iBoot: new THREE.InstancedBufferAttribute(new Float32Array([...L.boots, L.seed]), 4) };
     const position = new THREE.BufferAttribute(pos, 3), normal = new THREE.BufferAttribute(nrm, 4, true);
@@ -94,9 +94,9 @@ export class PlayerAssets {
   }
 
   buildHair(p, L, sc, g, inst, layers) {
-    const M = this.meta, out = { pos: [], nrm: [], uv: [], kind: [], spine: [], idx: [] };
+    const M = this.meta, out = { pos: [], nrm: [], uv: [], kind: [], spine: [], idx: [], rest: [] };
     const piece = (name, kind, opt = {}) => {
-      const pos = this.decode(`h.${name}.pos`, M.q, M.cy), uv = this.get(`h.${name}.uv`), idx = this.get(`h.${name}.idx`), sp = this.get(`h.${name}.spine`), n = pos.length / 3;
+      const pos = this.decode(`h.${name}.pos`, M.q, M.cy), uv = this.get(`h.${name}.uv`), idx = this.get(`h.${name}.idx`), sp = this.get(`h.${name}.spine`), n = pos.length / 3, rest = Float32Array.from(pos);
       for (const k of M.morphs) { const d = L.morph[k] && this.get(`h.${name}.m.${k}`); if (d) for (let i = 0; i < d.length; i++) pos[i] += d[i] * M.qd * L.morph[k]; }
       for (let i = 0; i < pos.length; i++) pos[i] = (pos[i] - (i % 3 === 1 ? g : 0)) * sc;
       let nr = this.get(`h.${name}.nrm`); const mask = this.get(`h.${name}.mask`);
@@ -108,9 +108,9 @@ export class PlayerAssets {
       for (let r = 0; r < reps; r++) {
         const o = out.pos.length / 3, f = opt.len ? (r + .6) / reps : 0;
         for (let i = 0; i < n; i++) {
-          const mk = mask ? mask[i] / 255 : 1, e = opt.len ? opt.len * f * sc * (.2 + .8 * mk * mk) : 0;
+          const mk = mask ? mask[i] / 255 : 1, e = opt.len ? opt.len * f * sc : 0;
           out.pos.push(pos[i * 3] + nr[i * 3] * e, pos[i * 3 + 1] + nr[i * 3 + 1] * e - e * (opt.sag || 0) * f, pos[i * 3 + 2] + nr[i * 3 + 2] * e);
-          out.nrm.push(nr[i * 3], nr[i * 3 + 1], nr[i * 3 + 2]); out.uv.push(uv[i * 2], uv[i * 2 + 1]);
+          out.rest.push(rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]); out.nrm.push(nr[i * 3], nr[i * 3 + 1], nr[i * 3 + 2]); out.uv.push(uv[i * 2], uv[i * 2 + 1]);
           out.kind.push(kind, f, mask ? mask[i] / 255 * (opt.sel ? opt.sel(pos, i, sc) : 1) : 1, opt.freq || 1); out.spine.push(sp[i] / 255);
         }
         for (const k of idx) out.idx.push(k + o);
@@ -121,11 +121,11 @@ export class PlayerAssets {
     else if (STYLE_NAMES.includes(style)) { piece(style, 0); if (style === 'afro' || style === 'tousled') piece('scalp', 1, { len: .012, freq: 1 }); }
     else if (FUR[style]) piece('scalp', 1, { len: FUR[style], freq: style === 'curly' ? .38 : 1 });
     piece(L.seed > .5 ? 'brows' : 'brows2', 0);
-    if (L.beard === 2) piece('beard', 1, { len: .007, sag: .5 }); if (L.beard === 3) piece('beard', 1, { len: .024, sag: .9, freq: .6 });
+    if (L.beard === 2) piece('beard', 3, { len: .006, sag: .5 }); if (L.beard === 3) piece('beard', 3, { len: .022, sag: .9, freq: .6 });
     const b = new THREE.InstancedBufferGeometry(); b.instanceCount = 1;
     b.setIndex(new THREE.BufferAttribute(new Uint16Array(out.idx), 1));
     b.setAttribute('position', new THREE.BufferAttribute(new Float32Array(out.pos), 3)); b.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(out.nrm.map(v => v * 127)), 3, true));
-    b.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(out.uv), 2)); b.setAttribute('aKind', new THREE.BufferAttribute(new Float32Array(out.kind), 4)); b.setAttribute('aSpine', new THREE.BufferAttribute(new Float32Array(out.spine), 1));
+    b.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(out.uv), 2)); b.setAttribute('aRest', new THREE.BufferAttribute(new Float32Array(out.rest), 3)); b.setAttribute('aKind', new THREE.BufferAttribute(new Float32Array(out.kind), 4)); b.setAttribute('aSpine', new THREE.BufferAttribute(new Float32Array(out.spine), 1));
     const cap = p.cap ? lin(p.cap) : L.hair;
     b.setAttribute('iA', inst.iA); b.setAttribute('iHair', new THREE.InstancedBufferAttribute(new Float32Array([...L.hair, L.seed]), 4)); b.setAttribute('iBoot', new THREE.InstancedBufferAttribute(new Float32Array([...cap, 0]), 4));
     return b;

@@ -1,7 +1,7 @@
 // Positioning and decisions: attacking lines, defensive line, chase, AI ball carrier, set-piece formations.
 import { HALF_W, GOAL, clamp, dist, lerp } from './field.js';
 
-const HOLD = .42, ONSIDE = 5.6; // metres the defensive line stands off a ruck: a little more than real life, to open the game up
+const HOLD = .42, READ = .92, ONSIDE = 5.6; // metres the defensive line stands off a ruck: a little more than real life, to open the game up
 
 /** Point where runner p can cut off target c (constant-velocity interception). */
 export function pursue(p, c, lead = 1) {
@@ -52,7 +52,7 @@ export function defenceShape(m, team, dt, input, edge) {
     const far = Math.hypot(x - p.x, z - p.z); p.goal = { x: lerp(x, bx, open ? .12 : 0), z, pace: clamp(.4 + far * .1, .35, .95) * (open ? rush : 1) }; p.ready = far < 9; });
   if (deep) { const back = c && open ? clamp(17 - Math.max(0, Math.hypot(c.vx, c.vz) - 5) * 1.5, 9, 17) : 19; deep.goal = { x: clamp(bx * .72, -26, 26), z: clamp(tgt.z - d * back, -GOAL + 2, GOAL - 2), pace: .75 }; deep.ready = true; }
   const gained = !m.spot || !c || (c.z - m.spot.z) * -d > 1.5; // defenders hold their line until the runner reaches the gain line
-  for (const p of chasers) { const q = pursue(p, c, rush), r = dist(p, c), beaten = (c.z - p.z) * -d > -.3 ? 0 : 1; p.goal = { x: q.x, z: q.z + (beaten ? -d * .6 : 0), pace: r < 2.2 ? 1 : c.immune.any > m.time ? .62 : gained ? rush : rush * HOLD, exact: true }; p.ready = r < 7; }
+  for (const p of chasers) { const q = pursue(p, c, rush), r = dist(p, c), beaten = (c.z - p.z) * -d > -.3 ? 0 : 1; p.goal = { x: q.x, z: q.z + (beaten ? -d * .6 : 0), pace: r < 2.2 ? 1 : c.immune.any > m.time ? .62 : gained ? rush : rush * (m.hands <= 1 ? READ : HOLD), exact: true }; p.ready = r < 7; }
   if (user && (m.phase === 'open' || m.phase === 'base')) userDefence(m, c, tgt, input, edge, d);
 }
 const cut = (m, p, c) => pursue(p, c).t + dist(p, c) * .05 + (c.immune[p.id] > m.time ? 2 : 0) + (p.no === 15 ? .5 : 0);
