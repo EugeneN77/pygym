@@ -7,6 +7,7 @@ import { Rig, NB, mixq } from './rig.js';
 import { Animator, hasClip, TONE } from './anim.js';
 import { MotionDB } from './motion.js';
 import { Body } from './body.js';
+import { Post } from './post.js';
 import { Stadium } from './stadium.js';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
@@ -14,20 +15,20 @@ const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 export const QUALITY = {
   high: { dpr: 2, msaa: true, shadow: 2048, fabric: true, lod: [7.5, 17], fur: 6, skin: 1024, hiPitch: true, num: 256 },
   medium: { dpr: 1.6, msaa: true, shadow: 1536, fabric: true, lod: [4.5, 15], fur: 4, skin: 512, hiPitch: true, num: 256 },
-  low: { dpr: 1.1, msaa: false, shadow: 1280, fabric: false, lod: [2.5, 9], fur: 3, skin: 512, hiPitch: false, num: 128 },
+  low: { dpr: 1.35, msaa: true, shadow: 1280, fabric: false, lod: [2.5, 9], fur: 3, skin: 512, hiPitch: false, num: 128 },
 };
 
 export class View {
   constructor(el, quality = 'high') {
     this.q = QUALITY[quality]; this.quality = quality;
-    const r = this.r = new THREE.WebGLRenderer({ canvas: el, antialias: this.q.msaa, powerPreference: 'high-performance' });
-    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.info.autoReset = true;
+    const r = this.r = new THREE.WebGLRenderer({ canvas: el, antialias: false, powerPreference: 'high-performance' });
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.info.autoReset = false; this.post = new Post(r, { samples: this.q.msaa ? 4 : 0 }); this.focus = [40, 100, .3, .6, .5];
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(40, 1, .2, 420); this.scale = 1; this.camP = new THREE.Vector3(0, 7, -20); this.camT = new THREE.Vector3(); this.fov = 40; this.shake = 0; this.actors = []; this.mode = 'menu'; this.modeT = 0; this.slow = 0; this.frames = 0;
-    this.resize();
+    this.post.check(); this.resize();
   }
 
   async load(base, onProgress = () => {}) {
-    let n = 0; const total = 14, tick = () => onProgress(++n / total), max = this.r.capabilities.getMaxAnisotropy();
+    let n = 0; const total = 15, tick = () => onProgress(++n / total), max = this.r.capabilities.getMaxAnisotropy();
     const tex = async (f, srgb, rep = true, flip = true) => { const b = await (await fetch(base + f)).blob(), im = await createImageBitmap(b, { imageOrientation: flip ? 'flipY' : 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); tick(); const t = new THREE.Texture(im); Object.assign(t, { colorSpace: srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace, flipY: false, anisotropy: Math.min(max, this.quality === 'low' ? 4 : 12), minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true }); if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
     this.noise = noiseTexture();
     const [db, A, grass, grassN, crowd, day, dusk] = await Promise.all([MotionDB.load(base + 'motion.bin').then(d => { tick(); return d; }), PlayerAssets.load(base, { skinSize: this.q.skin, onProgress: tick }), tex('grass.webp', true), tex('grass_n.webp', false), tex('crowd.webp', true, false), tex('sky_day.webp', true), tex('sky_dusk.webp', true)]);
@@ -50,8 +51,9 @@ export class View {
   }
   setTime(night) {
     this.night = night; const s = this.skyU;
-    if (night) { s.uS.value = this.sky.dusk; s.uRot.value = .02; s.uGain.value = .22; s.uTint.value.set('#8fa2e0'); this.sunDir = new THREE.Vector3(-.52, .80, -.50).normalize(); this.sun.color.set('#f4f7ff'); this.sun.intensity = 3.3; this.fill.position.set(60, 60, 30); this.fill.intensity = 1.15; this.fill2.position.set(-20, 50, 80); this.fill2.intensity = .85; this.r.toneMappingExposure = 1.0; this.scene.environmentIntensity = .9; }
-    else { s.uS.value = this.sky.day; s.uRot.value = -.17; s.uGain.value = 1.15; s.uTint.value.set('#ffffff'); this.sunDir = new THREE.Vector3(-.56, .70, -.44).normalize(); this.sun.color.set('#fff0d8'); this.sun.intensity = 4.1; this.fill.intensity = 0; this.fill2.intensity = 0; this.r.toneMappingExposure = .92; this.scene.environmentIntensity = 1.0; }
+    if (night) { s.uS.value = this.sky.dusk; s.uRot.value = .02; s.uGain.value = .22; s.uTint.value.set('#8fa2e0'); this.sunDir = new THREE.Vector3(-.52, .80, -.50).normalize(); this.sun.color.set('#fbfaf6'); this.sun.intensity = 4.2; this.fill.position.set(60, 60, 30); this.fill.intensity = 1.15; this.fill2.position.set(-20, 50, 80); this.fill2.intensity = .85; this.r.toneMappingExposure = 1.5; this.scene.environmentIntensity = .62; this.look = { warm: '#fffaf2', sat: 1.1, glare: .12 }; }
+    else { s.uS.value = this.sky.day; s.uRot.value = -.17; s.uGain.value = 1.15; s.uTint.value.set('#ffffff'); this.sunDir = new THREE.Vector3(-.62, .60, -.46).normalize(); this.sun.color.set('#ffe9c8'); this.sun.intensity = 5.0; this.fill.intensity = 0; this.fill2.intensity = 0; this.r.toneMappingExposure = 1.3; this.scene.environmentIntensity = .85; this.look = { warm: '#fff8ef', sat: 1.06, glare: .06 }; }
+    const U = this.post.U; U.uWarm.value.set(this.look.warm); U.uSat.value = this.look.sat; U.uGlare.value = this.look.glare;
     this.fill.visible = this.fill2.visible = night;
     this.stadium.setLight(night, this.sunDir, night ? new THREE.Color('#000') : new THREE.Color('#fff1dc').multiplyScalar(.62), night ? new THREE.Color('#dfe6ff').multiplyScalar(.2) : new THREE.Color('#cfdcf0').multiplyScalar(.58));
     this.envDirty = true;
@@ -93,7 +95,7 @@ export class View {
       const { team, kit, player } = list[i], key = team.id + kit.main; if (!kits.has(key)) { const o = kitOverlay(team, kit), num = numberAtlas(team, this.q.num), m = pm.body(kit, o, num); texs.push(o, num); mats.push(m); kits.set(key, m); }
       const b = this.A.build(player, i, { furLayers: this.q.fur }), body = new THREE.Mesh(b.body[1], kits.get(key)), hair = new THREE.Mesh(b.hair, pm.hair); body.customDepthMaterial = pm.depth; body.castShadow = body.receiveShadow = true; hair.receiveShadow = true;
       for (const m of [body, hair]) { m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; }
-      actors.push({ player, team, body, hair, geos: b.body, rig: new Rig(b.joints), an: new Animator(this.db, (i * .37) % 1), feet: [{}, {}], was: new Float32Array(NB * 3), wasT: 1 / 60, phys: null, up: null, scale: b.scale, x: 0, z: 0, h: 0, px: 0, pz: 0, lod: 1 }); onProgress((i + 1) / n);
+      actors.push({ player, team, body, hair, geos: b.body, rig: new Rig(b.joints), an: new Animator(this.db, (i * .37) % 1), feet: [{}, {}], was: new Float32Array(NB * 3), wasT: 1 / 60, phys: null, up: null, scale: b.scale, wear: b.wear, x: 0, z: 0, h: 0, px: 0, pz: 0, lod: 1 }); onProgress((i + 1) / n);
       if (performance.now() - t > 24) { await new Promise(r => setTimeout(r)); t = performance.now(); if (this.squadToken !== token) { actors.forEach(a => a.geos.forEach(g => g.dispose())); return false; } }
     }
     this.clearActors(); this.actors = actors; this.mats = mats; this.texs = texs; this.bones = data; this.boneTex = bones; for (const a of actors) this.scene.add(a.body, a.hair); return true;
@@ -164,7 +166,7 @@ export class View {
       if (a.phys?.on) continue; const b = a.phys ||= new Body(a.rig), c = H && H.d === p.id ? this.actors[H.c] : null, sh = Math.sin(p.h), ch = Math.cos(p.h);
       let push = [0, 0, 0]; if (p.action === 'tackle') { const t = c ? [c.x - a.x, c.z - a.z] : [sh, ch], l = Math.hypot(...t) || 1; push = [t[0] / l * (c ? 2 : 1.6), c ? .3 : 1, t[1] / l * (c ? 2 : 1.6)]; }
       const dive = p.action === 'dive', lean = dive ? 3.6 : p.action === 'tackle' ? c ? 1.2 : 2.6 : 0; if (dive) push = [sh * .6, 1.5, ch * .6];
-      b.start(a.was, a.wasT || 1 / 60, push, lean ? [ch * lean, 0, -sh * lean] : null); b.dive = dive; b.tackler = p.action === 'tackle'; b.grip = b.thump = null; live.push(b);
+      b.start(a.was, a.wasT || 1 / 60, push, lean ? [ch * lean, 0, -sh * lean] : null); if (a.wear) { a.wear.array[0] = Math.min(1, a.wear.array[0] + .16); a.wear.needsUpdate = true; } /* every fall leaves its mark on the kit */ b.dive = dive; b.tackler = p.action === 'tackle'; b.grip = b.thump = null; live.push(b);
     }
     const D = H && this.actors[H.d], C = H && this.actors[H.c], d = D?.phys, c = C?.phys;
     if (d?.on && c?.on) { // the tackler's shoulder goes in at the waist and his arms close behind it
@@ -251,16 +253,19 @@ export class View {
 
   render(dt, excite = .1) {
     const f = this.fx; let any = false; for (let i = 0; i < f.N; i++) if (f.life[i] > 0) { any = true; f.life[i] -= dt; f.v[i * 3 + 1] -= 9.8 * dt; for (let k = 0; k < 3; k++) f.p[i * 3 + k] += f.v[i * 3 + k] * dt; if (f.p[i * 3 + 1] < .01) { f.p[i * 3 + 1] = .01; f.v.fill(0, i * 3, i * 3 + 3); } } this.grassFx.visible = any; if (any) { this.grassFx.geometry.attributes.position.needsUpdate = true; this.grassFx.geometry.attributes.aL.needsUpdate = true; }
-    if (this.envDirty) this.bakeEnv(); this.stadium.update(dt, this.cam, excite); this.r.render(this.scene, this.cam); this.frames++;
+    this.db.budget = 6; if (this.envDirty) this.bakeEnv(); this.stadium.update(dt, this.cam, excite); this.r.info.reset(); const F = this.focus, d = this.camP.distanceTo(this.camT), close = clamp((13 - d) / 6, 0, 1); /* a long lens on a close-up throws the stands further out of focus */ F[0] = lerp(48, d + 2.5, close); F[1] = lerp(120, d + 28, close); F[4] = lerp(.42, 1, close);
+    if (this.post.ok) this.post.render(this.scene, this.cam, F, dt); else this.r.render(this.scene, this.cam); this.frames++;
   }
   /** lower or raise internal resolution to hold the frame rate */
   adapt(dt) {
-    this.avg = this.avg ? this.avg * .95 + dt * .05 : dt; if ((this.nAdapt = (this.nAdapt || 0) + 1) < 45) return; this.nAdapt = 0; const fps = 1 / this.avg; let s = this.scale; if (fps < 50) s = Math.max(.5, s * (fps < 35 ? .84 : .93)); else if (fps > 57.5) s = Math.min(1, s * 1.04); if (Math.abs(s - this.scale) > .015) { this.scale = s; this.resize(); }
+    this.avg = this.avg ? this.avg * .95 + dt * .05 : dt; if ((this.nAdapt = (this.nAdapt || 0) + 1) < 45) return; this.nAdapt = 0; const fps = 1 / this.avg; let s = this.scale; if (this.held > 0) { this.held--; return; }
+    if (this.dropped && fps < this.dropped * 1.03) { if (++this.vain >= 2) { s = 1; this.vain = 0; this.dropped = 0; this.held = 40; } } else this.vain = 0; // fewer pixels did not help: something else is the limit, so keep the picture sharp
+    if (this.held > 0) ; else if (fps < 50) { this.dropped = s > .56 ? fps : 0; s = Math.max(.55, s * (fps < 35 ? .84 : .93)); } else { this.dropped = 0; if (fps > 57.5) s = Math.min(1, s * 1.04); } if (Math.abs(s - this.scale) > .015) { this.scale = s; this.resize(); }
   }
   /** move the picture off-centre (fractions of the screen) so panels do not cover it */
   setShift(x, y) { this.shift = [x, y]; this.applyShift(); }
   applyShift() { const [x, y] = this.shift || [0, 0]; if (x || y) this.cam.setViewOffset(this.w, this.h, -x * this.w, -y * this.h, this.w, this.h); else this.cam.clearViewOffset(); }
-  resize() { const e = this.r.domElement, w = e.clientWidth || innerWidth, h = e.clientHeight || innerHeight; this.aspect = w / h; this.r.setPixelRatio(Math.min(devicePixelRatio || 1, this.q.dpr) * this.scale); this.r.setSize(w, h, false); this.cam.aspect = this.aspect; this.cam.updateProjectionMatrix(); this.w = w; this.h = h; this.applyShift(); if (this.grassFx) this.grassFx.material.uniforms.uH.value = h * this.r.getPixelRatio(); }
+  resize() { const e = this.r.domElement, w = e.clientWidth || innerWidth, h = e.clientHeight || innerHeight; this.aspect = w / h; const pr = Math.min(devicePixelRatio || 1, this.q.dpr); this.r.setPixelRatio(this.post.ok ? pr : pr * this.scale); this.r.setSize(w, h, false); if (this.post.ok) this.post.setSize(Math.floor(w * pr), Math.floor(h * pr), this.scale); this.cam.aspect = this.aspect; this.cam.updateProjectionMatrix(); this.w = w; this.h = h; this.applyShift(); if (this.grassFx) this.grassFx.material.uniforms.uH.value = h * this.r.getPixelRatio() * (this.post.ok ? this.scale : 1); }
   /** world point to CSS pixels, or null when behind the camera */
   project(x, y, z) { V3.set(x, y, z).project(this.cam); return V3.z > 1 ? null : { x: (V3.x + 1) / 2 * this.w, y: (1 - V3.y) / 2 * this.h }; }
   headOf(id) { const a = this.actors[id]; if (!a) return null; const j = a.rig.p; return this.project(j[15], j[16] + .34, j[17]); }

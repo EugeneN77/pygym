@@ -111,3 +111,4 @@ body.touch #hint{bottom:auto;top:calc(12px + var(--st));left:calc(318px + var(--
 
 body[data-screen=intro] #card{top:auto;bottom:calc(20px + var(--sb));left:calc(16px + var(--sl))}
 @media (max-height:460px) and (max-width:740px) and (min-aspect-ratio:4/5){#menu{width:calc(68vw + var(--sl))}#menu .opts{gap:5px 8px}#menu .opts label{width:46px;font-size:13px}#menu .opts button{font-size:13.5px;white-space:nowrap}.versus span{font-size:18px}.versus small{display:none}}
+#sheet .credit{font-size:12px;line-height:1.35;opacity:.62}#sheet .credit a{color:inherit}

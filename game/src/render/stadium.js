@@ -56,11 +56,11 @@ vec3 g = mix(g1.rgb, g2.rgb * 1.05, .38 + .3 * smoothstep(15., 60., dist)); floa
 vec3 V = normalize(cameraPosition - vW);
 float inside = step(abs(p.x), 40.) * step(abs(p.y), 64.);
 float st = p.y / 5. + 200.5, sw = fwidth(st), stripe = mix(-1., 1., smoothstep(-sw, sw, abs(fract(st * .5) * 2. - 1.) - .5)); gMow = stripe * inside;
-g = pow(g, vec3(.86)) * vec3(.98, 1.06, .80);
+g = pow(g, vec3(.94)) * vec3(1.0, 1.02, .84);
 g *= 1. + gMow * (.11 + .13 * abs(V.z) * (1. - V.y));                           // rolled grass leans away or towards you
-g *= .84 + .32 * nz.g; g = mix(g, g * vec3(1.16, 1.02, .8), smoothstep(.45, .75, nz2.g) * .4);
+g *= .80 + .40 * nz.g; g *= .90 + .22 * texture(uNz, p * .0031 + .4).g; g = mix(g, g * vec3(1.16, 1.02, .8), smoothstep(.45, .75, nz2.g) * .4);
 float wear = smoothstep(.56, .74, nz2.g) * (1. - smoothstep(8., 26., abs(p.x))) * (1. - smoothstep(22., 50., abs(p.y))); g = mix(g, vec3(.17, .13, .06) * (.6 + h), wear * .34);
-g *= .62 + .72 * h;
+g *= .50 + .96 * h;
 gPaint = markings(p) * smoothstep(.08, .34, h + .16) * (.86 + .14 * nz2.g);
 g = mix(g, vec3(.83, .85, .82) * (.72 + .4 * h), gPaint);
 if (inside < .5) g = vec3(.035, .038, .045) * (.8 + .4 * nz2.g);
@@ -90,12 +90,12 @@ void main() {
     vec2 q = vec2((vU.x - (id + .5 + (h.w - .5) * .3) * PITCH) / 1.1 + .5, (vU.y - bob) / 1.4); if (g.x > .5) q.x = 1. - q.x; if (q.x < 0. || q.x > 1. || q.y < 0. || q.y > .94) continue;
     vec2 cell = vec2(float(v % 8), 1. - float(v / 8)); vec4 t = textureGrad(uA, (cell + q) / vec2(8., 2.), dx, dy); if (t.a > 0.01) t.rgb /= mix(1., t.a, .0);
     float mx = max(t.r, max(t.g, t.b)), mn = min(t.r, min(t.g, t.b)), shirt = (1. - smoothstep(.10, .24, (mx - mn) / (mx + .02))) * smoothstep(.12, .3, mx);
-    vec3 c = g.y < .52 ? uC[int(g.z * 1.99)] : g.y < .74 ? uC[2 + int(g.z * 1.99)] : g.z < .4 ? uC[4] : g.z < .75 ? uC[5] : vec3(h.y, h.z, h.w) * .5; t.rgb = mix(t.rgb, t.rgb * c * 1.35, shirt);
+    vec3 c = g.y < .36 ? uC[int(g.z * 1.6)] : g.y < .46 ? uC[2 + int(g.z * 1.99)] : g.z < .62 ? uC[4] * (.5 + 1.6 * h.y) : g.z < .72 ? uC[5] * .7 : mix(vec3(.16), vec3(h.y, h.z, h.w), .35) * (.25 + .5 * h.z); c = mix(vec3(dot(c, vec3(.3, .59, .11))), c, .72) * (.62 + .5 * h.w); t.rgb = mix(t.rgb * .82, t.rgb * c * 1.25, shirt);
     acc.rgb = mix(acc.rgb, t.rgb, t.a); acc.a = max(acc.a, t.a);
     if (uFlash > 0. && h4(vec2(id, vRow + floor(uT * 9.))).x > 1. - uFlash) acc.rgb += vec3(9.) * smoothstep(.1, .0, length(q - vec2(.5, .55))); }
   if (acc.a < .42 && (px < 5. || vU.y > .5)) discard;
   vec3 seat = uC[0] * .05 + .010; vec3 col = mix(seat, acc.rgb, smoothstep(.2, .6, acc.a));
-  float shade = mix(.35, 1., smoothstep(.05, .7, vU.y)); float sun = saturate(dot(normalize(vN + vec3(0., .9, 0.)), uSunDir));
+  float shade = mix(.22, 1., smoothstep(.05, .8, vU.y)) * mix(1., .58, smoothstep(9., 34., vW.y)); float sun = saturate(dot(normalize(vN + vec3(0., .9, 0.)), uSunDir));
   gl_FragColor = vec4(col * shade * (uAmb + uSun * sun) * uDim, 1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -117,7 +117,7 @@ export class Stadium {
     const tier = T => [[T.d - .1, T.h - 1], [T.d - .1, T.h + .1], [T.d + T.rows * T.run + 1.5, T.h + (T.rows + 1.5) * T.rise]];
     const conc = this.conc = std({ color: '#4b5058', side: THREE.DoubleSide }); g.add(new THREE.Mesh(mergeGeometries([sweep(path, [[-.1, 0], ...tier(LOWER)]), sweep(path, tier(UPPER)), sweep(path, [[UPPER.d - .2, UPPER.h - .9], [UPPER.d + 9, UPPER.h - 1.6], [UPPER.d + 9, 12]])]), conc));
     // hospitality glass between the tiers and a ribbon board above it
-    const glass = canvas(512, 64), gx = glass.getContext('2d'); gx.fillStyle = '#0b0e13'; gx.fillRect(0, 0, 512, 64); for (let i = 0; i < 16; i++) { gx.fillStyle = `rgba(255,${190 + i * 3},${120 + (i * 37) % 60},${.25 + ((i * 53) % 10) / 16})`; gx.fillRect(i * 32 + 2, 6, 28, 46); gx.fillStyle = 'rgba(8,10,14,.55)'; for (let k = 0; k < 3; k++) gx.fillRect(i * 32 + 5 + k * 8 + (i * 7) % 4, 28 + (i + k) % 3 * 2, 5, 24); }
+    const glass = canvas(512, 64), gx = glass.getContext('2d'); gx.fillStyle = '#0b0e13'; gx.fillRect(0, 0, 512, 64); for (let i = 0; i < 16; i++) { const lit = [.10, .34, .06, .16, .05, .27, .12, .07, .22, .05, .30, .09, .14, .05, .19, .08][i], gr = gx.createLinearGradient(0, 6, 0, 54); gr.addColorStop(0, `rgba(255,226,186,${lit * 1.5})`); gr.addColorStop(1, `rgba(214,176,132,${lit * .6})`); gx.fillStyle = gr; gx.fillRect(i * 32 + 1, 6, 30, 48); gx.fillStyle = 'rgba(120,150,180,.10)'; gx.fillRect(i * 32 + 1, 6, 30, 14); gx.fillStyle = 'rgba(6,8,11,.7)'; for (let k = 0; k < 3; k++) { const x = i * 32 + 5 + k * 8 + (i * 7) % 4, y = 29 + (i + k) % 3 * 2; gx.beginPath(); gx.arc(x + 2.5, y, 2.4, 0, 7); gx.fill(); gx.fillRect(x, y + 2, 5, 22); } }
     const gt = Object.assign(new THREE.CanvasTexture(glass), { colorSpace: THREE.SRGBColorSpace, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 4 }); gt.repeat.set(1 / 24, 1 / 3.1);
     this.glass = new THREE.MeshBasicMaterial({ map: gt, side: THREE.DoubleSide }); g.add(new THREE.Mesh(sweep(path, [[UPPER.d + 3.8, 12.6], [UPPER.d + 3.8, 15.7]]), this.glass));
     this.board = this.makeBoard(); const ribbon = this.ribbonMat = new THREE.MeshBasicMaterial({ map: this.board.ribbon, side: THREE.DoubleSide }); g.add(new THREE.Mesh(sweep(path, [[UPPER.d - .22, UPPER.h - .95], [UPPER.d - .22, UPPER.h + .15]]), ribbon));

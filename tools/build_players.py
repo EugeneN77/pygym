@@ -27,12 +27,15 @@ NB = 13380  # body vertices
 # ---------------------------------------------------------------- shapes
 uni = lambda m, w: T(f'macrodetails/universal-male-young-{m}muscle-{w}weight')
 cau, afr, asi = (T(f'macrodetails/{r}-male-young') for r in ('caucasian', 'african', 'asian'))
-U0 = .62 * uni('max', 'average') + .38 * uni('average', 'average')
-UH = .75 * uni('max', 'max') + .25 * uni('average', 'max')
-UL = .45 * uni('max', 'min') + .55 * uni('average', 'min')
+U0 = .74 * uni('max', 'average') + .26 * uni('max', 'max')
+UH = 1.0 * uni('max', 'max')
+UL = .72 * uni('max', 'average') + .28 * uni('average', 'average')
 ideal = .5 * T('macrodetails/proportions/male-young-maxmuscle-averageweight-idealproportions')
-base_shape = B.v + cau + U0 + ideal
 pair = lambda p: T(p.replace('*', 'l')) + T(p.replace('*', 'r'))
+# test-match builds: thick neck and shoulders, heavy thighs, calves and forearms
+rugby = .35 * T('neck/measure-neck-circ-incr') + .45 * T('torso/torso-muscle-pectoral-incr') + .5 * T('torso/torso-muscle-dorsi-incr') + .5 * pair('arms/*-upperarm-shoulder-muscle-incr') \
+    + .55 * pair('arms/*-upperarm-muscle-incr') + .55 * pair('arms/*-lowerarm-muscle-incr') + .6 * pair('legs/*-upperleg-muscle-incr') + .6 * pair('legs/*-lowerleg-muscle-incr') + .4 * pair('hands/*-hand-scale-incr')
+base_shape = B.v + cau + U0 + ideal + rugby
 FULL = {'heavy': UH - U0, 'lean': UL - U0, 'african': afr - cau, 'asian': asi - cau}
 neck = T('neck/measure-neck-circ-incr')
 FACE = {
@@ -93,10 +96,10 @@ def curl(v):
         across = bone_head('index_01_' + s, v) - bone_head('pinky_01_' + s, v)
         acc = np.zeros_like(v)
         tot = np.zeros(len(v))
-        for f, amt in (('index', .42), ('middle', .5), ('ring', .56), ('pinky', .6), ('thumb', .16)):
+        for f, amt in (('index', .54), ('middle', .64), ('ring', .70), ('pinky', .74), ('thumb', .24)):
             M = np.eye(4)
             pn = np.cross(fwd, across)  # also close the spread between the fingers
-            spread = {'index': -.13, 'middle': -.02, 'ring': .11, 'pinky': .24, 'thumb': -.25}[f]
+            spread = {'index': -.17, 'middle': -.02, 'ring': .14, 'pinky': .30, 'thumb': -.34}[f]
             ax = across if f != 'thumb' else np.cross(fwd, across)
             for k in (1, 2, 3):
                 b = f'{f}_0{k}_{s}'

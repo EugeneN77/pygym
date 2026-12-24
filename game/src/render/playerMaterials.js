@@ -33,7 +33,7 @@ float beardMask(vec3 r, float n) {
 `;
 
 export function playerMaterials(assets, noise, bones, quality) {
-  const common = { uBones: { value: bones }, uNoise: { value: noise }, uFace: { value: assets.meta.face } };
+  const common = { uBones: { value: bones }, uNoise: { value: noise }, uFace: { value: assets.meta.face }, uFolds: { value: assets.foldTex } };
   const body = (kit, overlay, numbers) => {
     const m = new THREE.MeshStandardMaterial({ roughness: .8, metalness: 0, envMapIntensity: 1 });
     const c = h => ({ value: new THREE.Color(h) });
@@ -43,22 +43,29 @@ export function playerMaterials(assets, noise, bones, quality) {
       Object.assign(s.uniforms, u);
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
 ${SKIN_VERT}
-in vec4 aAux, aMask; in vec3 aRest; in vec4 iTint, iBoot, iHair;
-out vec4 vAux; out vec4 vMask; out vec3 vRest; out vec2 vSkinUv; flat out vec4 fA, fTint, fBoot, fHair; mat4 gSkin;`)
+in vec4 aAux, aMask; in vec3 aRest; in vec4 iTint, iBoot, iHair; in float iWear;
+out vec3 vTx, vTy, vWp; flat out vec3 fPose; out vec4 vAux; out vec4 vMask; out vec3 vRest; out vec2 vSkinUv; flat out vec4 fA, fTint, fBoot, fHair; mat4 gSkin;`)
         .replace('#include <beginnormal_vertex>', 'gSkin = skinM(); vec3 objectNormal = mat3(gSkin) * normal;')
-        .replace('#include <begin_vertex>', 'vec3 transformed = (gSkin * vec4(position, 1.)).xyz; vAux = vec4(aAux.xyz, normal.z); vMask = aMask; vRest = aRest; vSkinUv = uv; fA = iA; fTint = iTint; fBoot = iBoot; fHair = iHair;');
+        .replace('#include <begin_vertex>', `vec3 transformed = (gSkin * vec4(position, 1.)).xyz; vAux = vec4(aAux.xyz, normal.z); vMask = aMask; vRest = aRest; vSkinUv = uv; fA = iA; fTint = iTint; fBoot = iBoot; fHair = iHair;
+{ mat3 vm = mat3(viewMatrix), gs = mat3(gSkin); vTx = vm * gs[0]; vTy = vm * gs[1]; vWp = transformed; // how far the body is twisted and the stride is open: picks the creases
+  mat3 pe = mat3(boneAt(0.)); fPose = vec3(-dot(boneAt(3.)[0].xyz, pe[2]) * 1.8, dot(boneAt(18.)[1].xyz - boneAt(14.)[1].xyz, pe[2]) * .85, iWear); }`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-uniform highp sampler2DArray uSkins; uniform sampler2D uKit, uNum, uNoise; uniform vec3 uMain, uSecond, uTrim, uNumCol, uShorts, uSocks, uSockTop; uniform float uHoops;
-in vec4 vAux; in vec4 vMask; in vec3 vRest; in vec2 vSkinUv; flat in vec4 fA, fTint, fBoot, fHair;
+uniform highp sampler2DArray uSkins; uniform sampler2D uKit, uNum, uNoise, uFolds; uniform vec3 uMain, uSecond, uTrim, uNumCol, uShorts, uSocks, uSockTop; uniform float uHoops;
+in vec3 vTx, vTy, vWp; flat in vec3 fPose; in vec4 vAux; in vec4 vMask; in vec3 vRest; in vec2 vSkinUv; flat in vec4 fA, fTint, fBoot, fHair;
 ${FACE}
-float gRough, gSSS, gBump, gScalp = 0.; vec2 gBumpUv;
+float gRough, gSSS, gBump, gScalp = 0.; vec2 gBumpUv, gFold = vec2(0.);
+vec2 folds(vec3 r, vec2 gx, vec2 gy, float back, float shorts, float pose) { // slopes of the simulated cloth: at ease, blended with mid-stride (mirrored for the other side)
+  float v = shorts > .5 ? clamp(r.y - .60, .004, .496) * .6667 : .3333 + clamp(r.y - .64, .004, .996) * .6667, w = min(abs(pose), 1.), s = pose < 0. ? -1. : 1.;
+  gx *= vec2(.5, .6667); gy *= vec2(.5, .6667); vec2 a = textureGrad(uFolds, vec2((clamp(r.x + .5, .004, .996) + back) * .5, v), gx, gy).rg, b = textureGrad(uFolds, vec2((clamp(r.x * s + .5, .004, .996) + back) * .5, v), gx, gy).ba;
+  a = a * 1.8 - .9; b = (b * 1.8 - .9) * vec2(s, 1.); return mix(a, b, w) * smoothstep(.06, .42, abs(vAux.w)); /* the sides of the body are seen edge-on by the front and back pictures */ }
 vec3 bump(vec3 n, vec3 p, vec2 q, float k) {
   vec2 dx = dFdx(q), dy = dFdy(q); float h = texture(uNoise, q).r;
   float hx = (texture(uNoise, q + dx).r - h) * k, hy = (texture(uNoise, q + dy).r - h) * k;
   vec3 sx = dFdx(p), sy = dFdy(p), r1 = cross(sy, n), r2 = cross(n, sx); float d = dot(sx, r1);
   return normalize(abs(d) * n - sign(d) * (hx * r1 + hy * r2)); }`)
         .replace('#include <map_fragment>', /* glsl */`
-int part = int(vAux.x + .5); float t = vAux.y / 127., back = step(vAux.w, 0.); gRough = .82; gSSS = 0.; gBump = 0.; gBumpUv = vRest.xy * vec2(1.5, 2.1) + back * .37 + fBoot.w;
+vec2 gX = dFdx(vRest.xy), gY = dFdy(vRest.xy); int part = int(vAux.x + .5); vec4 gz = texture(uNoise, vWp.xz * 5.3); if (vWp.y < .004 + .042 * gz.b * gz.g * 1.4) discard; // boots, knees and shoulders sink into the grass
+float t = vAux.y / 127., back = step(vAux.w, 0.); gRough = .82; gSSS = 0.; gBump = 0.; gBumpUv = vRest.xy * vec2(1.5, 2.1) + back * .37 + fBoot.w;
 vec3 col = uMain; vec4 nz = texture(uNoise, vRest.xy * 3. + fBoot.w);
 if (part == 0) {
   vec3 sk = texture(uSkins, vec3(vSkinUv.x, 1. - vSkinUv.y, fA.y)).rgb * fTint.rgb;
@@ -79,16 +86,19 @@ else if (part == 1) {
     vec2 cell = vec2(mod(fA.z, 4.), 3. - floor(fA.z / 4.)); float a = textureGrad(uNum, (cell + d) / 4., dFdx(d) / 4., dFdy(d) / 4.).r;
     if (uHoops > .5) b = mix(b, uSecond, .0); b = mix(b, uNumCol, smoothstep(.3, .7, a)); }
   b = mix(b, uTrim, step(.965, t) * (1. - sleeve) * step(abs(vRest.x), .105)); b = mix(b, uTrim, step(1.925, t));
-  col = b * (.95 + .1 * nz.g); gBump = mix(.0035, .0075, smoothstep(1.32, 1.05, vRest.y)) * (1. - sleeve * .4); gRough = .74; }
-else if (part == 2) { col = uShorts * (.95 + .1 * nz.g); gBump = .007; gRough = .76; gBumpUv = vRest.xy * vec2(3.1, 1.7) + fBoot.w; }
+  col = b * (.95 + .1 * nz.g); gFold = folds(vRest, gX, gY, back, 0., fPose.x); gRough = .74; }
+else if (part == 2) { col = uShorts * (.95 + .1 * nz.g); gFold = folds(vRest, gX, gY, back, 1., fPose.y); gRough = .76; }
 else if (part == 3) { float r = .95 + .07 * step(.5, fract(vRest.x * 160.)); col = mix(uSocks, uSockTop, step(t, .1) + step(abs(t - .19), .022)) * r; gBump = .004; gRough = .88; }
 else if (part == 4) { col = fBoot.rgb; float sole = step(t, .16); col = mix(col, vec3(.05), sole); float str = step(abs(fract((vRest.z + t * .05) * 40.) - .5), .15) * step(.25, t) * step(t, .55) * step(abs(vRest.z - .02 + t * .05), .036) * step(abs(vAux.w), .75); col = mix(col, dot(fBoot.rgb, vec3(.33)) > .4 ? vec3(.04) : vec3(.9), str); gRough = .38; }
 else { vec2 e = vec2((fTint.w + clamp(vSkinUv.x, .01, .99)) / 8., (880. + (1. - clamp(vSkinUv.y, .01, .99)) * 128.) / 1024.); col = texture(uSkins, vec3(e, 0.)).rgb * .85; gRough = .12; }
+if (part < 5) { // mud and grass stains collect where players land: knees, hips, elbows, shoulders
+  vec4 d1 = texture(uNoise, vRest.xy * 1.7 + fBoot.w * 7.), d2 = texture(uNoise, vRest.xy * 7. + fBoot.w); float low = part == 4 ? .5 : part == 3 ? .22 : part == 2 ? .20 : part == 1 ? .10 + .12 * smoothstep(1.25, .85, vRest.y) : .02;
+  float m = smoothstep(.98 - fPose.z * .52, 1.24 - fPose.z * .52, d1.g + low + d2.g * .34) * smoothstep(0., .14, fPose.z); col = mix(col, mix(vec3(.095, .085, .035), vec3(.085, .055, .028), d2.r) * (.7 + .6 * d2.g), m * .72); gRough = mix(gRough, .92, m); }
 diffuseColor.rgb = col;`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
-        .replace('#include <normal_fragment_maps>', quality.fabric ? 'if (gBump > 0.) normal = bump(normal, -vViewPosition, gBumpUv, gBump);' : '')
+        .replace('#include <normal_fragment_maps>', 'normal = normalize(normal - (vTx * gFold.x + vTy * gFold.y) * 1.55);' + (quality.fabric ? 'if (gBump > 0.) normal = bump(normal, -vViewPosition, gBumpUv, gBump);' : ''))
         .replace('#include <lights_physical_pars_fragment>', wrapSSS)
-        .replace('#include <aomap_fragment>', `{ float ao = mix(1., vAux.z / 255., .9); reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= ao * ao; reflectedLight.directDiffuse *= mix(1., ao, .35); reflectedLight.directSpecular *= 1. - gScalp * .92; reflectedLight.indirectSpecular *= 1. - gScalp * .92;
+        .replace('#include <aomap_fragment>', `{ float ao = mix(1., vAux.z / 255., .9) * (1. - min(dot(gFold, gFold) * 2.6, .4)); reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(1.2)); reflectedLight.indirectSpecular = min(reflectedLight.indirectSpecular, vec3(.8)); reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= ao * ao; reflectedLight.directDiffuse *= mix(1., ao, .35); reflectedLight.directSpecular *= 1. - gScalp * .92; reflectedLight.indirectSpecular *= 1. - gScalp * .92;
   if (part == 1 || part == 2) reflectedLight.directDiffuse += diffuseColor.rgb * pow(1. - saturate(dot(normal, normalize(vViewPosition))), 4.) * .06; }`);
     };
     m.customProgramCacheKey = () => 'player-body' + quality.fabric;
@@ -118,7 +128,7 @@ else { vec2 g = vHuv * vec2(8., 4.4); g.x += step(1., mod(g.y, 2.)) * .5; vec2 f
 diffuseColor.a = al;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif (kind != 2) normal *= faceDirection;')
-      .replace('#include <aomap_fragment>', 'if (kind == 1 || kind == 3) { float a = .45 + .55 * vKind.y; reflectedLight.indirectDiffuse *= a; } if (kind != 2) { reflectedLight.indirectSpecular *= .08; reflectedLight.directSpecular *= kind == 0 ? .22 : .06; }');
+      .replace('#include <aomap_fragment>', 'reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(1.)); if (kind == 1 || kind == 3) { float a = .45 + .55 * vKind.y; reflectedLight.indirectDiffuse *= a; } if (kind != 2) { reflectedLight.indirectSpecular *= .08; reflectedLight.directSpecular *= kind == 0 ? .22 : .06; }');
   };
   hair.customProgramCacheKey = () => 'player-hair';
 

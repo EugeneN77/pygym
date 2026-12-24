@@ -32,6 +32,10 @@ npm test
 and sound, and `src/data/teams.js` holds every squad and player look. `src/dev-*.js` are viewers for checking
 players and match moments. Models and textures are built by `../tools`; see `CREDITS.md` for sources.
 
+Movement: `motion.js` picks, several times a second, the moment in the motion capture (`assets/motion.bin`, built by
+`../tools/build_motion.mjs`) that best continues what a player is doing. `body.js` takes over in contact: tackles, falls and
+dives are simulated bodies. Kit creases come from a cloth simulation (`../tools/bake_folds.py`). `post.js` is the camera.
+
 ## Android
 
 ```sh

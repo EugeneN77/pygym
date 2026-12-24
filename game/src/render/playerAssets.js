@@ -17,7 +17,7 @@ export class PlayerAssets {
   static async load(base = 'assets/', { skinSize = 1024, onProgress } = {}) {
     const a = new PlayerAssets();
     const img = async n => { const b = await (await fetch(base + n)).blob(); onProgress?.(); return createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); };
-    const [bin, hair, ...skins] = await Promise.all([
+    const [folds, bin, hair, ...skins] = await Promise.all([img('folds.webp'),
       fetch(base + 'players.bin').then(r => { if (!r.ok) throw new Error('players.bin ' + r.status); return r.arrayBuffer(); }).then(b => { onProgress?.(); return b; }),
       img('hair.webp'), ...['light', 'freckled', 'brown', 'dark'].map(s => img(`skin_${s}.webp`))]);
     const n = new DataView(bin).getUint32(0, true);
@@ -30,6 +30,11 @@ export class PlayerAssets {
     skins.forEach((s, i) => { cx.drawImage(s, 0, 0, skinSize, skinSize); px.set(cx.getImageData(0, 0, skinSize, skinSize).data, i * skinSize * skinSize * 4); });
     a.skinTex = new THREE.DataArrayTexture(px, skinSize, skinSize, 4);
     Object.assign(a.skinTex, { colorSpace: THREE.SRGBColorSpace, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 4, needsUpdate: true });
+    // creases of the simulated kit: four grey pictures (slope along x | y, at ease above mid-stride) packed into one texture
+    const fw = folds.width / 2, fh = folds.height / 2, fc = new OffscreenCanvas(folds.width, folds.height), fx = fc.getContext('2d', { willReadFrequently: true }); fx.drawImage(folds, 0, 0);
+    const src = fx.getImageData(0, 0, folds.width, folds.height).data, fp = new Uint8Array(fw * fh * 4), W4 = folds.width * 4;
+    for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) { const o = ((fh - 1 - y) * fw + x) * 4, p = y * W4 + x * 4, q = (y + fh) * W4 + x * 4; fp[o] = src[p]; fp[o + 1] = src[p + fw * 4]; fp[o + 2] = src[q]; fp[o + 3] = src[q + fw * 4]; }
+    a.foldTex = new THREE.DataTexture(fp, fw, fh); Object.assign(a.foldTex, { minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 2, needsUpdate: true });
     a.hairTex = new THREE.Texture(hair);
     Object.assign(a.hairTex, { minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 4, flipY: false, needsUpdate: true });
 
@@ -87,10 +92,10 @@ export class PlayerAssets {
       iA: new THREE.InstancedBufferAttribute(new Float32Array([row, L.layer, p.no - 1, L.beard]), 4),
       iHair: new THREE.InstancedBufferAttribute(new Float32Array([...L.hair, p.hair === 'bald' ? 0 : FUR[p.hair] ? 1 : .5]), 4),
       iTint: new THREE.InstancedBufferAttribute(new Float32Array([...L.tint, L.eye]), 4),
-      iBoot: new THREE.InstancedBufferAttribute(new Float32Array([...L.boots, L.seed]), 4) };
+      iBoot: new THREE.InstancedBufferAttribute(new Float32Array([...L.boots, L.seed]), 4), iWear: new THREE.InstancedBufferAttribute(new Float32Array(1), 1) };
     const position = new THREE.BufferAttribute(pos, 3), normal = new THREE.BufferAttribute(nrm, 4, true);
     const body = this.lods.map(ix => { const b = new THREE.InstancedBufferGeometry(); b.instanceCount = 1; b.setIndex(ix); Object.entries({ position, normal, ...this.shared, ...inst }).forEach(([k, v]) => b.setAttribute(k, v)); return b; });
-    return { look: L, body, hair: this.buildHair(p, L, sc, g, inst, furLayers), joints, scale: sc };
+    return { look: L, wear: inst.iWear, body, hair: this.buildHair(p, L, sc, g, inst, furLayers), joints, scale: sc };
   }
 
   buildHair(p, L, sc, g, inst, layers) {

@@ -64,7 +64,8 @@ export class Mover {
     this.t += dt * FPS * this.rate; this.wait -= dt; const end = this.t > clip.b - 1; if (end) this.t = clip.b;
     const mode = (ready ? 'r' : '') + (carry ? 'c' : '') + (v < .25 ? 's' : ''); if (mode !== this.mode) { this.mode = mode; this.wait = Math.min(this.wait, .03); const still = v < .25; db.clips.forEach((c, i) => { this.extra[i] = c.tag === 'act' ? 1e6 : (still ? 2.2 : .5) * this.taste[i] + (c.tag === 'ready' ? (ready ? 0 : 5) : ready && still ? 5 : still && c.tag !== 'idle' ? 3.5 : 0) + (c.tag === 'carry' ? (carry ? 0 : 90) : 0); }); let lo = 0; for (const e of this.extra) lo = Math.min(lo, e); this.extra.forEach((e, i) => { this.extra[i] = e - lo; }); }
     if (v < .25 && !end && clip.tag === (ready ? 'ready' : 'idle') && this.settled) return; // standing about: let the recording run on
-    if (this.wait > 0 && !end) return; this.settled = v < .25 && clip.tag === (ready ? 'ready' : 'idle'); this.wait = v < .25 ? .3 : .11 + this.taste[0] * .04;
+    if (this.wait > 0 && !end) return; if (!end) { if (db.budget <= 0) return; db.budget--; } // a few searches per frame, so the load on a phone stays even
+    this.settled = v < .25 && clip.tag === (ready ? 'ready' : 'idle'); this.wait = v < .25 ? .3 : .11 + this.taste[0] * .04;
     const q = db.q, i = Math.min(Math.floor(this.t), clip.b), F = db.F, S = db.scale; for (let k = 0; k < 12; k++) q[k] = F[i * DIMS + k];
     q[HV] = vx * s * S[HV]; q[HV + 1] = vz * s * S[HV + 1]; const cap = v < .25 ? 0 : 1;
     AHEAD.forEach((T, j) => { const e = .22 * (T - .22 * (1 - Math.exp(-T / .22))) * cap; q[TP + j * 2] = (vx * T + this.ax * e) * s * S[TP + j * 2]; q[TP + j * 2 + 1] = (vz * T + this.az * e) * s * S[TP + j * 2 + 1]; const a = clamp(turn * (1 - Math.exp(-8 * T)), -2.4, 2.4); q[TD + j * 2] = Math.sin(a) * S[TD + j * 2]; q[TD + j * 2 + 1] = Math.cos(a) * S[TD + j * 2 + 1]; });
