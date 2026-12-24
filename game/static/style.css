@@ -90,10 +90,11 @@ body.touch #hint{bottom:auto;top:calc(12px + var(--st));left:calc(318px + var(--
  body.touch #hint{top:calc(118px + var(--st));left:12px;right:12px}#banner.big{top:auto;bottom:calc(150px + var(--sb));left:20px}#card div{white-space:nowrap}#tags .star{font-size:15px;padding:3px 6px 4px}#tags .star small{font-size:13px}body.touch #meter,body.touch #push{bottom:calc(196px + var(--sb))}
 }
 @media (max-height:460px) and (min-aspect-ratio:4/5){
- #menu{gap:7px;padding-top:calc(10px + var(--st));padding-bottom:calc(10px + var(--sb));width:min(54vw,480px)}#menu header{display:none}.go{position:sticky;bottom:0}
- .versus button{padding:3px 10px 5px}.versus span{font-size:20px}.versus small{font-size:13px;display:inline;margin-right:6px}.teams{gap:4px}.teams button{min-height:46px;font-size:13px;padding:4px 2px 3px}.teams svg{width:26px}.opts{gap:4px}.opts button{min-height:33px;padding:4px;font-size:16px}.opts label{width:66px;font-size:16px}.go button{min-height:44px}
+ #menu{gap:7px;padding-top:calc(10px + var(--st));padding-bottom:calc(10px + var(--sb));width:calc(min(56vw,500px) + var(--sl))}#menu header{display:none}.go{position:sticky;bottom:0;background:#0d1217}
+ .versus button{padding:3px 10px 5px}.versus span{font-size:20px}.versus small{font-size:13px;display:inline;margin-right:6px}.versus button{white-space:nowrap}.teams{gap:4px}.teams button{min-height:46px;font-size:13px;padding:4px 2px 3px}.teams svg{width:26px}#menu .opts{gap:5px 12px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#menu .opts div{gap:3px}#menu .opts button{min-height:36px;padding:3px 2px;font-size:14.5px}#menu .opts label{width:50px;font-size:14px}.versus,.teams,#menu .opts,.go{width:94%}.go button{min-height:44px}
  .box{padding:14px 20px 16px}.box h2{font-size:28px;margin-bottom:8px}.stats td{padding:2px 0}.stats{font-size:17px}.score b{font-size:42px}.box .row{margin-top:12px}.box .row button{min-height:44px}.box p{font-size:17px;margin-top:8px}.keys div{padding:4px 0}
 }
 @media (prefers-reduced-motion:reduce){#banner,#card,#hint{transition:none}}
 
 body[data-screen=intro] #card{top:auto;bottom:calc(20px + var(--sb));left:calc(16px + var(--sl))}
+@media (max-height:460px) and (max-width:740px) and (min-aspect-ratio:4/5){#menu{width:calc(68vw + var(--sl))}#menu .opts{gap:5px 8px}#menu .opts label{width:46px;font-size:13px}#menu .opts button{font-size:13.5px;white-space:nowrap}.versus span{font-size:18px}.versus small{display:none}}
