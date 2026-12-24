@@ -55,7 +55,7 @@ export class View {
     this.envDirty = true;
   }
   bakeEnv() { // reflections and ambient light come from the real stadium around the pitch
-    const hide = [...this.actors.flatMap(a => [a.body, a.hair]), this.ball, this.blobs, this.ring, ...this.arrows, this.grassFx].filter(Boolean), was = hide.map(o => o.visible); hide.forEach(o => o.visible = false);
+    const hide = [...this.actors.flatMap(a => [a.body, a.hair]), this.ball, this.blobs, this.ring, ...this.arrows, ...this.spots.flat(), this.grassFx].filter(Boolean), was = hide.map(o => o.visible); hide.forEach(o => o.visible = false);
     this.scene.environment = null; const tm = this.r.toneMapping, sh = this.sun.castShadow; this.sun.castShadow = false; this.r.toneMapping = THREE.NoToneMapping; const gain = this.skyU.uGain.value; this.skyU.uGain.value = gain * (this.night ? 1.6 : 2.3); const c = this.pmrem.fromScene(this.scene, .02, .5, 500, { size: 128, position: new THREE.Vector3(0, 4, 0) }); this.r.toneMapping = tm; this.skyU.uGain.value = gain; this.sun.castShadow = sh; this.scene.environment = c.texture; this.envRT?.dispose(); this.envRT = c; hide.forEach((o, i) => o.visible = was[i]); this.envDirty = false;
   }
 
@@ -68,6 +68,9 @@ export class View {
     const mk = (draw, s) => { const c = canvas(256, 256); draw(c.getContext('2d')); const m = new THREE.Mesh(new THREE.PlaneGeometry(s, s).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace, anisotropy: 8 }), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false })); m.position.y = .03; m.visible = false; m.renderOrder = 1; this.scene.add(m); return m; };
     this.ring = mk(x => { x.lineWidth = 15; x.strokeStyle = '#ffffff'; x.beginPath(); x.arc(128, 128, 100, 0, 7); x.stroke(); x.lineWidth = 34; x.strokeStyle = 'rgba(255,255,255,.18)'; x.beginPath(); x.arc(128, 128, 78, 0, 7); x.stroke(); }, 2.0);
     this.arrows = [0, 1].map(() => mk(x => { x.lineWidth = 12; x.strokeStyle = '#ffd34d'; x.setLineDash([44, 26]); x.beginPath(); x.arc(128, 128, 96, 0, 7); x.stroke(); }, 1.7));
+    // light over a place on the pitch: [0] where a kick comes down, [1] where the tutorial wants you
+    const g = canvas(4, 64), y = g.getContext('2d'), gr0 = y.createLinearGradient(0, 0, 0, 64); gr0.addColorStop(0, 'rgba(255,255,255,0)'); gr0.addColorStop(1, 'rgba(255,255,255,.85)'); y.fillStyle = gr0; y.fillRect(0, 0, 4, 64); const beam = new THREE.CanvasTexture(g);
+    this.spots = ['#ffffff', '#ffd34d'].map(col => { const ring = mk(x => { x.lineWidth = 22; x.strokeStyle = col; x.beginPath(); x.arc(128, 128, 116, 0, 7); x.stroke(); x.globalAlpha = .22; x.fillStyle = col; x.fill(); }, 2.2), tube = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 40, 1, true).translate(0, .5, 0), new THREE.MeshBasicMaterial({ map: beam, color: col, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); tube.visible = false; tube.renderOrder = 2; this.scene.add(tube); return [ring, tube]; });
     // soft contact shadows
     const c = canvas(64, 64), x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,.62)'); gr.addColorStop(.5, 'rgba(0,0,0,.24)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
     this.blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 64); this.blobs.frustumCulled = false; this.blobs.count = 0; this.scene.add(this.blobs);
@@ -99,14 +102,14 @@ export class View {
   showcase(dt) {
     const n = this.actors.length, port = this.aspect < .8; this.modeT += dt; const gap = .92;
     this.actors.forEach((a, i) => { const u = i - (n - 1) / 2; a.x = -u * gap; a.z = Math.abs(u) * .34; a.h = Math.PI + u * -.09; a.lod = 0; this.poseActor(a, i, { speed: 0, fwd: 1, look: Math.sin(this.modeT * .5 + i) * 6 }, dt); });
-    const w = Math.sin(this.modeT * .22) * .35; this.ball.position.set(.32, .1, -.55); this.ball.quaternion.setFromAxisAngle(V3.set(0, 0, 1), Math.PI / 2); this.ring.visible = this.arrows[0].visible = this.arrows[1].visible = false; this.finishActors();
+    const w = Math.sin(this.modeT * .22) * .35; this.ball.position.set(.32, .1, -.55); this.ball.quaternion.setFromAxisAngle(V3.set(0, 0, 1), Math.PI / 2); this.ring.visible = this.arrows[0].visible = this.arrows[1].visible = false; this.spot(0); this.spot(1); this.finishActors();
     const d = port ? 9.5 : 8.3; this.drive(V1.set(w, 1.5, -d), V2.set(0, port ? 1.08 : 1.03, 0), port ? 42 : 27, 6, dt);
   }
   /** one team shoulder to shoulder on halfway; returns the id of the player in the middle of the shot */
   walkPast(t, secs, m, dt) {
     const u = clamp(t / secs, 0, 1), e = u * u * (3 - 2 * u) * .35 + u * .65, port = this.aspect < .8, X = lerp(9.6, -9.6, e);
     m.players.forEach((p, i) => { const a = this.actors[i], k = p.no - 1; if (p.team === 0) { a.x = 9.1 - k * 1.3; a.z = 0; a.h = Math.PI; } else { a.x = 9.1 - k * 1.3; a.z = 9; a.h = Math.PI; } a.lod = p.team === 0 && Math.abs(a.x - X) < 1.8 ? 0 : p.team === 0 ? 1 : 2; this.poseActor(a, i, { speed: 0, fwd: 1, action: k % 4 === 3 ? null : 'anthem', at: 0, look: clamp((a.x - X) * -7, -14, 14) }, dt); });
-    this.ball.position.set(0, .1, -2); this.ring.visible = this.arrows[0].visible = this.arrows[1].visible = false; this.finishActors(); this.drive(V1.set(X - .5, 1.66, port ? -4.3 : -3.5), V2.set(X + .1, 1.42, 0), port ? 42 : 34, 7, dt); return clamp(Math.round((9.1 - this.camT.x) / 1.3), 0, 14);
+    this.ball.position.set(0, .1, -2); this.ring.visible = this.arrows[0].visible = this.arrows[1].visible = false; this.spot(0); this.spot(1); this.finishActors(); this.drive(V1.set(X - .5, 1.66, port ? -4.3 : -3.5), V2.set(X + .1, 1.42, 0), port ? 42 : 34, 7, dt); return clamp(Math.round((9.1 - this.camT.x) / 1.3), 0, 14);
   }
 
   // ------------------------------------------------------------ per frame
@@ -157,8 +160,10 @@ export class View {
     }
   }
 
+  spot(i, p, h) { const [r, t] = this.spots[i]; r.visible = t.visible = !!p; if (!p) return; r.position.x = t.position.x = p.x; r.position.z = t.position.z = p.z; r.scale.setScalar(p.r); t.scale.set(p.r, h, p.r); }
   placeMarkers(m, dt) {
     const c = m.control && !['try', 'halftime', 'fulltime', 'goalkick', 'scrum', 'lineout', 'kickoff'].includes(m.phase) ? this.actors[m.control.id] : null, R = this.ring; R.visible = !!c; if (c) { R.position.x = c.x; R.position.z = c.z; const s = 1 + Math.sin(performance.now() / 180) * .04; R.scale.setScalar(s); }
+    const b = m.ball, land = m.aim || (b.mode === 'kick' && b.kick ? b.land : null); this.spot(0, land && m.phase !== 'goalkick' ? { x: land.x, z: land.z, r: 2.1 } : null, 4); this.spot(1, m.mark, 4.2);
     const T = m.targets(); this.targets = T; T.forEach((t, i) => { const a = t && this.actors[t.id], o = this.arrows[i]; o.visible = !!a; if (a) { o.position.x = a.x; o.position.z = a.z; o.rotation.y += dt * (i ? -1.6 : 1.6); } });
   }
 

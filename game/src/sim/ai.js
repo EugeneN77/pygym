@@ -19,7 +19,7 @@ export function bestDefender(m, team) {
 // ------------------------------------------------------------------ attack
 export function attackShape(m, team, dt, half) {
   const b = m.ball, d = m.dir(team), c = b.held && b.held.team === team ? b.held : b.mode === 'pass' ? b.to : half || null;
-  const ax = c ? c.x : m.spot ? m.spot.x : b.x, az = c ? c.z : m.spot ? m.spot.z : b.z, moving = c && m.phase === 'open';
+  const air = b.kick ? (b.mode === 'kick' ? b.land : b) : null, ax = c ? c.x : air ? air.x : m.spot ? m.spot.x : b.x, az = c ? c.z : air ? air.z : m.spot ? m.spot.z : b.z, moving = c && m.phase === 'open';
   const men = m.side(team).filter(p => p !== c && p !== half && m.free(p) && !p.bind && !(b.mode === 'pass' && p === b.to));
   if (m.shapeAt === undefined || m.time >= m.shapeAt || m.shapeTeam !== team) { // hand out running lanes about once a second
     m.shapeAt = m.time + .9; m.shapeTeam = team; const slots = [], L = HALF_W - 2.5 - ax, R = HALF_W - 2.5 + ax, n = Math.min(men.length, 14), wide = 9, nL = clamp(Math.round(wide * L / (L + R)), 1, 7), nR = clamp(wide - nL, 1, 7);
@@ -41,7 +41,7 @@ export function attackShape(m, team, dt, half) {
 export function defenceShape(m, team, dt, input, edge) {
   const b = m.ball, d = m.dir(team), user = team === 0 && !m.auto, open = m.phase === 'open', c = b.held && b.held.team !== team ? b.held : b.mode === 'pass' && b.from !== team ? b.to : null;
   const tgt = c || b, base = m.phase === 'ruck' || m.phase === 'base' || m.phase === 'tackled', off = base ? (m.spot ? m.spot.z : tgt.z) - d * ONSIDE : null; // offside line at the breakdown
-  const men = m.side(team).filter(p => m.free(p) && !p.bind), rush = user ? 1 : m.auto ? .95 : m.diff.rush;
+  const men = m.side(team).filter(p => m.free(p) && !p.bind), rush = user ? m.diff.mates : m.auto ? .95 : m.diff.rush;
   // sweepers
   const fb = m.man(team, 15), deep = men.includes(fb) ? fb : men.filter(p => p.no >= 9)[0];
   const line = men.filter(p => p !== deep && p !== m.catcher).sort((p, q) => p.x - q.x), n = line.length, bx = clamp(tgt.x, -HALF_W, HALF_W);
@@ -53,7 +53,8 @@ export function defenceShape(m, team, dt, input, edge) {
   if (deep) { const back = c && open ? clamp(17 - Math.max(0, Math.hypot(c.vx, c.vz) - 5) * 1.5, 9, 17) : 19; deep.goal = { x: clamp(bx * .72, -26, 26), z: clamp(tgt.z - d * back, -GOAL + 2, GOAL - 2), pace: .75 }; deep.ready = true; }
   const gained = !m.spot || !c || (c.z - m.spot.z) * -d > 1.5; // defenders hold their line until the runner reaches the gain line
   for (const p of chasers) { const q = pursue(p, c, rush), r = dist(p, c), beaten = (c.z - p.z) * -d > -.3 ? 0 : 1; p.goal = { x: q.x, z: q.z + (beaten ? -d * .6 : 0), pace: r < 2.2 ? 1 : c.immune.any > m.time ? .62 : gained ? rush : rush * (m.hands <= 1 ? READ : HOLD), exact: true }; p.ready = r < 7; }
-  if (user && (m.phase === 'open' || m.phase === 'base')) userDefence(m, c, tgt, input, edge, d);
+  if (m.still) for (const p of men) p.goal = null; // tutorial: only the player moves them
+  if (user && (m.phase === 'open' || m.phase === 'base')) { userDefence(m, c, tgt, input, edge, d); m.leapStep(d); }
 }
 const cut = (m, p, c) => pursue(p, c).t + dist(p, c) * .05 + (c.immune[p.id] > m.time ? 2 : 0) + (p.no === 15 ? .5 : 0);
 
@@ -62,7 +63,7 @@ function userDefence(m, c, tgt, input, edge, d) {
   for (const [k, s] of [['passL', 1], ['passR', -1]]) if (edge(k) && m.control) { // pass buttons hop to the next defender on that side
     const q = m.side(0).filter(p => m.free(p) && !p.bind && p !== m.control && (p.x - m.control.x) * s > .5).sort((a, b) => dist(a, m.control) - dist(b, m.control))[0]; if (q) { m.control = q; m.pickUntil = m.time + 1.6; } }
   if (!m.control || m.control.team !== 0 || !m.free(m.control) || m.control.bind || m.time > (m.pickUntil || 0)) { const p = bestDefender(m, 0); if (p) m.control = p; }
-  const p = m.control; if (!p) return; const s = input.stick;
+  if (edge('act')) m.snatch(); const p = m.control; if (!p) return; const s = input.stick;
   if (s) { // joystick: go where it points, and home in on the carrier when it points at him
     const q = c && m.phase === 'open' ? pursue(p, c) : null, at = o => { const x = o.x - p.x, z = (o.z - p.z) * d, l = Math.hypot(x, z) || 1; return (x * s.x + z * s.z) / l; };
     p.goal = q && Math.max(at(q), at(c)) > .72 ? { x: q.x, z: q.z, pace: 1.05, exact: true } : { x: p.x + s.x * 6, z: p.z + s.z * 6 * d, pace: s.m };
@@ -76,12 +77,13 @@ function userDefence(m, c, tgt, input, edge, d) {
 
 // ------------------------------------------------------------------ AI on the ball
 export function aiCarrier(m, c, dt) {
-  const d = m.dir(c.team), foes = m.side(1 - c.team).filter(p => m.free(p) && !(c.immune[p.id] > m.time)), r = m.rng;
+  const d = m.dir(c.team), foes = m.side(1 - c.team).filter(p => m.free(p) && !(c.immune[p.id] > m.time)), r = m.rng, lag = m.auto || c.team === 0 ? 0 : m.diff.tell;
+  if (m.tell) { const t = m.tell; if (t.from !== c) m.tell = null; else if (m.time >= t.at) { m.tell = null; if (m.pass(c, t.s)) return; } else t.to = m.receiver(c, t.s); }
   if (c.think > m.time && c.thinkFor === c.gotAt) { return; }
   c.thinkFor = c.gotAt; c.think = m.time + .13; const held = m.time - c.gotAt, zone = c.z * d, quality = m.auto || c.team === 0 ? 1 : m.diff.pass;
   // clear the lines from deep
-  if (zone < -26 && held > .35 && held < .9 && (c.no === 10 || c.no === 15 || c.no === 9) && m.phases <= 3 && r.chance(.34)) {
-    m.act(c, 'punt', .8); c.busy = .7; const z = clamp(zone + r.range(34, 46), -20, 38) * d; m.kickTo(c, clamp(c.x + r.range(-22, 22), -31, 31), z, r.range(2.7, 3.4)); return; }
+  if (!m.tell && zone < -26 && held > .35 && held < .9 && (c.no === 10 || c.no === 15 || c.no === 9) && m.phases <= 3 && r.chance(.34)) {
+    const z = clamp(zone + r.range(34, 46), -20, 38) * d; m.punt(c, clamp(c.x + r.range(-22, 22), -31, 31), z, r.range(2.7, 3.4)); return; }
   // look for the best lane out of a fan of headings
   let best = 0, bs = -1e9; const over = zone > GOAL;
   for (let i = -4; i <= 4; i++) { const a = i * .3, vx = Math.sin(a), vz = Math.cos(a) * d; let s = Math.cos(a) * 3.2 - Math.abs(a - (c.aiA || 0)) * .5;
@@ -91,18 +93,20 @@ export function aiCarrier(m, c, dt) {
   const front = foes.reduce((a, f) => (f.z - c.z) * d > -.5 ? Math.min(a, dist(f, c)) : a, 99); c.aiA = best;
   // pass: planned (hands down the line) or under pressure
   const opts = [1, -1].map(s => { const q = m.receiver(c, s); if (!q) return null; const sp = m.nearestFoe(q); return { s, q, v: sp + Math.min(6, HALF_W - Math.abs(q.x)) * .15 + (q.no > 9 ? 1.2 : -1) }; }).filter(Boolean).sort((a, b) => b.v - a.v)[0];
-  if (opts && held > .18) { const crash = c.no <= 8 ? .10 : .02, wantPress = front < 3.7 && front > 1.35 && opts.v > 3 && r.chance((.16 + c.skill * .2) * quality * (1 - crash)), plan = held < 1 && front < 10 && opts.v > front * .7 + 1.6 && r.chance((c.no >= 10 ? .12 : .03) * quality);
-    if ((wantPress || plan) && zone < 46) { if (m.pass(c, opts.s)) return; } }
+  if (opts && held > .18 && !m.tell) { const crash = c.no <= 8 ? .10 : .02, wantPress = front < 3.7 + lag * 6 && front > 1.35 + lag * 3 && opts.v > 3 && r.chance((.16 + c.skill * .2) * quality * (1 - crash)), plan = held < 1 && front < 10 && opts.v > front * .7 + 1.6 && r.chance((c.no >= 10 ? .12 : .03) * quality);
+    if ((wantPress || plan) && zone < 46) { if (lag) m.tell = { from: c, s: opts.s, to: opts.q, at: m.time + lag }; else if (m.pass(c, opts.s)) return; } }
   if (front < 2.6 && Math.abs(best) > .25 && r.chance(.16 * c.skill)) c.stepAt = m.time;
   const v = c.max * (held < .3 ? .85 : 1); c.steer = { x: Math.sin(best) * v, z: Math.cos(best) * d * v }; c.goal = null;
 }
 
 export function aiHalfback(m, h, out) {
+  const go = s => { if (m.pass(h, s, 1.08) || m.pass(h, -s, 1.08)) { m.setPhase('open'); m.shapeAt = 0; } else { out(); h.gotAt = m.time; } };
+  if (m.tell && m.tell.from === h) { const t = m.tell; if (m.time < t.at) { t.to = m.receiver(h, t.s); return; } m.tell = null; return go(t.s); }
   const d = m.dir(h.team), r = m.rng, zone = h.z * d, L = m.receiver(h, 1), R = m.receiver(h, -1), front = m.side(1 - h.team).filter(p => m.free(p) && Math.abs(p.x - h.x) < 3 && (p.z - h.z) * d > 0 && (p.z - h.z) * d < 6).length;
-  if (zone < -20 && r.chance(.2)) { m.act(h, 'punt', .8); h.busy = .8; h.action = 'punt'; m.setPhase('open'); m.shapeAt = 0; m.kickTo(h, clamp(h.x + r.range(-10, 10), -31, 31), clamp(zone + r.range(28, 38), -20, 40) * d, r.range(3, 3.6)); return; }
+  if (zone < -20 && r.chance(.2)) { m.setPhase('open'); m.punt(h, clamp(h.x + r.range(-10, 10), -31, 31), clamp(zone + r.range(28, 38), -20, 40) * d, r.range(3, 3.6)); return; }
   if (front === 0 && r.chance(.4) || r.chance(.06)) { out(); h.gotAt = m.time; return; }
   const v = (q, s) => q ? (HALF_W + 0 - s * h.x) / 12 + m.nearestFoe(q) * .3 + (q.no >= 10 ? 1.5 : 0) + r() * 2.2 : -9; const s = v(L, 1) > v(R, -1) ? 1 : -1;
-  if (m.pass(h, s, 1.08) || m.pass(h, -s, 1.08)) { m.setPhase('open'); m.shapeAt = 0; } else { out(); h.gotAt = m.time; }
+  if (m.auto || h.team === 0) go(s); else m.tell = { from: h, s, to: s > 0 ? L : R, at: m.time + m.diff.tell };
 }
 
 // ------------------------------------------------------------------ set pieces

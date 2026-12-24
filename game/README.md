@@ -7,12 +7,18 @@ behind your own team.
 | --- | --- | --- |
 | Run | ↑ (or W, Space) | joystick, any direction; push further to go faster |
 | Run left / right | ← / → | joystick |
-| Pass left / right | A / D (or Q, E) | Pass left / Pass right |
+| Pass left / right (in defence: switch player) | A / D (or Q, E) | Pass left / Pass right |
+| Kick (hold for distance, let go to kick) | S (or ↓) | Kick |
+| Intercept, when the button lights up | S | Intercept |
+| Counter-ruck, tap fast at their ruck | S | Counter |
+| Push in a scrum, take a kick at goal | S | Push / Kick |
 | Pause | Esc | pause button |
 
-Tackles, rucks, scrums and lineouts are automatic. Without the ball, Run (or pushing the
-joystick at him) chases the carrier and the pass buttons switch player. At a kick at goal, press Run when the
-marker is in the green; on a phone the pass buttons turn into Kick, and into Push at a scrum.
+One action button does the last few: it always names what it does at that moment. Tackles are automatic. Without the
+ball, Run (or pushing the joystick at him) chases the carrier and the pass buttons switch player.
+
+There are four levels (Easy, Medium, Hard, Expert), chosen after Play, and a nine-lesson tutorial in the menu.
+Kicks from hand follow the touch laws: out on the full, 50:22, and a scrum back if the ball is kicked dead.
 
 ## Develop
 
@@ -22,7 +28,7 @@ npm run serve   # builds dist/ and hosts it on http://localhost:8080
 npm test
 ```
 
-`src/sim` is the match (no graphics, fixed step, repeatable by seed), `src/render` draws it, `src/ui` is input
+`src/sim` is the match and the tutorial lessons (no graphics, fixed step, repeatable by seed), `src/render` draws it, `src/ui` is input
 and sound, and `src/data/teams.js` holds every squad and player look. `src/dev-*.js` are viewers for checking
 players and match moments. Models and textures are built by `../tools`; see `CREDITS.md` for sources.
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Test Rugby 2026</title>
-<meta name="claude:search" content="Test Rugby 2026: a 3D fifteen-a-side rugby game with 12 nations and real 2026 line-ups, played with five simple controls on keyboard or phone.">
+<meta name="claude:search" content="Test Rugby 2026: a 3D fifteen-a-side rugby game with 12 nations and real 2026 line-ups, with a tutorial and four levels, on keyboard or phone.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0b0f14">
 <link rel="stylesheet" href="style.css">
@@ -22,7 +22,7 @@
   </div>
   <div id="teams" class="teams"></div>
   <div class="opts" id="opts"></div>
-  <div class="go"><button id="play" class="primary">Play</button><button id="howto">Controls</button></div>
+  <div class="go"><button id="play" class="primary">Play</button><button id="learn">Tutorial</button><button id="howto">Controls</button></div>
 </section>
 
 <section id="hud" hidden>
@@ -31,11 +31,16 @@
   <div id="banner"><b></b><span></span></div>
   <div id="card"><b></b><div><strong></strong><span></span></div></div>
   <div id="hint"></div>
+  <div id="lesson" hidden><div><b></b><span></span></div><button>Skip</button></div>
   <div id="meter"><i class="zone"></i><i class="mark"></i></div>
   <div id="push"><i></i></div>
   <div id="touch">
     <div id="pad" aria-label="Joystick: run"><div id="stick"><i></i></div></div>
-    <div id="passes"><button id="passL"><svg viewBox="0 0 24 24"><path d="M20 15c-2-6-9-8-14-5m0-5v5.5h5.5"/></svg>Pass left</button><button id="passR"><svg viewBox="0 0 24 24"><path d="M4 15c2-6 9-8 14-5m0-5v5.5h-5.5"/></svg>Pass right</button><button id="act"><svg viewBox="0 0 24 24"><path d="M12 19.5V5m-6 6 6-6 6 6"/></svg><b>Kick</b></button></div>
+    <div id="passes">
+      <button id="act"><svg viewBox="0 0 24 24"><path></path></svg><b>Kick</b><kbd>S</kbd></button>
+      <button id="passL"><svg viewBox="0 0 24 24"><path d="M20 15c-2-6-9-8-14-5m0-5v5.5h5.5"/></svg><b>Pass left</b><kbd>A</kbd></button>
+      <button id="passR"><svg viewBox="0 0 24 24"><path d="M4 15c2-6 9-8 14-5m0-5v5.5h-5.5"/></svg><b>Pass right</b><kbd>D</kbd></button>
+    </div>
   </div>
 </section>
 

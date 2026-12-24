@@ -1,6 +1,10 @@
-// Run anywhere, pass left, pass right: from keyboard or touch. Everything else in the game is automatic.
+// Run anywhere, pass left, pass right and one action button (kick, intercept, counter, push), from keyboard or touch.
 const DEAD = .16, FULL = .72; // joystick: ignored below, flat out above (parts of its radius)
-const KEYS = { ArrowUp: 'run', KeyW: 'run', Space: 'run', ArrowLeft: 'left', ArrowRight: 'right', KeyA: 'passL', KeyD: 'passR', KeyQ: 'passL', KeyE: 'passR' };
+const KEYS = { ArrowUp: 'run', KeyW: 'run', Space: 'run', ArrowLeft: 'left', ArrowRight: 'right', KeyA: 'passL', KeyD: 'passR', KeyQ: 'passL', KeyE: 'passR', KeyS: 'act', ArrowDown: 'act' };
+const ACTIONS = { // the third button: what it says and shows
+  kick: ['Kick', 'M4 19c5-1 9-5 11-11m-6-1.500 6.500-1.500 1.500 6.500'], intercept: ['Intercept', 'M5 12.500V8.500a1.500 1.500 0 0 1 3 0V11 6a1.500 1.500 0 0 1 3 0v4.500V5a1.500 1.500 0 0 1 3 0v5.500V7a1.500 1.500 0 0 1 3 0v8c0 3-2 5.500-5.500 5.500S7 19 5 15z'],
+  counter: ['Counter', 'M12 20V5m-6 6 6-6 6 6M5 20h14'], push: ['Push', 'M12 20V5m-6 6 6-6 6 6M5 20h14'], goal: ['Kick', 'M7 3v17M17 3v17M7 12h10'],
+};
 
 export class Input {
   constructor({ pad, passL, passR, act, stage, onPause, onAny }) {
@@ -10,7 +14,7 @@ export class Input {
     });
     addEventListener('keyup', e => { delete this.keys[e.code]; });
     addEventListener('blur', () => { this.keys = {}; this.touch = {}; this.paint(); });
-    this.pad = pad; this.btn = { passL, passR, act };
+    this.pad = pad; this.box = act.parentNode; this.btn = { passL, passR, act };
     /* Joystick. It rests in the corner; touch it there, or anywhere on the left side and it comes to your thumb.
        Pull past the rim and it follows, so you can turn back at once. */
     const base = pad.firstElementChild; this.knob = base.firstElementChild; this.base = base;
@@ -31,8 +35,13 @@ export class Input {
     stage.addEventListener('contextmenu', e => e.preventDefault());
   }
   paint() { this.base.classList.toggle('on', !!this.touch.pad); for (const k of ['passL', 'passR', 'act']) this.btn[k].classList.toggle('on', !!this.touch[k]); }
-  /** swap the pass buttons for one action button ('Kick', 'Push') or back again ('') */
-  action(name) { if (name === this.actName) return; this.actName = name; this.btn.act.parentNode.dataset.act = name; if (name) this.btn.act.lastChild.textContent = name; for (const k of ['passL', 'passR', 'act']) { delete this.touch[k]; delete this.taps[k]; } this.paint(); }
+  /** a = match.action(): sets the name, picture, glow and fill of the action button. defend: the pass buttons switch player instead. */
+  action(a, defend = false) {
+    const id = a?.id || '', c = this.btn.act, B = this.box, big = id === 'goal' || id === 'push', cls = `${a?.hot ? 'hot ' : ''}${!a || a.off ? 'off' : ''}`, fill = Math.round((a?.fill || 0) * 100);
+    if (id !== this.actId) { this.actId = id; delete this.touch.act; delete this.taps.act; if (id) { c.children[1].textContent = ACTIONS[id][0]; c.querySelector('path').setAttribute('d', ACTIONS[id][1]); } if (big !== this.big) { this.big = big; B.classList.toggle('big', big); for (const k of ['passL', 'passR']) { delete this.touch[k]; delete this.taps[k]; } } this.paint(); }
+    if (cls !== this.actCls) { this.actCls = cls; c.dataset.is = cls; } if (fill !== this.actFill) { this.actFill = fill; c.style.setProperty('--f', fill + '%'); }
+    if (defend !== this.defend) { this.defend = defend; this.btn.passL.children[1].textContent = defend ? 'Switch left' : 'Pass left'; this.btn.passR.children[1].textContent = defend ? 'Switch right' : 'Pass right'; }
+  }
   tap(k) { this.taps[k] = true; }
   /** state for one simulation step; quick taps are never lost between frames */
   read() {
