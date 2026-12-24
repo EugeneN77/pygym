@@ -3,8 +3,10 @@ import * as THREE from 'three';
 import { PlayerAssets } from './playerAssets.js';
 import { playerMaterials } from './playerMaterials.js';
 import { noiseTexture, kitOverlay, numberAtlas, canvas } from './textures.js';
-import { Rig, NB } from './rig.js';
-import { Animator, hasClip } from './anim.js';
+import { Rig, NB, mixq } from './rig.js';
+import { Animator, hasClip, TONE } from './anim.js';
+import { MotionDB } from './motion.js';
+import { Body } from './body.js';
 import { Stadium } from './stadium.js';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
@@ -25,11 +27,11 @@ export class View {
   }
 
   async load(base, onProgress = () => {}) {
-    let n = 0; const total = 13, tick = () => onProgress(++n / total), max = this.r.capabilities.getMaxAnisotropy();
+    let n = 0; const total = 14, tick = () => onProgress(++n / total), max = this.r.capabilities.getMaxAnisotropy();
     const tex = async (f, srgb, rep = true, flip = true) => { const b = await (await fetch(base + f)).blob(), im = await createImageBitmap(b, { imageOrientation: flip ? 'flipY' : 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); tick(); const t = new THREE.Texture(im); Object.assign(t, { colorSpace: srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace, flipY: false, anisotropy: Math.min(max, this.quality === 'low' ? 4 : 12), minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true }); if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
     this.noise = noiseTexture();
-    const [A, grass, grassN, crowd, day, dusk] = await Promise.all([PlayerAssets.load(base, { skinSize: this.q.skin, onProgress: tick }), tex('grass.webp', true), tex('grass_n.webp', false), tex('crowd.webp', true, false), tex('sky_day.webp', true), tex('sky_dusk.webp', true)]);
-    this.A = A; crowd.anisotropy = 2; this.sky = { day, dusk };
+    const [db, A, grass, grassN, crowd, day, dusk] = await Promise.all([MotionDB.load(base + 'motion.bin').then(d => { tick(); return d; }), PlayerAssets.load(base, { skinSize: this.q.skin, onProgress: tick }), tex('grass.webp', true), tex('grass_n.webp', false), tex('crowd.webp', true, false), tex('sky_day.webp', true), tex('sky_dusk.webp', true)]);
+    this.A = A; this.db = db; crowd.anisotropy = 2; this.sky = { day, dusk };
     this.stadium = new Stadium({ grass, grassN, crowd, noise: this.noise, hi: this.q.hiPitch }); this.scene.add(this.stadium.group);
     this.buildSky(); this.buildLights(); this.buildBall(); this.buildMarkers(); this.buildFx(); onProgress(1);
   }
@@ -91,7 +93,7 @@ export class View {
       const { team, kit, player } = list[i], key = team.id + kit.main; if (!kits.has(key)) { const o = kitOverlay(team, kit), num = numberAtlas(team, this.q.num), m = pm.body(kit, o, num); texs.push(o, num); mats.push(m); kits.set(key, m); }
       const b = this.A.build(player, i, { furLayers: this.q.fur }), body = new THREE.Mesh(b.body[1], kits.get(key)), hair = new THREE.Mesh(b.hair, pm.hair); body.customDepthMaterial = pm.depth; body.castShadow = body.receiveShadow = true; hair.receiveShadow = true;
       for (const m of [body, hair]) { m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; }
-      actors.push({ player, team, body, hair, geos: b.body, rig: new Rig(b.joints), an: new Animator((i * .37) % 1), scale: b.scale, x: 0, z: 0, h: 0, px: 0, pz: 0, lod: 1 }); onProgress((i + 1) / n);
+      actors.push({ player, team, body, hair, geos: b.body, rig: new Rig(b.joints), an: new Animator(this.db, (i * .37) % 1), feet: [{}, {}], was: new Float32Array(NB * 3), wasT: 1 / 60, phys: null, up: null, scale: b.scale, x: 0, z: 0, h: 0, px: 0, pz: 0, lod: 1 }); onProgress((i + 1) / n);
       if (performance.now() - t > 24) { await new Promise(r => setTimeout(r)); t = performance.now(); if (this.squadToken !== token) { actors.forEach(a => a.geos.forEach(g => g.dispose())); return false; } }
     }
     this.clearActors(); this.actors = actors; this.mats = mats; this.texs = texs; this.bones = data; this.boneTex = bones; for (const a of actors) this.scene.add(a.body, a.hair); return true;
@@ -101,14 +103,14 @@ export class View {
   /** the selected team's stars, facing the camera; shift moves them out from under the menu panel */
   showcase(dt) {
     const n = this.actors.length, port = this.aspect < .8; this.modeT += dt; const gap = .92;
-    this.actors.forEach((a, i) => { const u = i - (n - 1) / 2; a.x = -u * gap; a.z = Math.abs(u) * .34; a.h = Math.PI + u * -.09; a.lod = 0; this.poseActor(a, i, { speed: 0, fwd: 1, look: Math.sin(this.modeT * .5 + i) * 6 }, dt); });
+    this.actors.forEach((a, i) => { const u = i - (n - 1) / 2; a.x = -u * gap; a.z = Math.abs(u) * .34; a.h = Math.PI + u * -.09; a.lod = 0; this.poseActor(a, i, { speed: 0, fwd: 1, look: { yaw: clamp(-u * 7 + Math.sin(this.modeT * .5 + i) * 7, -30, 30), pitch: 2, w: .7 } }, dt); });
     const w = Math.sin(this.modeT * .22) * .35; this.ball.position.set(.32, .1, -.55); this.ball.quaternion.setFromAxisAngle(V3.set(0, 0, 1), Math.PI / 2); this.ring.visible = this.arrows[0].visible = this.arrows[1].visible = false; this.spot(0); this.spot(1); this.finishActors();
     const d = port ? 9.5 : 8.3; this.drive(V1.set(w, 1.5, -d), V2.set(0, port ? 1.08 : 1.03, 0), port ? 42 : 27, 6, dt);
   }
   /** one team shoulder to shoulder on halfway; returns the id of the player in the middle of the shot */
   walkPast(t, secs, m, dt) {
     const u = clamp(t / secs, 0, 1), e = u * u * (3 - 2 * u) * .35 + u * .65, port = this.aspect < .8, X = lerp(9.6, -9.6, e);
-    m.players.forEach((p, i) => { const a = this.actors[i], k = p.no - 1; if (p.team === 0) { a.x = 9.1 - k * 1.3; a.z = 0; a.h = Math.PI; } else { a.x = 9.1 - k * 1.3; a.z = 9; a.h = Math.PI; } a.lod = p.team === 0 && Math.abs(a.x - X) < 1.8 ? 0 : p.team === 0 ? 1 : 2; this.poseActor(a, i, { speed: 0, fwd: 1, action: k % 4 === 3 ? null : 'anthem', at: 0, look: clamp((a.x - X) * -7, -14, 14) }, dt); });
+    m.players.forEach((p, i) => { const a = this.actors[i], k = p.no - 1; if (p.team === 0) { a.x = 9.1 - k * 1.3; a.z = 0; a.h = Math.PI; } else { a.x = 9.1 - k * 1.3; a.z = 9; a.h = Math.PI; } a.lod = p.team === 0 && Math.abs(a.x - X) < 1.8 ? 0 : p.team === 0 ? 1 : 2; this.poseActor(a, i, { speed: 0, fwd: 1, action: k % 4 === 3 ? null : 'anthem', at: 0, look: { yaw: clamp((a.x - X) * -9, -22, 22), pitch: 0, w: .8 } }, dt); });
     this.ball.position.set(0, .1, -2); this.ring.visible = this.arrows[0].visible = this.arrows[1].visible = false; this.spot(0); this.spot(1); this.finishActors(); this.drive(V1.set(X - .5, 1.66, port ? -4.3 : -3.5), V2.set(X + .1, 1.42, 0), port ? 42 : 34, 7, dt); return clamp(Math.round((9.1 - this.camT.x) / 1.3), 0, 14);
   }
 
@@ -116,23 +118,68 @@ export class View {
   /** remember positions before a simulation step, so rendering can interpolate between steps */
   snapshot(m) { m.players.forEach((p, i) => { const a = this.actors[i]; if (a) { a.px = p.x; a.pz = p.z; } }); const b = m.ball; this.bp = [b.x, b.y, b.z]; }
 
-  poseActor(a, i, s, dt) { const P = a.an.update(dt, s); a.rig.solve(P, a.x, a.z, a.h, this.bones, i); a.visible = true; }
+  poseActor(a, i, s, dt) {
+    const P = a.an.update(dt, s), R = a.rig, p = R.p; a.was.set(p); a.wasT = dt;
+    if (a.up && s.action === 'getup') { // back on his feet, from however he landed
+      const u = clamp(s.at / .62, 0, 1), e = u * u * (3 - 2 * u), w = clamp(s.at / .34, 0, 1), k = 1 - e; R.place(P, a.x, a.z, a.h); const hips = mixq(a.up.q, R.q[0].slice(), e); R.place(P, a.x + a.up.dx * k, a.z + a.up.dz * k, a.h, hips, a.up.l, w * w * (3 - 2 * w));
+    } else { a.up = null; R.place(P, a.x, a.z, a.h); }
+    // a foot on the ground stays where it is planted while the body moves over it
+    for (let f = 0; f < 2; f++) {
+      const t = f ? 18 : 14, k = (t + 2) * 3, F = a.feet[f], on = !s.free && a.an.contact >> f & 1 && p[1] > .6, x = p[k], z = p[k + 2];
+      if (on && !F.on) { F.x = x + (F.dx || 0); F.z = z + (F.dz || 0); } F.on = on;
+      if (on) { F.dx = F.x - x; F.dz = F.z - z; if (F.dx * F.dx + F.dz * F.dz > .1) { const q = .316 / Math.hypot(F.dx, F.dz); F.dx *= q; F.dz *= q; F.x = x + F.dx; F.z = z + F.dz; } } else { const q = Math.exp(-dt * 16); F.dx = (F.dx || 0) * q; F.dz = (F.dz || 0) * q; }
+      if (Math.abs(F.dx) + Math.abs(F.dz) > .002) R.reach(t, x + F.dx, p[k + 1], z + F.dz);
+    }
+    R.write(this.bones, i); a.visible = true;
+  }
 
   updateMatch(m, dt, alpha) {
     const cp = this.cam.position, bl = m.ball;
-    m.players.forEach((p, i) => {
-      const a = this.actors[i]; if (!a) return; const jump = Math.abs(p.x - a.px) + Math.abs(p.z - a.pz) > 2; a.x = jump ? p.x : lerp(a.px, p.x, alpha); a.z = jump ? p.z : lerp(a.pz, p.z, alpha); a.h = p.h;
+    this.contacts(m); const phys = []; m.players.forEach((p, i) => {
+      const a = this.actors[i]; if (!a) return; const jump = Math.abs(p.x - a.px) + Math.abs(p.z - a.pz) > 2; a.x = jump ? p.x : lerp(a.px, p.x, alpha); a.z = jump ? p.z : lerp(a.pz, p.z, alpha); a.h = p.h; if (jump) a.feet = [{}, {}];
       const v = Math.hypot(p.vx, p.vz), has = bl.held === p; let action = p.action, at = Math.min(p.at, 1);
       if ((action === 'fall' || action === 'fallL') && p.at >= 1) { action = action === 'fall' ? 'down' : 'downL'; at = 0; } else if ((action === 'dive') && p.at >= 1) { action = 'dive'; at = 1; } else if (action === 'tackle' && p.at >= 1) { action = 'prone'; at = 0; } else if (action === 'crouch' && v > 1.5) action = null;
+      if (action === 'punt') at = .5 + at * .5; // the boot meets the ball as it leaves
       if (!action && has && p.fendUntil > m.time) { action = 'fend'; at = 0; }
       if (!action && m.phase === 'lineout' && has && p.no === 2) { action = 'throw'; at = 0; }
       if (action && !hasClip(action)) action = null;
-      const rel = Math.atan2(p.vx, p.vz) - p.h, still = v < .3, loose = m.phase === 'open' && !has;
-      const s = { speed: ['fall', 'fallL', 'down', 'downL', 'prone', 'dive', 'getup', 'scrum', 'ruck'].includes(action) ? 0 : v, fwd: still ? 1 : Math.cos(rel), strafe: still ? 0 : Math.sin(rel), action, at, carry: has && !action ? (v > 7.2 && m.time - (p.gotAt || 0) > .5 ? 1 : 2) : 0, ready: p.ready && loose && p.team !== m.poss, tired: p.stam < .5 && v < .5, lean: clamp((p.turn || 0) * v * 3.2, -16, 16) * -1 };
+      const sh = Math.sin(p.h), ch = Math.cos(p.h), down = DOWN.has(action), loose = m.phase === 'open' && !has, bx = this.ball.position.x - a.x, bz = this.ball.position.z - a.z, bd = Math.hypot(bx, bz);
+      if (WEIGHTY.has(p.action) && !jump) { phys.push([p, a, i]); const d = Math.hypot(a.x - cp.x, a.z - cp.z), L = this.q.lod; a.lod = d < L[0] ? 0 : d < L[1] ? 1 : 2; return; }
+      if (a.phys?.on) { a.phys.on = false; if (action === 'getup' && !jump) { const R = a.rig; a.up = { q: R.q[0].slice(), l: R.angles(), dx: R.p[0] - a.x, dz: R.p[2] - a.z }; } a.an.first = true; a.feet = [{}, {}]; }
+      let by = Math.atan2(bx, bz) - p.h; by -= Math.round(by / (2 * Math.PI)) * 2 * Math.PI; const away = Math.abs(by) > 2.1; // too far behind him to see: look where he is going
+      const s = { vx: down ? 0 : p.vx * ch - p.vz * sh, vz: down ? 0 : p.vx * sh + p.vz * ch, turn: p.turn || 0, free: down || LEAPS.has(action), action, at, carry: has && !action ? (v > 7.2 && m.time - (p.gotAt || 0) > .5 ? 1 : 2) : 0, ready: p.ready && loose && p.team !== m.poss, tired: p.stam < .5 && v < .5, lean: clamp((p.turn || 0) * v * 3.2, -16, 16) * -1,
+        look: down || has || LOOKS.has(action) ? null : { yaw: away ? 0 : by * 57.3, pitch: away ? 0 : clamp(Math.atan2(this.ball.position.y - 1.65, Math.max(bd, 1)) * 57.3, -40, 40), w: away ? .3 : .85 } };
       this.poseActor(a, i, s, dt);
       const d = Math.hypot(a.x - cp.x, a.z - cp.z), L = this.q.lod; a.lod = d < L[0] ? 0 : d < L[1] ? 1 : 2; if (v > 7.5 && Math.random() < dt * 2.2) this.spray(a.x, a.z, 1, 1.5, -p.vx, -p.vz);
     });
-    this.placeBall(m, alpha, dt); this.placeMarkers(m, dt); this.finishActors(dt);
+    this.physics(m, phys, dt); this.placeBall(m, alpha, dt); this.placeMarkers(m, dt); this.finishActors(dt);
+  }
+
+  /** remember who has just hit whom */
+  contacts(m) { const t = m.tackle; if (t && t !== this.hit?.t && m.phase === 'tackled') this.hit = { t, c: t.c.id, d: t.d.id, at: m.time }; else if (this.hit && m.time - this.hit.at > 6) this.hit = null; }
+  /** men in contact are bodies with weight, not animations */
+  physics(m, list, dt) {
+    const H = this.hit, live = list.map(([p, a]) => a.phys?.on ? a.phys : null).filter(Boolean);
+    for (const [p, a] of list) {
+      if (a.phys?.on) continue; const b = a.phys ||= new Body(a.rig), c = H && H.d === p.id ? this.actors[H.c] : null, sh = Math.sin(p.h), ch = Math.cos(p.h);
+      let push = [0, 0, 0]; if (p.action === 'tackle') { const t = c ? [c.x - a.x, c.z - a.z] : [sh, ch], l = Math.hypot(...t) || 1; push = [t[0] / l * (c ? 2 : 1.6), c ? .3 : 1, t[1] / l * (c ? 2 : 1.6)]; }
+      const dive = p.action === 'dive', lean = dive ? 3.6 : p.action === 'tackle' ? c ? 1.2 : 2.6 : 0; if (dive) push = [sh * .6, 1.5, ch * .6];
+      b.start(a.was, a.wasT || 1 / 60, push, lean ? [ch * lean, 0, -sh * lean] : null); b.dive = dive; b.tackler = p.action === 'tackle'; b.grip = b.thump = null; live.push(b);
+    }
+    const D = H && this.actors[H.d], C = H && this.actors[H.c], d = D?.phys, c = C?.phys;
+    if (d?.on && c?.on) { // the tackler's shoulder goes in at the waist and his arms close behind it
+      d.hold.length = 0; const x = d.x, y = c.x, t = d.t, gap = i => Math.hypot(x[i * 3] - y[0], x[i * 3 + 2] - y[2]);
+      if (!d.grip) { const u = [y[0] - x[0], y[2] - x[2]], l = Math.hypot(...u) || 1; d.grip = { u: [u[0] / l, u[1] / l], s: gap(7) < gap(11) ? 7 : 11 }; }
+      if (t < 1.15) { const k = clamp(t / .16, .1, 1), g = d.grip, low = y[1] < .4; d.hold.push({ i: g.s, j: 0, body: c, r: .2, k: .42 * k }); for (const [h, s] of [[9, 1], [13, -1]]) d.hold.push({ i: h, j: low ? (s > 0 ? 14 : 18) : 0, body: c, off: low ? null : [g.u[0] * .17 + g.u[1] * s * .13, -.06, g.u[1] * .17 - g.u[0] * s * .13], r: .09, k: .2 * k }); }
+    }
+    const b = m.ball;
+    for (const [p, a, i] of list) {
+      const q = a.phys, lies = !q.tackler, present = !q.dive && lies && (b.mode === 'ground' || q.t > .75);
+      if (lies) { q.hold.length = 0; if (present && b.mode === 'ground' && q.t < 2.4 && Math.hypot(b.x - q.x[0], b.z - q.x[2]) < 1.5) for (const [h, s] of [[9, .07], [13, -.07]]) q.hold.push({ i: h, at: [b.x + s, .14, b.z], r: .1, k: .06 }); }
+      const P = q.dive ? TONE.dive : lies ? present ? TONE.present : TONE.carrier : q.t < 1.1 ? TONE.tackler : TONE.spent, rest = clamp((q.t - .55) / .6, 0, 1), tone = lerp(lies ? .5 : .7, .07, rest); // spent: limbs go slack
+      q.step(dt, P, tone, { x: a.x, z: a.z, k: q.dive ? .006 : lies ? .02 : .004 }, live); a.rig.write(this.bones, i); a.visible = true;
+      if (q.t < .9 && q.x[1] < .35 && !q.thump) { q.thump = true; this.spray(q.x[0], q.x[2], 9, 2.4, p.vx, p.vz); }
+    }
   }
 
   finishActors() {
@@ -218,4 +265,5 @@ export class View {
   project(x, y, z) { V3.set(x, y, z).project(this.cam); return V3.z > 1 ? null : { x: (V3.x + 1) / 2 * this.w, y: (1 - V3.y) / 2 * this.h }; }
   headOf(id) { const a = this.actors[id]; if (!a) return null; const j = a.rig.p; return this.project(j[15], j[16] + .34, j[17]); }
 }
+const WEIGHTY = new Set(['fall', 'fallL', 'tackle', 'dive']), DOWN = new Set(['fall', 'fallL', 'down', 'downL', 'prone', 'dive', 'getup', 'scrum', 'ruck']), LEAPS = new Set(['jump', 'tackle']), LOOKS = new Set(['passL', 'passR', 'kick', 'punt', 'throw', 'tackle', 'cheer', 'fist', 'anthem']);
 const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3(), V4 = new THREE.Vector3(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);

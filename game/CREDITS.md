@@ -5,6 +5,7 @@
 | What | Source | Licence |
 | --- | --- | --- |
 | Base body, morph targets, skins, hair, eyes | MakeHuman / MPFB asset data | CC0 |
+| Player movement (running, turning, stopping, standing) | Motion capture by the Open Motion Project, ACCAD, The Ohio State University (accad.osu.edu), converted to this game's skeleton, mirrored and re-timed | CC BY 3.0 |
 | Grass | ambientCG, Grass001 | CC0 |
 | Skies | Poly Haven, `kloofendal_48d_partly_cloudy_puresky` and `belfast_sunset_puresky` | CC0 |
 | Lettering | Barlow Condensed | SIL Open Font License |
