@@ -12,7 +12,7 @@ const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 export const QUALITY = {
   high: { dpr: 2, msaa: true, shadow: 2048, fabric: true, lod: [7.5, 17], fur: 6, skin: 1024, hiPitch: true, num: 256 },
   medium: { dpr: 1.6, msaa: true, shadow: 1536, fabric: true, lod: [4.5, 15], fur: 4, skin: 512, hiPitch: true, num: 256 },
-  low: { dpr: 1.1, msaa: false, shadow: 1024, fabric: false, lod: [2.5, 9], fur: 3, skin: 512, hiPitch: false, num: 128 },
+  low: { dpr: 1.1, msaa: false, shadow: 1280, fabric: false, lod: [2.5, 9], fur: 3, skin: 512, hiPitch: false, num: 128 },
 };
 
 export class View {
@@ -195,7 +195,7 @@ export class View {
   }
 
   /** keep the shadow map tight on what the camera sees */
-  fitShadow(focus, r) { this.sun.shadow.radius = r < 14 ? 4 : 1.5; const s = this.sun, c = s.shadow.camera, texel = 2 * r / this.q.shadow, x = Math.round(focus.x / texel) * texel, z = Math.round(focus.z / texel) * texel; s.target.position.set(x, 0, z); s.target.updateMatrixWorld(); s.position.copy(this.sunDir).multiplyScalar(60).add(s.target.position); if (c.right !== r) { c.left = -r; c.right = r; c.top = r; c.bottom = -r; c.near = 5; c.far = 110; c.updateProjectionMatrix(); } }
+  fitShadow(focus, r) { const low = this.quality === 'low'; if (low && r > 14) r *= .72; /* fewer texels: spend them near the ball so legs still cast */ this.sun.shadow.radius = r < 14 ? 4 : low ? .8 : 1.5; const s = this.sun, c = s.shadow.camera, texel = 2 * r / this.q.shadow, x = Math.round(focus.x / texel) * texel, z = Math.round(focus.z / texel) * texel; s.target.position.set(x, 0, z); s.target.updateMatrixWorld(); s.position.copy(this.sunDir).multiplyScalar(60).add(s.target.position); if (c.right !== r) { c.left = -r; c.right = r; c.top = r; c.bottom = -r; c.near = 5; c.far = 110; c.updateProjectionMatrix(); } }
 
   render(dt, excite = .1) {
     const f = this.fx; let any = false; for (let i = 0; i < f.N; i++) if (f.life[i] > 0) { any = true; f.life[i] -= dt; f.v[i * 3 + 1] -= 9.8 * dt; for (let k = 0; k < 3; k++) f.p[i * 3 + k] += f.v[i * 3 + k] * dt; if (f.p[i * 3 + 1] < .01) { f.p[i * 3 + 1] = .01; f.v.fill(0, i * 3, i * 3 + 3); } } this.grassFx.visible = any; if (any) { this.grassFx.geometry.attributes.position.needsUpdate = true; this.grassFx.geometry.attributes.aL.needsUpdate = true; }
