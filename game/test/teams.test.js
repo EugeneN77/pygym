@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { TEAMS, pickKits, colorDistance } from '../src/data/teams.js';
+
+test('12 nations, each with shirts 1-15 and one captain', () => {
+  assert.equal(TEAMS.length, 12);
+  for (const t of TEAMS) {
+    assert.deepEqual(t.players.map(p => p.no), [...Array(15)].map((_, i) => i + 1), t.id);
+    assert.equal(t.players.filter(p => p.captain).length, 1, t.id);
+    for (const p of t.players) {
+      assert.ok(p.cm > 160 && p.cm < 212 && p.kg > 70 && p.kg < 140, p.name);
+      assert.ok(p.speed > .5 && p.speed < 1.1 && p.last, p.name);
+    }
+  }
+});
+
+test('surnames keep their particles', () => {
+  const all = TEAMS.flatMap(t => t.players.map(p => p.last));
+  for (const n of ['de Allende', 'van der Flier', 'du Toit', 'Di Bartolomeo', 'Dupont']) assert.ok(all.includes(n), n);
+});
+
+test('no kit clash in any fixture', () => {
+  for (const a of TEAMS) for (const b of TEAMS) if (a !== b) {
+    const [x, y] = pickKits(a, b);
+    const s = k => k.style === 'hoops' ? k.main : k.main;
+    assert.ok(colorDistance(s(x), s(y)) > .3, `${a.id} v ${b.id}`);
+  }
+});
