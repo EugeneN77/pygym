@@ -2,3 +2,9 @@ node_modules/
 dist/
 *.apk
 __pycache__/
+
+# Android
+.gradle/
+game/android/build/
+game/android/app/build/
+local.properties

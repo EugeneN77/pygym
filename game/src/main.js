@@ -70,6 +70,8 @@ function intro() { G.state = 'intro'; G.introT = 0; $('#hud').hidden = false; bo
 addEventListener('pointerdown', e => { if (G.state === 'intro' && !e.target.closest('#pause')) G.introT = 1e3; });
 function play() { G.state = 'play'; body.dataset.screen = 'play'; $('#touch').style.visibility = ''; $('#card').classList.remove('on'); hint(''); input.enabled = true; input.clear(); G.view.cut = true; for (const a of G.view.actors) a.an.first = true; G.view.snapshot(G.m); hide('#sheet'); if (!opt.seen.keys) { opt.seen.keys = 1; save(); G.state = 'paused'; controls(resume); } }
 function pause() { if (G.state !== 'play') return; G.state = 'paused'; sound.suspend(true); sheet(`<h2>Paused</h2><div class="row"><button class="primary" data-act="resume">Resume</button><button data-act="keys">Controls</button><button data-act="sound">Sound ${opt.sound ? 'on' : 'off'}</button><button data-act="quit">Leave match</button></div>`, { resume, keys: () => controls(pauseAgain), sound: b => { opt.sound = !opt.sound; save(); sound.setOn(opt.sound); b.textContent = `Sound ${opt.sound ? 'on' : 'off'}`; }, quit: () => { sound.suspend(false); showMenu(); } }); }
+/* Android back button: true when the game used it */
+G.back = () => { if (G.state === 'intro') { G.introT = 1e3; return true; } if (G.state === 'play') { pause(); return true; } if (G.state === 'paused') { resume(); return true; } if (G.state === 'break') { showMenu(); return true; } return G.state === 'loading'; };
 const pauseAgain = () => { G.state = 'play'; pause(); };
 function resume() { hide('#sheet'); sound.suspend(false); input.clear(); G.last = 0; G.state = 'play'; }
 function hide(...s) { s.forEach(x => $(x).hidden = true); }

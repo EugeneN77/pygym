@@ -29,7 +29,7 @@ float beardMask(vec3 r, float n) {
   float f = clamp((r.z - uFace[5]) / (uFace[6] - uFace[5]), 0., 1.), u = mix(uFace[0] - .004, uFace[4] + .022, smoothstep(0., .14, f));
   u = mix(u, uFace[1] + .020, smoothstep(.14, .38, f)); u = mix(u, uFace[1] + .012, smoothstep(.38, .66, f)); u = mix(u, uFace[2] - .003, smoothstep(.70, .84, f));
   float l = mix(uFace[4] - .030, uFace[3] - .030, smoothstep(0., .34, f)); l = mix(l, uFace[3] - .034, f);
-  return smoothstep(-.004, .011, u - r.y + (n - .5) * .013) * smoothstep(-.010, .018, r.y - l + (n - .5) * .012) * smoothstep(-.012, -.002, r.z - uFace[5]) * smoothstep(.75, 1.2, length(vec2(r.x / .027, (r.y - uFace[1]) / .0085))); }
+  return smoothstep(-.004, .011, u - r.y + (n - .5) * .013) * smoothstep(-.010, .018, r.y - l + (n - .5) * .012) * smoothstep(-.034, -.016, r.z - uFace[5] + (n - .5) * .010) * smoothstep(.75, 1.2, length(vec2(r.x / .027, (r.y - uFace[1]) / .0085))); }
 `;
 
 export function playerMaterials(assets, noise, bones, quality) {
@@ -69,9 +69,9 @@ if (part == 0) {
   sk *= mix(vec3(1.), vec3(1.05, .82, .8), vMask.z * .5);
   sk *= .93 + .14 * nz.g; col = sk; gSSS = 1. - scalp; gRough = mix(.58, .40, smoothstep(.45, .7, nz.g)) + scalp * .25; }
 else if (part == 1) {
-  float sleeve = step(1.004, t);
+  float sleeve = step(1.02, t);
   vec3 b = uMain;
-  if (uHoops > .5) { float h = sleeve > .5 ? (t - 1.) * 2.05 + .1 : (vRest.y - .9) / .098; float w = fwidth(h); b = mix(uMain, uSecond, smoothstep(.5 - w, .5 + w, abs(fract(h * .5) * 2. - 1.))); }
+  if (uHoops > .5) { vec2 h = vec2((vRest.y - .9) / .098, (t - 1.) * 2.05 + .1), w = fwidth(h), o = smoothstep(.5 - w, .5 + w, abs(fract(h * .5) * 2. - 1.)); b = mix(uMain, uSecond, mix(o.x, o.y, smoothstep(1.02, 1.05, t))); } /* one derivative per pattern: none may cross the seam */
   vec2 q = vec2(back > .5 ? .5 - vRest.x : .5 + vRest.x, clamp((vRest.y - .78) / 1., 0., 1.));
   vec4 k = texture(uKit, vec2((clamp(q.x, .002, .998) + back) * .5, q.y)); b = k.rgb + b * (1. - k.a);
   vec2 d = vec2((.165 - vRest.x) / .33, (vRest.y - 1.065) / .33);
@@ -113,7 +113,7 @@ if (kind == 0) { vec4 h = texture(uHairTex, vec2(vHuv.x, 1. - vHuv.y)); al = h.a
 else if (kind == 1 || kind == 3) { vec2 q = vHuv * 21. * vKind.w; vec4 n = texture(uNoise, q); float s = mix(n.b, n.a, .35), clump = texture(uNoise, q * .23).g;
   float dens = (kind == 1 ? hairMask(vHp, n.a, 0.) : beardMask(vHp, n.a)) * step(.02, vKind.z), tip = vKind.y;
   al = dens < .03 ? 0. : smoothstep(0., .3, (s * .8 + clump * .5) * mix(.45, 1., dens) + dens * .5 - .48 - tip * .74);
-  diffuseColor.rgb = fHair.rgb * (.52 + .62 * tip) * (.74 + .52 * s); gRough = .8; }
+  diffuseColor.rgb = (fHair.rgb + vec3(.016, .012, .010)) * (.50 + .66 * tip) * (.62 + .76 * s); gRough = .8; }
 else { vec2 g = vHuv * vec2(8., 4.4); g.x += step(1., mod(g.y, 2.)) * .5; vec2 f = (fract(g) - .5) * 2.; float pad = 1. - smoothstep(.45, 1., pow(pow(abs(f.x), 3.) + pow(abs(f.y), 3.), .333)); diffuseColor.rgb = fCap.rgb * mix(.32, 1.05, pad); gRough = .62; }
 diffuseColor.a = al;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')

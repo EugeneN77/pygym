@@ -95,3 +95,5 @@ body.touch #hint{bottom:auto;top:calc(12px + var(--st));left:calc(318px + var(--
  .box{padding:14px 20px 16px}.box h2{font-size:28px;margin-bottom:8px}.stats td{padding:2px 0}.stats{font-size:17px}.score b{font-size:42px}.box .row{margin-top:12px}.box .row button{min-height:44px}.box p{font-size:17px;margin-top:8px}.keys div{padding:4px 0}
 }
 @media (prefers-reduced-motion:reduce){#banner,#card,#hint{transition:none}}
+
+body[data-screen=intro] #card{top:auto;bottom:calc(20px + var(--sb));left:calc(16px + var(--sl))}
