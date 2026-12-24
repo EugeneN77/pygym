@@ -88,3 +88,36 @@ test('everyone is in place before the ball is thrown into a lineout', () => {
     for (const p of m.players) if (p.no <= 8) assert.ok(Math.hypot(p.x - p.goal.x, p.z - p.goal.z) < .8, `no. ${p.no} is out of place`);
   }
 });
+
+// ---- joystick: x is towards the left touchline, z is up-field, m is how far it is pushed
+const stick = (x, z, m = 1) => { const l = Math.hypot(x, z); return { ...NO_INPUT, run: z / l > .35, left: x / l > .42, right: x / l < -.42, stick: { x: x / l, z: z / l, m } }; };
+const clear = m => { for (const p of m.side(1)) p.z = -46; };
+const carry = (input, secs = 1.2) => { const m = make(), c = open(m, 12, 0, 0); clear(m); run(m, secs, input); return { m, c, x: c.x, z: c.z }; };
+
+test('joystick runs the carrier in exactly the direction it points', () => {
+  for (const deg of [0, 20, 45, 80, 130, 180, -30, -60, -110]) {
+    const a = deg * Math.PI / 180, { x, z } = carry(stick(Math.sin(a), Math.cos(a))), got = Math.atan2(x, z) * 180 / Math.PI, off = Math.abs(((got - deg + 540) % 360) - 180);
+    assert.ok(off < 8, `asked for ${deg}, went ${got.toFixed(0)}`); assert.ok(Math.hypot(x, z) > 3, `${deg}: only ${Math.hypot(x, z).toFixed(1)} m`);
+  }
+});
+
+test('pushing the joystick further runs faster, and letting go stops', () => {
+  const jog = carry(stick(0, 1, .4)), full = carry(stick(0, 1)); assert.ok(jog.z > .8 && full.z > jog.z * 1.6, `${jog.z} ${full.z}`);
+  run(full.m, 1.2); assert.ok(Math.hypot(full.c.vx, full.c.vz) < .5);
+});
+
+test('a joystick still held from the last carry leaves time to pass from the ruck; a fresh push runs at once', () => {
+  const base = held => { const m = make(); open(m, 12, 0, 0); clear(m); m.step(held ? stick(0, 1) : NO_INPUT); m.ball.held = null; m.halfback(0, 0, 0); const up = stick(0, 1); while (m.ball.held !== m.half9) m.step(held ? up : NO_INPUT); return [m, up]; };
+  const [a, up] = base(true); run(a, .8, up); assert.equal(a.phase, 'base'); run(a, .8, up); assert.equal(a.phase, 'open');
+  const [b] = base(false); run(b, .1); run(b, .5, up); assert.equal(b.phase, 'open');
+});
+
+test('only the Kick button takes a kick at goal, never the joystick', () => {
+  const m = make(); m.startGoalKick(0, 0, 25, 2); while (!m.kick.set) m.step(); run(m, .3, stick(0, 1)); assert.ok(!m.kick.locked);
+  m.step({ ...stick(0, 1), act: true }); assert.ok(m.kick.locked);
+});
+
+test('in defence the joystick moves the chosen man, and homes in when pushed at the ball', () => {
+  const go = s => { const m = make(), c = open(m, 12, 0, 20, 1); for (const p of m.side(0)) { p.z = -30; } const d = m.man(0, 7); d.x = 6; d.z = 4; m.control = d; m.pickUntil = m.time + 9; for (let i = 0; i < 40; i++) m.step(s); return { d, c }; };
+  const away = go(stick(1, 0)); assert.ok(away.d.x > 8, `x ${away.d.x}`); const at = go(stick(-.35, 1)); assert.ok(Math.hypot(at.d.x - at.c.x, at.d.z - at.c.z) < 14);
+});

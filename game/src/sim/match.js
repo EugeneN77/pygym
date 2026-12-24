@@ -221,9 +221,10 @@ export class Match {
   }
 
   userCarrier(c, input, edge) {
-    const lx = (input.left ? 1 : 0) - (input.right ? 1 : 0), run = input.run; // screen left = +x
+    const lx = (input.left ? 1 : 0) - (input.right ? 1 : 0), run = input.run, s = input.stick; // screen left = +x
     if (edge('passL') && this.pass(c, 1)) return; if (edge('passR') && this.pass(c, -1)) return;
     if (lx && lx !== c.lastLx && Math.hypot(c.vx, c.vz) > 3.5 && this.time - (c.stepAt ?? -9) > 1.4) { c.stepAt = this.time; this.emit('step'); } c.lastLx = lx;
+    if (s) { const v = c.max * s.m * (1 - .15 * s.x * s.x - .18 * Math.max(0, -s.z)); c.steer = { x: s.x * v, z: s.z * v * this.dir(c.team) }; c.goal = null; return; }
     const v = run ? 1 : lx ? .94 : 0, a = run ? (lx ? .66 : 0) : lx ? 1.15 : 0; c.steer = { x: Math.sin(a) * lx * c.max * v, z: Math.cos(a) * c.max * v }; c.goal = null;
   }
 
@@ -262,18 +263,19 @@ export class Match {
     const h = this.half9, t = h.team, b = this.ball, d = this.dir(t); attackShape(this, t, dt, h); defenceShape(this, 1 - t, dt, input, edge);
     h.goal = { x: this.base.x, z: this.base.z, pace: 1, face: d > 0 ? 0 : Math.PI };
     if (b.held !== h && dist(h, this.base) > .7 && this.pt < 4) { /* after 4 s play goes on, whatever was in his way */ if (b.held !== h) { b.x = lerp(b.x, this.base.x, .2); b.z = lerp(b.z, this.base.z + d * .35, .2); } return; }
-    if (b.held !== h) { this.give(h); this.act(h, 'crouch', 99); this.readyAt = this.time; }
+    if (b.held !== h) { this.give(h); this.act(h, 'crouch', 99); this.readyAt = this.time; this.fresh = false; }
     const out = () => { h.action = null; this.setPhase('open'); this.shapeAt = 0; };
     if (this.isAI(t)) { if (this.time > this.decide && this.time - this.readyAt > .25) aiHalfback(this, h, out); return; }
     if (edge('passL') || edge('passR')) { const s = edge('passL') ? 1 : -1; if (this.pass(h, s, 1.08)) { this.setPhase('open'); this.shapeAt = 0; } return; }
-    if ((input.run || input.left || input.right) && this.time - this.readyAt > .3) { out(); h.gotAt = this.time; return; }
+    if (input.stick && !this.prev.stick) this.fresh = true; // a thumb still resting on the joystick should not run before you can pass
+    if (input.stick ? this.time - this.readyAt > (this.fresh ? .3 : 1.2) : (input.run || input.left || input.right) && this.time - this.readyAt > .3) { out(); h.gotAt = this.time; return; }
     if (this.time - this.readyAt > 5) { const s = h.x > 0 ? -1 : 1; if (this.pass(h, s) || this.pass(h, -s)) this.setPhase('open'); else out(); }
   }
 
   on_scrum(dt, input, edge) {
     const t = this.poss, s = this.spot, d = this.dir(t), eng = 2.6; if (this.pt < eng) setPieceShape(this, 'scrum', s, t);
     if (this.pt > eng && !this.engaged) { this.engaged = true; this.emit('thud', {}); for (const p of this.players) if (p.no <= 8) this.act(p, 'scrum', 99); const b = this.ball; b.held = null; b.mode = 'ground'; b.y = .13; b.x = s.x; b.z = s.z; }
-    if (this.pt > eng) { if (edge('run')) this.push++;
+    if (this.pt > eng) { if (edge('run') || edge('act')) this.push++;
       const pow = [0, 1].map(k => this.side(k).filter(p => p.no <= 8).reduce((a, p) => a + p.str, 0)), u = this.dir(0) * (this.auto ? 0 : Math.min(this.push, 12) * .018 - (this.pt > eng + .4 ? .05 : 0)), v = (pow[0] - pow[1]) * .12 + u; this.drive = (this.drive || 0) + v * dt * 2.2; const z = s.z + clamp(this.drive, -2.4, 2.4);
       for (const p of this.players) if (p.no <= 8) { const o = p.scrumSlot; if (o) { p.goal = null; p.x = lerp(p.x, s.x + o.x, .2); p.z = lerp(p.z, z + o.z, .2); p.vx = p.vz = 0; p.h = this.dir(p.team) > 0 ? 0 : Math.PI; } } this.ball.z = z - d * clamp((this.pt - eng) * 1.5, 0, 2.6); this.ball.x = s.x; }
     if (this.pt >= this.pdur) {
@@ -311,7 +313,7 @@ export class Match {
       if (!k.set) { if (dist(kr, kr.goal) < .5 || k.t > 5) { k.set = true; k.t = 0; } return; }
       k.aim += k.dir * k.speed * dt; if (Math.abs(k.aim) > 1) { k.aim = Math.sign(k.aim); k.dir *= -1; }
       if (this.isAI(k.team)) { if (k.t > 1.4) { const ok = this.rng.chance(k.shot.chance); this.lockKick(ok ? this.rng.range(-.7, .7) : (this.rng.chance(.5) ? 1 : -1) * this.rng.range(1.1, 1.8)); } }
-      else if (edge('run') || edge('passL') || edge('passR')) this.lockKick(k.aim * this.kickSpread(k)); else if (k.t > 14) this.lockKick(k.aim * this.kickSpread(k));
+      else if (edge('act') || (edge('run') && !input.stick) || edge('passL') || edge('passR')) this.lockKick(k.aim * this.kickSpread(k)); else if (k.t > 14) this.lockKick(k.aim * this.kickSpread(k));
       return;
     }
     if (b.mode === 'tee' && k.t > .12) kr.goal = { x: k.x - Math.sin(k.face) * .45, z: k.z - Math.cos(k.face) * .45, pace: .62, face: k.face };

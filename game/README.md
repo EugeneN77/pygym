@@ -5,13 +5,14 @@ behind your own team.
 
 | Action | Keyboard | Phone |
 | --- | --- | --- |
-| Run | ↑ (or W, Space) | middle of the left pad |
-| Run left / right | ← / → | sides of the left pad |
+| Run | ↑ (or W, Space) | joystick, any direction; push further to go faster |
+| Run left / right | ← / → | joystick |
 | Pass left / right | A / D (or Q, E) | Pass left / Pass right |
 | Pause | Esc | pause button |
 
-Tackles, rucks, scrums and lineouts are automatic. Without the ball, Run chases the carrier and the pass
-buttons switch player. At a kick at goal, press Run when the marker is in the green.
+Tackles, rucks, scrums and lineouts are automatic. Without the ball, Run (or pushing the
+joystick at him) chases the carrier and the pass buttons switch player. At a kick at goal, press Run when the
+marker is in the green; on a phone the pass buttons turn into Kick, and into Push at a scrum.
 
 ## Develop
 

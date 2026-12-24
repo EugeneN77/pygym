@@ -1,6 +1,7 @@
 package com.testrugby.game;
 
 import android.app.Activity;
+import android.graphics.Rect;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
@@ -66,6 +67,11 @@ public class GameActivity extends Activity {
             safe = c == null ? new float[4] : new float[] {c.getSafeInsetLeft() / d, c.getSafeInsetTop() / d, c.getSafeInsetRight() / d, c.getSafeInsetBottom() / d};
             sendSafe();
             return in;
+        });
+        // the joystick sits by the left edge: do not let Android take that thumb for its back swipe
+        if (Build.VERSION.SDK_INT >= 29) web.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            float d = getResources().getDisplayMetrics().density;
+            v.setSystemGestureExclusionRects(Collections.singletonList(new Rect(0, Math.max(0, b - t - Math.round(200 * d)), Math.round(64 * d), b - t)));
         });
         setContentView(web);
         web.requestFocus();

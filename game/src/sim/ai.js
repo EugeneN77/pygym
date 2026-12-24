@@ -62,7 +62,13 @@ function userDefence(m, c, tgt, input, edge, d) {
   for (const [k, s] of [['passL', 1], ['passR', -1]]) if (edge(k) && m.control) { // pass buttons hop to the next defender on that side
     const q = m.side(0).filter(p => m.free(p) && !p.bind && p !== m.control && (p.x - m.control.x) * s > .5).sort((a, b) => dist(a, m.control) - dist(b, m.control))[0]; if (q) { m.control = q; m.pickUntil = m.time + 1.6; } }
   if (!m.control || m.control.team !== 0 || !m.free(m.control) || m.control.bind || m.time > (m.pickUntil || 0)) { const p = bestDefender(m, 0); if (p) m.control = p; }
-  const p = m.control; if (!p) return; const lx = (input.left ? 1 : 0) - (input.right ? 1 : 0); if (!lx && !input.run) return;
+  const p = m.control; if (!p) return; const s = input.stick;
+  if (s) { // joystick: go where it points, and home in on the carrier when it points at him
+    const q = c && m.phase === 'open' ? pursue(p, c) : null, at = o => { const x = o.x - p.x, z = (o.z - p.z) * d, l = Math.hypot(x, z) || 1; return (x * s.x + z * s.z) / l; };
+    p.goal = q && Math.max(at(q), at(c)) > .72 ? { x: q.x, z: q.z, pace: 1.05, exact: true } : { x: p.x + s.x * 6, z: p.z + s.z * 6 * d, pace: s.m };
+    if (m.phase === 'base' && m.spot) p.goal.z = Math.min(p.goal.z * d, (m.spot.z - d * ONSIDE) * d) * d; return;
+  }
+  const lx = (input.left ? 1 : 0) - (input.right ? 1 : 0); if (!lx && !input.run) return;
   if (input.run && c && m.phase === 'open') { const q = pursue(p, c); p.goal = { x: q.x + lx * 2.2, z: q.z, pace: 1.05, exact: true }; } // Run = close him down
   else p.goal = { x: p.x + lx * 6, z: input.run ? p.z + d * 6 : p.goal ? p.goal.z : p.z, pace: 1 };
   if (m.phase === 'base' && m.spot) p.goal.z = Math.min(p.goal.z * d, (m.spot.z - d * ONSIDE) * d) * d;
