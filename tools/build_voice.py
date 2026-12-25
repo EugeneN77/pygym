@@ -15,7 +15,9 @@ SR = 24000
 SET = {'en': [(.5, .5), (.65, .6), (.85, .6)], 'sa': [(.5, .8), (.6, .8), (.6, .8)]}  # exaggeration, guidance by heat. Shouting costs the South African his accent
 STAND = {'p': 'Parker', 't': 'Portugal'}  # spoken in place of a slot and then cut out: both start with a stop, so there is a gap to cut in
 key = lambda s: hashlib.md5(s.encode()).hexdigest()[:12]
-norm = lambda s: re.sub(r'[^a-z ]', '', re.sub(r'[-–]', ' ', s.lower())).split()
+DIGITS = {'22': 'twenty two', '50': 'fifty', '10': 'ten', '80': 'eighty', '15': 'fifteen'}
+norm = lambda s: re.sub(r'[^a-z ]', '', re.sub(r'\d+', lambda g: DIGITS.get(g[0], ''), re.sub(r'[-–]', ' ', s.lower()))).split()
+same = lambda a, b: difflib.SequenceMatcher(None, ''.join(norm(a)), ''.join(norm(b)), autojunk=False).ratio()
 parts = lambda line: [p for p in (re.sub(r'^[.,!?\s]+|\s+$', '', s) for s in re.split(r'(\{[a-z]\})', line)) if re.search('[a-z]', p, re.I)]
 
 
@@ -100,28 +102,40 @@ def takes(work, voice):
     def speak(text, heat, seed): torch.manual_seed(seed); ex, cfg = SET[voice][heat]; return m.generate(text, exaggeration=ex, cfg_weight=cfg, temperature=.7).squeeze(0).numpy()
     def hear(y):
         s, _ = ear.transcribe(librosa.resample(y, orig_sr=SR, target_sr=16000), beam_size=3, language='en', word_timestamps=True); return [w for x in s for w in x.words]
+    def words_in(y): return ' '.join(w.word for w in hear(np.concatenate([np.zeros(SR // 2, 'f'), y, np.zeros(SR // 2, 'f')])))
+    def cuts(e, a, b):
+        """the quiet moments between two times, quietest first"""
+        i, j = max(0, int(a * 100)), min(len(e) - 1, int(b * 100)); M = [k for k in range(i + 1, j) if e[k] <= e[max(0, k - 3):k + 4].min()]; out = []
+        for k in sorted(M, key=lambda k: e[max(0, k - 1):k + 2].sum()):
+            if all(abs(k - o) > 5 for o in out): out.append(k)
+        return out[:5]
     def line(text, heat):
         P = parts(text); ids = [key(f'{text}#{i}') for i in range(len(P))]
-        if all(p[0] == '{' or have(k) for p, k in zip(P, ids)): return
-        if '{n}' in text or all(p[0] == '{' for p in P): return
-        full = re.sub(r'\{([a-z])\}', lambda g: STAND[g[1]], text); best = None; near = accent_of
-        for seed in range(1, 4):
-            y = speak(full, heat, seed); W = hear(y); r = difflib.SequenceMatcher(None, ''.join(norm(full)), ''.join(norm(' '.join(w.word for w in W))), autojunk=False).ratio(); cut = None
-            if len(P) > 1: # find the stand-in
-                w = [w for w in W if difflib.SequenceMatcher(None, w.word.lower().strip(' .,!?'), STAND[next(p for p in P if p[0] == '{')[1]].lower()).ratio() > .7]
-                if len(w) == 1: cut = w[0].start, w[0].end
-                else: r *= .5
-            if len(P) > 1 and not cut: r = min(r, .5)
-            c = near(trim(y)) if near else 1; q = (r > .88) + c * .5 + r * .5  # the right words first, then the accent
-            if best is None or q > best[0]: best = q, r, y, cut, c
-            if r > .88 and c > min(.7, .42 + .1 * len(trim(y)) / SR): break
-        _, r, y, cut, c = best; note('line', round(r, 2), 'accent', round(c, 2), full)
-        if len(P) == 1: return save(ids[0], trim(y))
-        if not cut: return note('  FAILED', text)
-        e = rms(y); near = lambda t, a, b: (lambda i, j: (i + int(np.argmin(e[i:j]))) * 240)(max(0, int((t + a) * 100)), max(1, int((t + b) * 100)))
-        i = [p[0] == '{' for p in P].index(True)
-        if i > 0: save(ids[i - 1], trim(y[:near(cut[0], -.12, .06)]))
-        if i < len(P) - 1: save(ids[i + 1], trim(y[near(cut[1], -.06, .14):]))
+        if all(p[0] == '{' or have(k) for p, k in zip(P, ids)) or '{n}' in text or all(p[0] == '{' for p in P): return
+        slot = next((i for i, p in enumerate(P) if p[0] == '{'), None); after = slot is not None and slot < len(P) - 1; best = None
+        full = re.sub(r'\{([a-z])\}[.,]? ?', lambda g: STAND[g[1]] + ('. ' if after else ''), text).strip(); full = re.sub(r'(?<=\. )[a-z]', lambda g: g[0].upper(), full); full += '' if full[-1] in '.!?' else '.'
+        for seed in range(1, 6):
+            y = speak(full, heat, seed); W = hear(y); r = same(full, ' '.join(w.word for w in W)); got = [trim(y)]
+            if slot is not None:  # cut the stand-in out where what is left sounds right
+                w = [w for w in W if difflib.SequenceMatcher(None, w.word.lower().strip(' .,!?'), STAND[P[slot][1]].lower()).ratio() > .7]; got = [None] * len(P); worst = 1
+                for i, p in enumerate(P):
+                    if i == slot: continue
+                    if len(w) != 1: worst = 0; break
+                    e = rms(y); top = (-1, None); t = w[0].start if i < slot else w[0].end
+                    for k in cuts(e, t - .3, t + .2) if i < slot else cuts(e, t - .15, t + .55):
+                        c = y[:k * 240] if i < slot else y[k * 240:]
+                        if len(c) < SR * .2 or np.abs(c).max() < .02: continue
+                        c = trim(c); q = same(p, words_in(c))
+                        if q > top[0]: top = q, c
+                        if q > .96: break
+                    got[i] = top[1]; worst = min(worst, top[0])
+                r = min(r, worst)
+            c = accent_of(trim(y)) if accent_of else 1; q = (r > .92) + r + c * .4  # the right words first, then the accent
+            if best is None or q > best[0]: best = q, r, got, c
+            if r > .92 and c > min(.7, .42 + .1 * len(trim(y)) / SR) or r > .92 and seed > 2: break
+        _, r, got, c = best; note('line' if r > .85 else 'line DOUBT', round(r, 2), 'accent', round(c, 2), full)
+        for k, g in zip(ids, got):
+            if g is not None: save(k, g)
     def listed(items, size):
         """items: [(key, how it is said, how it is written)]. Read out in short lists, cut apart, and each one listened to: what does not sound right is read again"""
         left = [i for i in items if not have(i[0])]; best = {}
