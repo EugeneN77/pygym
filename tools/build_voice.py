@@ -90,7 +90,9 @@ def takes(work, voice):
     torch.set_num_threads(int(os.environ.get('THREADS', 2)))
     from chatterbox.tts import ChatterboxTTS
     from faster_whisper import WhisperModel
-    m = ChatterboxTTS.from_pretrained('cpu'); m.t3.tfmr = torch.ao.quantization.quantize_dynamic(m.t3.tfmr, {torch.nn.Linear}, dtype=torch.qint8)
+    small = lambda x: torch.ao.quantization.quantize_dynamic(x, {torch.nn.Linear}, dtype=torch.qint8)
+    m = ChatterboxTTS.from_pretrained('cpu'); m.t3.tfmr = small(m.t3.tfmr); m.s3gen.flow.decoder.estimator = small(m.s3gen.flow.decoder.estimator); m.DEC_COND_LEN = 6 * SR
+    full = m.s3gen.inference; m.s3gen.inference = lambda *a, **k: full(*a, **{**k, 'n_cfm_timesteps': 5})  # three times as fast as the usual ten steps, and measured no worse
     ear = WhisperModel('base.en', device='cpu', compute_type='int8', cpu_threads=2); S = json.load(open(f'{work}/script.json')); out = f'{work}/takes/{voice}'; os.makedirs(out, exist_ok=True)
     m.prepare_conditionals(f'{work}/ref/{voice}.wav', exaggeration=.5); save = lambda k, y: sf.write(f'{out}/{k}.wav', y, SR); have = lambda k: os.path.exists(f'{out}/{k}.wav'); log = open(f'{work}/{voice}.log', 'a')
     accent_of = accent(work, voice)
@@ -128,8 +130,11 @@ def takes(work, voice):
             for g in range(0, len(left), size_):
                 G = left[g:g + size_]; y = speak(' '.join(s[0].upper() + s[1:] + '.' for _, s, _ in G), 0, 1 + turn); p = split(y, [s for _, s, _ in G]) if len(G) > 1 else [trim(y)]
                 if not p: again += G; note('  not clear', ' / '.join(s for _, s, _ in G)); sf.write(f'{work}/bad_{voice}_{len(G)}_{G[0][0]}_{turn}.wav', y, SR); continue
-                for c, i in zip(p, G):
-                    h = ' '.join(w.word for w in hear(np.concatenate([np.zeros(SR // 4, 'f'), c, np.zeros(SR // 4, 'f')]))); r = close(h, i[1], i[2]) if bones(h) else 0
+                at, tape = [], [np.zeros(SR // 2, 'f')]
+                for c in p: at.append(sum(map(len, tape)) / SR); tape += [c, np.zeros(SR, 'f')]
+                W = hear(np.concatenate(tape))
+                for c, i, t in zip(p, G, at):
+                    h = ' '.join(w.word for w in W if t - .5 <= (w.start + w.end) / 2 < t + len(c) / SR + .5); r = (close(h, i[1], i[2]) if bones(h) else 0) - .4 * max(0, len(c) / SR / long(i[1]) - 1.7)
                     if r > best.get(i[0], (-1,))[0]: best[i[0]] = r, c, h
                     if r >= .8 - .1 * turn: save(i[0], c); note('name', round(r, 2), i[2], '|', i[1], '|', h.strip(), round(len(c) / SR, 2))
                     else: again.append(i)
@@ -144,7 +149,7 @@ def takes(work, voice):
             for t in L: line(t, S['HEAT'][voice].get(k, 0))
     def lists():
         listed([(key('team ' + t['id']), TEAMS.get(t['id'], t['name']), t['name']) for t in S['teams']], 4)
-        for g in groups([(key('name ' + n), SAY.get(n, n), n) for n in names], 20): listed(g, 5)
+        for g in groups([(key('name ' + n), SAY.get(n, n), n) for n in names], 24): listed(g, 6)
         if voice == 'en': listed([(key('num ' + w), w, w) for w in S['words']], 6)
     for f in (lists, lines) if os.environ.get('NAMES_FIRST') else (lines, lists): f()
     note('ALL DONE')
