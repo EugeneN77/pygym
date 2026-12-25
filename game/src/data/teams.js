@@ -3,6 +3,7 @@
 //   skin: L light, F freckled, T tanned, J east asian, M polynesian brown, B brown, D dark
 //   beard: 0 none, 1 stubble, 2 short, 3 full, m moustache
 //   extras: C captain, cap=<colour> scrum cap, star, boots=<colour>
+import { ABILITIES } from './abilities.js';
 const W = '#f4f5f2', K = '#101114';
 
 const RAW = {
@@ -236,27 +237,27 @@ const RAW = {
 };
 
 export const POS = ['', 'Prop', 'Hooker', 'Prop', 'Lock', 'Lock', 'Flanker', 'Flanker', 'Number 8', 'Scrum-half', 'Fly-half', 'Wing', 'Centre', 'Centre', 'Wing', 'Full-back'];
-//               1    2    3    4    5    6    7    8    9    10   11   12   13   14   15
-const SPD = [0, .62, .68, .60, .68, .68, .76, .80, .78, .86, .85, .97, .87, .92, .97, .93];
-const STR = [0, .95, .92, .97, .90, .90, .88, .85, .93, .58, .60, .66, .80, .76, .66, .68];
-const SKL = [0, .50, .56, .48, .55, .55, .62, .66, .68, .92, .94, .74, .80, .78, .74, .82];
+/** they kick with the left */
+const LEFT = new Set(['Henry Slade', 'Jacob Stockdale']);
 
 function parse(id, t) {
   const players = t.xv.trim().split('\n').map(line => {
     const [no, name, cm, kg, skin, hair, beard, ex = ''] = line.split('|');
-    const n = +no, star = ex.includes('star'), k = (t.rating - 88) * .004 + (star ? .05 : 0);
+    const n = +no, star = ex.includes('star'), a = ABILITIES[id][n - 1];
     const [style, color] = hair.split(' ');
     const cap = /cap=(\S+)/.exec(ex), boots = /boots=(\S+)/.exec(ex);
     const last = name.split(' ').slice(name.split(' ').length > 2 && /^(de|du|van|Di|le)$/i.test(name.split(' ')[1]) ? 1 : -1).join(' ');
     return { no: n, name, last, cm: +cm, kg: +kg, skin, hair: style, hairColor: color, beard, star,
       captain: /(^| )C( |$)/.test(ex), cap: cap && cap[1], boots: boots && boots[1], pos: POS[n],
-      speed: SPD[n] + k, strength: STR[n] + k, skill: SKL[n] + k };
+      foot: LEFT.has(name) ? -1 : 1, ...a, speed: (a.kmh - 22) / 18, strength: a.power, skill: a.hands };
   });
   return { id, ...t, players, xv: undefined };
 }
 
 export const TEAMS = Object.entries(RAW).map(([id, t]) => parse(id, t));
 export const teamById = id => TEAMS.find(t => t.id === id);
+/** who takes the kicks at goal */
+export const goalKicker = t => t.players.reduce((a, p) => p.goal > a.goal ? p : a);
 
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 export function colorDistance(a, b) {

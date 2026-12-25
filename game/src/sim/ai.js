@@ -1,5 +1,6 @@
 // Positioning and decisions: attacking lines, defensive line, chase, AI ball carrier, set-piece formations.
 import { HALF_W, GOAL, clamp, dist, lerp } from './field.js';
+import { legRange } from './match.js';
 
 const HOLD = .42, READ = .92, ONSIDE = 5.6; // metres the defensive line stands off a ruck: a little more than real life, to open the game up
 
@@ -83,7 +84,7 @@ export function aiCarrier(m, c, dt) {
   c.thinkFor = c.gotAt; c.think = m.time + .13; const held = m.time - c.gotAt, zone = c.z * d, quality = m.auto || c.team === 0 ? 1 : m.diff.pass;
   // clear the lines from deep
   if (!m.tell && zone < -26 && held > .35 && held < .9 && (c.no === 10 || c.no === 15 || c.no === 9) && m.phases <= 3 && r.chance(.34)) {
-    const z = clamp(zone + r.range(34, 46), -20, 38) * d; m.punt(c, clamp(c.x + r.range(-22, 22), -31, 31), z, r.range(2.7, 3.4)); return; }
+    const z = clamp(zone + legRange(c.info) * r.range(.74, 1), -20, 38) * d; m.punt(c, clamp(c.x + r.range(-22, 22), -31, 31), z, r.range(2.7, 3.4)); return; }
   // look for the best lane out of a fan of headings
   let best = 0, bs = -1e9; const over = zone > GOAL;
   for (let i = -4; i <= 4; i++) { const a = i * .3, vx = Math.sin(a), vz = Math.cos(a) * d; let s = Math.cos(a) * 3.2 - Math.abs(a - (c.aiA || 0)) * .5;
@@ -103,7 +104,7 @@ export function aiHalfback(m, h, out) {
   const go = s => { if (m.pass(h, s, 1.08) || m.pass(h, -s, 1.08)) { m.setPhase('open'); m.shapeAt = 0; } else { out(); h.gotAt = m.time; } };
   if (m.tell && m.tell.from === h) { const t = m.tell; if (m.time < t.at) { t.to = m.receiver(h, t.s); return; } m.tell = null; return go(t.s); }
   const d = m.dir(h.team), r = m.rng, zone = h.z * d, L = m.receiver(h, 1), R = m.receiver(h, -1), front = m.side(1 - h.team).filter(p => m.free(p) && Math.abs(p.x - h.x) < 3 && (p.z - h.z) * d > 0 && (p.z - h.z) * d < 6).length;
-  if (zone < -20 && r.chance(.2)) { m.setPhase('open'); m.punt(h, clamp(h.x + r.range(-10, 10), -31, 31), clamp(zone + r.range(28, 38), -20, 40) * d, r.range(3, 3.6)); return; }
+  if (zone < -20 && r.chance(.2)) { m.setPhase('open'); m.punt(h, clamp(h.x + r.range(-10, 10), -31, 31), clamp(zone + legRange(h.info) * r.range(.62, .84), -20, 40) * d, r.range(3, 3.6)); return; }
   if (front === 0 && r.chance(.4) || r.chance(.06)) { out(); h.gotAt = m.time; return; }
   const v = (q, s) => q ? (HALF_W + 0 - s * h.x) / 12 + m.nearestFoe(q) * .3 + (q.no >= 10 ? 1.5 : 0) + r() * 2.2 : -9; const s = v(L, 1) > v(R, -1) ? 1 : -1;
   if (m.auto || h.team === 0) go(s); else m.tell = { from: h, s, to: s > 0 ? L : R, at: m.time + m.diff.tell };

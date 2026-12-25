@@ -37,7 +37,7 @@ export const LESSONS = [
     done(m, T) { const b = m.ball; if (b.mode === 'kick') T.land = b.land; if (!T.land || b.mode === 'kick' || dist(T.land, m.mark) > m.mark.r) return false; if (T.stage) return true; T.stage = 1; T.scene(); T.note = 'Good kick.'; return false; },
     fail(m, T) { const L = T.land, k = m.mark; if (!L || m.ball.mode === 'kick') return lost(m, 'open') && 'Once more.'; return Math.abs(L.x - k.x) > k.r ? 'Wide. Aim at the gold light.' : L.z < k.z ? 'Too short. Hold it longer.' : 'Too far. Let go sooner.'; } },
   { id: 'goal', name: 'Kick at goal', want: 'act', say: t => `Press ${ACT(t, 'Kick')} when the marker is in the green.`,
-    set(m) { scene(m, { 10: [0, 20] }); m.startGoalKick(0, 5, 25, 3); m.banner = null; m.kick.speed *= .8; settle(m); },
+    set(m) { scene(m, { 10: [0, 20] }); m.startGoalKick(0, 5, 25, 3); m.banner = null; m.kick.speed *= .8; m.kick.wait = true; settle(m); },
     done: m => !!m.kick?.done && m.kick.res, fail: m => !!m.kick?.done && 'Wide. Wait for the green.', rest: 1.8 },
   { id: 'tackle', name: 'Tackle', want: 'stick', wait: 'move', say: t => t ? `They have the ball. Push the ${STICK(t)} at the runner: you tackle by running into him.` : `They have the ball. Hold ${STICK(t)} to chase the runner: you tackle by running into him.`,
     set(m) { scene(m, { 7: [1, 9.5] }, { 12: [0, 18] }); give(m, 1, 12); m.control = m.man(0, 7); m.pickUntil = 1e9; m.still = true; m.script = (m, c) => { c.steer = { x: -2.4, z: -3.6 }; c.goal = null; }; },

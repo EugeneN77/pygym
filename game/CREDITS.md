@@ -29,5 +29,20 @@ The 12 nations are those of the 2026 Nations Championship. Starting XVs come fro
 | Japan | v England, 14 Nov 2026 | en.rugby-japan.jp |
 | Argentina | v Wales, July 2026 | ultimaterugby.com (the November XV was not found) |
 
+## Abilities
+
+`src/data/abilities.js` gives every player a top speed and ratings for acceleration, power, hands, tackling, kicking
+from hand and goal kicking. `PUBLISHED` in that file lists the figures taken from published articles:
+
+| What | Players | Source |
+| --- | --- | --- |
+| Top speed | Rees-Zammit, R. Ioane, Bielle-Biarrey, Arendse | ruck.co.uk and rufcrules.co.uk lists of the fastest players, 2026; rugbypass.com |
+| Top speed | Baird, Stockdale; averages for wings and full-backs | rugbypass.com |
+| Goal kicking | Mo'unga, Feinberg-Mngomezulu, Costelow | rugbypass.com, 2026 Nations Championship top performers; dailymaverick.co.za; planetrugby.com |
+| Goal kicking | Libbok, Prendergast, Fin Smith, Allan, Albornoz, Garbisi, Russell, Ramos, Gordon | irishtimes.com, planetrugby.com, rugbypass.com, therugbypaper.co.uk, Stats Perform, rugby.com.au |
+
+Short runs of kicks (such as 10 out of 10) are pulled towards a player's longer record. **All other numbers are
+estimates** from position, build and match reports, not measurements.
+
 Player hair, beard, build, height and weight are hand-written approximations, not measured data. Faces are
 generated from generic morphs, not scans or photographs.

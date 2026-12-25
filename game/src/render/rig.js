@@ -110,6 +110,14 @@ export class Rig {
     qmul(this.q[t], arcq(N, N2.map(v => v / l1)), this.q[t].slice()); qmul(this.q[k], arcq(S, S2.map(v => v / l2)), this.q[k].slice());
     const mv = [H[0] + A2[0] - p[a * 3], H[1] + A2[1] - p[a * 3 + 1], H[2] + A2[2] - p[a * 3 + 2]]; for (let i = 0; i < 3; i++) { p[k * 3 + i] = H[i] + N2[i]; p[a * 3 + i] += mv[i]; p[(a + 1) * 3 + i] += mv[i]; }
   }
+  /** lift or lower the whole body */
+  raise(d) { for (let i = 1; i < NB * 3; i += 3) this.p[i] += d; }
+  /** Lay a foot (ankle bone a) flat on the grass, pointing towards h, by weight w. */
+  flat(a, h, w) { const f = [0, Math.sin(h / 2), 0, Math.cos(h / 2)], p = this.p, j = this.j; for (const b of [a, a + 1]) { const q = mixq(this.q[b], f, w); for (let i = 0; i < 4; i++) this.q[b][i] = q[i]; } rot(this.q[a], j[a * 3 + 3] - j[a * 3], j[a * 3 + 4] - j[a * 3 + 1], j[a * 3 + 5] - j[a * 3 + 2]); for (let i = 0; i < 3; i++) p[a * 3 + 3 + i] = p[a * 3 + i] + R[i]; }
+  /** a direction fixed to a bone, in the world */
+  dir(b, v) { rot(this.q[b], v[0], v[1], v[2]); return [R[0], R[1], R[2]]; }
+  save() { return { p: this.p.slice(), q: this.q.map(q => q.slice()) }; }
+  load(s) { this.p.set(s.p); s.q.forEach((q, i) => { for (let k = 0; k < 4; k++) this.q[i][k] = q[k]; }); }
   /** Write this player's bones into the texture rows. */
   write(out, row) {
     const j = this.j, p = this.p;

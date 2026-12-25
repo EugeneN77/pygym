@@ -9,7 +9,7 @@ test('12 nations, each with shirts 1-15 and one captain', () => {
     assert.equal(t.players.filter(p => p.captain).length, 1, t.id);
     for (const p of t.players) {
       assert.ok(p.cm > 160 && p.cm < 212 && p.kg > 70 && p.kg < 140, p.name);
-      assert.ok(p.speed > .5 && p.speed < 1.1 && p.last, p.name);
+      assert.ok(p.kmh > 26 && p.kmh < 41 && p.last, p.name); for (const k of ['quick', 'power', 'hands', 'tackle', 'boot', 'goal']) assert.ok(p[k] >= .05 && p[k] <= 1, `${p.name} ${k} ${p[k]}`);
     }
   }
 });

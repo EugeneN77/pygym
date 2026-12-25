@@ -32,7 +32,7 @@ section{position:fixed;inset:0}
 .opts div{display:flex;align-items:center;gap:4px}.opts label{width:82px;color:var(--dim);flex:none}
 .opts button{flex:1;padding:8px 6px;background:rgba(255,255,255,.05);min-height:40px}.opts button[aria-pressed=true]{background:var(--text);color:var(--ink);font-weight:700}
 .go{display:flex;gap:8px;width:88%;margin-top:auto}
-.go button,.box button{min-height:52px;padding:0 22px;font-weight:700;font-size:21px;background:rgba(255,255,255,.12)}
+.go button,.box button{min-height:52px;padding:0 18px;font-weight:700;font-size:21px;background:rgba(255,255,255,.12)}
 .primary{background:var(--gold)!important;color:#14110a!important}.go .primary{flex:1;font-size:27px!important}
 
 #tags>div{position:fixed;left:0;top:0;white-space:nowrap;will-change:transform;pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 1px #000;font-weight:700;font-size:17px;line-height:1;text-align:center}
@@ -100,7 +100,7 @@ body.touch #hint{bottom:auto;top:calc(12px + var(--st));left:calc(318px + var(--
  .versus,.teams,.opts,.go{width:100%}.teams button{min-height:58px;font-size:14px}.opts label{width:74px}.box{padding:20px 18px}.box h2{font-size:34px}.keys{grid-template-columns:1fr;gap:0}
  #board{font-size:21px;height:40px;line-height:40px}#board .s{font-size:25px;min-width:74px}
  #pad{width:52vw;height:44%}body.touch #passes{--w:min(20.5vw,100px);--h:96px;--k:60px;gap:6px}body.touch #passes button{font-size:15px}body.touch #passes #act{font-size:20px}body.touch #passes.big #act{width:calc(var(--w)*2 + 6px)}#lesson{left:12px;right:12px;top:calc(70px + var(--st))}#lesson span{font-size:19px}.go button{padding:0 14px}
- body.touch #hint{top:calc(118px + var(--st));left:12px;right:12px}#banner.big{top:auto;bottom:calc(150px + var(--sb));left:20px}#card div{white-space:nowrap}#tags .star{font-size:15px;padding:3px 6px 4px}#tags .star small{font-size:13px}body.touch #meter,body.touch #push{bottom:calc(196px + var(--sb))}
+ #banner{top:calc(178px + var(--st))}body.touch #hint{top:calc(118px + var(--st));left:12px;right:12px}#banner.big{top:auto;bottom:calc(150px + var(--sb));left:20px}#card div{white-space:nowrap}#tags .star{font-size:15px;padding:3px 6px 4px}#tags .star small{font-size:13px}body.touch #meter,body.touch #push{bottom:calc(196px + var(--sb))}
 }
 @media (max-height:460px) and (min-aspect-ratio:4/5){
  #menu{gap:7px;padding-top:calc(10px + var(--st));padding-bottom:calc(10px + var(--sb));width:calc(min(56vw,500px) + var(--sl))}#menu header{display:none}.go{position:sticky;bottom:0;background:#0d1217}
@@ -111,4 +111,9 @@ body.touch #hint{bottom:auto;top:calc(12px + var(--st));left:calc(318px + var(--
 
 body[data-screen=intro] #card{top:auto;bottom:calc(20px + var(--sb));left:calc(16px + var(--sl))}
 @media (max-height:460px) and (max-width:740px) and (min-aspect-ratio:4/5){#menu{width:calc(68vw + var(--sl))}#menu .opts{gap:5px 8px}#menu .opts label{width:46px;font-size:13px}#menu .opts button{font-size:13.5px;white-space:nowrap}.versus span{font-size:18px}.versus small{display:none}}
+#menu .go button{padding:0 14px}
+.tabs{display:flex;gap:6px;margin-bottom:8px}.box .tabs button{flex:1;min-height:42px;font-size:19px}.box .tabs button[aria-pressed=true]{background:var(--text);color:var(--ink)}
+.squad{width:100%;border-collapse:collapse;font-size:18px;line-height:1.1;font-variant-numeric:tabular-nums}.squad th{font-weight:500;color:var(--dim);font-size:15px;text-align:right;padding:0 0 4px 8px;vertical-align:bottom}.squad th small{display:block;font-size:12px}.squad td{border-top:1px solid var(--line);padding:5px 0 5px 8px;text-align:right}.squad td:first-child{text-align:left;padding-left:0;color:var(--dim);width:26px}.squad td:nth-child(2){text-align:left;padding-left:0;font-weight:700}.squad em{font-style:normal;font-weight:500;font-size:13px;color:var(--gold)}.squad .top{color:var(--gold);font-weight:700}
+@media (max-aspect-ratio:4/5){.squad{font-size:16px}.squad th{font-size:13px;padding-left:5px}.squad td{padding:5px 0 5px 5px}#menu .go button{font-size:19px;padding:0 11px}#menu .go .primary{padding:0 8px}.box:has(.squad){padding:16px 14px}}
+.box:has(.squad) .row{position:sticky;bottom:-26px;background:#121820;padding:8px 0 4px;margin-top:6px}
 #sheet .credit{font-size:12px;line-height:1.35;opacity:.62}#sheet .credit a{color:inherit}

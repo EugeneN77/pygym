@@ -14,8 +14,10 @@ function open(m, no, x, z, team = 0) {
   c.x = x; c.z = z; m.give(c); m.control = team === 0 ? c : null; m.events.length = 0; return c;
 }
 const stick = (x, z) => ({ stick: { x, z, m: 1 }, run: z > .35, left: x > .42, right: x < -.42 });
+/** he lets go of the button, swings, and the boot meets the ball a moment later */
+const struck = (m, extra = {}) => assert.ok(until(m, () => m.ball.mode === 'kick', .6, { ...NO_INPUT, ...extra }), 'no kick');
 /** hold Kick for a while, let go, and report where the ring was and where the ball came down */
-function kick(m, hold, extra = {}) { run(m, .4); let ring; run(m, hold, { ...ACT, ...extra }); ring = m.aim && { x: m.aim.x, z: m.aim.z }; m.step({ ...NO_INPUT, ...extra }); assert.equal(m.ball.mode, 'kick'); return { ring, land: m.ball.land }; }
+function kick(m, hold, extra = {}) { run(m, .4); let ring; run(m, hold, { ...ACT, ...extra }); ring = m.aim && { x: m.aim.x, z: m.aim.z }; struck(m, extra); return { ring, land: m.ball.land }; }
 
 test('holding Kick longer kicks further, and the ball lands where the ring showed', () => {
   const at = h => { const m = make(), c = open(m, 10, 0, -20), z = c.z, k = kick(m, h); assert.ok(dist(k.ring, k.land) < 1.5); for (const p of m.side(1)) p.busy = 99; until(m, () => m.ball.mode !== 'kick'); assert.ok(dist(m.ball, k.land) < 1.6, `landed ${m.ball.x} ${m.ball.z}`); return k.land.z - z; };
@@ -28,7 +30,7 @@ test('the joystick or the arrows aim the kick', () => {
 });
 
 test('after a kick the user chases it with an onside man, and can win a chip back', () => {
-  let won = 0; for (let s = 0; s < 8; s++) { const m = make({ seed: 40 + s }), c = open(m, 10, 0, 0); c.vz = 7; run(m, .4, { ...NO_INPUT, run: true }); m.step({ ...ACT, run: true }); m.step({ ...NO_INPUT, run: true }); assert.equal(m.ball.mode, 'kick'); m.man(0, 13).z = 12; m.step({ ...NO_INPUT, run: true }); assert.equal(m.control?.team, 0); assert.notEqual(m.control.no, 13, 'offside'); 
+  let won = 0; for (let s = 0; s < 8; s++) { const m = make({ seed: 40 + s }), c = open(m, 10, 0, 0); c.vz = 7; run(m, .4, { ...NO_INPUT, run: true }); m.step({ ...ACT, run: true }); struck(m, { run: true }); m.man(0, 13).z = 12; m.step({ ...NO_INPUT, run: true }); assert.equal(m.control?.team, 0); assert.notEqual(m.control.no, 13, 'offside'); 
     until(m, () => m.ball.held, 4, { ...NO_INPUT, run: true }); if (m.ball.held?.team === 0) won++; } assert.ok(won >= 5, `won ${won}`);
 });
 
@@ -39,11 +41,11 @@ test('kicking straight into touch: back to where it was kicked, unless kicked fr
 });
 
 test('50:22: a kick from your own half that bounces out in their 22 earns the throw', () => {
-  const m = make(); open(m, 10, 20, -8); run(m, .4); m.step(ACT); m.step(); const b = m.ball; Object.assign(b, { mode: 'loose', x: 34.8, z: 36, y: .2, vx: 6, vy: 0, vz: 1 }); for (const p of m.players) p.busy = 9; until(m, () => m.phase === 'lineout', 3); assert.equal(m.phase, 'lineout'); assert.equal(m.poss, 0); assert.ok(m.spot.z > 28);
+  const m = make(); open(m, 10, 20, -8); run(m, .4); m.step(ACT); struck(m); const b = m.ball; Object.assign(b, { mode: 'loose', x: 34.8, z: 36, y: .2, vx: 6, vy: 0, vz: 1 }); for (const p of m.players) p.busy = 9; until(m, () => m.phase === 'lineout', 3); assert.equal(m.phase, 'lineout'); assert.equal(m.poss, 0); assert.ok(m.spot.z > 28);
 });
 
 test('a kick that rolls dead brings play back for a scrum to the other side', () => {
-  const m = make(); open(m, 10, 0, 8); run(m, .4); m.step(ACT); m.step(); const kz = m.ball.kick.z; Object.assign(m.ball, { mode: 'loose', x: 0, z: 58, y: .2, vx: 0, vy: 0, vz: 12 }); for (const p of m.players) p.busy = 9; until(m, () => m.phase === 'scrum', 3); assert.equal(m.poss, 1); assert.ok(Math.abs(m.spot.z - kz) < 2);
+  const m = make(); open(m, 10, 0, 8); run(m, .4); m.step(ACT); struck(m); const kz = m.ball.kick.z; Object.assign(m.ball, { mode: 'loose', x: 0, z: 58, y: .2, vx: 0, vy: 0, vz: 12 }); for (const p of m.players) p.busy = 9; until(m, () => m.phase === 'scrum', 3); assert.equal(m.poss, 1); assert.ok(Math.abs(m.spot.z - kz) < 2);
 });
 
 test('being tackled while winding up loses the kick', () => {
@@ -85,5 +87,5 @@ test('the action button names what it does in every phase', () => {
 });
 
 test('Kick pressed right after a catch still works if it is held', () => {
-  const m = make(); open(m, 10, 0, -20); m.step(); run(m, .6, ACT); assert.ok(m.aim, 'not winding up'); m.step(); assert.equal(m.ball.mode, 'kick');
+  const m = make(); open(m, 10, 0, -20); m.step(); run(m, .6, ACT); assert.ok(m.aim, 'not winding up'); struck(m);
 });

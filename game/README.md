@@ -18,6 +18,9 @@ One action button does the last few: it always names what it does at that moment
 ball, Run (or pushing the joystick at him) chases the carrier and the pass buttons switch player.
 
 There are four levels (Easy, Medium, Hard, Expert), chosen after Play, and a nine-lesson tutorial in the menu.
+Players are as fast, strong and good at kicking as in real life, as far as published figures go (see `CREDITS.md`); **Players** in
+the menu shows the numbers. The side's best goal kicker takes the shots, and the target is smaller and quicker for a poor one.
+
 Kicks from hand follow the touch laws: out on the full, 50:22, and a scrum back if the ball is kicked dead.
 
 ## Develop
