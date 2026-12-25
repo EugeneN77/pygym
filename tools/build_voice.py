@@ -12,7 +12,7 @@ import numpy as np
 warnings.filterwarnings('ignore'); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from voice_names import SAY, TEAMS
 SR = 24000
-SET = {'en': [(.5, .5), (.7, .5), (.95, .5)], 'sa': [(.5, .8), (.6, .8), (.6, .8)]}  # exaggeration, guidance by heat. Shouting costs the South African his accent
+SET = {'en': [(.5, .5), (.65, .6), (.85, .6)], 'sa': [(.5, .8), (.6, .8), (.6, .8)]}  # exaggeration, guidance by heat. Shouting costs the South African his accent
 STAND = {'p': 'Parker', 't': 'Portugal'}  # spoken in place of a slot and then cut out: both start with a stop, so there is a gap to cut in
 key = lambda s: hashlib.md5(s.encode()).hexdigest()[:12]
 norm = lambda s: re.sub(r'[^a-z ]', '', re.sub(r'[-–]', ' ', s.lower())).split()
@@ -69,6 +69,22 @@ def bones(s):
 def close(heard, *said): h = bones(heard); return max(difflib.SequenceMatcher(None, h, x).ratio() - .08 * max(0, h.count('a') - x.count('a')) for x in map(bones, said))
 
 
+def accent(work, voice):
+    """returns a function that says how near a take is to the real speaker, accent included; None without <work>/accent (speechbrain's CommonAccent ECAPA weights, embedding_model.ckpt, and {en,sa}.npy, the mean of the real recordings)"""
+    d = f'{work}/accent'
+    if not os.path.exists(f'{d}/{voice}.npy'): return None
+    import torch, librosa
+    from speechbrain.lobes.features import Fbank
+    from speechbrain.processing.features import InputNormalization
+    from speechbrain.lobes.models.ECAPA_TDNN import ECAPA_TDNN
+    fb = Fbank(n_mels=80); nm = InputNormalization(norm_type='sentence', std_norm=False); mean = np.load(f'{d}/{voice}.npy')
+    em = ECAPA_TDNN(80, channels=[1024] * 4 + [3072], kernel_sizes=[5, 3, 3, 3, 1], dilations=[1, 2, 3, 4, 1], attention_channels=128, lin_neurons=192, activation=torch.nn.LeakyReLU); em.load_state_dict(torch.load(f'{d}/embedding_model.ckpt', weights_only=True, map_location='cpu')); em.eval()
+    def near(y):
+        with torch.no_grad(): e = em(nm(fb(torch.tensor(librosa.resample(y, orig_sr=SR, target_sr=16000))[None].float()), torch.ones(1)), torch.ones(1))[0, 0].numpy()
+        return float(e @ mean / np.linalg.norm(e))
+    return near
+
+
 def takes(work, voice):
     import torch, soundfile as sf, librosa
     torch.set_num_threads(int(os.environ.get('THREADS', 2)))
@@ -77,6 +93,7 @@ def takes(work, voice):
     m = ChatterboxTTS.from_pretrained('cpu'); m.t3.tfmr = torch.ao.quantization.quantize_dynamic(m.t3.tfmr, {torch.nn.Linear}, dtype=torch.qint8)
     ear = WhisperModel('base.en', device='cpu', compute_type='int8', cpu_threads=2); S = json.load(open(f'{work}/script.json')); out = f'{work}/takes/{voice}'; os.makedirs(out, exist_ok=True)
     m.prepare_conditionals(f'{work}/ref/{voice}.wav', exaggeration=.5); save = lambda k, y: sf.write(f'{out}/{k}.wav', y, SR); have = lambda k: os.path.exists(f'{out}/{k}.wav'); log = open(f'{work}/{voice}.log', 'a')
+    accent_of = accent(work, voice)
     def note(*a): print(*a, file=log, flush=True)
     def speak(text, heat, seed): torch.manual_seed(seed); ex, cfg = SET[voice][heat]; return m.generate(text, exaggeration=ex, cfg_weight=cfg, temperature=.7).squeeze(0).numpy()
     def hear(y):
@@ -85,16 +102,18 @@ def takes(work, voice):
         P = parts(text); ids = [key(f'{text}#{i}') for i in range(len(P))]
         if all(p[0] == '{' or have(k) for p, k in zip(P, ids)): return
         if '{n}' in text or all(p[0] == '{' for p in P): return
-        full = re.sub(r'\{([a-z])\}', lambda g: STAND[g[1]], text); best = None
+        full = re.sub(r'\{([a-z])\}', lambda g: STAND[g[1]], text); best = None; near = accent_of
         for seed in range(1, 4):
             y = speak(full, heat, seed); W = hear(y); r = difflib.SequenceMatcher(None, norm(full), norm(' '.join(w.word for w in W))).ratio(); cut = None
             if len(P) > 1: # find the stand-in
                 w = [w for w in W if difflib.SequenceMatcher(None, w.word.lower().strip(' .,!?'), STAND[next(p for p in P if p[0] == '{')[1]].lower()).ratio() > .7]
                 if len(w) == 1: cut = w[0].start, w[0].end
                 else: r *= .5
-            if best is None or r > best[0]: best = r, y, cut
-            if r > .84: break
-        r, y, cut = best; note('line', round(r, 2), full)
+            if len(P) > 1 and not cut: r = min(r, .5)
+            c = near(trim(y)) if near else 1; q = (r > .84) + c * .5 + r * .5  # the right words first, then the accent
+            if best is None or q > best[0]: best = q, r, y, cut, c
+            if r > .84 and c > min(.7, .42 + .1 * len(trim(y)) / SR): break
+        _, r, y, cut, c = best; note('line', round(r, 2), 'accent', round(c, 2), full)
         if len(P) == 1: return save(ids[0], trim(y))
         if not cut: return note('  FAILED', text)
         e = rms(y); near = lambda t, a, b: (lambda i, j: (i + int(np.argmin(e[i:j]))) * 240)(max(0, int((t + a) * 100)), max(1, int((t + b) * 100)))
