@@ -142,7 +142,7 @@ export class View {
   updateMatch(m, dt, alpha) {
     const cp = this.cam.position, bl = m.ball;
     this.contacts(m); const phys = []; m.players.forEach((p, i) => {
-      const a = this.actors[i]; if (!a) return; const jump = Math.abs(p.x - a.px) + Math.abs(p.z - a.pz) > 2; a.x = jump ? p.x : lerp(a.px, p.x, alpha); a.z = jump ? p.z : lerp(a.pz, p.z, alpha); a.h = p.h; if (jump) a.feet = [{}, {}];
+      const a = this.actors[i]; if (!a) return; const jump = Math.abs(p.x - a.px) + Math.abs(p.z - a.pz) > 2; a.x = jump ? p.x : lerp(a.px, p.x, alpha); a.z = jump ? p.z : lerp(a.pz, p.z, alpha); a.h = p.h; if (jump) { a.feet = [{}, {}]; a.an.first = true; if (Math.hypot(p.vx, p.vz) < .5) a.an.mover.stand(); }
       const v = Math.hypot(p.vx, p.vz), has = bl.held === p; let action = p.action, at = Math.min(p.at, 1);
       if ((action === 'fall' || action === 'fallL') && p.at >= 1) { action = action === 'fall' ? 'down' : 'downL'; at = 0; } else if ((action === 'dive') && p.at >= 1) { action = 'dive'; at = 1; } else if (action === 'tackle' && p.at >= 1) { action = 'prone'; at = 0; } else if (action === 'crouch' && v > 1.5) action = null;
       const kk = p.kick, kt = kk ? m.time - kk.at + (alpha - 1) * STEP : 0, kick = kk && (action === 'kick' || action === 'punt') ? { kind: kk.kind, foot: kk.foot, t: kt, k: kk } : null; if (action === 'kick' || action === 'punt') action = null;
@@ -238,6 +238,9 @@ export class View {
       const e = K.locked ? clamp(K.t / .9, 0, 1) : 0, in_ = e * e * (3 - 2 * e); // the camera comes in behind the kicker as he runs up, so the strike is seen from close by
       if (d > 0) { const bk = lerp(11.4, port ? 5.6 : 5.2, in_), rt = lerp(.3, port ? -.35 : -1.0, in_); P.set(K.x - s * bk + c * rt, lerp(3.6, 1.75, in_), K.z - c * bk - s * rt); T.set(lerp(lerp(K.x, 0, .5), K.x + s * 8, in_), lerp(port ? 3.2 : 2.2, port ? 1.5 : 1.0, in_), lerp(lerp(K.z, 50, .5), K.z + c * 8, in_)); fov = lerp(port ? 60 : 38, port ? 58 : 40, in_); if (fly) { T.set(b.x * .8, clamp(b.y * .7, 3, 9), 50); } }
       else { P.set(clamp(K.x * .35, -9, 9), 5.2, -58.5); T.set(K.x * .8, 2.2, K.z); fov = lerp(port ? 62 : 40, port ? 34 : 20, in_); if (fly) fov = port ? 62 : 40; if (fly) T.set(lerp(K.x, b.x, .6), clamp(b.y * .6, 2, 7), Math.max(b.z, -46)); } k = K.locked && !fly ? 6 : 2.6;
+      if (K.back) { // the kick is over: a wide shot while both sides walk back
+        if (d > 0) { if (!this.wide) { this.wide = true; this.cut = true; } P.set(K.x * .45, port ? 7.5 : 5.6, K.z - (port ? 27 : 25)); T.set(K.x * .4, 1, K.z + 4); fov = port ? 60 : 38; } else { T.set(K.x * .4, 1.5, -26); fov = port ? 62 : 42; k = 1.6; }
+      } else this.wide = false;
     } else if (m.phase === 'try') {
       const s = m.scorer, t = m.pt, d = m.dir(s.team), side = s.x > 0 ? -1 : 1, face = t > 2.3; // first from behind the dive, then the scorer's face
       if (face !== this.faceCut) { this.faceCut = face; this.cut = true; }
@@ -256,7 +259,7 @@ export class View {
       if (P.z <= -66.9) P.y += clamp(back - (fz + 67), 0, 9) * .5;
     }
     this.drive(P, T, fov, k, dt);
-    if (!['ruck', 'base', 'tackled', 'open', 'try', 'goalkick'].includes(m.phase) && this.lastPhase !== m.phase && ['goalkick', 'try'].includes(this.lastPhase)) this.cut = true; if (m.phase === 'goalkick' && this.lastPhase !== 'goalkick') this.cut = true; if (['kickoff', 'scrum', 'lineout'].includes(m.phase) && this.lastPhase !== m.phase) this.cut = true; this.lastPhase = m.phase;
+    if (!['ruck', 'base', 'tackled', 'open', 'try', 'goalkick'].includes(m.phase) && this.lastPhase !== m.phase && ['goalkick', 'try'].includes(this.lastPhase)) this.cut = true; if (m.phase === 'goalkick' && this.lastPhase !== 'goalkick') this.cut = true; if (['kickoff', 'dropout', 'touchkick', 'scrum', 'lineout'].includes(m.phase) && this.lastPhase !== m.phase) this.cut = true; this.lastPhase = m.phase;
   }
   drive(P, T, fov, k, dt) {
     if (this.cut) { this.camP.copy(P); this.camT.copy(T); this.fov = fov; this.cut = false; } else { const c = this.camP, t = this.camT; c.x = damp(c.x, P.x, k * .8, dt); c.y = damp(c.y, P.y, k * .6, dt); c.z = damp(c.z, P.z, k, dt); t.x = damp(t.x, T.x, k, dt); t.y = damp(t.y, T.y, k, dt); t.z = damp(t.z, T.z, k * 1.1, dt); this.fov = damp(this.fov, fov, 2, dt); }

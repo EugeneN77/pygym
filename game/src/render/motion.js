@@ -54,7 +54,11 @@ export class MotionDB {
 export class Mover {
   constructor(db, seed) {
     this.db = db; this.seed = seed; const r = i => { const s = Math.sin((i + 1) * 12.9898 + seed * 781.23) * 43758.5453; return s - Math.floor(s); };
-    this.taste = Float32Array.from(db.clips, (c, i) => r(i)); this.extra = new Float32Array(db.clips.length); const idle = db.clips.filter(c => c.tag === 'idle'), c = idle[Math.floor(r(500) * idle.length)]; this.t = c.a + Math.floor(r(501) * (c.b - c.a - 40)); this.wait = r(502) * .15; this.ax = this.az = 0; this.pvx = this.pvz = 0; this.jumped = false; this.rate = 1; this.amp = 1; this.mode = '';
+    this.taste = Float32Array.from(db.clips, (c, i) => r(i)); this.extra = new Float32Array(db.clips.length); this.r = r; this.stand(); this.jumped = false; this.rate = 1; this.amp = 1; this.mode = '';
+  }
+  /** the picture has cut to a man standing in his place: nothing is left of the stride he was in */
+  stand() {
+    const db = this.db, r = this.r, idle = db.clips.filter(c => c.tag === 'idle'), c = idle[Math.floor(r(500) * idle.length)]; this.t = c.a + Math.floor(r(501) * (c.b - c.a - 40)); this.wait = r(502) * .15; this.ax = this.az = 0; this.pvx = this.pvz = 0; this.rate = 1; this.amp = 1;
   }
   /** vx, vz: speed sideways (+ = his left) and forwards; turn: heading change still to come (radians) */
   update(dt, { vx, vz, turn = 0, ready = false, carry = false }) {
