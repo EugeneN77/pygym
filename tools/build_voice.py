@@ -104,15 +104,15 @@ def takes(work, voice):
         if '{n}' in text or all(p[0] == '{' for p in P): return
         full = re.sub(r'\{([a-z])\}', lambda g: STAND[g[1]], text); best = None; near = accent_of
         for seed in range(1, 4):
-            y = speak(full, heat, seed); W = hear(y); r = difflib.SequenceMatcher(None, norm(full), norm(' '.join(w.word for w in W))).ratio(); cut = None
+            y = speak(full, heat, seed); W = hear(y); r = difflib.SequenceMatcher(None, ''.join(norm(full)), ''.join(norm(' '.join(w.word for w in W))), autojunk=False).ratio(); cut = None
             if len(P) > 1: # find the stand-in
                 w = [w for w in W if difflib.SequenceMatcher(None, w.word.lower().strip(' .,!?'), STAND[next(p for p in P if p[0] == '{')[1]].lower()).ratio() > .7]
                 if len(w) == 1: cut = w[0].start, w[0].end
                 else: r *= .5
             if len(P) > 1 and not cut: r = min(r, .5)
-            c = near(trim(y)) if near else 1; q = (r > .84) + c * .5 + r * .5  # the right words first, then the accent
+            c = near(trim(y)) if near else 1; q = (r > .88) + c * .5 + r * .5  # the right words first, then the accent
             if best is None or q > best[0]: best = q, r, y, cut, c
-            if r > .84 and c > min(.7, .42 + .1 * len(trim(y)) / SR): break
+            if r > .88 and c > min(.7, .42 + .1 * len(trim(y)) / SR): break
         _, r, y, cut, c = best; note('line', round(r, 2), 'accent', round(c, 2), full)
         if len(P) == 1: return save(ids[0], trim(y))
         if not cut: return note('  FAILED', text)
