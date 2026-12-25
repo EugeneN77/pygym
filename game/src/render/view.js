@@ -112,11 +112,11 @@ export class View {
     this.tee.visible = false; const w = Math.sin(this.modeT * .22) * .35; this.ball.position.set(.32, .1, -.55); this.ball.quaternion.setFromAxisAngle(V3.set(0, 0, 1), Math.PI / 2); this.ring.visible = this.arrows[0].visible = this.arrows[1].visible = false; this.spot(0); this.spot(1); this.finishActors();
     const d = port ? 9.5 * clamp(.56 / (this.room || .56), 1, 1.8) : 8.3; /* room: the share of a tall screen that the menu leaves free */ this.drive(V1.set(w, 1.5, -d), V2.set(0, port ? 1.08 : 1.03, 0), port ? 42 : 27, 6, dt);
   }
-  /** one team shoulder to shoulder on halfway; returns the id of the player in the middle of the shot */
-  walkPast(t, secs, m, dt) {
-    const u = clamp(t / secs, 0, 1), e = u * u * (3 - 2 * u) * .35 + u * .65, port = this.aspect < .8, X = lerp(9.6, -9.6, e);
-    m.players.forEach((p, i) => { const a = this.actors[i], k = p.no - 1; if (p.team === 0) { a.x = 9.1 - k * 1.3; a.z = 0; a.h = Math.PI; } else { a.x = 9.1 - k * 1.3; a.z = 9; a.h = Math.PI; } a.lod = p.team === 0 && Math.abs(a.x - X) < 1.8 ? 0 : p.team === 0 ? 1 : 2; this.poseActor(a, i, { speed: 0, fwd: 1, action: k % 4 === 3 ? null : 'anthem', at: 0, look: { yaw: clamp((a.x - X) * -9, -22, 22), pitch: 0, w: .8 } }, dt); });
-    this.ball.position.set(0, .1, -2); this.tee.visible = false; this.ring.visible = this.arrows[0].visible = this.arrows[1].visible = false; this.spot(0); this.spot(1); this.finishActors(); this.drive(V1.set(X - .5, 1.66, port ? -4.3 : -3.5), V2.set(X + .1, 1.42, 0), port ? 42 : 34, 7, dt); return clamp(Math.round((9.1 - this.camT.x) / 1.3), 0, 14);
+  /** a team shoulder to shoulder on halfway, the other behind it; k = who is in the middle of the shot (0 = number 1). Returns his id */
+  walkPast(k0, team, m, dt) {
+    const port = this.aspect < .8, X = 9.1 - k0 * 1.3; if (this.lined !== team) { this.lined = team; this.cut = true; for (const a of this.actors) a.an.first = true; }
+    m.players.forEach((p, i) => { const a = this.actors[i], k = p.no - 1; const on = p.team === team; a.x = 9.1 - k * 1.3; a.z = on ? 0 : 9; a.h = Math.PI; a.lod = !on ? 2 : Math.abs(a.x - X) < 1.8 ? 0 : 1; this.poseActor(a, i, { speed: 0, fwd: 1, action: k % 4 === 3 ? null : 'anthem', at: 0, look: { yaw: clamp((a.x - X) * -9, -22, 22), pitch: 0, w: .8 } }, dt); });
+    this.ball.position.set(0, .1, -2); this.tee.visible = false; this.ring.visible = this.arrows[0].visible = this.arrows[1].visible = false; this.spot(0); this.spot(1); this.finishActors(); this.drive(V1.set(X - .5, 1.66, port ? -4.3 : -3.5), V2.set(X + .1, 1.42, 0), port ? 42 : 34, 7, dt); return team * 15 + clamp(Math.round((9.1 - this.camT.x) / 1.3), 0, 14);
   }
 
   // ------------------------------------------------------------ per frame

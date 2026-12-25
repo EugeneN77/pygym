@@ -27,6 +27,7 @@ section{position:fixed;inset:0}
 .teams{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;width:88%}
 .teams button{display:grid;justify-items:center;gap:1px;padding:7px 2px 5px;background:rgba(255,255,255,.05);font-weight:600;font-size:15px;line-height:1.05;min-height:64px;border:2px solid transparent}
 .teams svg{width:min(40px,70%);height:auto;display:block}
+.teams.many{grid-template-columns:repeat(8,1fr);gap:4px}.teams.many button{font-size:13px;line-height:1;min-height:58px;padding:5px 1px 4px;letter-spacing:-.01em}.teams.many svg{width:min(32px,64%)}
 .teams button.a{border-color:var(--gold)}.teams button.b{border-color:#fff}.teams button:hover{background:rgba(255,255,255,.14)}
 .opts{display:grid;gap:6px;width:88%}
 .opts div{display:flex;align-items:center;gap:4px}.opts label{width:82px;color:var(--dim);flex:none}
@@ -84,7 +85,7 @@ body.touch #hint{bottom:auto;top:calc(12px + var(--st));left:calc(318px + var(--
 
 #sheet{background:rgba(6,9,12,.62);display:grid;place-items:center;padding:calc(12px + var(--st)) calc(12px + var(--sr)) calc(12px + var(--sb)) calc(12px + var(--sl));z-index:4;touch-action:pan-y}
 .box{background:#121820;width:min(680px,100%);max-height:100%;overflow:auto;padding:24px 28px 26px;touch-action:pan-y}
-.box h2{font-size:40px;margin-bottom:14px}.box .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}.box .row button{flex:1 1 130px}
+.box h2{font-size:40px;margin-bottom:14px}.box .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}.box .row button{flex:1 1 130px;white-space:nowrap}
 .score{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:18px;font-weight:700;font-size:27px}.score span:last-child{text-align:right}.score b{font-size:58px;font-weight:800;white-space:nowrap;line-height:1;font-variant-numeric:tabular-nums}
 .stats{width:100%;border-collapse:collapse;margin-top:12px;font-size:19px;font-variant-numeric:tabular-nums}.stats td{padding:5px 0;border-top:1px solid var(--line)}.stats td:nth-child(2){text-align:center;color:var(--dim)}.stats td:first-child,.stats td:last-child{font-weight:700;width:34%}.stats td:last-child{text-align:right}
 .stats .tries td{font-weight:500;color:#dfe4e8;font-size:17px;vertical-align:top}
@@ -97,14 +98,14 @@ body.touch #hint{bottom:auto;top:calc(12px + var(--st));left:calc(318px + var(--
 @media (max-aspect-ratio:4/5){
  #menu{width:auto;right:0;top:auto;max-height:66%;padding:14px calc(16px + var(--sr)) calc(14px + var(--sb)) calc(16px + var(--sl));background:linear-gradient(0deg,rgba(11,15,20,.96) 86%,rgba(11,15,20,0));gap:9px}
  #menu header{position:fixed;top:calc(14px + var(--st));left:18px;text-shadow:0 2px 8px rgba(0,0,0,.6)}#menu h1{font-size:30px}
- .versus,.teams,.opts,.go{width:100%}.teams button{min-height:58px;font-size:14px}.opts label{width:74px}.box{padding:20px 18px}.box h2{font-size:34px}.keys{grid-template-columns:1fr;gap:0}.keys div{padding:6px 0}
+ .versus,.teams,.opts,.go{width:100%}.teams button{min-height:58px;font-size:14px}.teams.many{gap:3px}.teams.many button{min-height:52px;font-size:12px;padding:4px 0 3px}.teams.many svg{width:26px}.opts label{width:74px}.box{padding:20px 18px}.box h2{font-size:34px}.keys{grid-template-columns:1fr;gap:0}.keys div{padding:6px 0}
  #board{font-size:21px;height:40px;line-height:40px}#board .s{font-size:25px;min-width:74px}
  #pad{width:52vw;height:44%}body.touch #passes{--w:min(20.5vw,100px);--h:96px;--k:60px;gap:6px}body.touch #passes button{font-size:15px}body.touch #passes #act{font-size:20px}body.touch #passes.big #act{width:calc(var(--w)*2 + 6px)}#lesson{left:12px;right:12px;top:calc(70px + var(--st))}#lesson span{font-size:19px}.go button{padding:0 14px}
  #banner{top:calc(178px + var(--st))}body.touch #hint{top:calc(118px + var(--st));left:12px;right:12px}#banner.big{top:auto;bottom:calc(150px + var(--sb));left:20px}#card div{white-space:nowrap}#tags .star{font-size:15px;padding:3px 6px 4px}#tags .star small{font-size:13px}body.touch #meter,body.touch #push{bottom:calc(196px + var(--sb))}
 }
 @media (max-height:460px) and (min-aspect-ratio:4/5){
  #menu{gap:7px;padding-top:calc(10px + var(--st));padding-bottom:calc(10px + var(--sb));width:calc(min(56vw,500px) + var(--sl))}#menu header{display:none}.go{position:sticky;bottom:0;background:#0d1217}
- .versus button{padding:3px 10px 5px}.versus span{font-size:20px}.versus small{font-size:13px;display:inline;margin-right:6px}.versus button{white-space:nowrap}.teams{gap:4px}.teams button{min-height:46px;font-size:13px;padding:4px 2px 3px}.teams svg{width:26px}#menu .opts{gap:5px 12px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#menu .opts div{gap:3px}#menu .opts button{min-height:36px;padding:3px 2px;font-size:14.5px}#menu .opts label{width:50px;font-size:14px}.versus,.teams,#menu .opts,.go{width:94%}.go button{min-height:44px;padding:0 16px}.levels button{min-height:56px!important;font-size:22px!important}.levels small{font-size:15px}#lesson{padding:5px 6px 6px 12px}#lesson div b{font-size:14px}#lesson span{font-size:18px}.box h2 small{font-size:17px}
+ .versus button{padding:3px 10px 5px}.versus span{font-size:20px}.versus small{font-size:13px;display:inline;margin-right:6px}.versus button{white-space:nowrap}.teams{gap:4px}.teams button{min-height:46px;font-size:13px;padding:4px 2px 3px}.teams svg{width:26px}.teams.many{gap:3px}.teams.many button{min-height:42px;font-size:11.5px;padding:3px 0 2px;line-height:.95}.teams.many svg{width:22px}#menu .opts{gap:5px 12px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#menu .opts div{gap:3px}#menu .opts button{min-height:36px;padding:3px 2px;font-size:14.5px}#menu .opts label{width:50px;font-size:14px}.versus,.teams,#menu .opts,.go{width:94%}.go button{min-height:44px;padding:0 16px}.levels button{min-height:56px!important;font-size:22px!important}.levels small{font-size:15px}#lesson{padding:5px 6px 6px 12px}#lesson div b{font-size:14px}#lesson span{font-size:18px}.box h2 small{font-size:17px}
  .box{padding:14px 20px 16px}.box h2{font-size:28px;margin-bottom:8px}.stats td{padding:2px 0}.stats{font-size:17px}.score b{font-size:42px}.box .row{margin-top:12px}.box .row button{min-height:44px}.box p{font-size:17px;margin-top:8px}.keys{gap:0 22px}.keys div{padding:4px 0}.keys dt{min-width:70px}.keys dd{font-size:18px;line-height:1.1}
 }
 @media (prefers-reduced-motion:reduce){#banner,#card,#hint{transition:none}}

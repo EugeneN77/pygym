@@ -1,7 +1,7 @@
 // The made-up tournaments: who plays whom, tables, knockouts and champions follow the real competitions they are modelled on.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CUPS, cupById, newCup, roundGames, myGame, playRound, tables, champions, standing, roundName, shield, validCup } from '../src/sim/tournament.js';
+import { CUPS, cupById, newCup, roundGames, myGame, playRound, tables, champions, standing, roundName, shield, thirds, validCup } from '../src/sim/tournament.js';
 import { Match, STEP, NO_INPUT } from '../src/sim/match.js';
 import { TEAMS, teamById } from '../src/data/teams.js';
 
@@ -14,7 +14,7 @@ const pass = (T, res) => { for (const g of T.games) if (g.r === T.r) [g.s, g.t] 
 test('four tournaments with invented names, together using every nation', () => {
   assert.equal(CUPS.length, 4); const real = /nations|world|rugby championship|championship|tri.?nations|autumn|pacific|lions|bledisloe|calcutta|triple crown|webb|ellis/i;
   for (const c of CUPS) assert.ok(!real.test(c.name), c.name); assert.equal(new Set(CUPS.map(c => c.name)).size, 4);
-  assert.deepEqual(CUPS.map(c => c.teams.length), [6, 4, 12, 12]); for (const c of CUPS) for (const t of c.teams) assert.ok(teamById(t), t); assert.equal(new Set(CUPS.flatMap(c => c.teams)).size, TEAMS.length);
+  assert.deepEqual(CUPS.map(c => c.teams.length), [6, 4, 12, 24]); for (const c of CUPS) for (const t of c.teams) assert.ok(teamById(t), t); assert.equal(new Set(CUPS.flatMap(c => c.teams)).size, TEAMS.length);
 });
 
 test('Northern Crown: six nations, everyone plays everyone once in five rounds', () => {
@@ -33,17 +33,20 @@ test('Equator Cup: north against south, three at home and three away, then a fin
   F.forEach((g, i) => { assert.deepEqual([g.a, g.b].sort(), [n[i], s[i]].sort()); assert.ok(g.k && g.n); }); assert.equal(F[0].label, 'Final'); const w = playAll(T); const sh = shield(w); assert.equal(sh[0] + sh[1], 7); assert.equal(champions(w).length, 1); assert.ok(has(F[0], champions(w)[0]));
 });
 
-test('Planet Fifteen: four seeded pools, two go through, quarter-finals to final', () => {
-  for (let s = 1; s < 20; s++) { let T = newCup('planet', 'WAL', s); assert.equal(T.groups.length, 4); for (const g of T.groups) assert.equal(g.length, 3); const top = [...TEAMS].sort((a, b) => b.rating - a.rating).slice(0, 4).map(t => t.id); assert.ok(T.groups.every(g => count(g, t => top.includes(t)) === 1), 'one top seed each');
-    assert.ok(myGame(T), 'my first match is in the first round'); for (const t of cupById('planet').teams) assert.equal(count(T.games, g => has(g, t)), 2);
-    for (let r = 0; r < 3; r++) playRound(T, myGame(T) && { s: [30, 0], t: [4, 0] }, 150); const q = roundGames(T), P = tables(T).map(t => t.rows.map(r => r.id)); assert.equal(q.length, 4);
-    assert.deepEqual(q.flatMap(g => [g.a, g.b]).sort(), P.flatMap(p => p.slice(0, 2)).sort()); assert.ok(q.every(g => !T.groups.some(G => G.includes(g.a) && G.includes(g.b))), 'no pool-mates'); assert.ok(q.some(g => has(g, 'WAL')));
-    playRound(T, { s: [10, 3], t: [1, 0] }, 150); assert.equal(roundGames(T).length, 2); playRound(T, { s: [10, 3], t: [1, 0] }, 150); assert.deepEqual(roundGames(T).map(g => g.label).sort(), ['Final', 'Third place']); assert.equal(myGame(T).label, 'Final'); playRound(T, { s: [10, 3], t: [1, 0] }, 150); assert.ok(T.done); assert.deepEqual(champions(T), ['WAL']); }
+test('Planet Fifteen: 24 nations in six seeded pools of four, the best thirds go through, round of 16 to final', () => {
+  const combos = new Set(); for (let s = 1; s < 40; s++) { let T = newCup('planet', 'WAL', s); assert.equal(T.groups.length, 6); assert.equal(new Set(T.groups.flat()).size, 24); const by = [...TEAMS].sort((a, b) => b.rating - a.rating || (a.id < b.id ? -1 : 1)).map(t => t.id);
+    for (const g of T.groups) assert.deepEqual(g.map(t => Math.floor(by.indexOf(t) / 6)).sort(), [0, 1, 2, 3], 'one side from each band'); for (const t of cupById('planet').teams) for (let r = 0; r < 3; r++) assert.equal(count(roundGames(T, r), g => has(g, t)), 1); assert.equal(new Set(T.games.map(key)).size, 36);
+    for (let r = 0; r < 3; r++) playRound(T, { s: [30, 0], t: [4, 0] }, 150); const q = roundGames(T), P = tables(T).map(t => t.rows.map(r => r.id)), third = thirds(T), in4 = third.slice(0, 4); assert.equal(roundName(T), 'Round of 16'); assert.equal(q.length, 8); combos.add(in4.map(r => r.group).sort().join(''));
+    assert.deepEqual(q.flatMap(g => [g.a, g.b]).sort(), [...P.flatMap(p => p.slice(0, 2)), ...in4.map(r => r.id)].sort()); assert.ok(q.every(g => !T.groups.some(G => G.includes(g.a) && G.includes(g.b))), 'no pool-mates'); assert.ok(in4.every(a => third.slice(4).every(b => a.pts > b.pts || a.pts === b.pts && a.diff >= b.diff)));
+    const meets = t => { const g = q.find(g => has(g, t)); return g.a === t ? g.b : g.a; }; assert.equal(meets(P[4][0]), P[3][1], 'E1 v D2'); assert.equal(meets(P[5][0]), P[1][1], 'F1 v B2'); for (const [t, w] of [[0, 2], [1, 3], [2, 0], [3, 1]]) { assert.ok(in4.some(r => r.id === meets(P[w][0]))); if (in4.some(r => r.group === t)) assert.equal(meets(P[t][2]), P[w][0], 'as published for 2027'); }
+    playRound(T, { s: [10, 3], t: [1, 0] }, 150); assert.equal(roundGames(T).length, 4); assert.equal(roundGames(T)[0].label, 'Quarter-final 1'); playRound(T, { s: [10, 3], t: [1, 0] }, 150); assert.equal(roundGames(T).length, 2); playRound(T, { s: [10, 3], t: [1, 0] }, 150); assert.deepEqual(roundGames(T).map(g => g.label).sort(), ['Final', 'Third place']); assert.equal(myGame(T).label, 'Final'); playRound(T, { s: [10, 3], t: [1, 0] }, 150); assert.ok(T.done); assert.deepEqual(champions(T), ['WAL']); }
+  assert.ok(combos.size > 5, 'many different sets of thirds tried');
 });
 
 test('beaten in the semi-final you still play for third; beaten earlier you are out', () => {
-  let T = newCup('planet', 'WAL', 2); while (T.r < 4) playRound(T, myGame(T) && { s: [30, 0], t: [4, 0] }, 150); playRound(T, { s: [0, 3], t: [0, 0] }, 150); assert.equal(myGame(T).label, 'Third place');
-  T = newCup('planet', 'WAL', 2); while (T.r < 3) playRound(T, myGame(T) && { s: [0, 60], t: [0, 8] }, 150); assert.equal(myGame(T), undefined); T = playAll(T); assert.equal(champions(T).includes('WAL'), false);
+  let T = newCup('planet', 'WAL', 2); while (T.r < 5) playRound(T, myGame(T) && { s: [30, 0], t: [4, 0] }, 150); playRound(T, { s: [0, 3], t: [0, 0] }, 150); assert.equal(myGame(T).label, 'Third place');
+  T = newCup('planet', 'WAL', 2); while (T.r < 3) playRound(T, myGame(T) && { s: [0, 60], t: [0, 8] }, 150); assert.equal(myGame(T), undefined); T = playAll(T); assert.equal(champions(T).includes('WAL'), false); assert.equal(standing(T, 'WAL'), 17);
+  for (const [n, place] of [[3, 9], [4, 5]]) { T = newCup('planet', 'WAL', 3); T = playAll(T, t => t.r < n ? { s: [30, 0], t: [4, 0] } : { s: [0, 9], t: [0, 0] }); assert.equal(standing(T, 'WAL'), place); }
 });
 
 test('table points: four for a win, two for a draw, bonus for tries and narrow defeats', () => {

@@ -5,22 +5,24 @@ import { Tutorial } from './sim/tutorial.js';
 import { TEAMS, POS, teamById, pickKits, goalKicker } from './data/teams.js';
 import { PUBLISHED } from './data/abilities.js';
 import { CUPS, cupById, newCup, myGame, playRound, validCup } from './sim/tournament.js';
-import { trophy, theCup, roundLabel, small, hubHtml, panels, panelHtml, fixturesHtml, championHtml, progressHtml } from './ui/cup.js';
+import { trophy, theCup, roundLabel, gameLabel, small, hubHtml, panels, panelHtml, fixturesHtml, championHtml, progressHtml } from './ui/cup.js';
 import { Input } from './ui/input.js';
 import { Sound } from './ui/sound.js';
+import { Voice } from './ui/voice.js';
+import { Commentary } from './ui/commentary.js';
 
 const $ = s => document.querySelector(s), body = document.body, esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const store = { get() { try { return JSON.parse(localStorage.getItem('rugby26') || '{}'); } catch { return {}; } }, set(v) { try { localStorage.setItem('rugby26', JSON.stringify(v)); } catch {} } };
 const coarse = matchMedia('(pointer:coarse)').matches;
 const autoQuality = () => coarse ? ((navigator.hardwareConcurrency || 4) >= 8 && (navigator.deviceMemory || 4) >= 6 ? 'medium' : 'low') : 'high';
 const params = new URLSearchParams(location.search);
-const opt = { a: 'RSA', b: 'NZL', night: false, diff: 'medium', len: 150, gfx: autoQuality(), sound: true, seen: {}, mode: 'single', cupId: '', me: '', cup: null, ...store.get() };
+const opt = { a: 'RSA', b: 'NZL', night: false, diff: 'medium', len: 150, gfx: autoQuality(), sound: true, talk: true, seen: {}, mode: 'single', cupId: '', me: '', cup: null, ...store.get() };
 if (params.get('gfx')) opt.gfx = params.get('gfx'); if (!teamById(opt.a)) opt.a = 'RSA'; if (!teamById(opt.b)) opt.b = 'NZL'; if (!DIFFICULTY[opt.diff]) opt.diff = 'medium';
 if (!validCup(opt.cup)) opt.cup = null; if (!cupById(opt.cupId)) opt.cupId = CUPS.find(c => c.teams.includes(opt.a)).id; if (!cupById(opt.cupId).teams.includes(opt.me)) opt.me = cupById(opt.cupId).teams.includes(opt.a) ? opt.a : cupById(opt.cupId).teams[0];
 const save = () => store.set(opt), touch = () => body.classList.contains('touch');
 if (coarse) body.classList.add('touch');
 
-const G = window.__game = { state: 'loading', view: null, m: null, acc: 0, excite: .1, cheer: 0 }, sound = new Sound(); sound.on = opt.sound;
+const G = window.__game = { state: 'loading', view: null, m: null, acc: 0, excite: .1, cheer: 0 }, sound = new Sound(), voice = new Voice(sound), talk = new Commentary(voice); sound.on = opt.sound; talk.setOn(opt.talk);
 const input = new Input({ pad: $('#pad'), passL: $('#passL'), passR: $('#passR'), act: $('#act'), stage: body, onPause: () => G.state === 'play' ? pause() : G.state === 'paused' ? resume() : 0, onAny: () => { if (G.state === 'intro') G.introT = 1e3; } });
 addEventListener('pointerdown', e => { if (e.pointerType === 'touch') body.classList.add('touch'); else if (e.pointerType === 'mouse' && !coarse) body.classList.remove('touch'); }, true);
 
@@ -47,7 +49,7 @@ const cupMode = () => opt.mode === 'cup', going = () => cupMode() && opt.cup && 
 /** the sides whose players the menu shows: mine first */
 const sides = () => { if (!cupMode()) return [opt.a, opt.b]; const T = going(), g = T && myGame(T); return g ? [T.me, g.a === T.me ? g.b : g.a] : [T ? T.me : opt.me]; };
 function drawMenu() {
-  const cup = cupMode(), T = going(), C = cupById(opt.cupId); $('#single').setAttribute('aria-selected', !cup); $('#cup').setAttribute('aria-selected', cup); $('#versus').hidden = cup; $('#cups').hidden = !cup; $('#teams').hidden = !!T; $('#play').textContent = !cup ? 'Play' : T ? 'Continue' : 'Start';
+  const cup = cupMode(), T = going(), C = cupById(opt.cupId); $('#single').setAttribute('aria-selected', !cup); $('#cup').setAttribute('aria-selected', cup); $('#versus').hidden = cup; $('#cups').hidden = !cup; $('#teams').hidden = !!T; $('#teams').classList.toggle('many', !cup || C.teams.length > 12); $('#play').textContent = !cup ? 'Play' : T ? 'Continue' : 'Start';
   if (cup) {
     $('#cups').innerHTML = T ? `${progressHtml(T)}<button data-c="new" class="new">New tournament</button>` : `<div class="cups">${CUPS.map(c => `<button data-c="${c.id}" aria-pressed="${c === C}">${trophy(c.id)}<span>${c.name}<small>${c.size}</small></span></button>`).join('')}</div><p>${C.about}</p>`;
     $('#teams').innerHTML = C.teams.map(id => teamById(id)).map(t => `<button data-t="${t.id}" class="${t.id === opt.me ? 'a' : ''}">${shirt(t)}${esc(t.name)}</button>`).join(''); return optionButtons($('#opts'), ['len', 'gfx']);
@@ -55,7 +57,7 @@ function drawMenu() {
   $('#slotA span').textContent = teamById(opt.a).name; $('#slotB span').textContent = teamById(opt.b).name; $('#slotA').setAttribute('aria-selected', edit === 'a'); $('#slotB').setAttribute('aria-selected', edit === 'b');
   $('#teams').innerHTML = TEAMS.map(t => `<button data-t="${t.id}" class="${t.id === opt.a ? 'a' : ''} ${t.id === opt.b ? 'b' : ''}">${shirt(t)}${esc(t.name)}</button>`).join(''); optionButtons($('#opts'), ['night', 'len', 'gfx']);
 }
-function showMenu() { G.state = 'menu'; G.m = G.tut = G.cup = null; if (G.night !== opt.night) G.view.setTime(G.night = opt.night); body.classList.remove('learn'); body.dataset.want = ''; hide('#hud', '#sheet'); $('#menu').hidden = false; body.dataset.screen = 'menu'; input.enabled = false; clearTags(); drawMenu(); layout(); star(); G.view.modeT = 0; G.view.cut = true; }
+function showMenu() { G.state = 'menu'; talk.quiet(); G.m = G.tut = G.cup = null; if (G.night !== opt.night) G.view.setTime(G.night = opt.night); body.classList.remove('learn'); body.dataset.want = ''; hide('#hud', '#sheet'); $('#menu').hidden = false; body.dataset.screen = 'menu'; input.enabled = false; clearTags(); drawMenu(); layout(); star(); G.view.modeT = 0; G.view.cut = true; }
 function layout() { const v = G.view; if (!v) return; if (G.state !== 'menu') return v.setShift(0, 0); const r = $('#menu').getBoundingClientRect(); v.room = 1 - r.height / v.h; v.aspect < .8 ? v.setShift(0, -(r.height * .86) / v.h / 2) : v.setShift((r.width * .86) / v.w / 2, 0); }
 let starTimer; function star() { clearTimeout(starTimer); starTimer = setTimeout(async () => {
   const cup = cupMode(), id = cup ? sides()[0] : opt[edit], t = teamById(id), other = teamById(cup ? cupById((going() || {}).cup || opt.cupId).teams.find(x => x !== id) : opt[edit === 'a' ? 'b' : 'a']), kits = cup || edit === 'a' ? pickKits(t, other) : pickKits(other, t).reverse(), n = G.view.aspect < .8 ? 3 : G.view.w - $('#menu').offsetWidth < 560 ? 3 : 5; const s = t.players.filter(p => p.captain).concat(t.players.filter(p => p.star && !p.captain)).concat(t.players.filter(p => !p.star && !p.captain)).slice(0, n), order = n === 5 ? [3, 1, 0, 2, 4] : [1, 0, 2];
@@ -73,18 +75,18 @@ $('#play').addEventListener('click', () => { if (G.state !== 'menu') return; if 
 /** the match to play: the two sides from the menu, or my next one in the tournament */
 function fixture() {
   const T = G.cup, g = T && myGame(T); if (!g) return { a: opt.a, b: opt.b, diff: opt.diff, night: opt.night, title: 'Test Rugby 2026', home: 0 };
-  return { a: T.me, b: g.a === T.me ? g.b : g.a, diff: T.level, night: (T.seed + T.r) % 2 === 1, title: cupById(T.cup).name, sub: g.label || roundLabel(T), home: g.n || g.a === T.me ? 0 : 1, decider: !!g.k };
+  return { a: T.me, b: g.a === T.me ? g.b : g.a, diff: T.level, night: (T.seed + T.r) % 2 === 1, title: cupById(T.cup).name, sub: gameLabel(T, g), home: g.n || g.a === T.me ? 0 : 1, decider: !!g.k, cup: T.cup, opener: T.r === 0, knockout: /^(Match|Quarter|Semi)/.test(g.label || ''), final: g.label === 'Final' };
 }
 async function start(learn = false, cup = null) {
   if (G.state !== 'menu') return; G.state = 'loading'; G.cup = cup; sound.start(); if (touch()) goFull(); clearTags(); $('#menu').hidden = true; const L = $('#loading'); L.hidden = false; L.style.opacity = 1; $('#loadmsg').textContent = learn ? 'Walking out to training' : 'Teams coming out'; $('#loadbar').style.width = 0;
-  const F = fixture(), A = teamById(F.a), B = teamById(F.b), kits = F.home ? pickKits(B, A).reverse() : pickKits(A, B), v = G.view; hide('#sheet'); v.setShift(0, 0); await new Promise(r => setTimeout(r, 30));
+  const F = fixture(), A = teamById(F.a), B = teamById(F.b), kits = F.home ? pickKits(B, A).reverse() : pickKits(A, B), v = G.view; hide('#sheet'); v.setShift(0, 0); await new Promise(r => setTimeout(r, 30)); const words = learn ? null : voice.load([F.a, F.b]);
   await v.setSquad([A, B].flatMap((t, i) => t.players.map(player => ({ team: t, kit: kits[i], player }))), p => $('#loadbar').style.width = p * 100 + '%'); v.stadium.setTeams(A, B, kits, F.title, F.home); v.setTime(G.night = F.night);
-  G.kits = kits; newMatch(); L.style.opacity = 0; setTimeout(() => L.hidden = true, 400); if (learn) tutorial(); else intro();
+  await Promise.race([words, new Promise(r => setTimeout(r, 6000))]); G.kits = kits; newMatch(); L.style.opacity = 0; setTimeout(() => L.hidden = true, 400); if (learn) tutorial(); else intro();
   try { G.lock = await navigator.wakeLock?.request('screen'); } catch {}
 }
 function goFull() { try { const p = document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); p?.then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {}); } catch {} }
 function newMatch() {
-  const F = G.fix = fixture(), A = teamById(F.a), B = teamById(F.b); G.m = new Match({ teams: [A, B], halfSeconds: opt.len, difficulty: F.diff, decider: F.decider, seed: +(params.get('seed') || 0) || (Math.random() * 1e9) | 0, auto: params.has('auto') }); G.acc = 0; G.cheer = .5; G.lastScore = G.lastClk = ''; G.view.snapshot(G.m); G.view.cut = true;
+  const F = G.fix = fixture(), A = teamById(F.a), B = teamById(F.b); G.m = new Match({ teams: [A, B], halfSeconds: opt.len, difficulty: F.diff, decider: F.decider, seed: +(params.get('seed') || 0) || (Math.random() * 1e9) | 0, auto: params.has('auto') }); G.acc = 0; talk.begin(G.m, F); G.cheer = .5; G.lastScore = G.lastClk = ''; G.view.snapshot(G.m); G.view.cut = true;
   body.style.setProperty('--a', A.colors[0]); const bd = $('#board'); bd.querySelector('.a b').textContent = A.short; bd.querySelector('.b b').textContent = B.short; bd.querySelector('.a i').style.background = G.kits[0].main; bd.querySelector('.b i').style.background = G.kits[1].main; G.view.stadium.drawScreen(G.m); $('#board .s').textContent = '0 – 0'; $('#board .clk').textContent = "0'";
 }
 function tutorial() { G.tut = new Tutorial(G.m); body.classList.add('learn'); $('#hud').hidden = false; clearTags(); play(); }
@@ -94,10 +96,10 @@ function lesson() { // instruction bar, and the control to use next
   const w = T.want || ''; if (body.dataset.want !== w) body.dataset.want = w;
 }
 function graduated() { G.state = 'break'; opt.seen.tut = 1; save(); body.dataset.want = ''; input.clear(); const play = () => { opt.mode = 'single'; save(); showMenu(); levels(() => start(), () => hide('#sheet')); }; sheet(`<h2>You are ready</h2><p>You can run, pass, offload, kick, tackle, intercept, counter, push and contest lineouts. The tutorial stays in the menu if you want another go.</p><div class="row"><button class="primary" data-act="go">Play a match</button><button data-act="menu">Menu</button></div>`, { go: play, menu: showMenu }); }
-function intro() { G.state = 'intro'; G.introT = 0; $('#hud').hidden = false; body.dataset.screen = 'intro'; input.enabled = true; input.clear(); G.view.cut = true; G.introId = -1; $('#touch').style.visibility = 'hidden'; hint(`${G.cup ? `${G.fix.title}, ${small(G.fix.sub)}. ` : ''}${touch() ? 'Tap to skip' : 'Press <kbd>Space</kbd> to skip'}`); clearTags(); }
+function intro() { G.state = 'intro'; G.introT = 0; G.introD = talk.intro(G.m); G.view.lined = null; $('#hud').hidden = false; body.dataset.screen = 'intro'; input.enabled = true; input.clear(); G.view.cut = true; G.introId = -1; $('#touch').style.visibility = 'hidden'; hint(`${G.cup ? `${G.fix.title}, ${small(G.fix.sub)}. ` : ''}${touch() ? 'Tap to skip' : 'Press <kbd>Space</kbd> to skip'}`); clearTags(); }
 addEventListener('pointerdown', e => { if (G.state === 'intro' && !e.target.closest('#pause')) G.introT = 1e3; });
-function play() { G.state = 'play'; body.dataset.screen = 'play'; $('#touch').style.visibility = ''; $('#card').classList.remove('on'); hint(''); input.enabled = true; input.clear(); G.view.cut = true; for (const a of G.view.actors) a.an.first = true; G.view.snapshot(G.m); hide('#sheet'); if (G.tut) return; $('#lesson').hidden = true; const seen = touch() ? 'touch2' : 'keys2'; if (!opt.seen[seen] && !opt.seen.tut) { opt.seen[seen] = 1; save(); G.state = 'paused'; controls(resume); } }
-function pause() { if (G.state !== 'play') return; G.state = 'paused'; sound.suspend(true); sheet(`<h2>Paused<small>${G.tut ? 'Tutorial' : levelName(G.fix.diff)}</small></h2>${G.cup ? '<p>If you leave now, you play this match again from the start.</p>' : ''}<div class="row"><button class="primary" data-act="resume">Resume</button><button data-act="keys">Controls</button><button data-act="sound">Sound ${opt.sound ? 'on' : 'off'}</button><button data-act="quit">Leave ${G.tut ? 'tutorial' : 'match'}</button></div>`, { resume, keys: () => controls(pauseAgain), sound: b => { opt.sound = !opt.sound; save(); sound.setOn(opt.sound); b.textContent = `Sound ${opt.sound ? 'on' : 'off'}`; }, quit: () => { const cup = G.cup; sound.suspend(false); showMenu(); if (cup) hub(); } }); }
+function play() { if (G.state === 'intro') talk.quiet(); G.state = 'play'; body.dataset.screen = 'play'; $('#touch').style.visibility = ''; $('#card').classList.remove('on'); hint(''); input.enabled = true; input.clear(); G.view.cut = true; for (const a of G.view.actors) a.an.first = true; G.view.snapshot(G.m); hide('#sheet'); if (G.tut) return; $('#lesson').hidden = true; const seen = touch() ? 'touch2' : 'keys2'; if (!opt.seen[seen] && !opt.seen.tut) { opt.seen[seen] = 1; save(); G.state = 'paused'; controls(resume); } }
+function pause() { if (G.state !== 'play') return; G.state = 'paused'; sound.suspend(true); sheet(`<h2>Paused<small>${G.tut ? 'Tutorial' : levelName(G.fix.diff)}</small></h2>${G.cup ? '<p>If you leave now, you play this match again from the start.</p>' : ''}<div class="row"><button class="primary" data-act="resume">Resume</button><button data-act="keys">Controls</button><button data-act="sound">Sound ${opt.sound ? 'on' : 'off'}</button>${G.tut ? '' : `<button data-act="talk">Commentary ${opt.talk ? 'on' : 'off'}</button>`}<button data-act="quit">Leave ${G.tut ? 'tutorial' : 'match'}</button></div>`, { resume, keys: () => controls(pauseAgain), sound: b => { opt.sound = !opt.sound; save(); sound.setOn(opt.sound); b.textContent = `Sound ${opt.sound ? 'on' : 'off'}`; }, talk: b => { opt.talk = !opt.talk; save(); talk.setOn(opt.talk); b.textContent = `Commentary ${opt.talk ? 'on' : 'off'}`; }, quit: () => { const cup = G.cup; sound.suspend(false); showMenu(); if (cup) hub(); } }); }
 /* Android back button: true when the game used it */
 G.back = () => {
   const b = $('#sheet').hidden ? null : $('#sheet [data-act=menu]') || $('#sheet .primary'); if (b) { b.click(); return true; }
@@ -109,7 +111,7 @@ function hide(...s) { s.forEach(x => $(x).hidden = true); }
 function sheet(html, acts, cls = '') { const b = $('#sheet .box'); b.className = 'box ' + cls; b.scrollTop = 0; b.innerHTML = html; $('#sheet').hidden = false; b.onclick = e => { const x = e.target.closest('[data-act]'); if (x) { sound.play({ type: 'ui' }); acts[x.dataset.act]?.(x); } }; b.querySelector('.primary')?.focus({ preventScroll: true }); }
 function controls(done) {
   const t = touch(), k = (...a) => a.map(x => `<kbd>${x}</kbd>`).join(''), S = (n, d) => t ? [n, d] : [k('S'), `${n}: ${d[0].toLowerCase()}${d.slice(1)}`], rows = [[t ? 'Joystick' : k('↑', '←', '→'), t ? 'Run; push further to go faster' : 'Run and turn'], [t ? 'Pass' : k('A', 'D'), 'Left or right. In defence: switch player'], [t ? 'Offload' : k('A', 'D'), `${t ? 'Pass' : 'Offload: pass'} while being tackled`], S('Kick', 'Hold for distance, let go to kick'), S('Intercept', 'Press when it lights up'), S('Counter', 'Tap fast at a ruck to win the ball'), S('Push', 'Tap fast in a scrum'), [t ? 'Lineout' : k('←', '→'), t ? 'Pick your man, then Jump or Throw' : 'Lineout: pick your man, then S']];
-  sheet(`<h2>Controls</h2><dl class="keys">${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><p>Tackles are automatic when you run into the ball carrier.</p><p class="credit">Player movement adapted from motion capture by the <a href="https://accad.osu.edu/research/motion-lab/mocap-system-and-data" target="_blank" rel="noopener">Open Motion Project, ACCAD, The Ohio State University</a> (<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>).</p><div class="row"><button class="primary" data-act="ok">Got it</button></div>`, { ok: done });
+  sheet(`<h2>Controls</h2><dl class="keys">${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><p>Tackles are automatic when you run into the ball carrier.</p><p class="credit">Player movement adapted from motion capture by the <a href="https://accad.osu.edu/research/motion-lab/mocap-system-and-data" target="_blank" rel="noopener">Open Motion Project, ACCAD, The Ohio State University</a> (<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>). The commentators are synthetic voices, made from speakers p232 and p347 of the <a href="https://doi.org/10.7488/ds/2645" target="_blank" rel="noopener">CSTR VCTK Corpus, University of Edinburgh</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>).</p><div class="row"><button class="primary" data-act="ok">Got it</button></div>`, { ok: done });
 }
 /** what every man is good at: the figures the match uses */
 function squad(id) {
@@ -165,6 +167,7 @@ function hud() {
 }
 
 function onEvents(m) {
+  if (!G.tut) talk.hear(m);
   for (const e of m.events) { const near = Math.max(.25, 1 - Math.hypot(m.ball.x - G.view.cam.position.x, m.ball.z - G.view.cam.position.z) / 70); sound.play(e, near);
     if (e.type === 'tackle') { G.view.shake = Math.min(1, .5 + near * .5); G.view.spray(e.x, e.z, 12, 2.6); if (m.tackle.c.team === 0 || m.tackle.d === m.control) navigator.vibrate?.(28); G.cheer = Math.max(G.cheer, .3); } else if (e.type === 'missed') G.cheer = Math.max(G.cheer, .55); else if (e.type === 'try') { G.cheer = e.team === 0 ? 1.25 : .7; navigator.vibrate?.([60, 40, 90]); G.view.stadium.drawScreen(m, 'TRY!'); } else if (e.type === 'goal') G.cheer = 1; else if (e.type === 'turnover' || e.type === 'offload') G.cheer = Math.max(G.cheer, .7); else if (e.type === 'thud') G.view.spray(m.ball.x, m.ball.z, 3, 1.5); }
   m.events.length = 0;
@@ -177,11 +180,11 @@ function frame(t) {
 function step(dt) {
   const v = G.view, m = G.m, s = G.state;
   if (s === 'menu') { v.showcase(dt); v.actors.forEach((a, i) => put('s' + i, v.headOf(i))); v.fitShadow({ x: 0, z: 1 }, 6); v.render(dt, .12); return; }
-  if (s === 'intro') { const D = 13; G.introT += dt; const id = v.walkPast(G.introT, D, m, dt); if (id !== G.introId) { G.introId = id; card(m.players[id]); } v.fitShadow({ x: v.camT.x, z: 3 }, 12); sound.crowd(.45); v.render(dt, .35); if (G.introT > D + .4) play(); return; }
+  if (s === 'intro') { const D = G.introD || 13; G.introT += dt; talk.step(dt, m); const S = talk.shot, u = Math.min(1, G.introT / D), mid = v.walkPast(S ? S.k : 14.6 * (u * u * (3 - 2 * u) * .35 + u * .65) - .3, S ? S.team : G.introD ? 1 : 0, m, dt), who = S ? (S.p || S.star)?.id ?? -1 : G.introD ? -1 : mid; if (who !== G.introId) { G.introId = who; card(m.players[who]); } v.fitShadow({ x: v.camT.x, z: 3 }, 12); sound.crowd(.45, talk.talking); v.render(dt, .35); if (G.introT > D + .4) play(); return; }
   const live = s === 'play'; if (live) { G.acc += dt * (m.phase === 'try' && m.pt < .9 ? .5 : G.tut?.slow ? .45 : 1); let n = 0; while (G.acc >= STEP && n++ < 8) { v.snapshot(m); if (G.tut) G.tut.step(input.read()); else m.step(m.auto ? NO_INPUT : input.read()); G.acc -= STEP; onEvents(m); if (G.tut?.cut) { G.tut.cut = false; v.snapshot(m); v.cut = true; for (const a of v.actors) a.an.first = true; } }
     if (G.tut?.finished) return graduated(); if (n >= 8) G.acc = 0; }
-  const paused = s === 'paused', d = paused ? 0 : dt; if (!paused) { v.updateMatch(m, d, live ? Math.min(1, G.acc / STEP) : 1); v.matchCamera(m, d); hud(); }
-  G.cheer = Math.max(0, G.cheer - d * .22); const c = m.ball.held, z = c ? c.z * m.dir(c.team) : 0, ex = Math.min(1, .1 + Math.max(0, z - 22) / 28 * .4 + (c && Math.hypot(c.vx, c.vz) > 8 ? .12 : 0) + G.cheer); G.excite += (ex - G.excite) * Math.min(1, d * 3); sound.crowd(G.excite);
+  const paused = s === 'paused', d = paused ? 0 : dt; if (!paused && !G.tut) talk.step(dt, m); if (!paused) { v.updateMatch(m, d, live ? Math.min(1, G.acc / STEP) : 1); v.matchCamera(m, d); hud(); }
+  G.cheer = Math.max(0, G.cheer - d * .22); const c = m.ball.held, z = c ? c.z * m.dir(c.team) : 0, ex = Math.min(1, .1 + Math.max(0, z - 22) / 28 * .4 + (c && Math.hypot(c.vx, c.vz) > 8 ? .12 : 0) + G.cheer); G.excite += (ex - G.excite) * Math.min(1, d * 3); sound.crowd(G.excite, talk.talking);
   const r = v.aspect < .8 ? 22 : 26; v.fitShadow({ x: v.camT.x, z: v.camT.z + 4 }, m.phase === 'try' ? 12 : r); if (!paused || G.dirty !== s) v.render(d, G.excite * .9); G.dirty = s; if (live && (m.phase === 'halftime' || m.phase === 'fulltime') && m.pt > 1.4) breakSheet();
 }
-G.step = step; G.input = input; G.start = start; G.play = play; G.opt = opt; boot();
+G.step = step; G.input = input; G.start = start; G.play = play; G.opt = opt; G.talk = talk; boot();

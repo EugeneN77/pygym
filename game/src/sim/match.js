@@ -103,16 +103,16 @@ export class Match {
     this.aim = this.tell = null; this.swing(p, 'punt', at({ x: p.x + p.vx * g, z: p.z + p.vz * g }, h, -u.hip[0] * p.foot, -u.hip[1]), x, z, false, () => this.punted(p, x, z, hang));
   }
   punted(p, x, z, hang) {
-    const b = this.ball, d = this.dir(p.team), kick = { t: this.time, team: p.team, x: p.x, z: p.z, on: this.side(p.team).filter(q => q === p || (p.z - q.z) * this.dir(p.team) > -.5) }; const miss = (1 - p.info.boot) * dist(p, { x, z }) * .1; x += this.rng.range(-miss, miss); z += this.rng.range(-miss, miss) * .7;
+    const b = this.ball, d = this.dir(p.team), kick = { p, t: this.time, team: p.team, x: p.x, z: p.z, on: this.side(p.team).filter(q => q === p || (p.z - q.z) * this.dir(p.team) > -.5) }; const miss = (1 - p.info.boot) * dist(p, { x, z }) * .1; x += this.rng.range(-miss, miss); z += this.rng.range(-miss, miss) * .7;
     const f = this.side(1 - p.team).find(q => this.free(q) && dist(q, p) < 1.8 && (q.z - p.z) * d > 0);
     this.kickTo(p, x, z, hang); b.kick = kick; this.poss = 1 - p.team; this.phases = 0; this.chaser = this.catcher = null; this.shapeAt = 0;
-    if (f && this.rng.chance(.4)) { b.mode = 'loose'; b.from = f.team; b.kick = null; b.vx = this.rng.range(-3, 3); b.vz = -d * 6; b.vy = 3; this.act(f, 'catch', .4); this.emit('thud', {}); this.say('Charged down!', f.info.name, 1.6); }
+    if (f && this.rng.chance(.4)) { b.mode = 'loose'; b.from = f.team; b.kick = null; b.vx = this.rng.range(-3, 3); b.vz = -d * 6; b.vy = 3; this.act(f, 'catch', .4); this.emit('thud', {}); this.emit('charged'); this.say('Charged down!', f.info.name, 1.6); }
   }
   /** a kick from hand has gone over the side line */
   kickedOut(bounced) {
     const b = this.ball, k = b.kick, t = k.team, d = this.dir(t), from = k.z * d, out = b.z * d, x = b.x, line = GOAL - 22;
-    if (bounced && from < 0 && out > line) { this.intoTouch(t, x, b.z); if (this.phase === 'lineout') this.say('50:22!', `${this.teams[t].name} throw`, 2.4); return; }
-    if (!bounced && from > -line && out > from) { this.intoTouch(1 - t, x, k.z); if (this.phase === 'lineout') this.say('Out on the full', 'Lineout back where it was kicked', 2.4); return; }
+    if (bounced && from < 0 && out > line) { this.intoTouch(t, x, b.z); if (this.phase === 'lineout') { this.say('50:22!', `${this.teams[t].name} throw`, 2.4); this.emit('fifty'); } return; }
+    if (!bounced && from > -line && out > from) { this.intoTouch(1 - t, x, k.z); if (this.phase === 'lineout') { this.say('Out on the full', 'Lineout back where it was kicked', 2.4); this.emit('onfull'); } return; }
     this.intoTouch(1 - t, x, b.z);
   }
 
@@ -211,7 +211,7 @@ export class Match {
   completeTackle(d, c) {
     this.stats[d.team].tackles++; const s = Math.sign(d.x - c.x) || 1;
     c.kick = d.kick = null; this.act(c, s * this.dir(c.team) > 0 ? 'fall' : 'fallL', .62); this.act(d, 'tackle', .62); c.busy = 3.2; d.busy = 2.6; d.h = Math.atan2(c.x - d.x, c.z - d.z);
-    const m = .34 + .25 * c.str; c.vx *= m; c.vz *= m; d.vx = c.vx * .9 + (c.x - d.x) * 1.2; d.vz = c.vz * .9 + (c.z - d.z) * 1.2; this.emit('tackle', { x: c.x, z: c.z });
+    const m = .34 + .25 * c.str, v = Math.hypot(c.vx, c.vz); c.vx *= m; c.vz *= m; d.vx = c.vx * .9 + (c.x - d.x) * 1.2; d.vz = c.vz * .9 + (c.z - d.z) * 1.2; this.emit('tackle', { x: c.x, z: c.z, v });
     this.tackle = { c, d, t: 0, off: null }; this.counter = 0; this.setPhase('tackled', GROUND + DOWN); return true;
   }
 
@@ -517,7 +517,7 @@ export class Match {
     b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.vy -= G * dt; b.spin += dt * (b.mode === 'pass' ? 18 : 11);
     if (b.mode === 'pass') {
       b.tl -= dt; const q = b.to;
-      if (this.phase === 'open') for (const f of this.side(1 - b.from)) { const l = this.leap?.p === f && !this.leap.guess; if (this.free(f) && dist(f, b) < (l ? 1.3 : .75) && b.tl > (l ? 0 : .06) && !(f.tried === b.passer.gotAt)) { f.tried = b.passer.gotAt; if (this.rng.chance(l ? this.diff.pick : this.auto ? .22 : f.team === 0 ? .1 : this.diff.read)) { this.give(f); this.say('Intercepted!', f.info.name, 1.8); this.emit('turnover', { team: f.team }); this.stats[f.team].turnovers++; if (f.team === 0 && !this.auto) this.control = f; return; } if (l) { this.say('Just missed', f.info.name, 1); this.beaten(); } } }
+      if (this.phase === 'open') for (const f of this.side(1 - b.from)) { const l = this.leap?.p === f && !this.leap.guess; if (this.free(f) && dist(f, b) < (l ? 1.3 : .75) && b.tl > (l ? 0 : .06) && !(f.tried === b.passer.gotAt)) { f.tried = b.passer.gotAt; if (this.rng.chance(l ? this.diff.pick : this.auto ? .22 : f.team === 0 ? .1 : this.diff.read)) { this.give(f); this.say('Intercepted!', f.info.name, 1.8); this.emit('turnover', { team: f.team, by: f }); this.stats[f.team].turnovers++; if (f.team === 0 && !this.auto) this.control = f; return; } if (l) { this.say('Just missed', f.info.name, 1); this.beaten(); } } }
       if (b.tl <= .16 && q.action !== 'catch' && !['fall', 'fallL'].includes(q.action)) this.act(q, 'catch', .4);
       if (b.tl <= 0) { if (dist(q, b) < 1.7 && this.free(q)) { const press = this.nearestFoe(q) < 1.3, drop = (b.offload ? b.offload + .16 * clamp((2.6 - this.nearestFoe(q)) / 1.6, 0, 1) : press ? .085 : .014) * clamp(2.5 - 1.9 * (q.skill * .65 + b.passer.skill * .35), .35, 2) * (q.team === 0 && !this.auto && !b.offload ? .75 : 1); if (this.rng.chance(drop)) return this.knockOn(q); this.give(q); this.emit('catch'); if (q.team === 0 && !this.auto) this.control = q; } else { b.mode = 'loose'; b.to = null; } }
       return;

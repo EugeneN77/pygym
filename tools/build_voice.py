@@ -1,0 +1,183 @@
+"""Records the commentary: game/src/data/commentary.js spoken by two synthetic voices.
+
+  python build_voice.py takes <work> <en|sa>    speak every line, name and number (about an hour a voice on a small machine; can be stopped and resumed)
+  python build_voice.py pack  <work> <game>     trim, lift, level and pack the takes into game/assets/voice
+
+Needs chatterbox-tts (MIT), faster-whisper, pyworld, soundfile, librosa, ffmpeg; <work>/script.json (written by build_voice.sh) and
+<work>/ref/{en,sa}.wav: ten seconds of speakers p232 (Southern England) and p347 (Johannesburg) of the CSTR VCTK Corpus, CC BY 4.0,
+recorded by volunteers for building synthetic voices.
+"""
+import sys, os, json, re, difflib, hashlib, warnings, unicodedata
+import numpy as np
+warnings.filterwarnings('ignore'); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from voice_names import SAY, TEAMS
+SR = 24000
+SET = {'en': [(.5, .5), (.7, .5), (.95, .5)], 'sa': [(.5, .8), (.6, .8), (.6, .8)]}  # exaggeration, guidance by heat. Shouting costs the South African his accent
+STAND = {'p': 'Parker', 't': 'Portugal'}  # spoken in place of a slot and then cut out: both start with a stop, so there is a gap to cut in
+key = lambda s: hashlib.md5(s.encode()).hexdigest()[:12]
+norm = lambda s: re.sub(r'[^a-z ]', '', re.sub(r'[-–]', ' ', s.lower())).split()
+parts = lambda line: [p for p in (re.sub(r'^[.,!?\s]+|\s+$', '', s) for s in re.split(r'(\{[a-z]\})', line)) if re.search('[a-z]', p, re.I)]
+
+
+def rms(y, hop=240): n = len(y) // hop; return np.sqrt(np.mean(y[:n * hop].reshape(n, hop) ** 2, 1) + 1e-12)
+def trim(y, pad=.02, th=.03):
+    e = rms(y); on = np.where(e > th * e.max())[0]; a = max(0, on[0] * 240 - int(pad * SR)); return y[a:min(len(y), (on[-1] + 1) * 240 + int(pad * 2 * SR))]
+
+
+def long(s): return .22 + .034 * len(re.sub(r'[^a-z]', '', s.lower()))  # roughly how many seconds it takes to say
+
+
+def split(y, said):
+    """a list read out one after the other, cut apart in the pauses that fit the length of the words best. None if that is not clear"""
+    y = trim(y); e = rms(y); low = e < .07 * e.max(); runs = []; i = 0
+    while i < len(low):
+        j = i
+        while j < len(low) and low[j]: j += 1
+        if j - i >= 5: runs.append((i, j))
+        i = max(j, i + 1)
+    n = len(said); ends = [len(low)] + [a for a, b in runs if b - a >= 12]; best = None  # he sometimes breathes or mumbles after the last word
+    for end in ends:
+        R = [r for r in runs if r[1] < end]; m = len(R)
+        if m < n - 1: continue
+        want = [long(s) for s in said]; scale = (end - sum(sorted((b - a for a, b in R), reverse=True)[:n - 1])) / 100 / sum(want); scale = min(1.6, max(.75, scale)); INF = 1e9
+        cost = lambda a, b, k: np.log(max(.01, (b - a) / 100) / (want[k] * scale)) ** 2
+        D = [[INF] * m for _ in range(n)]; P = [[0] * m for _ in range(n)]
+        for k in range(n - 1):
+            for j in range(m):
+                gap = .35 * np.exp(-(R[j][1] - R[j][0]) / 9)
+                if k == 0: D[k][j] = cost(0, R[j][0], 0) + gap
+                else:
+                    for i in range(j):
+                        c = D[k - 1][i] + cost(R[i][1], R[j][0], k) + gap
+                        if c < D[k][j]: D[k][j] = c; P[k][j] = i
+        if n == 1: c, cuts = cost(0, end, 0), []
+        else:
+            c, j = min((D[n - 2][j] + cost(R[j][1], end, n - 1), j) for j in range(m)); cuts = [j]
+            for k in range(n - 2, 0, -1): cuts.insert(0, P[k][cuts[0]])
+        c += 0 if end == len(low) else .35
+        segs = [(0 if k == 0 else R[cuts[k - 1]][1], end if k == n - 1 else R[cuts[k]][0]) for k in range(n)]
+        if all(.4 < (b - a) / 100 / long(s) < 2.6 for (a, b), s in zip(segs, said)) and (best is None or c < best[0]): best = c, segs
+    if best is None or best[0] / n > .3: return None
+    return [y[max(0, a * 240 - 480):b * 240 + 960] for a, b in best[1]]
+
+
+def bones(s):
+    """how a name sounds, roughly: spelling differences between him and the listener should not count"""
+    s = ''.join(c for c in unicodedata.normalize('NFD', s.lower()) if c.isalpha())
+    for a, b in (('ph', 'f'), ('tch', 'j'), ('sch', 'j'), ('ch', 'j'), ('sh', 'j'), ('dz', 'j'), ('th', 't'), ('ck', 'k'), ('qu', 'k'), ('gh', 'k'), ('x', 'ks'), ('ce', 'se'), ('ci', 'si'), ('cy', 'si')): s = s.replace(a, b)
+    s = s.translate(str.maketrans('bcdgqvz', 'pktkkfs')); s = re.sub('[hwy]', '', s); s = re.sub('[aeiou]+', 'a', s); return re.sub(r'(.)\1+', r'\1', s)
+def close(heard, *said): h = bones(heard); return max(difflib.SequenceMatcher(None, h, x).ratio() - .08 * max(0, h.count('a') - x.count('a')) for x in map(bones, said))
+
+
+def takes(work, voice):
+    import torch, soundfile as sf, librosa
+    torch.set_num_threads(int(os.environ.get('THREADS', 2)))
+    from chatterbox.tts import ChatterboxTTS
+    from faster_whisper import WhisperModel
+    m = ChatterboxTTS.from_pretrained('cpu'); m.t3.tfmr = torch.ao.quantization.quantize_dynamic(m.t3.tfmr, {torch.nn.Linear}, dtype=torch.qint8)
+    ear = WhisperModel('base.en', device='cpu', compute_type='int8', cpu_threads=2); S = json.load(open(f'{work}/script.json')); out = f'{work}/takes/{voice}'; os.makedirs(out, exist_ok=True)
+    m.prepare_conditionals(f'{work}/ref/{voice}.wav', exaggeration=.5); save = lambda k, y: sf.write(f'{out}/{k}.wav', y, SR); have = lambda k: os.path.exists(f'{out}/{k}.wav'); log = open(f'{work}/{voice}.log', 'a')
+    def note(*a): print(*a, file=log, flush=True)
+    def speak(text, heat, seed): torch.manual_seed(seed); ex, cfg = SET[voice][heat]; return m.generate(text, exaggeration=ex, cfg_weight=cfg, temperature=.7).squeeze(0).numpy()
+    def hear(y):
+        s, _ = ear.transcribe(librosa.resample(y, orig_sr=SR, target_sr=16000), beam_size=3, language='en', word_timestamps=True); return [w for x in s for w in x.words]
+    def line(text, heat):
+        P = parts(text); ids = [key(f'{text}#{i}') for i in range(len(P))]
+        if all(p[0] == '{' or have(k) for p, k in zip(P, ids)): return
+        if '{n}' in text or all(p[0] == '{' for p in P): return
+        full = re.sub(r'\{([a-z])\}', lambda g: STAND[g[1]], text); best = None
+        for seed in range(1, 4):
+            y = speak(full, heat, seed); W = hear(y); r = difflib.SequenceMatcher(None, norm(full), norm(' '.join(w.word for w in W))).ratio(); cut = None
+            if len(P) > 1: # find the stand-in
+                w = [w for w in W if difflib.SequenceMatcher(None, w.word.lower().strip(' .,!?'), STAND[next(p for p in P if p[0] == '{')[1]].lower()).ratio() > .7]
+                if len(w) == 1: cut = w[0].start, w[0].end
+                else: r *= .5
+            if best is None or r > best[0]: best = r, y, cut
+            if r > .84: break
+        r, y, cut = best; note('line', round(r, 2), full)
+        if len(P) == 1: return save(ids[0], trim(y))
+        if not cut: return note('  FAILED', text)
+        e = rms(y); near = lambda t, a, b: (lambda i, j: (i + int(np.argmin(e[i:j]))) * 240)(max(0, int((t + a) * 100)), max(1, int((t + b) * 100)))
+        i = [p[0] == '{' for p in P].index(True)
+        if i > 0: save(ids[i - 1], trim(y[:near(cut[0], -.12, .06)]))
+        if i < len(P) - 1: save(ids[i + 1], trim(y[near(cut[1], -.06, .14):]))
+    def listed(items, size):
+        """items: [(key, how it is said, how it is written)]. Read out in short lists, cut apart, and each one listened to: what does not sound right is read again"""
+        left = [i for i in items if not have(i[0])]; best = {}
+        for turn in range(5):
+            size_ = max(2, size - turn); again = []
+            for g in range(0, len(left), size_):
+                G = left[g:g + size_]; y = speak(' '.join(s[0].upper() + s[1:] + '.' for _, s, _ in G), 0, 1 + turn); p = split(y, [s for _, s, _ in G]) if len(G) > 1 else [trim(y)]
+                if not p: again += G; note('  not clear', ' / '.join(s for _, s, _ in G)); sf.write(f'{work}/bad_{voice}_{len(G)}_{G[0][0]}_{turn}.wav', y, SR); continue
+                for c, i in zip(p, G):
+                    h = ' '.join(w.word for w in hear(np.concatenate([np.zeros(SR // 4, 'f'), c, np.zeros(SR // 4, 'f')]))); r = close(h, i[1], i[2]) if bones(h) else 0
+                    if r > best.get(i[0], (-1,))[0]: best[i[0]] = r, c, h
+                    if r >= .8 - .1 * turn: save(i[0], c); note('name', round(r, 2), i[2], '|', i[1], '|', h.strip(), round(len(c) / SR, 2))
+                    else: again.append(i)
+            left = again
+            if not left: return
+        for k, s, w in left:
+            if k in best: save(k, best[k][1]); note('UNSURE', round(best[k][0], 2), w, '|', s, '|', best[k][2].strip(), round(len(best[k][1]) / SR, 2))
+            else: note('NOTHING', w)
+    names = list(dict.fromkeys(n for t in S['teams'] for n in t['last'])); groups = lambda a, n: [a[i:i + n] for i in range(0, len(a), n)]
+    def lines():
+        for k, L in S['LINES'][voice].items():
+            for t in L: line(t, S['HEAT'][voice].get(k, 0))
+    def lists():
+        listed([(key('team ' + t['id']), TEAMS.get(t['id'], t['name']), t['name']) for t in S['teams']], 4)
+        for g in groups([(key('name ' + n), SAY.get(n, n), n) for n in names], 20): listed(g, 5)
+        if voice == 'en': listed([(key('num ' + w), w, w) for w in S['words']], 6)
+    for f in (lists, lines) if os.environ.get('NAMES_FIRST') else (lines, lists): f()
+    note('ALL DONE')
+
+
+def lift(y, heat):
+    """livelier: a little higher, more up and down, brighter (WORLD vocoder, keeps the speaker and his accent)"""
+    import pyworld as pw
+    pitch, spread, bright = [(1, 1, 0), (1.07, 1.22, .25), (1.16, 1.35, .5)][heat]
+    if heat == 0: return y
+    x = y.astype(np.float64); f0, t = pw.harvest(x, SR, f0_floor=65, f0_ceil=420); sp = pw.cheaptrick(x, f0, t, SR); ap = pw.d4c(x, f0, t, SR); v = f0 > 0
+    if v.sum() > 8: m = np.exp(np.mean(np.log(f0[v]))); f0[v] = np.clip(m * pitch * (f0[v] / m) ** spread, 70, 400)
+    w = np.linspace(0, 1, sp.shape[1]); sp = sp * 10 ** (bright * 6 * np.clip((w - .08) / .3, 0, 1) / 10); return pw.synthesize(f0, sp, ap, SR).astype(np.float32)
+
+
+def master(y, gain=0):
+    """commentary-box sound: no rumble, steady level"""
+    from scipy.signal import butter, sosfiltfilt, sosfilt
+    y = sosfilt(butter(2, 95, 'hp', fs=SR, output='sos'), y); hi = sosfiltfilt(butter(1, [2200, 6000], 'bp', fs=SR, output='sos'), y); y = y + .35 * hi
+    e = rms(y); on = e > .12 * e.max(); y = y * 10 ** ((-17 + gain) / 20) / np.sqrt(np.mean(e[on] ** 2)); y = np.where(np.abs(y) > .6, np.sign(y) * (.6 + .38 * np.tanh((np.abs(y) - .6) / .38)), y)
+    n = int(.006 * SR); y[:n] *= np.linspace(0, 1, n); y[-n:] *= np.linspace(1, 0, n); return y.astype(np.float32)
+
+
+def pack(work, game):
+    import soundfile as sf, subprocess
+    from concurrent.futures import ThreadPoolExecutor
+    S = json.load(open(f'{work}/script.json')); out = f'{game}/assets/voice'; os.makedirs(out, exist_ok=True); jobs = []; miss = []
+    def want(pack, label, voice, k, heat=0):
+        f = f'{work}/takes/{voice}/{k}.wav'; (jobs if os.path.exists(f) else miss).append((pack, label, f, heat, voice))
+    for v in ('en', 'sa'):
+        for key_, L in S['LINES'][v].items():
+            for t in L:
+                for i, p in enumerate(parts(t)):
+                    if p[0] != '{': want(v, p, v, key(f'{t}#{i}'), S['HEAT'][v].get(key_, 0))
+        for t in S['teams']:
+            want(t['id'], f"{v} {t['name']}", v, key('team ' + t['id']))
+            for n in dict.fromkeys(t['last']): want(t['id'], f'{v} {n}', v, key('name ' + n))
+    for w in S['words']: want('en', w, 'en', key('num ' + w))
+    def clip(j):
+        _, label, f, heat, v = j; y, _ = sf.read(f, dtype='float32')
+        if v == 'sa' or heat == 1: y = lift(y, heat)  # the Englishman raises his own voice for the big moments
+        y = master(trim(y, .012, .02), heat * .9); r = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '48k', '-write_xing', '0', '-id3v2_version', '0', '-f', 'mp3', '-'], input=y.tobytes(), capture_output=True, check=True).stdout; return r, round(len(y) / SR, 3)
+    with ThreadPoolExecutor(3) as ex: done = list(ex.map(clip, jobs))
+    packs, index = {}, {}
+    for (p, label, *_), (raw, secs) in zip(jobs, done):
+        b = packs.setdefault(p, bytearray()); I = index.setdefault(p, {})
+        if label in I: continue
+        I[label] = [len(b), len(raw), secs]; b += raw
+    for p, b in packs.items(): open(f'{out}/{p}.bin', 'wb').write(b)
+    json.dump(index, open(f'{out}/index.json', 'w'), ensure_ascii=False, separators=(',', ':')); print(len(jobs), 'clips,', sum(map(len, packs.values())) // 1024, 'kB; missing', len(miss), [m[1] for m in miss][:12])
+
+
+if __name__ == '__main__':
+    if sys.argv[1] == 'takes': takes(*sys.argv[2:4])
+    else: pack(*sys.argv[2:4])

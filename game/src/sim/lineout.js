@@ -52,7 +52,7 @@ export function stepLineout(m, edge) {
     b.vx = (j.x - b.x) / h; b.vz = (j.z + (j.z > s.z ? -.25 : .25) - b.z) / h; b.vy = (3.05 - b.y + G * h * h / 2) / h;
   }
   if (m.thrown && L.win == null && m.pt >= L.land) {
-    L.win = judge(m); const w = L.pods[L.win][L.call]; m.give(w); m.emit('catch'); if (user) { m.control = L.pods[0][L.pick]; if (L.why) m.say(L.why, L.why === 'Wrong man' ? `They threw to the ${WHERE[L.call]}` : w.info.name, 1.6); else if (t === 0 && L.win === 0) m.say('Clean ball', w.info.name, 1.2); }
+    L.win = judge(m); const w = L.pods[L.win][L.call]; m.give(w); m.emit('catch'); if (L.win !== t) m.emit('steal'); if (user) { m.control = L.pods[0][L.pick]; if (L.why) m.say(L.why, L.why === 'Wrong man' ? `They threw to the ${WHERE[L.call]}` : w.info.name, 1.6); else if (t === 0 && L.win === 0) m.say('Clean ball', w.info.name, 1.2); }
   }
   if (L.win != null && m.pt >= L.land + .93) {
     const w = L.win, x = L.pods[w][L.call].x - sg, z = s.z - m.dir(w) * 2.2; for (const p of m.players) { p.action = null; p.bind = false; } m.control = null;
