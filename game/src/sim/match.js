@@ -28,8 +28,9 @@ export const topSpeed = p => 1.9 + .205 * p.kmh;
 export const legRange = p => 26 + 25 * p.boot;
 
 export class Match {
-  /** opts: teams [user, opponent] from data/teams.js, halfSeconds (real), difficulty, seed, auto (AI plays both sides) */
-  constructor({ teams, halfSeconds = 150, difficulty = 'medium', seed = 1, auto = false, kickoff }) {
+  /** opts: teams [user, opponent] from data/teams.js, halfSeconds (real), difficulty, seed, auto (AI plays both sides), decider (there must be a winner: extra time, next points win) */
+  constructor({ teams, halfSeconds = 150, difficulty = 'medium', seed = 1, auto = false, kickoff, decider = false }) {
+    this.decider = decider;
     this.teams = teams; this.rng = makeRng(seed); this.halfSeconds = halfSeconds; this.diff = DIFFICULTY[difficulty] || DIFFICULTY.medium; this.auto = auto;
     this.score = [0, 0]; this.stats = [0, 1].map(() => ({ tries: 0, tackles: 0, missed: 0, passes: 0, metres: 0, turnovers: 0, conversions: 0, penalties: 0, possession: 0, scrums: 0, lineouts: 0 }));
     this.tryScorers = []; this.half = 1; this.clock = 0; this.time = 0; this.events = []; this.banner = null;
@@ -68,7 +69,7 @@ export class Match {
   goalKicker(t) { return this.side(t).reduce((a, p) => p.info.goal > a.info.goal ? p : a); }
   puntKicker(t) { return this.side(t).slice(8).reduce((a, p) => p.info.boot > a.info.boot ? p : a); }
   get minute() { return Math.min(40, this.clock / this.halfSeconds * 40) + (this.half - 1) * 40; }
-  timeUp() { return this.clock >= this.halfSeconds; }
+  timeUp() { return this.half === 3 ? this.score[0] !== this.score[1] : this.clock >= this.halfSeconds; }
   shotFor(t, x, z) { // distance and angle quality of a kick at goal
     const d = this.dir(t), dz = GOAL - z * d, dst = Math.hypot(x, dz), open = Math.abs(Math.atan2(x + POST, dz) - Math.atan2(x - POST, dz));
     return { dist: dst, open, chance: clamp(1.16 - dst / 95 - Math.abs(x) / 125, .2, .97) };
@@ -87,7 +88,7 @@ export class Match {
     this.clearActions(); this.kickTeam = team; this.poss = 1 - team; this.phases = 0; this.setPhase('kickoff', SETTLE); this.kickoffPlaces(team);
     const b = this.ball, d = this.dir(team), k = this.man(team, 10); this.kicker = k; Object.assign(b, { x: 0, y: 1, z: 0, held: k, mode: 'held', vx: 0, vy: 0, vz: 0, to: null, kick: null });
     this.dropAim = { x: this.rng.range(-17, 17), z: d * this.rng.range(24, 34) }; const st = lineUp('drop', { x: 0, z: 0 }, Math.atan2(this.dropAim.x, this.dropAim.z), k.foot); this.place(k, st.start.x, st.start.z, st.run);
-    this.lineUpAll(this.time > 0 ? k : null); if (this.time > 0) { this.walkIn(k, 2); this.say(this.half === 2 && !this.clock ? 'Second half' : 'Restart', `${this.teams[team].name} kick off`, 2.6); }
+    this.lineUpAll(this.time > 0 ? k : null); if (this.time > 0) { this.walkIn(k, 2); this.say(this.clock || this.half === 1 ? 'Restart' : this.half === 2 ? 'Second half' : 'Extra time', `${this.teams[team].name} kick off`, 2.6); }
     this.control = null;
   }
 
@@ -441,7 +442,7 @@ export class Match {
     if (this.pt > 1.9 && this.scorer.action === 'dive') { this.act(this.scorer, 'getup', 1); this.scorer.busy = 1; const b = this.ball; b.held = null; b.mode = 'ground'; b.y = .13; }
     if (this.pt > 2.2) for (const p of this.side(this.tryAt.team)) if (!p.action && dist(p, this.scorer) < 9 && p.no % 3 !== 1) this.act(p, p.no % 2 ? 'cheer' : 'fist', 1.1);
     for (const p of this.side(this.tryAt.team)) if ((p.action === 'cheer' || p.action === 'fist') && p.at > 1) p.at = 0;
-    if (this.pt >= this.pdur) { const t = this.tryAt.team, d = this.dir(t), x = this.tryAt.x; this.startGoalKick(t, x, d * (GOAL - clamp(17 + Math.abs(x) * .55, 17, 32)), 2); }
+    if (this.pt >= this.pdur) { if (this.half === 3 && this.checkTime()) return; const t = this.tryAt.team, d = this.dir(t), x = this.tryAt.x; this.startGoalKick(t, x, d * (GOAL - clamp(17 + Math.abs(x) * .55, 17, 32)), 2); }
   }
 
   on_goalkick(dt, input, edge) {
@@ -476,15 +477,17 @@ export class Match {
   on_dropout() { const k = this.kicker, a = this.dropAim; if (this.done || !this.ready(k)) return; this.done = true; this.emit('whistle', {}); this.swing(k, 'drop', { x: 0, z: -this.dir(this.kickTeam) * 28 }, a.x, a.z, true, () => { this.kickTo(k, a.x, a.z, 3); this.setPhase('open'); this.shapeAt = 0; }); }
 
   checkTime(ruck = false) {
-    if (!this.timeUp() || (ruck && this.clock < this.halfSeconds + 12)) return false;
+    if (!this.timeUp() || (ruck && this.half < 3 && this.clock < this.halfSeconds + 12)) return false;
+    const more = this.half === 1 || (this.half === 2 && this.decider && this.score[0] === this.score[1]);
     this.emit('whistle', { long: true }); this.clearActions(); this.control = null; Object.assign(this.ball, { mode: 'ground', held: null, y: .13, vx: 0, vy: 0, vz: 0 });
     for (const p of this.players) p.goal = { x: p.x * .9, z: p.z * .9, pace: .2 };
-    if (this.half === 1) { this.setPhase('halftime', 1e9); this.say('Half-time', `${this.teams[0].short} ${this.score[0]} – ${this.score[1]} ${this.teams[1].short}`, 1e9); } else { this.setPhase('fulltime', 1e9); this.say('Full-time', `${this.teams[0].short} ${this.score[0]} – ${this.score[1]} ${this.teams[1].short}`, 1e9); this.over = true; }
-    this.emit(this.half === 1 ? 'half' : 'full'); return true;
+    if (more) { this.setPhase('halftime', 1e9); this.say(this.half === 1 ? 'Half-time' : 'Extra time', `${this.teams[0].short} ${this.score[0]} – ${this.score[1]} ${this.teams[1].short}`, 1e9); } else { this.setPhase('fulltime', 1e9); this.say('Full-time', `${this.teams[0].short} ${this.score[0]} – ${this.score[1]} ${this.teams[1].short}`, 1e9); this.over = true; }
+    this.emit(more ? 'half' : 'full'); return true;
   }
   on_halftime() { if (this.auto && this.pt > 1) this.secondHalf(); }
   on_fulltime() {}
-  secondHalf() { if (this.phase !== 'halftime') return; this.half = 2; this.clock = 0; this.banner = null; this.startKickoff(1 - this.firstKick); }
+  /** after a break: the second half, or extra time */
+  secondHalf() { if (this.phase !== 'halftime') return; this.half++; this.clock = 0; this.banner = null; this.startKickoff(this.half === 2 ? 1 - this.firstKick : this.firstKick); }
 
   // ------------------------------------------------------------ motion
   moveAll(dt) {

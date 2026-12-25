@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Test Rugby 2026</title>
-<meta name="claude:search" content="Test Rugby 2026: a 3D fifteen-a-side rugby game with 12 nations and real 2026 line-ups, with a tutorial and four levels, on keyboard or phone.">
+<meta name="claude:search" content="Test Rugby 2026: a 3D fifteen-a-side rugby game with 12 nations and real 2026 line-ups: single matches or four invented tournaments, a tutorial and four levels, on keyboard or phone.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0b0f14">
 <link rel="stylesheet" href="style.css">
@@ -17,7 +17,9 @@
 
 <section id="menu" hidden>
   <header><h1>Test Rugby <b>2026</b></h1></header>
-  <div class="versus" role="tablist">
+  <div class="modes" role="tablist"><button id="single" role="tab">Single match</button><button id="cup" role="tab">Tournament</button></div>
+  <div id="cups" hidden></div>
+  <div class="versus" id="versus" role="tablist">
     <button id="slotA" role="tab"><small>Your team</small><span></span></button><i>v</i><button id="slotB" role="tab"><small>Opponent</small><span></span></button>
   </div>
   <div id="teams" class="teams"></div>

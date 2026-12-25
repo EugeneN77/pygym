@@ -110,7 +110,7 @@ export class View {
     const n = this.actors.length, port = this.aspect < .8; this.modeT += dt; const gap = .92;
     this.actors.forEach((a, i) => { const u = i - (n - 1) / 2; a.x = -u * gap; a.z = Math.abs(u) * .34; a.h = Math.PI + u * -.09; a.lod = 0; this.poseActor(a, i, { speed: 0, fwd: 1, look: { yaw: clamp(-u * 7 + Math.sin(this.modeT * .5 + i) * 7, -30, 30), pitch: 2, w: .7 } }, dt); });
     this.tee.visible = false; const w = Math.sin(this.modeT * .22) * .35; this.ball.position.set(.32, .1, -.55); this.ball.quaternion.setFromAxisAngle(V3.set(0, 0, 1), Math.PI / 2); this.ring.visible = this.arrows[0].visible = this.arrows[1].visible = false; this.spot(0); this.spot(1); this.finishActors();
-    const d = port ? 9.5 : 8.3; this.drive(V1.set(w, 1.5, -d), V2.set(0, port ? 1.08 : 1.03, 0), port ? 42 : 27, 6, dt);
+    const d = port ? 9.5 * clamp(.56 / (this.room || .56), 1, 1.8) : 8.3; /* room: the share of a tall screen that the menu leaves free */ this.drive(V1.set(w, 1.5, -d), V2.set(0, port ? 1.08 : 1.03, 0), port ? 42 : 27, 6, dt);
   }
   /** one team shoulder to shoulder on halfway; returns the id of the player in the middle of the shot */
   walkPast(t, secs, m, dt) {

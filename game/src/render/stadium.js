@@ -166,17 +166,19 @@ export class Stadium {
       fragmentShader: `#include <common>\nuniform vec3 uF[4], uAmb; in vec2 vU; in float vC, vS; void main() { int k = int(vC + .5) * 2; vec3 c = vU.y > .5 ? uF[k] : uF[k + 1]; gl_FragColor = vec4(c * uAmb * (.8 + .25 * vS), 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` })); m.frustumCulled = false; this.group.add(m);
   }
 
-  setTeams(a, b, kits) {
-    const C = this.crowd.uC.value; [kits[0].main, a.colors[1], kits[1].main, b.colors[1], '#1c2430', '#d9d9d4'].forEach((h, i) => C[i].set(h)); const F = this.flagU.uF.value; F[0].set(a.colors[0]); F[1].set(a.colors[1]); F[2].set(b.colors[0]); F[3].set(b.colors[1]); for (const p of this.posts) p.userData.pad.color.set(a.colors[0]);
+  /** title: what the boards call the occasion. home: whose ground it is (0 or 1) */
+  setTeams(a, b, kits, title = 'Test Rugby 2026', home = 0) {
+    const T = this.title = title.toUpperCase(), [h, v] = home ? [b, a] : [a, b], [hk, vk] = home ? [kits[1], kits[0]] : kits; this.key = '';
+    const C = this.crowd.uC.value; [hk.main, h.colors[1], vk.main, v.colors[1], '#1c2430', '#d9d9d4'].forEach((h, i) => C[i].set(h)); const F = this.flagU.uF.value; F[0].set(h.colors[0]); F[1].set(h.colors[1]); F[2].set(v.colors[0]); F[3].set(v.colors[1]); for (const p of this.posts) p.userData.pad.color.set(h.colors[0]);
     const draw = (t, items) => { const c = t.image, x = c.getContext('2d'), w = c.width / items.length; items.forEach(([txt, bg, fg], i) => { x.fillStyle = bg; x.fillRect(i * w, 0, w + 1, 64); x.fillStyle = fg; x.font = `700 46px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, i * w + w / 2, 35); }); t.needsUpdate = true; };
-    const A = a.name.toUpperCase(), B = b.name.toUpperCase(); draw(this.board.perim, [[A, a.colors[0], '#fff'], ['TEST RUGBY 2026', '#0c0f14', '#f4f5f2'], [B, b.colors[0] === '#ffffff' ? '#14213d' : b.colors[0], '#fff'], [`${a.nick.toUpperCase()}`, '#f4f5f2', a.colors[0]]]); draw(this.board.ribbon, [[`${A}  v  ${B}`, '#0c0f14', '#f4f5f2'], [a.nick.toUpperCase(), a.colors[0], '#fff'], ['TEST RUGBY 2026', '#0c0f14', '#ffd166'], [b.nick.toUpperCase(), b.colors[0] === '#ffffff' ? '#14213d' : b.colors[0], '#fff']]);
+    const A = a.name.toUpperCase(), B = b.name.toUpperCase(); draw(this.board.perim, [[A, a.colors[0], '#fff'], [T, '#0c0f14', '#f4f5f2'], [B, b.colors[0] === '#ffffff' ? '#14213d' : b.colors[0], '#fff'], [`${a.nick.toUpperCase()}`, '#f4f5f2', a.colors[0]]]); draw(this.board.ribbon, [[`${A}  v  ${B}`, '#0c0f14', '#f4f5f2'], [a.nick.toUpperCase(), a.colors[0], '#fff'], [T, '#0c0f14', '#ffd166'], [b.nick.toUpperCase(), b.colors[0] === '#ffffff' ? '#14213d' : b.colors[0], '#fff']]);
     this.teams = [a, b];
   }
   drawScreen(m, big) {
     const x = this.screenC.getContext('2d'), [a, b] = this.teams, key = [m?.score, big, Math.floor(m?.minute || 0)].join(); if (key === this.key) return; this.key = key;
     x.fillStyle = '#080b10'; x.fillRect(0, 0, 1024, 448); x.textAlign = 'center'; x.textBaseline = 'middle';
     if (big) { x.fillStyle = a.colors[0]; x.fillRect(0, 0, 1024, 448); x.fillStyle = '#fff'; x.font = `800 230px ${FONT}`; x.fillText(big, 512, 238); }
-    else { [[a, 256, 0], [b, 768, 1]].forEach(([t, cx, i]) => { x.fillStyle = t.colors[0]; x.fillRect(cx - 232, 26, 464, 118); x.fillStyle = t.colors[0] === '#ffffff' ? '#111' : '#fff'; x.font = `700 100px ${FONT}`; x.fillText(t.short, cx, 90); x.fillStyle = '#fff'; x.font = `800 210px ${FONT}`; x.fillText(String(m ? m.score[i] : 0), cx, 262); }); x.fillStyle = '#ffd166'; x.font = `700 62px ${FONT}`; x.fillText(m ? `${Math.floor(m.minute)}'` : 'TEST RUGBY 2026', 512, 402); }
+    else { [[a, 256, 0], [b, 768, 1]].forEach(([t, cx, i]) => { x.fillStyle = t.colors[0]; x.fillRect(cx - 232, 26, 464, 118); x.fillStyle = t.colors[0] === '#ffffff' ? '#111' : '#fff'; x.font = `700 100px ${FONT}`; x.fillText(t.short, cx, 90); x.fillStyle = '#fff'; x.font = `800 210px ${FONT}`; x.fillText(String(m ? m.score[i] : 0), cx, 262); }); x.fillStyle = '#ffd166'; x.font = `700 62px ${FONT}`; x.fillText(m ? `${Math.floor(m.minute)}'` : this.title, 512, 402); }
     this.screenT.needsUpdate = true;
   }
 

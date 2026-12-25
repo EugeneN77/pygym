@@ -19,6 +19,20 @@ behind your own team.
 One action button does the last few: it always names what it does at that moment. Tackles are automatic. Without the
 ball, Run (or pushing the joystick at him) chases the carrier and the pass buttons switch player.
 
+Play a **single match** against any of the other eleven nations, or a **tournament**. The tournaments are made up; their formats follow
+the real ones:
+
+| Tournament | Modelled on | Format |
+| --- | --- | --- |
+| Northern Crown | Six Nations | 6 European sides, everyone once, three extra points for winning all five |
+| Four Oceans Trophy | Rugby Championship | 4 southern sides, home and away; try bonus for three more tries than the other side |
+| Equator Cup | Nations Championship | 6 northern against 6 southern sides, then a finals weekend by rank |
+| Planet Fifteen | World Cup | 12 sides in four pools of three, quarter-finals, semi-finals, third place and final |
+
+A win is worth four points, a draw two, with bonus points for four tries and for losing by seven or less. Knockout matches that are level
+go to extra time: the next points win. The other matches are drawn up from the strength of the sides (`src/sim/tournament.js`). A
+tournament is saved after every match.
+
 There are four levels (Easy, Medium, Hard, Expert), chosen after Play, and an eleven-lesson tutorial in the menu.
 Players are as fast, strong and good at kicking as in real life, as far as published figures go (see `CREDITS.md`); **Players** in
 the menu shows the numbers. The side's best goal kicker takes the shots, and the target is smaller and quicker for a poor one.

@@ -7,7 +7,7 @@ if (!new File(web, 'index.html').exists()) throw new GradleException('Run `npm r
 android {
     namespace 'com.testrugby.game'
     compileSdk 35
-    defaultConfig { applicationId 'com.testrugby.game'; minSdk 26; targetSdk 35; versionCode 8; versionName '1.7' }
+    defaultConfig { applicationId 'com.testrugby.game'; minSdk 26; targetSdk 35; versionCode 9; versionName '1.8' }
     sourceSets { main.assets.srcDirs = [web] }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     buildTypes { release { signingConfig signingConfigs.debug } } // side-loading only: use your own key for the Play Store
