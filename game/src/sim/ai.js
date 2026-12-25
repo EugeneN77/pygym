@@ -113,6 +113,8 @@ export function aiHalfback(m, h, out) {
 // ------------------------------------------------------------------ set pieces
 // scrum: offsets for a pack facing +z, z = 0 is the front-row contact point
 const PACK = { 1: [.95, -.55], 2: [0, -.5], 3: [-.95, -.55], 4: [.42, -1.5], 5: [-.42, -1.5], 6: [1.35, -1.65], 7: [-1.35, -1.65], 8: [0, -2.45] };
+/** where a forward stands in the line, 0 = nearest to touch; the side without the throw has its two locks the other way round */
+export const lineSlot = (no, own) => ({ 1: 0, 5: 1, 3: 2, 4: 3, 6: 4, 7: 5, 8: 6 })[own ? no : { 4: 5, 5: 4 }[no] || no];
 export function setPieceShape(m, type, s, t) {
   if (type === 'scrum') {
     const open = s.x > 0 ? -1 : 1; // more room on this side
@@ -123,10 +125,10 @@ export function setPieceShape(m, type, s, t) {
       const flip = p.no === 11 && (open < 0) !== (d < 0) ? 1 : 1; m.place(p, clamp(s.x + open * k[0] * f * flip, -HALF_W + 2, HALF_W - 2), s.z - d * (own ? k[1] : p.no === 15 ? 20 : 7.2)); }
     return; }
   // lineout: two lines, a metre apart, 5-15 m in from touch
-  const sg = Math.sign(s.x), inX = k => sg * (HALF_W - 5.2 - k * 1.55), order = { 1: 0, 5: 1, 3: 2, 4: 3, 6: 4, 7: 5, 8: 6 };
+  const sg = Math.sign(s.x), inX = k => sg * (HALF_W - 5.2 - k * 1.55);
   for (const p of m.players) { const d = m.dir(p.team), own = p.team === t;
     if (p.no === 2) { m.place(p, own ? sg * (HALF_W + .5) : sg * (HALF_W - 2.6), s.z - (own ? 0 : d * 1.6), own ? (sg > 0 ? -Math.PI / 2 : Math.PI / 2) : undefined); continue; }
-    if (p.no <= 8) { m.place(p, inX(p.team === t ? order[p.no] : order[{ 4: 5, 5: 4 }[p.no] || p.no]), s.z - d * .52, sg > 0 ? Math.PI / 2 : -Math.PI / 2); continue; }
+    if (p.no <= 8) { m.place(p, inX(lineSlot(p.no, own)), s.z - d * .52, sg > 0 ? Math.PI / 2 : -Math.PI / 2); continue; }
     if (p.no === 9) { m.place(p, inX(2), s.z - d * 2.6); continue; }
     const k = { 10: 21, 12: 29, 13: 37, 11: 8, 14: 55, 15: 34 }[p.no]; m.place(p, clamp(sg * (HALF_W - k), -HALF_W + 2, HALF_W - 2), s.z - d * (p.no === 15 ? 22 : own ? 10.2 + (p.no === 14 ? 2 : p.no === 13 ? 1.6 : 0) : p.no === 11 ? 6 : 10)); }
 }

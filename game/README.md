@@ -12,14 +12,18 @@ behind your own team.
 | Intercept, when the button lights up | S | Intercept |
 | Counter-ruck, tap fast at their ruck | S | Counter |
 | Push in a scrum, take a kick at goal | S | Push / Kick |
+| Lineout: pick your man, then jump (their throw) or have it thrown to him (yours) | ← / →, then S | joystick, then Jump / Throw |
 | Pause | Esc | pause button |
 
 One action button does the last few: it always names what it does at that moment. Tackles are automatic. Without the
 ball, Run (or pushing the joystick at him) chases the carrier and the pass buttons switch player.
 
-There are four levels (Easy, Medium, Hard, Expert), chosen after Play, and a nine-lesson tutorial in the menu.
+There are four levels (Easy, Medium, Hard, Expert), chosen after Play, and a ten-lesson tutorial in the menu.
 Players are as fast, strong and good at kicking as in real life, as far as published figures go (see `CREDITS.md`); **Players** in
 the menu shows the numbers. The side's best goal kicker takes the shots, and the target is smaller and quicker for a poor one.
+
+At a lineout an orange **!** marks a man. On their throw he is the one it is for: stand opposite him and go up as the ball comes. On
+your throw he is the one watching: throw to somebody else. Harder levels show it later and win more in the air.
 
 Kicks from hand follow the touch laws: out on the full, 50:22, and a scrum back if the ball is kicked dead.
 

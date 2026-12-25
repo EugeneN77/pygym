@@ -1,9 +1,10 @@
 // The tutorial: short lessons played on the real pitch with the real match rules. No rendering, no DOM.
 import { STEP, NO_INPUT, DIFFICULTY } from './match.js';
 import { HALF_W, dist } from './field.js';
+import { call } from './lineout.js';
 
-const EASY = { ...DIFFICULTY.easy, tell: 1, pick: 1, counter: 1, userTackle: .5, read: 0 };
-const STICK = t => t ? '<kbd>joystick</kbd>' : '<kbd>↑</kbd>', ACT = (t, n) => t ? `<kbd>${n}</kbd>` : `<kbd>S</kbd> (${n})`;
+const EASY = { ...DIFFICULTY.easy, tell: 1, pick: 1, counter: 1, userTackle: .5, read: 0, line: { call: 1.8, win: 1.2, watch: 2.6, guess: 0, lose: 1 } };
+const SIDE = t => t ? 'the <kbd>joystick</kbd>' : '<kbd>←</kbd> <kbd>→</kbd>', STICK = t => t ? '<kbd>joystick</kbd>' : '<kbd>↑</kbd>', ACT = (t, n) => t ? `<kbd>${n}</kbd>` : `<kbd>S</kbd> (${n})`;
 
 /** Put the named men on the pitch ({ number: [x, z] }); everyone else watches from the touchline. */
 function scene(m, ours, theirs = {}) {
@@ -53,6 +54,11 @@ export const LESSONS = [
   { id: 'scrum', name: 'Scrum', want: 'act', say: t => `When the packs come together, tap ${ACT(t, 'Push')} fast to drive them back.`,
     set(m) { scene(m, { 9: [0, 0] }); m.startScrum(0, 0, 0); m.banner = null; settle(m); m.pt = .8; },
     done: m => m.push >= 8, fail: m => lost(m, 'scrum') && 'Tap Push faster.', rest: 1.4 },
+  { id: 'lineout', name: 'Lineout', wait: 3.2, want: T => { const m = T.m, L = m.lineout, A = m.action(); if (T.held || m.phase !== 'lineout') return null; return T.stage ? L.at ? null : A?.hot ? 'act' : 'stick' : L.up[0] ? null : m.tell && L.pick !== L.call ? 'stick' : A?.hot ? 'act' : null; },
+    say: (t, T) => T.stage ? `Your throw. They mark the man with the <kbd>!</kbd>. Pick another with ${SIDE(t)}, then press ${ACT(t, 'Throw')}.` : `Their throw. The <kbd>!</kbd> shows who it is for. Move to him with ${SIDE(t)}, then press ${ACT(t, 'Jump')} when it lights up.`,
+    set(m, T) { scene(m, { 2: [35, 0] }); m.startLineout(T.stage ? 0 : 1, 35, 0); m.banner = null; settle(m); m.pt = 1.2; if (!T.stage) call(m.lineout, 3.4, m.lineout.watch); },
+    done(m, T) { if (m.phase === 'lineout' || m.poss !== 0) return false; if (T.stage) return true; T.stage = 1; T.scene(); T.note = 'Stolen!'; return false; },
+    fail: m => m.phase !== 'lineout' && m.poss === 1 && (m.lineout.team ? { 'Wrong man': 'Wrong man. Go to the one with the !', 'Too early': 'Too early. Wait until Jump lights up.', 'Too late': 'Too late. Jump as the ball is thrown.' }[m.lineout.why] || 'Their ball. Press Jump when it lights up.' : 'They were marking him. Pick another man.'), rest: 1.8 },
 ];
 
 export class Tutorial {

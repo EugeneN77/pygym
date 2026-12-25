@@ -18,6 +18,7 @@ const pupil = {
   intercept: (m) => ({ ...NO_INPUT, act: !!m.action()?.hot }),
   counter: (m, T) => ({ ...NO_INPUT, act: tap(T) }),
   scrum: (m, T) => ({ ...NO_INPUT, act: tap(T) }),
+  lineout: (m, T) => { const L = m.lineout, to = T.stage ? (L.watch + 1) % 3 : L.call; if (T.held || !m.tell || L.at && T.stage) return NO_INPUT; if (L.pick !== to && !(T.stage && L.pick !== L.watch)) return tap(T) ? { ...NO_INPUT, [m.lineout.pods[0][to].x > m.control.x ? 'left' : 'right']: true } : NO_INPUT; return { ...NO_INPUT, act: !!m.action()?.hot }; },
 };
 
 test('a beginner who does what each lesson says gets through the whole tutorial', () => {

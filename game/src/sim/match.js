@@ -1,16 +1,19 @@
 // Rugby union match simulation: laws, phases, ball flight and scoring. No rendering, no DOM; deterministic for a given seed.
 import { HALF_W, GOAL, DEAD, POST, BAR, clamp, dist, lerp, makeRng } from './field.js';
 import { KICKS, RUNUP, QUICK, THROUGH, ARRIVE, at, lineUp, runUp, falling } from './kick.js';
+import { startLineout, stepLineout, lineoutAction } from './lineout.js';
 import { attackShape, defenceShape, setPieceShape, aiCarrier, aiHalfback, pursue, bestDefender } from './ai.js';
 
 export const STEP = 1 / 60;
 /* tell: seconds of warning before they pass. pick: chance to hold an interception. counter: most a full counter-ruck can win.
    read: chance that they cut out a pass thrown past them. mates: how fast your own defensive line comes up. */
+// line = lineouts. call: seconds before their throw that you see who it is for; win: your chance when you go up opposite him in time;
+// watch: seconds they mark one man at your throw; guess: how often they read it; lose: their chance when they do go up against him
 export const DIFFICULTY = {
-  easy: { speed: .94, tackle: -.09, userTackle: .1, rush: .82, pass: .9, tell: .6, pick: .92, counter: .36, mates: 1, read: .1 },
-  medium: { speed: .985, tackle: .03, userTackle: -.02, rush: .97, pass: 1, tell: .45, pick: .75, counter: .2, mates: 1, read: .2 },
-  hard: { speed: 1.02, tackle: .09, userTackle: -.09, rush: 1.06, pass: 1.1, tell: .34, pick: .64, counter: .15, mates: .95, read: .25 },
-  expert: { speed: 1.05, tackle: .14, userTackle: -.15, rush: 1.13, pass: 1.2, tell: .25, pick: .52, counter: .12, mates: .9, read: .3 },
+  easy: { speed: .94, tackle: -.09, userTackle: .1, rush: .82, pass: .9, tell: .6, pick: .92, counter: .36, mates: 1, read: .1, line: { call: 1.1, win: .78, watch: 1.7, guess: 0, lose: .3 } },
+  medium: { speed: .985, tackle: .03, userTackle: -.02, rush: .97, pass: 1, tell: .45, pick: .75, counter: .2, mates: 1, read: .2, line: { call: .8, win: .55, watch: 1.3, guess: .16, lose: .42 } },
+  hard: { speed: 1.02, tackle: .09, userTackle: -.09, rush: 1.06, pass: 1.1, tell: .34, pick: .64, counter: .15, mates: .95, read: .25, line: { call: .6, win: .42, watch: 1.05, guess: .28, lose: .52 } },
+  expert: { speed: 1.05, tackle: .14, userTackle: -.15, rush: 1.13, pass: 1.2, tell: .25, pick: .52, counter: .12, mates: .9, read: .3, line: { call: .42, win: .33, watch: .85, guess: .4, lose: .6 } },
 };
 const WALK = .22, SETTLE = 3; // the share of his top speed a man walks back at; seconds both sides stand ready before a restart
 export const NO_INPUT = Object.freeze({ run: false, left: false, right: false, passL: false, passR: false, act: false });
@@ -125,7 +128,7 @@ export class Match {
     this.clearActions(); this.poss = team; this.phases = 0; this.stats[team].lineouts++;
     const s = this.spot = { x: Math.sign(x) * HALF_W, z: clamp(z, -GOAL + 5, GOAL - 5) };
     this.setPhase('lineout', 5.6); this.say('Lineout', `${this.teams[team].name} throw`, 2); this.emit('whistle', { short: true });
-    Object.assign(this.ball, { held: this.man(team, 2), mode: 'held', to: null }); setPieceShape(this, 'lineout', s, team); this.gather(4); this.control = null; this.thrown = false;
+    Object.assign(this.ball, { held: this.man(team, 2), mode: 'held', to: null }); setPieceShape(this, 'lineout', s, team); this.gather(4); this.control = null; this.thrown = false; startLineout(this, team);
   }
   penalty(team, x, z, why) {
     this.stats[1 - team].penalties++; this.emit('whistle', {}); const d = this.dir(team), px = clamp(x, -30, 30), pz = clamp(z, -46, 44);
@@ -341,6 +344,7 @@ export class Match {
     if (this.auto) return null; const b = this.ball, ph = this.phase;
     if (ph === 'goalkick') return this.kick.team === 0 && !this.kick.locked ? { id: 'goal' } : null;
     if (ph === 'scrum') return { id: 'push' };
+    if (ph === 'lineout') return lineoutAction(this);
     if (ph === 'tackled' || ph === 'ruck') return this.tackle.c.team === 1 ? { id: 'counter', hot: this.counter < TAPS, fill: Math.min(1, this.counter / TAPS) } : { id: 'kick', off: true };
     if (ph !== 'open' && ph !== 'base') return null;
     if (b.mode === 'kick' || b.mode === 'loose') return null;
@@ -406,14 +410,7 @@ export class Match {
       if (won) this.halfback(t, s.x, z - d * 3.6); else this.turnover(1 - t, s.x, z + d * 3.6, 'Scrum against the head'); }
   }
 
-  on_lineout() {
-    const t = this.poss, s = this.spot, d = this.dir(t), b = this.ball, th = this.man(t, 2), jump = this.man(t, 5), foe = this.man(1 - t, 4), T = 3.0; if (this.pt < T - .8) setPieceShape(this, 'lineout', s, t);
-    if (this.pt > T - .8 && th.action !== 'throw' && !this.thrown) this.act(th, 'throw', 1.1);
-    if (this.pt > T && !this.thrown) { this.thrown = true; this.act(jump, 'jump', 1.5); if (this.rng.chance(.6)) this.act(foe, 'jump', 1.5); for (const p of [this.man(t, 1), this.man(t, 3)]) this.act(p, 'lift', 1.5); this.emit('pass');
-      const hang = .62; Object.assign(b, { held: null, mode: 'throw', x: th.x, y: 2.2, z: th.z }); b.vx = (jump.x - b.x) / hang; b.vz = (jump.z - b.z) / hang; b.vy = (3.05 - b.y + G * hang * hang / 2) / hang; this.won = !this.rng.chance(.11); }
-    if (this.thrown && this.pt > T + .62 && b.mode === 'throw') { const w = this.won ? jump : foe; if (w.action !== 'jump') this.act(w, 'jump', 1.5); this.give(w); this.emit('catch'); }
-    if (this.pt >= T + 1.55) { const w = this.won ? t : 1 - t, z = s.z - this.dir(w) * 2.2, x = (this.won ? jump : foe).x - Math.sign(s.x) * 1; for (const p of this.players) { p.action = null; } if (this.won) this.halfback(w, x, z); else this.turnover(w, x, z, 'Lineout stolen'); }
-  }
+  on_lineout(dt, input, edge) { stepLineout(this, edge); }
 
   on_touchkick() {
     const t = this.poss, k = this.kicker, q = this.touchAt;

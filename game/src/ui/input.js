@@ -1,9 +1,10 @@
-// Run anywhere, pass left, pass right and one action button (kick, intercept, counter, push), from keyboard or touch.
+// Run anywhere, pass left, pass right and one action button (kick, intercept, counter, push, jump, throw), from keyboard or touch.
 const DEAD = .16, FULL = .72; // joystick: ignored below, flat out above (parts of its radius)
 const KEYS = { ArrowUp: 'run', KeyW: 'run', Space: 'run', ArrowLeft: 'left', ArrowRight: 'right', KeyA: 'passL', KeyD: 'passR', KeyQ: 'passL', KeyE: 'passR', KeyS: 'act', ArrowDown: 'act' };
 const ACTIONS = { // the third button: what it says and shows
   kick: ['Kick', 'M4 19c5-1 9-5 11-11m-6-1.500 6.500-1.500 1.500 6.500'], intercept: ['Intercept', 'M5 12.500V8.500a1.500 1.500 0 0 1 3 0V11 6a1.500 1.500 0 0 1 3 0v4.500V5a1.500 1.500 0 0 1 3 0v5.500V7a1.500 1.500 0 0 1 3 0v8c0 3-2 5.500-5.500 5.500S7 19 5 15z'],
   counter: ['Counter', 'M12 20V5m-6 6 6-6 6 6M5 20h14'], push: ['Push', 'M12 20V5m-6 6 6-6 6 6M5 20h14'], goal: ['Kick', 'M7 3v17M17 3v17M7 12h10'],
+  jump: ['Jump', 'M12 21V10m-5 5 5-5 5 5M9.500 5a2.500 2 0 1 0 5 0 2.500 2 0 1 0-5 0'], throw: ['Throw', 'M4 20c1-8 6-12 14-12m-4-4.500 4.500 4.500-4.500 4.500'],
 };
 
 export class Input {

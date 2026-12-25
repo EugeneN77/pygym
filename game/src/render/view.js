@@ -223,7 +223,7 @@ export class View {
 
   spot(i, p, h) { const [r, t] = this.spots[i]; r.visible = t.visible = !!p; if (!p) return; r.position.x = t.position.x = p.x; r.position.z = t.position.z = p.z; r.scale.setScalar(p.r); t.scale.set(p.r, h, p.r); }
   placeMarkers(m, dt) {
-    const c = m.control && !['try', 'halftime', 'fulltime', 'goalkick', 'scrum', 'lineout', 'kickoff'].includes(m.phase) ? this.actors[m.control.id] : null, R = this.ring; R.visible = !!c; if (c) { R.position.x = c.x; R.position.z = c.z; const s = 1 + Math.sin(performance.now() / 180) * .04; R.scale.setScalar(s); }
+    const c = m.control && !['try', 'halftime', 'fulltime', 'goalkick', 'scrum', 'kickoff'].includes(m.phase) ? this.actors[m.control.id] : null, R = this.ring; R.visible = !!c; if (c) { R.position.x = c.x; R.position.z = c.z; const s = 1 + Math.sin(performance.now() / 180) * .04; R.scale.setScalar(s); }
     const b = m.ball, land = m.aim || (b.mode === 'kick' && b.kick ? b.land : null); this.spot(0, land && m.phase !== 'goalkick' ? { x: land.x, z: land.z, r: 2.1 } : null, 4); this.spot(1, m.mark, 4.2);
     const T = m.targets(); this.targets = T; T.forEach((t, i) => { const a = t && this.actors[t.id], o = this.arrows[i]; o.visible = !!a; if (a) { o.position.x = a.x; o.position.z = a.z; o.rotation.y += dt * (i ? -1.6 : 1.6); } });
   }
@@ -252,7 +252,7 @@ export class View {
       if (kp && m.phase !== 'kickoff' && m.phase !== 'dropout') { back = port ? 9.6 : 8.4; up = port ? 4.2 : 3; fz = kp.z; fx = lerp(kp.x, kp.kick.c.x, .5); k = 4.5; }
       else if (m.phase === 'kickoff' || m.phase === 'dropout') { const own = m.kickTeam === 0; back = own ? port ? 10.5 : 9 : 17; up = own ? port ? 3.8 : 2.9 : 5.8; if (own) { fz = m.kicker?.kick ? m.kicker.kick.c.z : m.phase === 'kickoff' ? 0 : -28; fx = 0; } else fz = Math.min(fz, 0) - 6; }
       else if (m.ball.mode === 'kick') { back = 15; up = 6.4; fz = lerp(b.z, m.ball.land?.z ?? b.z, .45); fx = lerp(b.x, m.ball.land?.x ?? b.x, .45); }
-      else if (m.phase === 'scrum' || m.phase === 'lineout') { back = 12.5; up = 5.2; fx = m.spot.x * (m.phase === 'lineout' ? .74 : .95); fz = m.spot.z; k = 2.4; }
+      else if (m.phase === 'scrum' || m.phase === 'lineout') { const l = m.phase === 'lineout'; back = !l ? 12.5 : port ? 14.8 : 11.4; up = !l ? 5.2 : port ? 5.9 : 4.9; fx = m.spot.x * (l ? .74 : .95) - (l && !port && m.spot.x < 0 ? 3.2 : 0); /* clear of the buttons on the right */ fz = m.spot.z; k = 2.4; }
       else if (!att) { back = port ? 16 : 15; up = port ? 7 : 5.8; } else if (held && Math.hypot(held.vx, held.vz) > 8) { fov += 3; back -= .8; }
       if (['ruck', 'base', 'tackled'].includes(m.phase)) { k = 2.6; back += 1; up += .5; }
       const lx = clamp(fx * (port ? .93 : .84), -31, 31); P.set(lx, up, Math.max(fz - back, -67)); T.set(lerp(lx, fx, .55), port ? .6 : 1.1, fz + (port ? 6 : 6.5));
