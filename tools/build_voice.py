@@ -207,7 +207,7 @@ def pack(work, game):
     def clip(j):
         _, label, f, heat, v = j; y, _ = sf.read(f, dtype='float32')
         if v == 'sa' or heat == 1: y = lift(y, heat)  # the Englishman raises his own voice for the big moments
-        y = master(trim(y, .04, .015), heat * .9); r = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '48k', '-write_xing', '0', '-id3v2_version', '0', '-f', 'mp3', '-'], input=y.tobytes(), capture_output=True, check=True).stdout; return r, round(len(y) / SR, 3)
+        y = master(trim(y, .04, .015), heat * .9 + 1.6 * (v == 'sa')); r = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '48k', '-write_xing', '0', '-id3v2_version', '0', '-f', 'mp3', '-'], input=y.tobytes(), capture_output=True, check=True).stdout; return r, round(len(y) / SR, 3)
     with ThreadPoolExecutor(3) as ex: done = list(ex.map(clip, jobs))
     packs, index = {}, {}
     for (p, label, *_), (raw, secs) in zip(jobs, done):
