@@ -158,14 +158,15 @@ def takes(work, voice):
         for k, s, w in left:
             if k in best: save(k, best[k][1]); note('UNSURE', round(best[k][0], 2), w, '|', s, '|', best[k][2].strip(), round(len(best[k][1]) / SR, 2))
             else: note('NOTHING', w)
-    names = list(dict.fromkeys(n for t in S['teams'] for n in t['last'])); groups = lambda a, n: [a[i:i + n] for i in range(0, len(a), n)]
+    names = list(dict.fromkeys(n for t in S['teams'] for n in t['last']))[::-1 if os.environ.get('REVERSE') else 1];  # a second recorder can start from the other end
+    groups = lambda a, n: [a[i:i + n] for i in range(0, len(a), n)]
     def lines():
         for k, L in S['LINES'][voice].items():
             for t in L: line(t, S['HEAT'][voice].get(k, 0))
     def lists():
+        if voice == 'en': listed([(key('num ' + w), w, w) for w in S['words']], 6)
         listed([(key('team ' + t['id']), TEAMS.get(t['id'], t['name']), t['name']) for t in S['teams']], 4)
         for g in groups([(key('name ' + n), SAY.get(n, n), n) for n in names], 24): listed(g, 6)
-        if voice == 'en': listed([(key('num ' + w), w, w) for w in S['words']], 6)
     for f in (lists, lines) if os.environ.get('NAMES_FIRST') else (lines, lists): f()
     note('ALL DONE')
 
