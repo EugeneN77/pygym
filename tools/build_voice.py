@@ -137,7 +137,7 @@ def takes(work, voice):
         _, r, got, c = best; note('line' if r > .85 else 'line DOUBT', round(r, 2), 'accent', round(c, 2), full)
         for k, g in zip(ids, got):
             if g is not None: save(k, g)
-    def listed(items, size):
+    def listed(items, size, exact=False):
         """items: [(key, how it is said, how it is written)]. Read out in short lists, cut apart, and each one listened to: what does not sound right is read again"""
         left = [i for i in items if not have(i[0])]; best = {}
         for turn in range(5):
@@ -149,9 +149,9 @@ def takes(work, voice):
                 for c in p: at.append(sum(map(len, tape)) / SR); tape += [c, np.zeros(SR, 'f')]
                 W = hear(np.concatenate(tape))
                 for c, i, t in zip(p, G, at):
-                    h = ' '.join(w.word for w in W if t - .5 <= (w.start + w.end) / 2 < t + len(c) / SR + .5); r = (close(h, i[1], i[2]) if bones(h) else 0) - .4 * max(0, len(c) / SR / long(i[1]) - 1.7)
+                    h = ' '.join(w.word for w in W if t - .5 <= (w.start + w.end) / 2 < t + len(c) / SR + .5); h = re.sub(r'\d+', lambda g: S['words'][int(g[0])] if int(g[0]) < len(S['words']) else '', h); r = (same(h, i[1]) if exact else close(h, i[1], i[2]) if bones(h) else 0) - .4 * max(0, len(c) / SR / long(i[1]) - 1.7)
                     if r > best.get(i[0], (-1,))[0]: best[i[0]] = r, c, h
-                    if r >= .8 - .1 * turn: save(i[0], c); note('name', round(r, 2), i[2], '|', i[1], '|', h.strip(), round(len(c) / SR, 2))
+                    if r >= (.99 if exact else .8 - .1 * turn): save(i[0], c); note('name', round(r, 2), i[2], '|', i[1], '|', h.strip(), round(len(c) / SR, 2))
                     else: again.append(i)
             left = again
             if not left: return
@@ -164,7 +164,7 @@ def takes(work, voice):
         for k, L in S['LINES'][voice].items():
             for t in L: line(t, S['HEAT'][voice].get(k, 0))
     def lists():
-        if voice == 'en': listed([(key('num ' + w), w, w) for w in S['words']], 6)
+        if voice == 'en': listed([(key('num ' + w), w, w) for w in S['words']], 6, True)
         listed([(key('team ' + t['id']), TEAMS.get(t['id'], t['name']), t['name']) for t in S['teams']], 4)
         for g in groups([(key('name ' + n), SAY.get(n, n), n) for n in names], 24): listed(g, 6)
     for f in (lists, lines) if os.environ.get('NAMES_FIRST') else (lines, lists): f()
