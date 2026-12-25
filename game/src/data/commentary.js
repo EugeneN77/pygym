@@ -4,14 +4,14 @@
 export const LINES = {
   en: {
     day: ['Good afternoon, everyone, and a very warm welcome to the rugby.', 'Good afternoon. The stadium is full, the sun is out, and we have a cracking match for you.'],
-    night: ['Good evening, everyone, and a very warm welcome to the rugby.', 'Good evening. The floodlights are on, the stadium is full, and we have a cracking match for you.'],
+    night: ['Good evening, everybody, and welcome to a big night of rugby.', 'Good evening. The floodlights are on, and the stadium is full. This should be a cracking match.'],
     crown: ['It is the Northern Crown, and there is a lot of pride at stake.'], oceans: ['It is the Four Oceans Trophy, and nobody gives an inch in this one.'],
     equator: ['It is the Equator Cup. North against south.'], planet: ['It is Planet Fifteen, and the whole world is watching.'],
     opener: ['It is the opening round, and everybody wants a good start.'], knockout: ['It is a knockout match. Lose today, and you go home.'], final: ['And it is the final. Eighty minutes, and a trophy at the end of it.'],
     lineup: ['Here come the teams. First, {t}.'], captain: ['And they are led out by their captain, {p}.'],
     kickoff: ['And we are under way!', 'The kick goes up, and we are off!', 'Here we go, then. The match has started.'], second: ['The second half is under way.', 'Off we go again for the second half.'],
     restart: ['Back to halfway, and we go again.', 'High kick for the restart.'], extra: ['Extra time. The next points will win it.'], dropout: ['It will be a drop-out from the twenty-two.'],
-    name: ['{p}.'], carry: ['{p} takes it on.', '{p} carries it up.', '{p} looks for the gap.', '{p}, into contact.'], wide: ['They spread it wide.', 'Out it goes to the backs.'],
+    name: ['{p}.'], carry: ['{p} takes it on.', '{p} carries it up.', '{p} looks for the gap.', '{p}, into contact.'], wide: ['They spread it wide.', 'And they move it out to the backs.'],
     gather: ['{p} takes it cleanly.', 'Safely gathered by {p}.'], loose: ['It is loose! Who wants it?'],
     break: ['{p} goes through the gap!', 'He is through! What a break!', 'He has got space ahead of him!', 'He is away! Look at him go!'], line: ['He can see the line! Can they catch him?', 'Nobody is going to catch him from here!'],
     tackle: ['Good tackle.', 'And he is brought down.', 'He is stopped there.', 'Tackled by {p}.', 'Well tackled.'], hit: ['Oh, what a hit!', 'Big tackle from {p}!'],
