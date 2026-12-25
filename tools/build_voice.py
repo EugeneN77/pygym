@@ -22,8 +22,8 @@ parts = lambda line: [p for p in (re.sub(r'^[.,!?\s]+|\s+$', '', s) for s in re.
 
 
 def rms(y, hop=240): n = len(y) // hop; return np.sqrt(np.mean(y[:n * hop].reshape(n, hop) ** 2, 1) + 1e-12)
-def trim(y, pad=.02, th=.03):
-    e = rms(y); on = np.where(e > th * e.max())[0]; a = max(0, on[0] * 240 - int(pad * SR)); return y[a:min(len(y), (on[-1] + 1) * 240 + int(pad * 2 * SR))]
+def trim(y, pad=.05, th=.02):
+    e = rms(y); on = np.where(e > th * e.max())[0]; a = max(0, on[0] * 240 - int(pad * SR)); return y[a:min(len(y), (on[-1] + 1) * 240 + int(pad * SR))]
 
 
 def long(s): return .22 + .034 * len(re.sub(r'[^a-z]', '', s.lower()))  # roughly how many seconds it takes to say
@@ -60,7 +60,8 @@ def split(y, said):
         segs = [(0 if k == 0 else R[cuts[k - 1]][1], end if k == n - 1 else R[cuts[k]][0]) for k in range(n)]
         if all(.4 < (b - a) / 100 / long(s) < 2.6 for (a, b), s in zip(segs, said)) and (best is None or c < best[0]): best = c, segs
     if best is None or best[0] / n > .3: return None
-    return [y[max(0, a * 240 - 480):b * 240 + 960] for a, b in best[1]]
+    G = best[1]; edge = [0] + [(G[k][1] + G[k + 1][0]) // 2 for k in range(n - 1)] + [len(low)]  # soft sounds (s, f, h) are as quiet as a pause: keep up to a tenth of a second on either side
+    return [y[max(edge[k], a - 11) * 240:min(edge[k + 1], b + 12) * 240] for k, (a, b) in enumerate(G)]
 
 
 def bones(s):
@@ -205,7 +206,7 @@ def pack(work, game):
     def clip(j):
         _, label, f, heat, v = j; y, _ = sf.read(f, dtype='float32')
         if v == 'sa' or heat == 1: y = lift(y, heat)  # the Englishman raises his own voice for the big moments
-        y = master(trim(y, .012, .02), heat * .9); r = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '48k', '-write_xing', '0', '-id3v2_version', '0', '-f', 'mp3', '-'], input=y.tobytes(), capture_output=True, check=True).stdout; return r, round(len(y) / SR, 3)
+        y = master(trim(y, .04, .015), heat * .9); r = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '48k', '-write_xing', '0', '-id3v2_version', '0', '-f', 'mp3', '-'], input=y.tobytes(), capture_output=True, check=True).stdout; return r, round(len(y) / SR, 3)
     with ThreadPoolExecutor(3) as ex: done = list(ex.map(clip, jobs))
     packs, index = {}, {}
     for (p, label, *_), (raw, secs) in zip(jobs, done):

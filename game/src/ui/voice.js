@@ -32,4 +32,4 @@ export class Voice {
   stop() { this.token++; const [g, ...s] = this.live; this.live = []; if (!g) return; const c = this.sound.ctx, t = c.currentTime; g.gain.setTargetAtTime(0, t, .02); s.forEach(x => { try { x.stop(t + .12); } catch {} }); }
 }
 /** MP3 adds a little silence at both ends: [first sound, length] in seconds */
-function bounds(b) { if (b._cut) return b._cut; const d = b.getChannelData(0), n = d.length; let i = 0, j = n - 1; while (i < n && Math.abs(d[i]) < .012) i++; while (j > i && Math.abs(d[j]) < .006) j--; i = Math.max(0, i - b.sampleRate * .008); j = Math.min(n, j + b.sampleRate * .02); return b._cut = [i / b.sampleRate, Math.max(.05, (j - i) / b.sampleRate)]; }
+function bounds(b) { if (b._cut) return b._cut; const d = b.getChannelData(0), n = d.length; let i = 0, j = n - 1; while (i < n && Math.abs(d[i]) < .006) i++; while (j > i && Math.abs(d[j]) < .004) j--; i = Math.max(0, i - b.sampleRate * .012); j = Math.min(n, j + b.sampleRate * .02); return b._cut = [i / b.sampleRate, Math.max(.05, (j - i) / b.sampleRate)]; }
