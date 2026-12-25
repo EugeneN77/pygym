@@ -12,6 +12,7 @@ const pupil = {
   run: (m) => m.mark && m.control ? point(m.mark.x - m.control.x, m.mark.z - m.control.z) : NO_INPUT,
   pass: (m, T) => ({ ...NO_INPUT, [T.stage ? 'passR' : 'passL']: T.t > .5 && T.t < .6 }),
   score: (m) => { const c = m.ball.held; if (!c || c.team) return NO_INPUT; const f = m.man(1, 15), near = Math.hypot(f.x - c.x, f.z - c.z) < 4.5 && f.z > c.z; return { ...point(0, 1), passL: near && !!m.targets()[0] }; },
+  offload: (m) => m.phase === 'open' && !m.tackle ? point(m.man(1, 7).x - m.man(0, 12).x, 9) : { ...NO_INPUT, passL: !!m.offers()?.[0] && m.pt > .15 },
   kick: (m, T) => { if (!m.mark || T.t < .5) return NO_INPUT; const c = m.ball.held, D = m.mark; if (!c) return NO_INPUT; const o = T.stage ? { ...NO_INPUT, left: true } : { ...NO_INPUT }; o.act = !m.aim || Math.hypot(m.aim.x - D.x, m.aim.z - D.z) > D.r * .6; return o; },
   goal: (m) => ({ ...NO_INPUT, act: !!m.kick?.set && Math.abs(m.kick.aim) < .2 }),
   tackle: (m) => { const c = m.ball.held, p = m.control; return c && p && c !== p ? point(c.x - p.x, c.z - p.z) : NO_INPUT; },
@@ -35,6 +36,7 @@ test('nothing passes by itself: without input no lesson is ever completed', () =
 test('mistakes explain themselves and start the lesson again', () => {
   const at = id => { const T = start(); T.begin(LESSONS.findIndex(l => l.id === id)); return T; }, go = (T, f, s = 12) => { for (let k = 0; k < s / STEP && !T.result; k++) T.step(T.t < .45 ? NO_INPUT : f(T.m, T)); return T.result; };
   let T = at('pass'); assert.equal(go(T, () => ({ ...NO_INPUT, passR: true })), 'again'); assert.match(T.note, /left/i);
+  T = at('offload'); assert.equal(go(T, m => m.tackle ? NO_INPUT : point(0, 1)), 'again'); assert.match(T.note, /too late/i); T = at('offload'); assert.equal(go(T, (m, T) => T.t < 1 ? point(0, 1) : { ...NO_INPUT, passL: true }), 'again'); assert.match(T.note, /too early/i);
   T = at('kick'); assert.equal(go(T, (m, T) => ({ ...NO_INPUT, act: T.t < .5 })), 'again'); assert.match(T.note, /longer/i);
   T = at('intercept'); assert.equal(go(T, () => ({ ...NO_INPUT, act: true })), 'again'); assert.match(T.note, /early/i);
   for (let k = 0; k < 4 / STEP && T.result; k++) T.step(NO_INPUT); assert.equal(T.lesson.id, 'intercept'); assert.equal(T.result, null); assert.equal(T.tries, 1);

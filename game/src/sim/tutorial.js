@@ -33,6 +33,11 @@ export const LESSONS = [
   { id: 'score', name: 'Score a try', want: T => { const c = T.m.ball.held, f = T.m.man(1, 15); return c && c.team === 0 && c.no === 12 && dist(c, f) < 9 ? 'passL' : 'stick'; }, wait: 'move', say: t => `Run at the defender, pass left before he hits you, then cross the line.`,
     set(m) { scene(m, { 12: [-3, 20], 13: [5, 17.5] }, { 15: [-3, 39] }); lanes(m, { 13: [8, 2] }); give(m, 0, 12); },
     done: m => m.phase === 'try', fail: m => ['tackled', 'ruck'].includes(m.phase) ? 'Tackled. Pass a little earlier.' : lost(m, 'open', 'try') && 'Not quite. Once more.', rest: 3.4 },
+  { id: 'offload', name: 'Offload', wait: 'move', want: T => T.m.offers()?.[0] ? 'passL' : T.m.phase === 'open' && !T.m.tackle ? 'stick' : null, say: t => `Run into the tackler. As he hits you, press ${t ? '<kbd>Offload</kbd> on the left' : '<kbd>A</kbd>'}. Once you are on the ground it is too late.`,
+    set(m) { scene(m, { 12: [0, -8], 13: [3.6, -9.8] }, { 7: [0, 2] }); lanes(m, { 13: [3.6, 1.8] }); give(m, 0, 12); },
+    tick(m) { const c = m.man(0, 12), d = m.man(1, 7); if (m.phase === 'open' && m.ball.held === c && !m.tackle) { d.goal = { x: c.x, z: Math.max(c.z + .5, d.z - 1), pace: .4 }; if (dist(c, d) < 1.05) m.completeTackle(d, c); } },
+    done: m => !!m.tackle?.off && m.phase === 'open' && m.ball.held?.no === 13,
+    fail: m => m.tackle?.off ? lost(m, 'open', 'tackled') && 'Dropped it. Once more.' : m.phase === 'ruck' ? 'Too late: he was down. Press it as he hits you.' : (m.ball.mode === 'pass' || (m.ball.held && m.ball.held.no !== 12)) ? 'Too early. Take the tackle first.' : (lost(m, 'open', 'tackled') || m.ball.held?.z > 14) && 'Run straight at him.', rest: 1.5 },
   { id: 'kick', name: 'Kick', want: 'act', say: (t, T) => T.stage ? `Now aim: ${t ? 'point the <kbd>joystick</kbd> up and left' : 'hold <kbd>←</kbd>'} while you hold ${ACT(t, 'Kick')}.` : `Hold ${ACT(t, 'Kick')}. The ring runs ahead: let go when it is in the gold light.`,
     set(m, T) { scene(m, { 10: [0, -26] }); give(m, 0, 10); m.mark = T.stage ? { x: 19, z: 4, r: 10 } : { x: 0, z: 8, r: 7 }; },
     done(m, T) { const b = m.ball; if (b.mode === 'kick') T.land = b.land; if (!T.land || b.mode === 'kick' || dist(T.land, m.mark) > m.mark.r) return false; if (T.stage) return true; T.stage = 1; T.scene(); T.note = 'Good kick.'; return false; },
@@ -65,6 +70,8 @@ export class Tutorial {
   constructor(m) { this.m = m; m.diff = EASY; m.charge = 1.5; this.time = 0; this.tries = 0; this.finished = false; this.begin(0); }
   get lesson() { return LESSONS[this.i]; }
   get n() { return LESSONS.length; }
+  /** time runs slower while there is an offload to be learnt */
+  get slow() { return this.lesson.id === 'offload' && !this.result && !!this.m.offers()?.some(Boolean); }
   text(touch) { return this.lesson.say(touch, this); }
   /** the control the player needs now: 'stick', 'passL', 'passR', 'act' or null */
   get want() { const w = this.lesson.want; return this.result ? null : typeof w === 'function' ? w(this) : w; }

@@ -67,7 +67,7 @@ section{position:fixed;inset:0}
 #passes svg{width:36px;height:36px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 #passes #act{grid-column:1/3;width:auto;height:var(--k);flex-direction:row;gap:10px;font-size:21px;background:rgba(11,15,20,.56)}#passes #act svg{width:30px;height:30px;stroke-width:2.3}
 #act::before{content:"";position:absolute!important;inset:0 auto 0 0;width:var(--f,0%);background:rgba(255,211,77,.62)}
-#passes #act[data-is~=off]{opacity:.38}#passes #act[data-is~=hot]{background:var(--gold);color:#14110a;text-shadow:none;animation:beat .5s infinite alternate}#act[data-is~=hot]::before{background:#ff9d2e}
+#passes button[data-is~=off]{opacity:.38}#passes button[data-is~=hot],#passes #act[data-is~=hot]{background:var(--gold);color:#14110a;text-shadow:none;animation:beat .5s infinite alternate}#act[data-is~=hot]::before{background:#ff9d2e}
 #passes button.on{background:rgba(255,211,77,.88);color:#14110a;text-shadow:none}
 #passes.big #passL,#passes.big #passR{display:none}#passes.big #act{width:calc(var(--w)*2 + 10px);height:var(--h);flex-direction:column;gap:2px}
 @keyframes beat{to{box-shadow:0 0 0 5px rgba(255,211,77,.45)}}
@@ -97,7 +97,7 @@ body.touch #hint{bottom:auto;top:calc(12px + var(--st));left:calc(318px + var(--
 @media (max-aspect-ratio:4/5){
  #menu{width:auto;right:0;top:auto;max-height:66%;padding:14px calc(16px + var(--sr)) calc(14px + var(--sb)) calc(16px + var(--sl));background:linear-gradient(0deg,rgba(11,15,20,.96) 86%,rgba(11,15,20,0));gap:9px}
  #menu header{position:fixed;top:calc(14px + var(--st));left:18px;text-shadow:0 2px 8px rgba(0,0,0,.6)}#menu h1{font-size:30px}
- .versus,.teams,.opts,.go{width:100%}.teams button{min-height:58px;font-size:14px}.opts label{width:74px}.box{padding:20px 18px}.box h2{font-size:34px}.keys{grid-template-columns:1fr;gap:0}
+ .versus,.teams,.opts,.go{width:100%}.teams button{min-height:58px;font-size:14px}.opts label{width:74px}.box{padding:20px 18px}.box h2{font-size:34px}.keys{grid-template-columns:1fr;gap:0}.keys div{padding:6px 0}
  #board{font-size:21px;height:40px;line-height:40px}#board .s{font-size:25px;min-width:74px}
  #pad{width:52vw;height:44%}body.touch #passes{--w:min(20.5vw,100px);--h:96px;--k:60px;gap:6px}body.touch #passes button{font-size:15px}body.touch #passes #act{font-size:20px}body.touch #passes.big #act{width:calc(var(--w)*2 + 6px)}#lesson{left:12px;right:12px;top:calc(70px + var(--st))}#lesson span{font-size:19px}.go button{padding:0 14px}
  #banner{top:calc(178px + var(--st))}body.touch #hint{top:calc(118px + var(--st));left:12px;right:12px}#banner.big{top:auto;bottom:calc(150px + var(--sb));left:20px}#card div{white-space:nowrap}#tags .star{font-size:15px;padding:3px 6px 4px}#tags .star small{font-size:13px}body.touch #meter,body.touch #push{bottom:calc(196px + var(--sb))}

@@ -36,12 +36,14 @@ export class Input {
     stage.addEventListener('contextmenu', e => e.preventDefault());
   }
   paint() { this.base.classList.toggle('on', !!this.touch.pad); for (const k of ['passL', 'passR', 'act']) this.btn[k].classList.toggle('on', !!this.touch[k]); }
-  /** a = match.action(): sets the name, picture, glow and fill of the action button. defend: the pass buttons switch player instead. */
-  action(a, defend = false) {
+  /** a = match.action(): sets the name, picture, glow and fill of the action button. defend: the pass buttons switch player instead.
+      off = match.offers(): in a tackle they offload, and glow while somebody is there to take it. */
+  action(a, defend = false, off = null) {
     const id = a?.id || '', c = this.btn.act, B = this.box, big = id === 'goal' || id === 'push', cls = `${a?.hot ? 'hot ' : ''}${!a || a.off ? 'off' : ''}`, fill = Math.round((a?.fill || 0) * 100);
     if (id !== this.actId) { this.actId = id; delete this.touch.act; delete this.taps.act; if (id) { c.children[1].textContent = ACTIONS[id][0]; c.querySelector('path').setAttribute('d', ACTIONS[id][1]); } if (big !== this.big) { this.big = big; B.classList.toggle('big', big); for (const k of ['passL', 'passR']) { delete this.touch[k]; delete this.taps[k]; } } this.paint(); }
     if (cls !== this.actCls) { this.actCls = cls; c.dataset.is = cls; } if (fill !== this.actFill) { this.actFill = fill; c.style.setProperty('--f', fill + '%'); }
-    if (defend !== this.defend) { this.defend = defend; this.btn.passL.children[1].textContent = defend ? 'Switch left' : 'Pass left'; this.btn.passR.children[1].textContent = defend ? 'Switch right' : 'Pass right'; }
+    const say = off ? 'Offload' : defend ? 'Switch' : 'Pass'; if (say !== this.say) { this.say = say; this.btn.passL.children[1].textContent = off ? say : say + ' left'; this.btn.passR.children[1].textContent = off ? say : say + ' right'; }
+    ['passL', 'passR'].forEach((k, i) => { const is = off ? off[i] ? 'hot' : 'off' : ''; if (this.btn[k].dataset.is !== is) this.btn[k].dataset.is = is; });
   }
   tap(k) { this.taps[k] = true; }
   /** state for one simulation step; quick taps are never lost between frames */

@@ -1,6 +1,6 @@
 // Positioning and decisions: attacking lines, defensive line, chase, AI ball carrier, set-piece formations.
 import { HALF_W, GOAL, clamp, dist, lerp } from './field.js';
-import { legRange } from './match.js';
+import { legRange, GROUND } from './match.js';
 
 const HOLD = .42, READ = .92, ONSIDE = 5.6; // metres the defensive line stands off a ruck: a little more than real life, to open the game up
 
@@ -20,7 +20,7 @@ export function bestDefender(m, team) {
 // ------------------------------------------------------------------ attack
 export function attackShape(m, team, dt, half) {
   const b = m.ball, d = m.dir(team), c = b.held && b.held.team === team ? b.held : b.mode === 'pass' ? b.to : half || null;
-  const air = b.kick ? (b.mode === 'kick' ? b.land : b) : null, ax = c ? c.x : air ? air.x : m.spot ? m.spot.x : b.x, az = c ? c.z : air ? air.z : m.spot ? m.spot.z : b.z, moving = c && m.phase === 'open';
+  const air = b.kick ? (b.mode === 'kick' ? b.land : b) : null, ax = c ? c.x : air ? air.x : m.spot ? m.spot.x : b.x, az = c ? c.z : air ? air.z : m.spot ? m.spot.z : b.z, moving = c && (m.phase === 'open' || (m.phase === 'tackled' && m.pt < GROUND)); // support keeps coming while the ball can still be moved on
   const men = m.side(team).filter(p => p !== c && p !== half && m.free(p) && !p.bind && !(b.mode === 'pass' && p === b.to));
   if (m.shapeAt === undefined || m.time >= m.shapeAt || m.shapeTeam !== team) { // hand out running lanes about once a second
     m.shapeAt = m.time + .9; m.shapeTeam = team; const slots = [], L = HALF_W - 2.5 - ax, R = HALF_W - 2.5 + ax, n = Math.min(men.length, 14), wide = 9, nL = clamp(Math.round(wide * L / (L + R)), 1, 7), nR = clamp(wide - nL, 1, 7);
@@ -41,7 +41,7 @@ export function attackShape(m, team, dt, half) {
 // ------------------------------------------------------------------ defence
 export function defenceShape(m, team, dt, input, edge) {
   const b = m.ball, d = m.dir(team), user = team === 0 && !m.auto, open = m.phase === 'open', c = b.held && b.held.team !== team ? b.held : b.mode === 'pass' && b.from !== team ? b.to : null;
-  const tgt = c || b, base = m.phase === 'ruck' || m.phase === 'base' || m.phase === 'tackled', off = base ? (m.spot ? m.spot.z : tgt.z) - d * ONSIDE : null; // offside line at the breakdown
+  const tgt = c || b, falling = m.phase === 'tackled' && m.pt < GROUND, base = m.phase === 'ruck' || m.phase === 'base' || (m.phase === 'tackled' && !falling), off = base ? (m.spot ? m.spot.z : tgt.z) - d * ONSIDE : null; // offside line at the breakdown
   const men = m.side(team).filter(p => m.free(p) && !p.bind), rush = user ? m.diff.mates : m.auto ? .95 : m.diff.rush;
   // sweepers
   const fb = m.man(team, 15), deep = men.includes(fb) ? fb : men.filter(p => p.no >= 9)[0];
@@ -54,6 +54,8 @@ export function defenceShape(m, team, dt, input, edge) {
   if (deep) { const back = c && open ? clamp(17 - Math.max(0, Math.hypot(c.vx, c.vz) - 5) * 1.5, 9, 17) : 19; deep.goal = { x: clamp(bx * .72, -26, 26), z: clamp(tgt.z - d * back, -GOAL + 2, GOAL - 2), pace: .75 }; deep.ready = true; }
   const gained = !m.spot || !c || (c.z - m.spot.z) * -d > 1.5; // defenders hold their line until the runner reaches the gain line
   for (const p of chasers) { const q = pursue(p, c, rush), r = dist(p, c), beaten = (c.z - p.z) * -d > -.3 ? 0 : 1; p.goal = { x: q.x, z: q.z + (beaten ? -d * .6 : 0), pace: r < 2.2 ? 1 : c.immune.any > m.time ? .62 : gained ? rush : rush * (m.hands <= 1 ? READ : HOLD), exact: true }; p.ready = r < 7; }
+  if (falling && c) { const taken = new Set(); for (const s of [1, -1]) { const q = m.receiver(c, s, true); if (!q) continue; // while the ball can still be moved on, somebody goes to each man it can go to
+    const p = men.filter(p => !taken.has(p) && p !== deep).sort((a, z) => dist(a, q) - dist(z, q))[0]; if (p) { taken.add(p); const t = pursue(p, q, rush); p.goal = { x: t.x, z: t.z, pace: rush, exact: true }; } } }
   if (m.still) for (const p of men) p.goal = null; // tutorial: only the player moves them
   if (user && (m.phase === 'open' || m.phase === 'base')) { userDefence(m, c, tgt, input, edge, d); m.leapStep(d); }
 }

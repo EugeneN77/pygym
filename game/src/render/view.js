@@ -170,21 +170,23 @@ export class View {
       if (a.phys?.on) continue; const b = a.phys ||= new Body(a.rig), c = H && H.d === p.id ? this.actors[H.c] : null, sh = Math.sin(p.h), ch = Math.cos(p.h);
       let push = [0, 0, 0]; if (p.action === 'tackle') { const t = c ? [c.x - a.x, c.z - a.z] : [sh, ch], l = Math.hypot(...t) || 1; push = [t[0] / l * (c ? 2 : 1.6), c ? .3 : 1, t[1] / l * (c ? 2 : 1.6)]; }
       const dive = p.action === 'dive', lean = dive ? 3.6 : p.action === 'tackle' ? c ? 1.2 : 2.6 : 0; if (dive) push = [sh * .6, 1.5, ch * .6];
-      b.start(a.was, a.wasT || 1 / 60, push, lean ? [ch * lean, 0, -sh * lean] : null); if (a.wear) { a.wear.array[0] = Math.min(1, a.wear.array[0] + .16); a.wear.needsUpdate = true; } /* every fall leaves its mark on the kit */ b.dive = dive; b.tackler = p.action === 'tackle'; b.grip = b.thump = null; live.push(b);
+      b.start(a.was, a.wasT || 1 / 60, push, lean ? [ch * lean, 0, -sh * lean] : null, c || p.action === 'fall' || p.action === 'fallL' ? p.action === 'tackle' ? .5 : .84 : 0); if (a.wear) { a.wear.array[0] = Math.min(1, a.wear.array[0] + .16); a.wear.needsUpdate = true; } /* every fall leaves its mark on the kit */ b.dive = dive; b.tackler = p.action === 'tackle'; b.grip = b.thump = null; live.push(b);
     }
     const D = H && this.actors[H.d], C = H && this.actors[H.c], d = D?.phys, c = C?.phys;
     if (d?.on && c?.on) { // the tackler's shoulder goes in at the waist and his arms close behind it
       d.hold.length = 0; const x = d.x, y = c.x, t = d.t, gap = i => Math.hypot(x[i * 3] - y[0], x[i * 3 + 2] - y[2]);
       if (!d.grip) { const u = [y[0] - x[0], y[2] - x[2]], l = Math.hypot(...u) || 1; d.grip = { u: [u[0] / l, u[1] / l], s: gap(7) < gap(11) ? 7 : 11 }; }
-      if (t < 1.15) { const k = clamp(t / .16, .1, 1), g = d.grip, low = y[1] < .4; d.hold.push({ i: g.s, j: 0, body: c, r: .2, k: .42 * k }); for (const [h, s] of [[9, 1], [13, -1]]) d.hold.push({ i: h, j: low ? (s > 0 ? 14 : 18) : 0, body: c, off: low ? null : [g.u[0] * .17 + g.u[1] * s * .13, -.06, g.u[1] * .17 - g.u[0] * s * .13], r: .09, k: .2 * k }); }
+      if (t < 1.4) { const k = clamp(t / .16, .1, 1), g = d.grip, low = y[1] < .4; d.hold.push({ i: g.s, j: 0, body: c, r: .2, k: .42 * k }); for (const [h, s] of [[9, 1], [13, -1]]) d.hold.push({ i: h, j: low ? (s > 0 ? 14 : 18) : 0, body: c, off: low ? null : [g.u[0] * .17 + g.u[1] * s * .13, -.06, g.u[1] * .17 - g.u[0] * s * .13], r: .09, k: .2 * k }); }
     }
     const b = m.ball;
     for (const [p, a, i] of list) {
-      const q = a.phys, lies = !q.tackler, present = !q.dive && lies && (b.mode === 'ground' || q.t > .75);
+      const q = a.phys, lies = !q.tackler, present = !q.dive && lies && (b.mode === 'ground' || q.t > 1);
       if (lies) { q.hold.length = 0; if (present && b.mode === 'ground' && q.t < 2.4 && Math.hypot(b.x - q.x[0], b.z - q.x[2]) < 1.5) for (const [h, s] of [[9, .07], [13, -.07]]) q.hold.push({ i: h, at: [b.x + s, .14, b.z], r: .1, k: .06 }); }
-      const P = q.dive ? TONE.dive : lies ? present ? TONE.present : TONE.carrier : q.t < 1.1 ? TONE.tackler : TONE.spent, rest = clamp((q.t - .55) / .6, 0, 1), tone = lerp(lies ? .5 : .7, .07, rest); // spent: limbs go slack
+      const off = lies && m.tackle?.c === p && m.tackle.off, ot = off ? m.time - off.at : 9; if (ot < .28) { // an offload: both arms go out to the man beside him, and stay out as the ball leaves
+        const T = this.actors[off.q.id], dx = T.x - q.x[6], dz = T.z - q.x[8], l = Math.hypot(dx, dz) || 1, r = .62, at = [q.x[6] + dx / l * r, Math.max(.35, q.x[7] + .12), q.x[8] + dz / l * r]; for (const h of [9, 13]) q.hold.push({ i: h, at, r: .11, k: .3 }); }
+      const P = q.dive ? TONE.dive : lies ? present ? TONE.present : TONE.carrier : q.t < 1.35 ? TONE.tackler : TONE.spent, rest = clamp((q.t - (q.prop ? .8 : .55)) / .6, 0, 1), tone = lerp(lies ? .5 : .7, .07, rest); // spent: limbs go slack
       q.step(dt, P, tone, { x: a.x, z: a.z, k: q.dive ? .006 : lies ? .02 : .004 }, live); a.rig.write(this.bones, i); a.visible = true;
-      if (q.t < .9 && q.x[1] < .35 && !q.thump) { q.thump = true; this.spray(q.x[0], q.x[2], 9, 2.4, p.vx, p.vz); }
+      if (q.t < 1.3 && q.x[1] < .35 && !q.thump) { q.thump = true; this.spray(q.x[0], q.x[2], 9, 2.4, p.vx, p.vz); }
     }
   }
 

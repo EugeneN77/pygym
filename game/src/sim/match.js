@@ -8,13 +8,16 @@ export const STEP = 1 / 60;
 /* tell: seconds of warning before they pass. pick: chance to hold an interception. counter: most a full counter-ruck can win.
    read: chance that they cut out a pass thrown past them. mates: how fast your own defensive line comes up. */
 // line = lineouts. call: seconds before their throw that you see who it is for; win: your chance when you go up opposite him in time;
+// offload: how often they keep the ball alive in the tackle, against 1 on medium
 // watch: seconds they mark one man at your throw; guess: how often they read it; lose: their chance when they do go up against him
 export const DIFFICULTY = {
-  easy: { speed: .94, tackle: -.09, userTackle: .1, rush: .82, pass: .9, tell: .6, pick: .92, counter: .36, mates: 1, read: .1, line: { call: 1.1, win: .78, watch: 1.7, guess: 0, lose: .3 } },
-  medium: { speed: .985, tackle: .03, userTackle: -.02, rush: .97, pass: 1, tell: .45, pick: .75, counter: .2, mates: 1, read: .2, line: { call: .8, win: .55, watch: 1.3, guess: .16, lose: .42 } },
-  hard: { speed: 1.02, tackle: .09, userTackle: -.09, rush: 1.06, pass: 1.1, tell: .34, pick: .64, counter: .15, mates: .95, read: .25, line: { call: .6, win: .42, watch: 1.05, guess: .28, lose: .52 } },
-  expert: { speed: 1.05, tackle: .14, userTackle: -.15, rush: 1.13, pass: 1.2, tell: .25, pick: .52, counter: .12, mates: .9, read: .3, line: { call: .42, win: .33, watch: .85, guess: .4, lose: .6 } },
+  easy: { speed: .94, tackle: -.09, userTackle: .1, rush: .82, pass: .9, tell: .6, pick: .92, counter: .36, mates: 1, read: .1, offload: .6, line: { call: 1.1, win: .78, watch: 1.7, guess: 0, lose: .3 } },
+  medium: { speed: .985, tackle: .03, userTackle: -.02, rush: .97, pass: 1, tell: .45, pick: .75, counter: .2, mates: 1, read: .2, offload: 1, line: { call: .8, win: .55, watch: 1.3, guess: .16, lose: .42 } },
+  hard: { speed: 1.02, tackle: .09, userTackle: -.09, rush: 1.06, pass: 1.1, tell: .34, pick: .64, counter: .15, mates: .95, read: .25, offload: 1.15, line: { call: .6, win: .42, watch: 1.05, guess: .28, lose: .52 } },
+  expert: { speed: 1.05, tackle: .14, userTackle: -.15, rush: 1.13, pass: 1.2, tell: .25, pick: .52, counter: .12, mates: .9, read: .3, offload: 1.3, line: { call: .42, win: .33, watch: .85, guess: .4, lose: .6 } },
 };
+export const GROUND = .68; // seconds from the hit until a tackled man is down: as long as that he can still move the ball on
+const DOWN = .32, REACH_OUT = .09; // seconds from there to the ruck; from the press to the ball leaving his hands
 const WALK = .22, SETTLE = 3; // the share of his top speed a man walks back at; seconds both sides stand ready before a restart
 export const NO_INPUT = Object.freeze({ run: false, left: false, right: false, passL: false, passR: false, act: false });
 const G = 9.81, TACKLE = .575, REACH = 1.02, PASS = 17.5, TAPS = 8; // TAPS: presses for a full counter-ruck
@@ -171,28 +174,28 @@ export class Match {
 
   // ------------------------------------------------------------ passing
   /** nearest onside team-mate on one side; s = +1 towards +x */
-  receiver(p, s) {
+  receiver(p, s, short = false) { // short = an offload, to somebody right beside him
     const d = this.dir(p.team); let best = null, bs = 1e9;
     for (const q of this.side(p.team)) {
       if (q === p || !this.free(q) || q.bind) continue;
-      const dx = (q.x - p.x) * s, back = (p.z - q.z) * d; if (dx < 1.6 || dx > 24 || back < -.6 || back > 16) continue;
+      const dx = (q.x - p.x) * s, back = (p.z - q.z) * d; if (dx < (short ? 1 : 1.6) || dx > (short ? 7.5 : 24) || back < (short ? -.45 : -.6) || back > (short ? 6 : 16)) continue;
       const sc = dx + back * .55 + (q.no <= 5 ? 3 : 0) + (dx < 3 ? 4 : 0) + (this.nearestFoe(q) < 1.6 ? 5 : 0); if (sc < bs) { bs = sc; best = q; }
     }
     return best;
   }
   nearestFoe(p) { let m = 1e9; for (const q of this.side(1 - p.team)) if (this.free(q)) m = Math.min(m, dist(p, q)); return m; }
 
-  pass(p, s, fast = 1) {
-    const q = this.receiver(p, s); if (!q) { if (p.team === 0) this.emit('nopass'); return false; }
-    const d = this.dir(p.team), b = this.ball, sp = PASS * fast * (.9 + .125 * p.skill); let t = dist(p, q) / sp; this.tell = null;
+  pass(p, s, fast = 1, off = null) { // off = the man an offload goes to
+    const q = off || this.receiver(p, s); if (!q) { if (p.team === 0) this.emit('nopass'); return false; }
+    const d = this.dir(p.team), b = this.ball, sp = PASS * fast * (.9 + .125 * p.skill); let t = dist(p, q) / sp; this.tell = null; b.offload = off ? .07 + .22 * clamp(this.pt / GROUND, 0, 1) ** 2 : 0; // the nearer the ground, the wilder the ball
     for (let i = 0; i < 3; i++) { const tx = q.x + q.vx * t, tz = q.z + q.vz * t; t = Math.hypot(tx - p.x, tz - p.z) / sp; }
     t = clamp(t, .22, 1.3);
     // lead him: he takes the ball at pace, as far upfield as he can legally get
     const tx = clamp(q.x + q.vx * t, -HALF_W + .8, HALF_W - .8); let tz = q.z + q.vz * t + d * clamp(t * 5.5, 1.2, 4.5); if ((p.z - tz) * d < .15) tz = p.z - d * .15; // never forward
-    Object.assign(b, { x: p.x + s * .35, y: p.action === 'crouch' ? .35 : 1.05, z: p.z, held: null, mode: 'pass', to: q, from: p.team, passer: p, tl: t });
+    Object.assign(b, { x: p.x + s * .35, y: off ? lerp(1.05, .55, clamp(this.pt / GROUND, 0, 1)) : p.action === 'crouch' ? .35 : 1.05, z: p.z, held: null, mode: 'pass', to: q, from: p.team, passer: p, tl: t });
     b.vx = (tx - b.x) / t; b.vz = (tz - b.z) / t; b.vy = (1.15 - b.y + G * t * t / 2) / t; b.target = { x: tx, z: tz };
     // screen left is +x for a player facing +z, i.e. his own left
-    this.act(p, s * d > 0 ? 'passL' : 'passR', .5); p.busy = .22; this.stats[p.team].passes++; this.hands = (this.hands || 0) + 1; this.emit('pass'); if (p.team === 0 && !this.auto) this.control = q; q.goal = { x: tx, z: tz, pace: 1 }; return true;
+    if (!off) { this.act(p, s * d > 0 ? 'passL' : 'passR', .5); p.busy = .22; } this.stats[p.team].passes++; this.hands = (this.hands || 0) + 1; this.emit('pass'); if (p.team === 0 && !this.auto) this.control = q; q.goal = { x: tx, z: tz, pace: 1 }; return true;
   }
 
   // ------------------------------------------------------------ contact
@@ -208,7 +211,7 @@ export class Match {
     this.stats[d.team].tackles++; const s = Math.sign(d.x - c.x) || 1;
     c.kick = d.kick = null; this.act(c, s * this.dir(c.team) > 0 ? 'fall' : 'fallL', .62); this.act(d, 'tackle', .62); c.busy = 3.2; d.busy = 2.6; d.h = Math.atan2(c.x - d.x, c.z - d.z);
     const m = .34 + .25 * c.str; c.vx *= m; c.vz *= m; d.vx = c.vx * .9 + (c.x - d.x) * 1.2; d.vz = c.vz * .9 + (c.z - d.z) * 1.2; this.emit('tackle', { x: c.x, z: c.z });
-    this.tackle = { c, d, t: 0 }; this.counter = 0; this.setPhase('tackled', .7); return true;
+    this.tackle = { c, d, t: 0, off: null }; this.counter = 0; this.setPhase('tackled', GROUND + DOWN); return true;
   }
 
   startRuck(x, z) {
@@ -356,12 +359,28 @@ export class Match {
   on_tackled(dt, input, edge) {
     const { c } = this.tackle, t = c.team; attackShape(this, t, dt); defenceShape(this, 1 - t, dt, NO_INPUT, () => false);
     this.tapCounter(t, edge);
-    if (this.pt < .34 && t === 0 && !this.auto) for (const [k, s] of [['passL', 1], ['passR', -1]]) if (edge(k)) { // offload in the tackle
-      const a = [c.action, c.at, c.dur, c.busy]; if (this.pass(c, s, .85)) { [c.action, c.at, c.dur, c.busy] = a; this.emit('offload'); this.say('Offload!', c.info.name, 1.2); return this.setPhase('open'); } }
+    if (this.offload(t, edge)) return;
     if (this.pt >= this.pdur) { const d = this.dir(t); if (-c.z * d > GOAL) return this.startScrum(1 - t, c.x, -d * (GOAL - 5), 'Five-metre scrum');
       if (c.z * d > GOAL - .3) return this.scoreTry(c);
       if (Math.abs(c.x) > HALF_W - .3) return this.intoTouch(1 - t, c.x, c.z);
       this.startRuck(c.x, c.z); }
+  }
+
+  /** Can the tackled man still move the ball on? Not once he is on the ground, in touch or over the try line. */
+  alive() { const c = this.tackle.c; return this.phase === 'tackled' && this.pt < GROUND && Math.abs(c.x) <= HALF_W - .3 && c.z * this.dir(c.team) <= GOAL - .3; }
+  /** Carries out an offload that was asked for, and decides on one for the computer. True when the ball has gone. */
+  offload(t, edge) {
+    const T = this.tackle, c = T.c, user = t === 0 && !this.auto, up = this.alive(), D = this.auto ? .6 : t === 0 ? 0 : this.diff.offload;
+    if (T.off && Math.abs(c.x) > HALF_W - .3) T.off = this.tell = T.want = null; // carried into touch before it left his hands
+    if (T.off) { if (this.time < T.off.at) return false; this.pass(c, T.off.s, .72, T.off.q); this.setPhase('open'); this.emit('offload'); this.say('Offload!', c.info.name, 1.2); return true; }
+    if (user) {
+      const k = edge('passL') ? 1 : edge('passR') ? -1 : 0; if (k && up) T.want = k; else if (k && !T.late && this.pt >= GROUND) { T.late = true; this.emit('nopass'); this.say('Tackled', 'Too late to offload', 1); }
+      const q = up && T.want && this.receiver(c, T.want, true); if (q) T.off = { s: T.want, q, at: this.time + REACH_OUT }; // nobody there yet: it goes as soon as somebody is
+    } else if (!T.asked && up && this.pt > .1) {
+      T.asked = true; const s = [1, -1].map(s => ({ s, q: this.receiver(c, s, true) })).filter(o => o.q && this.nearestFoe(o.q) > 1.8).sort((a, b) => this.nearestFoe(b.q) - this.nearestFoe(a.q))[0];
+      if (s && this.rng.chance(clamp(.05 + (c.skill - .6) * .4, .03, .17) * D)) { const wait = this.auto ? REACH_OUT : clamp(this.diff.tell, .2, GROUND - .16); T.off = { ...s, at: this.time + wait }; if (!this.auto) this.tell = { to: s.q }; }
+    }
+    return false;
   }
 
   /** Counter button: every press shoves; every third one also drags a man in, who is then missing from the line */
@@ -477,7 +496,7 @@ export class Match {
         const T = Math.max(b0.tl, .07), vx = (b0.target.x - p.x) / T, vz = (b0.target.z - p.z) / T, v = Math.hypot(vx, vz), k = Math.min(1, p.max * 1.05 / (v || 1)); tx = vx * k; tz = vz * k; A *= 1.6; // (a man going for an interception gets the same burst)
       } else if (p.steer && c && this.phase === 'open') { tx = p.steer.x; tz = p.steer.z; A *= 1.5; } else if (g) {
         const dx = g.x - p.x, dz = g.z - p.z, r = Math.hypot(dx, dz), v = Math.min(p.max * (g.pace ?? .8), r * (g.exact ? 5 : 2.6)); if (r > .06) { tx = dx / r * v; tz = dz / r * v; } }
-      if (p.steer && !c) p.steer = null; if (this.leap && this.leap.p === p) A *= 2;
+      if (p.steer && !c) p.steer = null; if (this.leap && this.leap.p === p) A *= 2; if (this.phase === 'tackled' && this.pt < GROUND && p.team === this.tackle.c.team) A *= 2.4; // support checks its stride to stay behind the man being tackled
       const st = lerp(.93, 1, p.stam); tx *= st; tz *= st; const ax = tx - p.vx, az = tz - p.vz, a = Math.hypot(ax, az), m = Math.min(a, A * dt); if (a > 1e-4) { p.vx += ax / a * m; p.vz += az / a * m; }
       p.x += p.vx * dt; p.z += p.vz * dt; const v = Math.hypot(p.vx, p.vz); p.stam = clamp(p.stam + (v > 6.5 ? -.02 : .03) * dt, .25, 1);
       const b = this.ball; let th = p.h; if (v > (g?.pace <= .3 ? .7 : this.poss === p.team || c ? 1.2 : 4.4)) th = Math.atan2(p.vx, p.vz); else if (g && g.face != null && v < 1.2) th = g.face; else if (g && g.look) th = Math.atan2(g.look.x - p.x, g.look.z - p.z); else if (!c) th = Math.atan2(b.x - p.x, b.z - p.z);
@@ -497,7 +516,7 @@ export class Match {
       b.tl -= dt; const q = b.to;
       if (this.phase === 'open') for (const f of this.side(1 - b.from)) { const l = this.leap?.p === f && !this.leap.guess; if (this.free(f) && dist(f, b) < (l ? 1.3 : .75) && b.tl > (l ? 0 : .06) && !(f.tried === b.passer.gotAt)) { f.tried = b.passer.gotAt; if (this.rng.chance(l ? this.diff.pick : this.auto ? .22 : f.team === 0 ? .1 : this.diff.read)) { this.give(f); this.say('Intercepted!', f.info.name, 1.8); this.emit('turnover', { team: f.team }); this.stats[f.team].turnovers++; if (f.team === 0 && !this.auto) this.control = f; return; } if (l) { this.say('Just missed', f.info.name, 1); this.beaten(); } } }
       if (b.tl <= .16 && q.action !== 'catch' && !['fall', 'fallL'].includes(q.action)) this.act(q, 'catch', .4);
-      if (b.tl <= 0) { if (dist(q, b) < 1.7 && this.free(q)) { const press = this.nearestFoe(q) < 1.3, drop = (press ? .085 : .014) * clamp(2.5 - 1.9 * (q.skill * .65 + b.passer.skill * .35), .35, 2) * (q.team === 0 && !this.auto ? .75 : 1); if (this.rng.chance(drop)) return this.knockOn(q); this.give(q); this.emit('catch'); if (q.team === 0 && !this.auto) this.control = q; } else { b.mode = 'loose'; b.to = null; } }
+      if (b.tl <= 0) { if (dist(q, b) < 1.7 && this.free(q)) { const press = this.nearestFoe(q) < 1.3, drop = (b.offload ? b.offload + .16 * clamp((2.6 - this.nearestFoe(q)) / 1.6, 0, 1) : press ? .085 : .014) * clamp(2.5 - 1.9 * (q.skill * .65 + b.passer.skill * .35), .35, 2) * (q.team === 0 && !this.auto && !b.offload ? .75 : 1); if (this.rng.chance(drop)) return this.knockOn(q); this.give(q); this.emit('catch'); if (q.team === 0 && !this.auto) this.control = q; } else { b.mode = 'loose'; b.to = null; } }
       return;
     }
     if (b.mode === 'kick') {
@@ -522,6 +541,8 @@ export class Match {
   knockOn(q) { this.emit('knock'); const b = this.ball; b.held = null; b.to = null; if (this.checkTime()) return; this.startScrum(1 - q.team, q.x, q.z, 'Knock-on'); }
 
   /** which team-mates the user can hit right now, for the on-screen markers */
-  targets() { const c = this.ball.held; if (!c || c.team !== 0 || this.auto || !['open', 'base', 'tackled'].includes(this.phase)) return [null, null]; return [this.receiver(c, 1), this.receiver(c, -1)]; }
+  targets() { const c = this.ball.held; if (!c || c.team !== 0 || this.auto || !['open', 'base', 'tackled'].includes(this.phase)) return [null, null]; if (this.phase === 'tackled') return this.alive() && !this.tackle.off ? [this.receiver(c, 1, true), this.receiver(c, -1, true)] : [null, null]; return [this.receiver(c, 1), this.receiver(c, -1)]; }
+  /** what the pass buttons can do for a man of yours who is being tackled: [left, right]; null when nobody is */
+  offers() { return this.auto || !['tackled', 'ruck'].includes(this.phase) || this.tackle.c.team !== 0 ? null : this.targets().map(Boolean); }
 }
 export { pursue, bestDefender };

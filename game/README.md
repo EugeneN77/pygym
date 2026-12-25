@@ -8,6 +8,7 @@ behind your own team.
 | Run | ↑ (or W, Space) | joystick, any direction; push further to go faster |
 | Run left / right | ← / → | joystick |
 | Pass left / right (in defence: switch player) | A / D (or Q, E) | Pass left / Pass right |
+| Offload: pass as you are tackled, before you are on the ground | A / D | Offload (the pass buttons light up) |
 | Kick (hold for distance, let go to kick) | S (or ↓) | Kick |
 | Intercept, when the button lights up | S | Intercept |
 | Counter-ruck, tap fast at their ruck | S | Counter |
@@ -18,7 +19,7 @@ behind your own team.
 One action button does the last few: it always names what it does at that moment. Tackles are automatic. Without the
 ball, Run (or pushing the joystick at him) chases the carrier and the pass buttons switch player.
 
-There are four levels (Easy, Medium, Hard, Expert), chosen after Play, and a ten-lesson tutorial in the menu.
+There are four levels (Easy, Medium, Hard, Expert), chosen after Play, and an eleven-lesson tutorial in the menu.
 Players are as fast, strong and good at kicking as in real life, as far as published figures go (see `CREDITS.md`); **Players** in
 the menu shows the numbers. The side's best goal kicker takes the shots, and the target is smaller and quicker for a poor one.
 

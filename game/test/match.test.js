@@ -60,7 +60,7 @@ test('tackle leads to a ruck and then the ball comes back to a scrum-half', () =
 });
 
 test('a pass in the tackle is an offload', () => {
-  const m = make({ seed: 5 }), c = open(m, 12, 0, 0), q = m.man(0, 13), d = m.man(1, 7); q.x = 5; q.z = -2; d.x = 0; d.z = .9; m.completeTackle(d, c); run(m, .1); m.step({ ...NO_INPUT, passL: true }); assert.equal(m.phase, 'open'); assert.equal(m.ball.to, q); assert.ok(m.events.some(e => e.type === 'offload'));
+  const m = make({ seed: 5 }), c = open(m, 12, 0, 0), q = m.man(0, 13), d = m.man(1, 7); q.x = 5; q.z = -2; d.x = 0; d.z = .9; m.completeTackle(d, c); run(m, .1); m.step({ ...NO_INPUT, passL: true }); run(m, .1); assert.equal(m.phase, 'open'); assert.equal(m.ball.to, q); assert.ok(m.events.some(e => e.type === 'offload'));
 });
 
 test('on defence the user always controls a free defender and Run closes the runner down', () => {

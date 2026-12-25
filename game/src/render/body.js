@@ -22,7 +22,8 @@ export class Body {
     this.hold = []; this.qs = Array.from({ length: NB }, () => [0, 0, 0, 1]);
   }
   /** Take over from the animated pose: before = joint positions one frame (dt) earlier; push: extra speed, spin: extra turn (radians a second). */
-  start(before, dt, push = [0, 0, 0], spin = null) {
+  /** prop = how much of his weight his legs still carry at the hit; it is gone after .8 s */
+  start(before, dt, push = [0, 0, 0], spin = null, prop = 0) { this.prop = prop;
     const R = this.rig, x = this.x, o = this.o; const top = (q, p) => { const t = turn(q[5], 0, .17, 0); return [p[15] + t[0], p[16] + t[1], p[17] + t[2]]; };
     x.set(R.p); const T = top(R.q, R.p); for (let k = 0; k < 3; k++) x[TOP * 3 + k] = T[k];
     for (let i = 0; i < N; i++) for (let k = 0; k < 3; k++) { const s = i === TOP ? 5 : i, v = clamp((R.p[s * 3 + k] - before[s * 3 + k]) / dt, -11, 11) + push[k] * (i < 14 || i === TOP ? 1.15 : .8); o[i * 3 + k] = x[i * 3 + k] - v * SUB; }
@@ -39,7 +40,7 @@ export class Body {
     this.pose(P);
   }
   sub(tone, root, others) {
-    const { x, o, want } = this, g = 9.81 * SUB * SUB;
+    const { x, o, want } = this, u = Math.min(1, this.t / .8), g = 9.81 * SUB * SUB * (1 - (this.prop || 0) * (1 - u * u * (3 - 2 * u)) * clamp((1.14 - x[1]) / .1, 0, 1)); // (legs carry nobody who is off the ground)
     for (let i = 0; i < N; i++) for (let k = 0; k < 3; k++) { const q = i * 3 + k, v = clamp((x[q] - o[q]) * .9965, -.11, .11); o[q] = x[q]; x[q] += v - (k === 1 ? g : 0); }
     // muscles: pull towards the pose, relative to his own hips, without pushing the whole body about
     const F = this.frame(), net = [0, 0, 0]; let m = 0; const dx = new Float32Array(N * 3);
