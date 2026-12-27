@@ -1,0 +1,18 @@
+{
+  "name": "crydon",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Crydon - a procedural post-apocalyptic gothic jungle vertical slice in Three.js",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "dev": "node tools/build.mjs --serve",
+    "verify": "node tools/verify.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/cormorant-sc": "^6.0.1",
+    "@fontsource/pirata-one": "^6.0.0",
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  }
+}
