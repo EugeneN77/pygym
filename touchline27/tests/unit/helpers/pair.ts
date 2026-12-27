@@ -54,7 +54,8 @@ export class PairRun {
   private watch(): void {
     const { pose } = this.animator, N = pose.length / 24;
     if (pose.some(Number.isNaN)) throw new Error('the pose holds something that is not a number');
-    if (this.last) for (const i of [0, 1]) for (const bone of LEVEL_BONES[0]) {
+    // Nothing is attached to the root itself.
+    if (this.last) for (const i of [0, 1]) for (const bone of LEVEL_BONES[0]) if (bone) {
       let trace = 0;
       for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) trace += pose[(i * N + bone) * 12 + r * 4 + c] * this.last[(i * N + bone) * 12 + r * 4 + c];
       const turn = Math.acos(Math.max(-1, Math.min(1, (trace - 1) / 2))) * DEG;

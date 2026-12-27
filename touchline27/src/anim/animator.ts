@@ -8,6 +8,8 @@ import { Actions } from './actions';
 import { createShapes } from './bodyShape';
 import { Carrying, type Carry } from './carry';
 import { sampleClip, type Clip, type ClipSet } from './clips';
+import type { Falls } from './falls';
+import { layHand } from './palms';
 import { FootLock, type FootWish } from './footlock';
 import { fadeSeconds, Inertia } from './inertia';
 import { gaitFor, newGait, type Gait } from './locomotion';
@@ -60,9 +62,9 @@ const TOE_LENGTH = 0.07;
 const MAX_PEEL = 0.7;
 /** Fastest a heel lifts or settles that way, radians per second. */
 const PEEL_SPEED = 9;
-/** Fastest that toes bend up on the turf, and let go again, radians per second. */
 /** In a tackle a joint takes longer to change over from this turn on, radians: it starts at a sprint and hardly has time. */
 const HARD_TURN = 0.85;
+/** Fastest that toes bend up on the turf, and let go again, radians per second. */
 const TOE_SPEED = { bend: 14, release: 3 };
 
 const N = BONES.length, REFERENCE_BUILD = 3, RAD = Math.PI / 180;
@@ -73,8 +75,11 @@ const TWISTS: [twist: number, from: number, end: number, sign: 1 | -1][] = ['L',
   [BONE[`upperArmTwist${s}`], BONE[`upperArm${s}`], BONE[`foreArm${s}`], -1],
   [BONE[`foreArmTwist${s}`], BONE[`hand${s}`], BONE[`hand${s}`], 1],
 ] as [number, number, number, 1 | -1][]);
+/** Fastest that half a twist changes, radians a second. */
+const TWIST_SPEED = 20;
 const LEGS = ['L', 'R'].map(s => ({ thigh: BONE[`thigh${s}`], calf: BONE[`calf${s}`], foot: BONE[`foot${s}`], toe: BONE[`toe${s}`] }));
 
+const SIDES: readonly (0 | 1)[] = [0, 1];
 const LEG_BONES = LEGS.flatMap(l => [l.thigh, l.calf]);
 
 const isExtra = (i: number) => KIT.includes(i) || BONES[i].name.includes('Twist') || i === BONE.ballSocket;
@@ -103,6 +108,11 @@ const TIRED = { back: 7 * RAD, neck: 12 * RAD, breath: 1.6 * RAD };
 const KICKS: Readonly<Record<string, number>> = Object.fromEntries(MOVE_IDS.kicking.map((id, k) => [id, k]));
 /** Seconds before and after contact in which a kicking boot is steered, and round the drop in which the hands are. */
 const STEER = { before: 0.1, after: 0.16, drop: 0.1, letGo: 0.06 };
+/** Hips above this, metres, belong to somebody on their feet. */
+const UPRIGHT = 0.6;
+/** Share of a move after which someone who gets up goes to their place, and the least time they take for it, seconds. */
+const STRAY = { from: 0.4, least: 0.6 };
+const BACK = [BONE.spine1, BONE.spine2, BONE.spine3, BONE.spine4, BONE.neck1];
 /** Seconds that crouching, tiring and turning the hips take. */
 const SETTLE = 0.12;
 
@@ -159,7 +169,8 @@ export class Animator {
   private readonly heel: Float32Array;
   private readonly toes: Float32Array;
   private readonly cloth: Float32Array; // angle and speed for each kit bone
-  private readonly twisted: Float32Array; // half the spin of each limb that has a twist bone
+  private readonly palms: Float32Array; // way that each hand on the turf points, x and z
+  private readonly twisted: Float32Array; // half the spin of each limb that has a twist bone, and what its bone shows of it
   private readonly detail: Uint8Array;
   private readonly builds: Uint8Array;
   /** Where each player is drawn: x, z, heading. */
@@ -177,6 +188,10 @@ export class Animator {
   private readonly fadeRoot: Float32Array;
   private readonly fadeTime: Float32Array; // for each bone
   private lastDt = 1 / 60;
+  private falls: Falls | null = null;
+  private readonly fallTo: Float64Array; // speed x and z, then the place, for a fall that begins at the next frame; NaN for none
+  /** What someone who got up is still drawn away from their place: x, z, heading, seconds so far, how long it lasts. */
+  private readonly astray: Float64Array;
   /** The body that is being worked on, for the two below, which are handed to others every frame. */
   private drawing!: Body;
   private readonly hangBone = (b: number) => this.hang(b, this.local, this.drawing.bind);
@@ -217,13 +232,14 @@ export class Animator {
     this.phases = new Float64Array(count); this.idle = new Float64Array(count);
     this.rhythm = new Float32Array(count); this.carriage = new Float32Array(count * 4);
     this.tilt = new Float32Array(count * 2); this.drop = new Float32Array(count); this.heel = new Float32Array(count * 2); this.toes = new Float32Array(count * 2);
-    this.cloth = new Float32Array(count * KIT.length * 2); this.twisted = new Float32Array(count * TWISTS.length);
+    this.cloth = new Float32Array(count * KIT.length * 2); this.palms = new Float32Array(count * 4); this.twisted = new Float32Array(count * TWISTS.length * 2);
     this.builds = new Uint8Array(count); this.drawn = new Float64Array(count * 3); this.turn = new Uint8Array(count);
     this.pairs = new Pairs(count, createShapes(pack), moves);
     this.detail = new Uint8Array(count); this.detailTime = new Float32Array(count);
     this.last = new Float64Array(count * 4).fill(NaN);
     this.shown = new Float32Array(count * N * 4); this.before = new Float32Array(count * N * 4);
     this.rootShown = new Float32Array(count * 3); this.rootLeft = new Float32Array(count * 4).fill(9); this.rootTime = new Float32Array(count).fill(1);
+    this.fallTo = new Float64Array(count * 4).fill(NaN); this.astray = new Float64Array(count * 5);
     this.fade = new Float32Array(count); this.fadeEnd = new Float32Array(count); this.fadeRoot = new Float32Array(count); this.fadeTime = new Float32Array(count * N);
 
     const spread = anim.armSpreadDeg * RAD;
@@ -270,6 +286,34 @@ export class Animator {
     this.pairs.join(tackler, carrier, move, placeOf(id) ?? placeOf('hitFrontChest'));
   }
 
+  /** Turns physics on or off. Without it, everybody falls the animated way. */
+  setFalls(falls: Falls | null): void { this.falls = falls; falls?.reset(); }
+
+  /**
+   * The player goes to ground at this speed, m/s, and should end up at `toX`, `toZ`. They stay down until another move begins.
+   * False means that the move they are in shows the whole fall itself.
+   */
+  fall(agent: number, vx: number, vz: number, toX: number, toZ: number): boolean {
+    this.actions.down[agent] = 1;
+    if (!this.falls?.reserve(agent)) return false;
+    this.fallTo.set([vx, vz, toX, toZ], agent * 4);
+    return true;
+  }
+  /** True once a player who fell lies still. */
+  resting(agent: number): boolean {
+    const { actions, falls } = this, move = actions.move[agent], state = falls?.state(agent);
+    return actions.down[agent] === 1 && (state ? state === 'resting' : !move || actions.time[agent] >= move.seconds);
+  }
+  /** Gets a player up the way that suits how they lie, and says which way that is. */
+  getUp(agent: number): MoveId {
+    const { t, turns } = this, k = (agent * N + BONE.spine4) * 4;
+    qApply(t, 0, turns, k, 0, 0, -1); qApply(t, 3, turns, k, 1, 0, 0);
+    // Which way the chest looks, and whether the left or the right side is down.
+    const id = Math.abs(t[1]) >= Math.abs(t[4]) ? (t[1] > 0 ? 'getUpBack' : 'getUpFront') : t[4] > 0 ? 'getUpLeft' : 'getUpRight';
+    this.play(agent, id);
+    return id;
+  }
+
   /** Goes back to standing or running. */
   stop(agent: number): void { this.actions.stop(agent); }
   current(agent: number): MoveId | null { return (this.actions.move[agent]?.id ?? null) as MoveId | null; }
@@ -314,8 +358,18 @@ export class Animator {
     if (!(time > 0)) return;
     for (let i = 0; i < this.count; i++) this.builds[i] = agents[i].build;
     this.turn.fill(0);
+    if (this.falls) this.crowd(time, this.falls);
     for (let i = 0; i < this.count; i++) this.take(i, agents, time, dt);
     this.lastDt = time;
+  }
+
+  /** Moves the physics on, with everybody who stands in the way as they were last drawn. */
+  private crowd(dt: number, falls: Falls): void {
+    if (falls.busy) for (let i = 0; i < this.count; i++) {
+      const hip = (i * N + BONE.pelvis) * 3, { joints } = this, state = falls.state(i);
+      if ((state === null || state === 'free') && joints[hip + 1] > UPRIGHT) falls.stand(i, joints[hip], joints[hip + 2], dt);
+    }
+    falls.update(dt);
   }
 
   /** Whoever holds on to someone moves after them. */
@@ -333,6 +387,7 @@ export class Animator {
     const changed = actions.advance(i, whole), move = actions.move[i], other = this.pairs.partner[i];
     const a = Object.assign(this.seen, told), scale = other < 0 ? 1 : (body.legs + this.bodies[this.builds[other]].legs) / 2;
     this.pairs.settle(i, move, actions.time[i], dt, scale, this.drawn, a);
+    this.stray(i, dt, a);
     this.drawn[i * 3] = a.x; this.drawn[i * 3 + 1] = a.z; this.drawn[i * 3 + 2] = a.heading;
     // Keep the finer bone set alive while the renderer still fades it out.
     if (a.level <= this.detail[i]) { this.detail[i] = a.level; this.detailTime[i] = 0; }
@@ -355,7 +410,11 @@ export class Animator {
     const sudden = !move && !changed && Math.abs(a.speed - last[l + 2]) > SUDDEN, broken = !fresh && (newWay || sudden || changed && this.fade[i] < this.fadeEnd[i]);
     const { bind } = body, { clip } = set, phase = this.phases[i], idle = this.idle[i];
     this.drawing = body;
-    if (broken) {
+    const up = actions.down[i] === 1 && changed || this.falls?.state(i) === 'lost';
+    if (up) {
+      this.compose(i, bind, clip, loops, phase, idle, move, actions.time[i], local, root);
+      this.pickUp(i, a, body, move, clip);
+    } else if (broken) {
       const was = changed ? actions.previous[i] : move;
       this.compose(i, bind, clip, loops, phase, idle, was, changed ? actions.previousTime[i] : actions.time[i], local, root);
       this.compose(i, bind, clip, loops, phaseBefore, idleBefore, was, changed ? actions.before(i, whole) : actions.time[i] - whole, this.then, this.mixRoot);
@@ -363,12 +422,12 @@ export class Animator {
       for (let k = 0; k < 3; k++) this.rootLeft[l + k] = this.rootShown[c + k] - this.mixRoot[k];
       this.rootLeft[l + 3] = 0; this.rootTime[i] = blend.run; this.fade[i] = this.fadeEnd[i];
     }
-    if (changed && !fresh || this.fade[i] < this.fadeEnd[i]) {
+    if (!up && (changed && !fresh || this.fade[i] < this.fadeEnd[i])) {
       this.compose(i, bind, clip, loops, phase, idle, actions.previous[i], actions.previousTime[i], local, root);
       this.compose(i, bind, clip, loops, phase, idle, move, actions.time[i], this.then, this.mixRoot);
       if (changed) this.startFade(i, set.clip, blend[move ? move.blend : actions.previous[i]?.blend === 'getUp' ? 'getUp' : 'run'], move && isPaired(move.id) ? HARD_TURN : undefined, local, this.then);
       this.crossFade(i, whole, set.clip, local, root, this.then, this.mixRoot);
-    } else this.compose(i, bind, clip, loops, phase, idle, move, actions.time[i], local, root);
+    } else if (!up) this.compose(i, bind, clip, loops, phase, idle, move, actions.time[i], local, root);
     this.inertia.apply(i, dt, set.clip, local);
     const left = 1 - smooth((this.rootLeft[l + 3] += dt) / this.rootTime[i]);
     if (left > 0) for (let k = 0; k < 3; k++) root[k] += this.rootLeft[l + k] * left;
@@ -382,6 +441,14 @@ export class Animator {
     if (!owned) this.settle(i);
     this.lean(i, a, dt, owned);
     this.stand(i, a, body, set.body, dt);
+    if (this.falls && this.tumble(i, a.build, set.body)) {
+      this.carrying.place(i, a.build, true, dt, this.q, this.p, body.bind, body.arms, this.hangBone);
+      this.lay(i, body);
+      this.finish(i, a, body, set.extra, dt, fresh);
+      last[l] = a.x; last[l + 1] = a.z; last[l + 2] = a.speed; last[l + 3] = this.p[BONE.pelvis * 3 + 1];
+      this.write(i, body, set.bones);
+      return;
+    }
     const paired = move !== null && isPaired(move.id), time = actions.time[i];
     this.pairs.press(i, a.build, other < 0 ? 0 : this.builds[other], time, dt, this.q, this.p, this.turns, this.joints);
     this.pairs.rest(i, a.build, paired, dt, this.q, this.p);
@@ -390,10 +457,84 @@ export class Animator {
     this.grasp(i, a, body, move);
     this.pairs.hands(i, a.build, other < 0 ? 0 : this.builds[other], time, dt, this.q, this.p, body.bind, body.arms, this.turns, this.joints, this.hangHand);
     this.makeRoom(i, a, other, dt);
-    this.carrying.place(i, a.build, dt, this.q, this.p, body.bind, body.arms, this.hangBone);
+    this.carrying.place(i, a.build, false, dt, this.q, this.p, body.bind, body.arms, this.hangBone);
+    this.lay(i, body);
     this.finish(i, a, body, set.extra, dt, fresh);
+    if (!Number.isNaN(this.fallTo[l])) this.letFall(i, a.build, dt);
     last[l] = a.x; last[l + 1] = a.z; last[l + 2] = a.speed; last[l + 3] = this.p[BONE.pelvis * 3 + 1];
     this.write(i, body, set.bones);
+  }
+
+  /** Hands a body over to the physics, as it is this frame and with the speed it has. */
+  private letFall(i: number, build: number, dt: number): void {
+    const { fallTo, falls } = this, k = i * 4;
+    falls?.begin(i, build, this.q, this.p, this.turns, this.joints, dt, fallTo[k], fallTo[k + 1], fallTo[k + 2], fallTo[k + 3]);
+    if (this.carrying.ball(i, this.t)) falls?.hold(i, this.carrying.hands(i), this.t);
+    this.pairs.release(i); fallTo.fill(NaN, k, k + 4);
+  }
+
+  /** Swaps the body that the move wants for the one that the physics has. False when the physics has none. */
+  private tumble(i: number, build: number, bones: readonly number[]): boolean {
+    const falls = this.falls!, state = falls.state(i);
+    if (state !== 'falling' && state !== 'resting') return false;
+    falls.aim(i, this.q);
+    falls.hold(i, Math.min(falls.holds(i), this.carrying.hands(i)), this.t);
+    falls.pose(i, this.q, this.p, this.local, this.bodies[build].bind, bones);
+    return true;
+  }
+
+  /** Draws someone who got up from a fall where they lay, and brings them to their place as they rise. */
+  private stray(i: number, dt: number, a: AgentState): void {
+    const { astray } = this, k = i * 5, end = astray[k + 4];
+    if (end <= 0) return;
+    const t = astray[k + 3] += dt, share = 1 - smooth((t / end - STRAY.from) / (1 - STRAY.from));
+    if (t >= end) { astray[k + 4] = 0; return; }
+    a.x += astray[k] * share; a.z += astray[k + 1] * share; a.heading += astray[k + 2] * share;
+  }
+
+  /**
+   * Takes up a movement from however the player lies. `local` and `root` hold its first pose. The body is turned and moved so that
+   * hips and back are where they were, and the rest fades.
+   */
+  private pickUp(i: number, a: AgentState, body: Body, move: Move | null, bones: readonly number[]): void {
+    const { t, local, root, joints, turns, shown, before, astray, actions, drawn } = this, { bind } = body, from = i * N, k = i * 5, l = i * 4, c = i * 3;
+    // Which way the back lies, in the new movement and now.
+    t[0] = local[BONE.pelvis * 4]; t[1] = local[BONE.pelvis * 4 + 1]; t[2] = local[BONE.pelvis * 4 + 2]; t[3] = local[BONE.pelvis * 4 + 3];
+    let x = 0, z = 0;
+    for (const b of BACK) {
+      const parent = BONES[b].parent;
+      qApply(t, 4, t, 0, bind[b * 3] - bind[parent * 3], bind[b * 3 + 1] - bind[parent * 3 + 1], bind[b * 3 + 2] - bind[parent * 3 + 2]);
+      x += t[4]; z += t[6]; qMul(t, 0, t, 0, local, b * 4);
+    }
+    const hip = (from + BONE.pelvis) * 3, neck = (from + BONE.neck1) * 3, nx = joints[neck] - joints[hip], nz = joints[neck + 2] - joints[hip + 2];
+    // Someone who is still upright keeps the way they face.
+    const flat = smooth((Math.min(hypot(x, z), hypot(nx, nz)) - 0.1) / 0.15), turn = wrapAngle(Math.atan2(nx, -nz) - Math.atan2(x, -z) - a.heading) * flat;
+    a.heading += turn;
+    qAxis(t, 0, 0, 1, 0, -a.heading); qApply(t, 4, t, 0, root[0] * body.legs, 0, root[2] * body.legs);
+    const toX = joints[hip] - t[4], toZ = joints[hip + 2] - t[6];
+    astray[k] = toX - a.x; astray[k + 1] = toZ - a.z; astray[k + 2] = turn; astray[k + 3] = 0; astray[k + 4] = Math.max(STRAY.least, move ? move.seconds - actions.time[i] : 0);
+    a.x = toX; a.z = toZ; drawn[c] = a.x; drawn[c + 1] = a.z; drawn[c + 2] = a.heading;
+
+    // What is on screen, told the way moves are.
+    for (const b of bones) {
+      const p = BONES[b].parent, P = (from + p) * 4;
+      if (p === 0) { for (let n = 0; n < 4; n++) t[4 + n] = t[n]; } else for (let n = 0; n < 4; n++) t[4 + n] = turns[P + n];
+      t[4] = -t[4]; t[5] = -t[5]; t[6] = -t[6]; qMul(shown, from * 4 + b * 4, t, 4, turns, (from + b) * 4);
+      for (let n = 0; n < 4; n++) before[(from + b) * 4 + n] = shown[(from + b) * 4 + n];
+    }
+    this.inertia.start(i, blend.getUp, bones, shown, from * 4, before, from * 4, local, local, this.lastDt);
+    this.rootLeft[l] = this.rootLeft[l + 2] = 0; this.rootLeft[l + 1] = joints[hip + 1] / body.legs - root[1]; this.rootLeft[l + 3] = 0; this.rootTime[i] = blend.getUp;
+    this.fade[i] = this.fadeEnd[i];
+    this.feet.reset(i); this.drop[i] = 0; this.heel.fill(0, i * 2, i * 2 + 2); this.toes.fill(0, i * 2, i * 2 + 2); this.tilt.fill(0, i * 2, i * 2 + 2);
+    this.pairs.release(i); this.carrying.loosen(i); this.falls?.release(i); this.fallTo.fill(NaN, l, l + 4);
+    // Whoever has got up is no longer down. A fall that the physics gave up goes on.
+    if (move === null || !isPaired(move.id)) actions.down[i] = 0;
+  }
+
+  /** Hands stay on top of the turf, where there are fingers to be seen. */
+  private lay(i: number, body: Body): void {
+    if (this.detail[i] > 0) return;
+    for (const h of SIDES) layHand(this.q, this.p, body.bind, body.arms[h], h, this.carrying.busy(i, h), this.palms, (i * 2 + h) * 2);
   }
 
   /** Free arms and legs get out of the way of whoever the player is locked together with. */
@@ -706,8 +847,10 @@ export class Animator {
       // The bone's turn relative to its parent, after the feet were placed.
       t[0] = -q[parent * 4]; t[1] = -q[parent * 4 + 1]; t[2] = -q[parent * 4 + 2]; t[3] = q[parent * 4 + 3];
       qMul(t, 0, t, 0, q, from * 4);
-      const s = i * TWISTS.length + k, half = this.twisted[s] = halfTwist(t, 0, x / n, y / n, z / n, fresh ? 0 : this.twisted[s]);
-      qAxis(local, twist * 4, x / n, y / n, z / n, half * sign);
+      const s = (i * TWISTS.length + k) * 2, { twisted } = this, half = twisted[s] = halfTwist(t, 0, x / n, y / n, z / n, fresh ? 0 : twisted[s]);
+      // A limb that points straight back can spin about itself in no time. Its skin follows as fast as skin does.
+      twisted[s + 1] = fresh ? half : twisted[s + 1] + clamp(half - twisted[s + 1], -TWIST_SPEED * dt, TWIST_SPEED * dt);
+      qAxis(local, twist * 4, x / n, y / n, z / n, twisted[s + 1] * sign);
     }
     if (bones.includes(KIT[0])) this.swing(i, a, dt, fresh);
     for (let k = 0; k < bones.length; k++) this.hang(bones[k], local, bind);

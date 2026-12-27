@@ -97,6 +97,12 @@ export class Pairs {
     this.partner[i] = partner; this.move[i] = move; this.place[i] = place; this.line[i] = PAIRED.indexOf(move.id as (typeof PAIRED)[number]);
   }
 
+  /** Lets go of everybody at once, without a fade. */
+  release(i: number): void {
+    this.partner[i] = -1; this.since[i] = BACK; this.lift[i] = 0;
+    this.shift.fill(0, i * 3, i * 3 + 3); this.push.fill(0, i * 3, i * 3 + 3); this.swung.fill(0, i * 12, i * 12 + 12);
+  }
+
   /** Works out where to draw a player. `out` has the place the game gives and receives the place to use. True when they differ. */
   settle(i: number, move: Move | null, time: number, dt: number, scale: number, drawn: Float64Array, out: { x: number; z: number; heading: number }): boolean {
     const { shift, push } = this, k = i * 3, place = this.place[i];

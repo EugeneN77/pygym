@@ -10,6 +10,8 @@ export class Actions {
   readonly previousTime: Float64Array;
   private readonly rate: Float64Array;
   private readonly previousRate: Float64Array;
+  /** Set while a player lies on the ground: their move stays at its end until another one takes over. */
+  readonly down: Uint8Array;
   /** Set when a different move, or none, has taken over since the last frame. */
   private readonly changed: Uint8Array;
 
@@ -17,7 +19,7 @@ export class Actions {
     this.move = Array<Move | null>(count).fill(null); this.previous = Array<Move | null>(count).fill(null);
     this.time = new Float64Array(count); this.previousTime = new Float64Array(count);
     this.rate = new Float64Array(count).fill(1); this.previousRate = new Float64Array(count).fill(1);
-    this.changed = new Uint8Array(count);
+    this.changed = new Uint8Array(count); this.down = new Uint8Array(count);
   }
 
   play(agent: number, move: Move, at: number, rate: number): void {
@@ -31,7 +33,9 @@ export class Actions {
   advance(agent: number, dt: number): boolean {
     const move = this.move[agent];
     this.previousTime[agent] += dt * this.previousRate[agent];
-    if (move && (this.time[agent] += dt * this.rate[agent]) > move.seconds) this.change(agent, null);
+    if (move && (this.time[agent] += dt * this.rate[agent]) > move.seconds) {
+      if (this.down[agent]) this.time[agent] = move.seconds; else this.change(agent, null);
+    }
     const changed = this.changed[agent] === 1;
     this.changed[agent] = 0;
     return changed;

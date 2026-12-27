@@ -1,0 +1,47 @@
+import { expect, test } from 'vitest';
+import { falling, fallingAt, fallingWithout, frameCost, Heap, kitGap, poseGap, standing, standsAgain } from './helpers/fall';
+import { gridOf, HIT_IDS } from './helpers/pair';
+import type { HitId } from '../../src/core/hits';
+
+/** Degrees per frame. Limbs that meet the turf are thrown about faster than anyone could move them. */
+const JUMP_LIMIT = 42;
+
+test.each<[HitId, number]>(gridOf(HIT_IDS, [2, 6, 9]))('%s at %s m/s settles like a body, not a doll', (id, speed) => {
+  const f = falling(id, speed), told = JSON.stringify({ ...f, pose: 0, kit: 0 });
+  expect(f.physics).toEqual([true, true]);
+  expect(f.settledAfter, told).toBeLessThan(1.2);
+  expect(f.fastestPart, told).toBeLessThan(speed + 6);
+  expect(f.deepestBone, told).toBeGreaterThan(-0.03);
+  expect(f.deepestHand, told).toBeGreaterThan(-0.03);
+  expect(f.overlapAtRest, told).toBeLessThan(0.04);
+  expect(f.worstJointExcess, told).toBeLessThan(12);
+  expect(f.restToTarget, told).toBeLessThan(0.5);
+  expect(f.largestJump, told).toBeLessThan(JUMP_LIMIT);
+  expect(f.standingAfter, told).toBeLessThan(3);
+});
+test('a braced fall differs from a limp one', () =>
+  expect(poseGap(falling('hitFrontWaist', 5, { fallStiffness: 0 }), falling('hitFrontWaist', 5, { fallStiffness: 1 }))).toBeGreaterThan(0.15));
+test('the seventh fall is animated instead', () => {
+  const heap = new Heap(14, 7), started = heap.start();
+  expect(started.filter(Boolean)).toHaveLength(6); expect(started[6]).toBe(false);
+  expect(standsAgain(heap, 6)).toBeLessThan(3);
+});
+test.each(['explodes', 'never settles', 'loses its numbers'] as const)('a fall that %s ends in the animated one', how => {
+  const f = falling('hitFrontWaist', 6, { sabotage: how }), told = JSON.stringify({ ...f, pose: 0, kit: 0 });
+  expect(f.largestJump, told).toBeLessThan(JUMP_LIMIT * 2); expect(f.standingAfter, told).toBeLessThan(3);
+});
+// The first stands behind the tackler, the others come walking from the side.
+test.each([[1.5, 0], [1.3, 2], [0.9, 3]])('nobody falls through a player on their feet %s m ahead who walks at %s m/s, or is kicked away', (ahead, pace) => {
+  const f = fallingAt(ahead, pace);
+  expect(f.nearest).toBeGreaterThan(0.06); expect(f.fastest).toBeLessThan(11); expect(f.rests).toBe(true);
+});
+test('without physics everything still works', () => {
+  const f = fallingWithout('hitLeftLegs', 6);
+  expect(f.physics).toEqual([false, false]); expect(f.standingAfter).toBeLessThan(3);
+});
+test('shirt and shorts react to a tackle and stay outside the body', () => {
+  const f = falling('hitFrontWaist', 5);
+  expect(kitGap(f, standing())).toBeGreaterThan(8); // degrees, average over the 8 kit bones
+  expect(f.kitDepth).toBeLessThan(0.01);
+});
+test('14 players with 6 falls fit the budget', () => expect(frameCost(14, 6)).toBeLessThan(2.5)); // ms on the build machine

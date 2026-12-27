@@ -6,6 +6,8 @@
 
 **3D engine.** Three.js, MIT licence.
 
+**Physics.** Rapier, by Dimforge, Apache License 2.0.
+
 **Lettering.** Barlow, by the Barlow Project Authors, SIL Open Font License 1.1.
 
 Everything else (stadium, crowd, pitch, weather, kits, boards) is made in code for this game. The sponsors on the boards are invented. The kits use the colours of national sides, but this game has no link to any team, union or league.

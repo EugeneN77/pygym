@@ -7,8 +7,10 @@ import { BONE, BONES } from './skeleton';
 export type Carry = 'none' | 'left' | 'right' | 'both';
 
 const N = BONES.length;
+/** Lowest that the middle of the ball and the joints of the fingers go, metres. */
+const ON_TURF = { ball: 0.095, finger: 0.012 };
 /** Seconds an arm takes to come into or out of its hold, the grip to change, and the ball to change hands. */
-const TIME = { arm: 0.2, grip: 0.2, second: 0.14, swap: 0.24, settle: 0.12 };
+const TIME = { arm: 0.2, grip: 0.2, second: 0.14, again: 0.4, swap: 0.24, settle: 0.12 };
 const under = (top: string) => BONES.map((_, i) => i).filter(i => { for (let b = i; b >= 0; b = BONES[b].parent) if (BONES[b].name === top) return i !== BONE.ballSocket; return false; });
 const ARMS = ['L', 'R'].map(s => under(`clavicle${s}`));
 const HANDS = ['L', 'R'].map(s => BONE[`hand${s}`]);
@@ -29,6 +31,7 @@ export class Carrying {
   private readonly arm: Float32Array; // how far each arm is in its hold
   private readonly grip: Float32Array; // 0 tucked, 1 between the palms
   private readonly second: Float32Array; // how firmly the other hand is on the ball
+  private readonly slow: Uint8Array; // 1 while the other hand comes back to the ball after a fall
   private readonly on: Uint8Array;
   private readonly coming: Uint8Array; // 1 until a ball from elsewhere has been taken into the hands
   private readonly at: Float64Array; // ball position and rotation
@@ -39,7 +42,7 @@ export class Carrying {
   constructor(count: number, private readonly moves: MoveSet, sample: (move: Move, out: Float64Array) => void) {
     this.holds = new Uint8Array(count * 2); this.tucked = new Uint8Array(count); this.main = new Uint8Array(count).fill(1);
     this.next = new Uint8Array(count); this.swap = new Float32Array(count); this.arm = new Float32Array(count * 2);
-    this.grip = new Float32Array(count).fill(1); this.second = new Float32Array(count); this.on = new Uint8Array(count); this.coming = new Uint8Array(count);
+    this.grip = new Float32Array(count).fill(1); this.second = new Float32Array(count); this.on = new Uint8Array(count); this.slow = new Uint8Array(count); this.coming = new Uint8Array(count);
     this.at = new Float64Array(count * 7); this.left = new Float64Array(count * 8);
     this.poses = (['carryL', 'carryR', 'carryBoth'] as const).map(id => { const out = new Float64Array(N * 4); sample(moves.get(id), out); return out; });
   }
@@ -63,6 +66,9 @@ export class Carrying {
     this.holds[i * 2 + hand] = Number(on); this.next[i] = 0;
   }
 
+  /** Arms that something else had moved go back into their hold from where they are. The ball stays in the hand. */
+  loosen(i: number): void { this.arm[i * 2] = this.arm[i * 2 + 1] = this.second[i] = 0; this.slow[i] = 1; }
+
   /** Lays the holding arms over the local rotations. */
   pose(i: number, move: Move | null, dt: number, local: Floats): void {
     const { holds, arm, grip, poses } = this;
@@ -82,8 +88,8 @@ export class Carrying {
     }
   }
 
-  /** Fixes the ball to the main hand and brings the other one onto it. Bones are world rotations and positions. */
-  place(i: number, build: number, dt: number, q: Floats, p: Floats, bind: Floats, arms: readonly [Limb, Limb], hang: (bone: number) => void): void {
+  /** Fixes the ball to the main hand and brings the other one onto it. Bones are world rotations and positions. When `free`, as in a fall, the arms stay where they are and the ball goes with the main hand. */
+  place(i: number, build: number, free: boolean, dt: number, q: Floats, p: Floats, bind: Floats, arms: readonly [Limb, Limb], hang: (bone: number) => void): void {
     const { holds, t, at, left, moves: { grips, clear } } = this, a = i * 7, l = i * 8;
     if (!holds[i * 2] && !holds[i * 2 + 1]) { this.on[i] = 0; this.second[i] = 0; return; }
     const g = smooth(this.grip[i]);
@@ -103,7 +109,7 @@ export class Carrying {
       qMulInv(left, l + 4, at, a + 3, t, 4); left[l + 3] = 0; this.coming[i] = 0;
     }
     this.on[i] = 1;
-    const h = this.main[i], other = 1 - h, hand = HANDS[h], tuck = (1 - g) * smooth(this.arm[i * 2 + h]);
+    const h = this.main[i], other = 1 - h, hand = HANDS[h], tuck = free ? 0 : (1 - g) * smooth(this.arm[i * 2 + h]);
     if (tuck > 0) {
       // Wider bodies hold a tucked ball further out.
       const k = (build * 2 + h) * 3;
@@ -114,6 +120,18 @@ export class Carrying {
       for (const b of FINGERS[h]) hang(b);
     }
     this.held(h, g, q, p, 0);
+    if (!free) {
+      // Ball and knuckles stay on top of the turf.
+      let deep = ON_TURF.ball - t[1];
+      for (const b of FINGERS[h]) deep = Math.max(deep, ON_TURF.finger - p[b * 3 + 1]);
+      if (deep > 0) {
+        for (let c = 0; c < 4; c++) t[8 + c] = q[hand * 4 + c];
+        bendLimb(q, p, bind, arms[h], p[hand * 3], p[hand * 3 + 1] + deep, p[hand * 3 + 2], 0.99);
+        for (let c = 0; c < 4; c++) q[hand * 4 + c] = t[8 + c];
+        for (const b of FINGERS[h]) hang(b);
+        this.held(h, g, q, p, 0);
+      }
+    }
     const rest = 1 - smooth((left[l + 3] += dt) / TIME.settle);
     if (rest > 0) {
       for (let c = 0; c < 3; c++) t[c] += left[l + c] * rest;
@@ -123,8 +141,10 @@ export class Carrying {
     for (let c = 0; c < 3; c++) at[a + c] = t[c];
     for (let c = 0; c < 4; c++) at[a + 3 + c] = t[4 + c];
 
+    if (free) return;
     const both = holds[i * 2 + other];
-    this.second[i] += clamp(both - this.second[i], -dt / TIME.second, dt / TIME.second);
+    this.second[i] += clamp(both - this.second[i], -dt / TIME.second, dt / (this.slow[i] ? TIME.again : TIME.second));
+    if (this.second[i] === both) this.slow[i] = 0;
     const w = smooth(this.second[i]) * g;
     if (w <= 0) return;
     // Turn the hand to its place on the ball first, then find the wrist that puts it there.
@@ -147,6 +167,10 @@ export class Carrying {
     qBlend(t, 16, grips, from + 3, grips, to + 3, g); qMul(t, o + 4, q, hand * 4, t, 16);
   }
 
+  /** Whether this hand is at the ball, or on its way to it. */
+  busy(i: number, hand: 0 | 1): boolean { return this.on[i] === 1 && (hand === this.main[i] || this.second[i] > 0); }
+  /** How many hands are on the ball. */
+  hands(i: number): number { return this.holds[i * 2] + this.holds[i * 2 + 1]; }
   /** World position and rotation of the ball. False when nobody holds it. */
   ball(i: number, out: Float64Array): boolean {
     if (!this.on[i]) return false;

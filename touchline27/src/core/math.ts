@@ -58,15 +58,15 @@ export function qBetween(out: Floats, o: number, ax: number, ay: number, az: num
   out[o] = x; out[o + 1] = y; out[o + 2] = z; out[o + 3] = w;
 }
 
-/** Furthest that half a twist goes, radians. No limb turns further about itself. */
+/** Furthest that half a twist goes, radians. No limb turns further about itself, so beyond this it must have come the other way. */
 const MOST_TWIST = 1.92;
 /**
  * Half of what q spins about a unit axis, radians. A full turn cannot be told from none, so the answer that lies nearest to
  * `last`, the one from a moment ago, is the right one.
  */
 export function halfTwist(q: Floats, i: number, x: number, y: number, z: number, last: number): number {
-  const half = Math.atan2(q[i] * x + q[i + 1] * y + q[i + 2] * z, q[i + 3]);
-  return clamp(half + Math.PI * Math.round((last - half) / Math.PI), -MOST_TWIST, MOST_TWIST);
+  const half = Math.atan2(q[i] * x + q[i + 1] * y + q[i + 2] * z, q[i + 3]), near = half + Math.PI * Math.round((last - half) / Math.PI);
+  return near > MOST_TWIST ? near - Math.PI : near < -MOST_TWIST ? near + Math.PI : near;
 }
 
 export const clamp = (x: number, min: number, max: number) => (x < min ? min : x > max ? max : x);

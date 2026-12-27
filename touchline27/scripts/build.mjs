@@ -9,7 +9,8 @@ await rm(`${root}dist`, { recursive: true, force: true });
 await mkdir(`${root}dist`, { recursive: true });
 await build({
   entryPoints: [`${root}src/main.ts`],
-  outfile: `${root}dist/main.js`,
+  // Whatever is imported later, such as the physics, becomes a file of its own.
+  outdir: `${root}dist`, chunkNames: '[name]', splitting: true,
   bundle: true, format: 'esm', target: 'chrome100', minify: true, legalComments: 'none', logLevel: 'warning',
 });
 await cp(`${root}index.html`, `${root}dist/index.html`);
@@ -21,4 +22,5 @@ await cp(`${root}node_modules/@fontsource/barlow/files/barlow-latin-500-normal.w
 const text = path => readFile(root + path, 'utf8');
 const credits = (await text('CREDITS.md')).replace(/^# .*\n+/, '').replaceAll('**', '');
 await writeFile(`${root}dist/credits.txt`, [credits,
-  'THREE.JS\n\n' + await text('node_modules/three/LICENSE'), 'BARLOW\n\n' + await text('node_modules/@fontsource/barlow/LICENSE')].join('\n\n'));
+  'THREE.JS\n\n' + await text('node_modules/three/LICENSE'), 'BARLOW\n\n' + await text('node_modules/@fontsource/barlow/LICENSE'),
+  'RAPIER\n\n' + await text('node_modules/@dimforge/rapier3d-compat/LICENSE')].join('\n\n'));

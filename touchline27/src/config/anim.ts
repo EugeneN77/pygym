@@ -27,7 +27,12 @@ export const anim = defineConfig('anim', {
   armSpreadDeg: 7,
   /** How far shirt and shorts swing. 0 is stiff, 1 is natural. */
   clothSwing: 1.0,
+  /** How hard a falling player holds the pose of the fall: 0 is limp, 1 is rigid. */
+  fallStiffness: 0.6,
+  /** Seconds after which a fall is over, whatever the body still does. */
+  fallLimit: 1.5,
 }, {
   maxLeanDeg: [0, 45], maxBrakeLeanDeg: [0, 30], leanTime: [0.01, 1], headLevel: [0, 1], footRelease: [0.02, 0.3],
   stepTime: [0.1, 1], stepHeight: [0, 0.3], rhythmSpread: [0, 0.15], armSpreadDeg: [0, 20], clothSwing: [0, 2],
+  fallStiffness: [0, 1], fallLimit: [0.5, 5],
 });
