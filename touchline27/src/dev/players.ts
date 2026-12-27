@@ -5,28 +5,12 @@ import { createRng } from '../core/rng';
 import { hooks } from '../debug';
 import { pickLevels } from '../render/levels';
 import { PlayerRenderer, type PlayerLook } from '../render/players';
-import { createStats } from '../render/stats';
+import { stage } from './stage';
 
 /** Thirty players on flat ground, stepped by hand. Used by tests/browser/players.cjs. */
 export async function playersScene(canvas: HTMLCanvasElement, query: URLSearchParams): Promise<void> {
   const count = Number(query.get('count') ?? 30), nearCap = Number(query.get('near') ?? 6);
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
-  renderer.setSize(innerWidth, innerHeight, false);
-  renderer.shadowMap.enabled = true;
-  renderer.setClearColor(0x9fb4c8);
-  const stats = createStats(renderer);
-
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 200);
-  scene.add(new THREE.HemisphereLight(0xdfeaff, 0x55704a, 1.6));
-  const sun = new THREE.DirectionalLight(0xfff1dd, 3);
-  sun.position.set(-14, 22, 10); sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = 0.02;
-  Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 70 });
-  scene.add(sun);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x4c7a3a, roughness: 1 }));
-  ground.receiveShadow = true;
-  scene.add(ground);
-
+  const { renderer, stats, scene, camera, draw } = stage(canvas);
   const { players: pack, clips, textures } = await loadAssets();
   const players = new PlayerRenderer(pack, textures, count), animator = new Animator(clips, pack, count, 27), rng = createRng(27);
   scene.add(players.group);
@@ -56,7 +40,6 @@ export async function playersScene(canvas: HTMLCanvasElement, query: URLSearchPa
     animator.update(dt, agents);
     players.update(animator.pose, levels, dt, camera);
   };
-  const draw = () => { stats.begin(); renderer.render(scene, camera); };
 
   Object.assign(hooks, {
     step(n: number) { for (let i = 0; i < n; i++) frame(1 / 60); draw(); },

@@ -160,9 +160,14 @@ async function dress(base: Base) {
   const legValue = (v: number, d: number) => (mean(skin, v, 1) < 1.05 && Math.abs(mean(skin, v, 0)) < 0.42 ? d : 1);
   skin = clip(skin, v => legValue(v, at.shortsHem + 0.07 - mean(skin, v, 1)));
   skin = clip(skin, v => legValue(v, mean(skin, v, 1) - (at.sockTop - 0.012)));
+  const sleeve = downArms(shaped.map(b => b.bindPositions));
+  const cuff = Math.min(...looseEdge(shirt).map(v => sleeve(shirt, v)).filter(d => d > 0.05 && d < 1));
+  skin = clip(skin, v => { const d = sleeve(skin, v); return d < 1 ? d - (cuff - 0.025) : 1; });
   for (let v = 0; v < count(sock); v++) puff(sock, v, shaped.map(b => b.bindPositions), 0.005);
   const eye = bodyPart([...helper('helper-l-eye'), ...helper('helper-r-eye')]);
+  aimEyes(eye);
 
+  for (let pass = 0; pass < 3; pass++) { tuck(shorts, shirt); tuck(skin, shirt); } // moving a surface turns it, so look again
   swing(shirt, shorts, at);
   const parts: [PartId, Soft][] = [
     [PART.skin, skin], [PART.shirt, shirt], [PART.shorts, shorts], [PART.sock, sock],
@@ -200,6 +205,69 @@ function coveredFaces(faces: Face[], body: Float32Array, shirt: Soft, build: num
   }
   const deep = (v: number) => [...touching.get(v)!].every(w => covered.has(w));
   return new Set(faces.filter(f => f.v.every(deep)));
+}
+
+/** Measures how far a vertex lies from the shoulder along the nearer upper arm, on the mean build. Infinity off the arm. */
+function downArms(binds: Float32Array[]): (m: Soft, v: number) => number {
+  const joint = (name: string) => [0, 1, 2].map(c => binds.reduce((s, b) => s + b[BONE[name] * 3 + c], 0) / binds.length);
+  const arms = ['L', 'R'].map(s => {
+    const from = joint(`upperArm${s}`), to = joint(`foreArm${s}`), len = Math.hypot(...to.map((x, c) => x - from[c]));
+    return { from, axis: to.map((x, c) => (x - from[c]) / len) };
+  });
+  return (m, v) => {
+    const { from, axis } = arms[mean(m, v, 0) < 0 ? 0 : 1], o = [0, 1, 2].map(c => mean(m, v, c) - from[c]);
+    const t = o[0] * axis[0] + o[1] * axis[1] + o[2] * axis[2];
+    // Further in than this is the neck, further out is the body.
+    return t > -0.105 && Math.hypot(...o.map((x, c) => x - axis[c] * t)) < 0.14 ? t : Infinity;
+  };
+}
+
+/** Vertices along the open edges of a mesh. */
+function looseEdge(m: Soft): number[] {
+  const uses = new Map<string, number[]>();
+  for (let i = 0; i < m.tris.length; i++) {
+    const a = m.tris[i], b = m.tris[i % 3 === 2 ? i - 2 : i + 1], key = [m.weld[a], m.weld[b]].sort().join('|');
+    uses.set(key, [...(uses.get(key) ?? []), a]);
+  }
+  return [...uses.values()].filter(v => v.length === 1).map(v => v[0]);
+}
+
+/** Closest anything may come to the inside of the shirt, metres. */
+const CLEARANCE = 0.008;
+
+/** Pulls whatever the shirt covers inwards until it clears the cloth, on every build. */
+function tuck(m: Soft, shirt: Soft): void {
+  m.pos.forEach((p, b) => {
+    const cloth = shirt.pos[b], normals = new Map<string, number[]>();
+    for (let i = 0; i < m.tris.length; i += 3) {
+      const [a, c, d] = [m.tris[i] * 3, m.tris[i + 1] * 3, m.tris[i + 2] * 3];
+      const e = [0, 1, 2].map(k => p[c + k] - p[a + k]), g = [0, 1, 2].map(k => p[d + k] - p[a + k]);
+      const n = [e[1] * g[2] - e[2] * g[1], e[2] * g[0] - e[0] * g[2], e[0] * g[1] - e[1] * g[0]];
+      for (const v of [a, c, d]) {
+        const sum = normals.get(m.weld[v / 3]) ?? [0, 0, 0];
+        for (let k = 0; k < 3; k++) sum[k] += n[k];
+        normals.set(m.weld[v / 3], sum);
+      }
+    }
+    const lowest = Math.min(...shirt.tris.map(v => cloth[v * 3 + 1])) - 0.02, moved = new Map<string, number>();
+    for (let v = 0; v < count(m); v++) {
+      const o = [p[v * 3], p[v * 3 + 1], p[v * 3 + 2]], n = normals.get(m.weld[v]);
+      if (!n || o[1] < lowest) continue;
+      const len = Math.hypot(...n) || 1, d = n.map(x => x / len);
+      let by = moved.get(m.weld[v]);
+      if (by === undefined) {
+        let gap = Infinity;
+        for (let t = 0; t < shirt.tris.length; t += 3) {
+          const a = shirt.tris[t] * 3;
+          if (Math.abs(cloth[a + 1] - o[1]) > 0.12 || Math.abs(cloth[a] - o[0]) > 0.12) continue;
+          const hit = rayHit(o, d, cloth, a, shirt.tris[t + 1] * 3, shirt.tris[t + 2] * 3);
+          if (hit > -0.025 && hit < Math.min(gap, 0.06)) gap = hit; // the innermost layer counts
+        }
+        moved.set(m.weld[v], by = Math.max(0, CLEARANCE - gap));
+      }
+      for (let k = 0; k < 3; k++) p[v * 3 + k] -= d[k] * by;
+    }
+  });
 }
 
 /** Distance along `d`, in lengths of `d`, to a triangle, or NaN. */
@@ -280,6 +348,15 @@ const KIT_ROWS: Partial<Record<PartId, [number, number]>> = {
 };
 /** Kit pixels per metre across, chosen so a sleeve still fits in half the texture. */
 export const KIT_SCALE = 0.25 / 0.36;
+
+/** Lays the texture square on each eye from the front, so the iris can be drawn at its centre. */
+function aimEyes(eye: Soft): void {
+  for (const side of [-1, 1]) {
+    const mine = Array.from({ length: count(eye) }, (_, v) => v).filter(v => Math.sign(mean(eye, v, 0)) === side);
+    const range = [0, 1].map(c => { const all = mine.map(v => mean(eye, v, c)); return [Math.min(...all), Math.max(...all)]; });
+    for (const v of mine) for (const c of [0, 1]) eye.uv[v * 2 + c] = (mean(eye, v, c) - range[c][0]) / (range[c][1] - range[c][0]);
+  }
+}
 
 interface Flat { part: PartId; m: Soft; kitUv: number[]; normals: Float32Array[]; meanPos: Float32Array }
 

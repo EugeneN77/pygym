@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { drawKitLayer, drawNumberAtlas, KIT_SIZE, KITS } from './kits';
 
 export interface PlayerTextures {
   /** Four skins, darkest first. */
@@ -7,6 +8,11 @@ export interface PlayerTextures {
   cloth: THREE.Texture;
   boots: THREE.Texture;
   hair: THREE.Texture;
+  /** Where eyebrows (red), beard (green) and scalp hair (blue) grow. */
+  face: THREE.Texture;
+  /** One layer per team, laid out in kit space. */
+  kit: THREE.DataArrayTexture;
+  numbers: THREE.Texture;
 }
 
 async function bitmap(url: string): Promise<ImageBitmap> {
@@ -24,21 +30,30 @@ function finish<T extends THREE.Texture>(t: T, srgb: boolean): T {
   return t;
 }
 
+function layers(images: CanvasImageSource[], size: number): THREE.DataArrayTexture {
+  const layer = size * size * 4, data = new Uint8Array(layer * images.length);
+  const pen = new OffscreenCanvas(size, size).getContext('2d', { willReadFrequently: true })!;
+  images.forEach((image, i) => { pen.drawImage(image, 0, 0); data.set(pen.getImageData(0, 0, size, size).data, i * layer); });
+  return finish(new THREE.DataArrayTexture(data, size, size, images.length), true);
+}
+
 export async function loadPlayerTextures(): Promise<PlayerTextures> {
-  const [cloth, boots, hair, ...skins] = await Promise.all(
-    ['cloth', 'boots', 'hair', 'skin0', 'skin1', 'skin2', 'skin3'].map(n => bitmap(`assets/${n}.webp`)));
-  const { width, height } = skins[0], layer = width * height * 4, data = new Uint8Array(layer * skins.length);
-  const pen = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })!;
-  skins.forEach((image, i) => {
-    pen.drawImage(image, 0, 0);
-    data.set(pen.getImageData(0, 0, width, height).data, i * layer);
-    image.close();
-  });
+  const [cloth, boots, hair, face, ...skins] = await Promise.all([
+    ...['cloth', 'boots', 'hair', 'face', 'skin0', 'skin1', 'skin2', 'skin3'].map(n => bitmap(`assets/${n}.webp`)),
+    document.fonts.load('700 100px Barlow') as Promise<never>,
+  ]);
+  skins.pop();
+  const skin = layers(skins, skins[0].width);
+  for (const s of skins) s.close();
+  const numbers = finish(new THREE.CanvasTexture(drawNumberAtlas()), false);
+  numbers.wrapS = numbers.wrapT = THREE.ClampToEdgeWrapping;
   return {
-    skin: finish(new THREE.DataArrayTexture(data, width, height, skins.length), true),
+    skin, numbers,
+    kit: layers([drawKitLayer(KITS.RSA), drawKitLayer(KITS.NZL)], KIT_SIZE),
     cloth: finish(new THREE.Texture(cloth), false),
     boots: finish(new THREE.Texture(boots), true),
     hair: finish(new THREE.Texture(hair), true),
+    face: finish(new THREE.Texture(face), false),
   };
 }
 

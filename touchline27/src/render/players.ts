@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import type { PlayerLevel, PlayerPack } from '../anim/playerPack';
 import { BONE, BONES } from '../anim/skeleton';
-import { createPlayerMaterial, DELTA_WIDTH, playerUniforms, POSE_WIDTH } from './playerMaterial';
+import { createRng } from '../core/rng';
+import { createPlayerMaterial, DELTA_WIDTH, playerUniforms, POSE_WIDTH, type PlayerUniforms } from './playerMaterial';
 import type { PlayerTextures } from './textures';
 
 /** What one player looks like. */
@@ -16,6 +17,7 @@ export interface PlayerLook {
   bald: boolean;
 }
 
+const BOOTS = [0xf2f2f2, 0x1b1c20, 0xe8472b, 0x1f5fd0, 0xd9e021, 0xf2f2f2];
 /** Seconds a player takes to dissolve from one detail level to another. */
 const FADE_TIME = 0.25;
 /** Metres around a player's hips that hold the player and their shadow. */
@@ -28,6 +30,7 @@ export class PlayerRenderer {
   private readonly looks: THREE.DataTexture;
   private readonly meshes: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.MeshStandardMaterial>[];
   private readonly deltas: THREE.DataTexture[];
+  private readonly shared: PlayerUniforms;
   private readonly shown: Uint8Array;
   private readonly from: Uint8Array;
   private readonly fade: Float32Array;
@@ -39,13 +42,13 @@ export class PlayerRenderer {
 
   constructor(pack: PlayerPack, textures: PlayerTextures, private readonly maxPlayers: number) {
     this.pose = floats(new Float32Array(POSE_WIDTH * 4 * maxPlayers), POSE_WIDTH, maxPlayers);
-    this.looks = floats(new Float32Array(2 * 4 * maxPlayers), 2, maxPlayers);
+    this.looks = floats(new Float32Array(3 * 4 * maxPlayers), 3, maxPlayers);
     this.shown = new Uint8Array(maxPlayers).fill(255);
     this.from = new Uint8Array(maxPlayers);
     this.fade = new Float32Array(maxPlayers).fill(FADE_TIME);
     this.builds = new Uint8Array(maxPlayers);
     this.hips = hipPositions(pack);
-    const shared = playerUniforms(this.pose, this.looks, textures);
+    const shared = this.shared = playerUniforms(this.pose, this.looks, textures);
     this.deltas = pack.levels.map(level => {
       const rows = Math.ceil(level.delta.length / 4 / DELTA_WIDTH), data = new Float32Array(rows * DELTA_WIDTH * 4);
       data.set(level.delta);
@@ -70,12 +73,21 @@ export class PlayerRenderer {
   /** Players part-way through a change of detail. */
   get fading(): number { return this.fade.reduce((n, t) => n + (t < FADE_TIME ? 1 : 0), 0); }
 
+  /** How wet kits and skin are, 0 to 1. */
+  setWet(wet: number): void { this.shared.uWet.value = wet; }
+  /** How sweaty players are, 0 to 1. */
+  setSweat(sweat: number): void { this.shared.uSweat.value = sweat; }
+
   setLooks(looks: readonly PlayerLook[]): void {
     const data = this.looks.image.data as Float32Array, colour = new THREE.Color();
     looks.forEach((p, i) => {
       colour.set(p.hairColor);
       this.builds[i] = p.build;
-      data.set([p.build, p.team, p.number, p.skin, colour.r, colour.g, colour.b, p.bald ? 1 : 0], i * 8);
+      data.set([p.build, p.team, p.number, p.skin, colour.r, colour.g, colour.b, p.bald ? 1 : 0], i * 12);
+      // Beards and boots vary from player to player, but one player always gets the same ones.
+      const own = createRng(p.team * 100 + p.number).fork('looks');
+      colour.set(own.pick(BOOTS));
+      data.set([own.pick([0.15, 0.3, 0.45, 0.9, 1]), colour.r, colour.g, colour.b], i * 12 + 8);
     });
     this.looks.needsUpdate = true;
   }
