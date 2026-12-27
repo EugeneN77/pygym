@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { AgentState } from '../anim/animator';
+import { newAgent, type AgentState } from '../anim/animator';
 import { loadAssets } from '../assets';
 import type { Weather } from '../config/light';
 import { QUALITY, type QualityName } from '../config/quality';
@@ -39,7 +39,7 @@ export async function shotsScene(canvas: HTMLCanvasElement): Promise<void> {
       view = createMatchView(renderer, assets, { weather, quality: QUALITY[quality], players: PLAY.length, seed });
       const looks = sampleLooks(PLAY.length, seed);
       view.setLooks(looks); view.setPriority(0, 1); view.setSize(innerWidth, innerHeight); view.setMood(0.35);
-      agents = PLAY.map(([x, z, deg, speed], i) => ({ x, z, heading: deg * Math.PI / 180, speed, turnRate: 0, accel: 0, level: 1, build: looks[i].build }));
+      agents = PLAY.map(([x, z, deg, speed], i) => newAgent({ x, z, heading: deg * Math.PI / 180, speed, level: 1, build: looks[i].build }));
       hooks.view = view;
       return { textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries };
     },

@@ -1,5 +1,5 @@
 /** Writes every move that plays once into one file. */
-import { FULL_CURL, MOVE_BONES, MOVE_FPS, type Move, type MoveId } from '../../src/anim/moves';
+import { FULL_CURL, MOVE_BONES, MOVE_FPS, type Move, type MoveId, type Track } from '../../src/anim/moves';
 import { BONE, BONES } from '../../src/anim/skeleton';
 import { writePack, type TypedArray } from '../../src/core/pack';
 import { qaxis, qmul, qrotate } from '../bvh';
@@ -10,15 +10,16 @@ import type { Take } from './take';
 
 export interface BuiltMove {
   id: MoveId;
-  track?: 'partner';
+  track?: Exclude<Track, 'self'>;
   part: Move['part'];
   blend: Move['blend'];
   marks: Record<string, number>;
   take: Take;
 }
 
-export async function packMoves(body: RigBody): Promise<Uint8Array> {
-  const moves: BuiltMove[] = await capturedMoves(body);
+export const packMoves = async (body: RigBody): Promise<Uint8Array> => encodeMoves(await capturedMoves(body), body);
+
+export function encodeMoves(moves: BuiltMove[], body: RigBody): Uint8Array {
   const arrays: Record<string, TypedArray> = { fingers: Float32Array.from(fingerBends(body.rig).flatMap(b => [...b.axis, b.angle])) };
   const meta = moves.map(({ id, track, part, blend, marks, take }) => {
     const key = track ? `${id}.${track}` : id, frames = take.rot.length;

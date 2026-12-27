@@ -58,9 +58,14 @@ export async function capturedMoves(body: RigBody): Promise<BuiltMove[]> {
   add('getUpLeft', 'getUp', left);
   add('getUpRight', 'getUp', mirrorTake(left));
 
+  /** Goes dead straight, so that the player covers the same ground whichever foot they begin on. */
+  const eitherFoot = (id: BuiltMove['id'], take: Take) => {
+    take.travel = take.travel.map(([, z]) => [0, z, 0]);
+    add(id, 'run', take); out.push({ id, track: 'mirror', part: 'full', blend: 'run', marks: {}, take: mirrorTake(take) });
+  };
   const stop = await capture(body, 'cmu/127_17', 14, 140, 0.8);
-  add('stop', 'run', travel(clean(runAhead(stop, 0, 20), body), { hips }));
+  eitherFoot('stop', travel(clean(runAhead(stop, 0, 20), body), { hips }));
   const start = await capture(body, 'cmu/127_17', 244, 356, 0.85);
-  add('start', 'run', travel(clean(runAhead(start, 20, last(start)), body), { hips }));
+  eitherFoot('start', travel(clean(runAhead(start, 20, last(start)), body), { hips }));
   return out;
 }

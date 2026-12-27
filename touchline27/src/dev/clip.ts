@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { AgentState } from '../anim/animator';
+import { newAgent, type AgentState } from '../anim/animator';
 import { loadAssets } from '../assets';
 import { createStage } from '../bench/stage';
 import type { Weather } from '../config/match';
@@ -27,7 +27,7 @@ export async function clipScene(canvas: HTMLCanvasElement): Promise<void> {
       const view = createMatchView(renderer, assets, { weather, quality: QUALITY.high, players: 3, seed: 27 }), looks = sampleLooks(3, 31);
       looks.forEach((l, i) => { l.team = (i === 1 ? 1 : 0); l.build = [2, 4, 1][i]; l.number = [12, 4, 9][i]; });
       view.setLooks(looks); view.setSize(innerWidth, innerHeight);
-      const agents: AgentState[] = [0, 1, 2].map(i => ({ x: -i * 1.7, z: i * 1.5 - 1.5, heading: 0, speed: 2.4, turnRate: 0, accel: 0, level: 0, build: looks[i].build }));
+      const agents: AgentState[] = [0, 1, 2].map(i => newAgent({ x: -i * 1.7, z: i * 1.5 - 1.5, speed: 2.4, build: looks[i].build }));
       let t = 0;
       step = dt => {
         t += dt;

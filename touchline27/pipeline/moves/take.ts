@@ -89,7 +89,7 @@ export function mirrorTake(t: Take): Take {
     rot: t.rot.map(frame => frame.map((_, i) => { const o = frame[MIRROR[i]]; return [o[0], -o[1], -o[2], o[3]] as Quat; })),
     root: t.root.map(r => [-r[0], r[1], r[2]]),
     curl: t.curl.map(([l, r]) => [r, l]), contact: t.contact.map(([l, r]) => [r, l]),
-    travel: t.travel.map(([x, z, turn]) => [-x, z, -turn]),
+    travel: t.travel.map(([x, z, turn]) => [0 - x, z, 0 - turn]),
   };
 }
 

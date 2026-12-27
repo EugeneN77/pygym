@@ -54,10 +54,13 @@ export interface Move {
   fingers: Float32Array;
 }
 
+/** The other player in a paired move, or the same move begun on the other foot. */
+export type Track = 'self' | 'partner' | 'mirror';
+
 export interface MoveSet {
-  has(id: MoveId, track?: 'self' | 'partner'): boolean;
+  has(id: MoveId, track?: Track): boolean;
   /** `partner` is the other player's half of a paired move. */
-  get(id: MoveId, track?: 'self' | 'partner'): Move;
+  get(id: MoveId, track?: Track): Move;
 }
 
 export function loadMoves(buffer: ArrayBuffer): MoveSet {
@@ -66,7 +69,7 @@ export function loadMoves(buffer: ArrayBuffer): MoveSet {
     const part = (n: string) => arrays[`${m.key}.${n}`];
     all.set(m.key, { ...m, travel: part('travel'), rot: part('rot'), root: part('root'), curl: part('curl'), contact: part('contact'), fingers: arrays.fingers } as Move);
   }
-  const key = (id: MoveId, track: 'self' | 'partner') => (track === 'self' ? id : `${id}.partner`);
+  const key = (id: MoveId, track: Track) => (track === 'self' ? id : `${id}.${track}`);
   return {
     has: (id, track = 'self') => all.has(key(id, track)),
     get(id, track = 'self') {

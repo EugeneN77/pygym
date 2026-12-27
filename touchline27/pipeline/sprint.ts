@@ -4,6 +4,7 @@ import { bendLimb } from '../src/anim/reach';
 import { qaxis, qinv, qmul, qslerp, type Quat, type Vec3 } from './bvh';
 import type { Loop } from './loops';
 import type { RigBody, Shape } from './moves/body';
+import { ease } from './moves/take';
 
 const RAD = Math.PI / 180, X: Vec3 = [1, 0, 0];
 
@@ -93,9 +94,9 @@ export function makeFaster(run: Loop, target: GaitTarget, body: RigBody): Loop &
 
   // The leg in the air, as angles: thigh from hanging down (forwards positive) and bend of the knee.
   const thigh = round([[0, 27], [s, -24], [s + 0.07, -29], [0.5, 14], [0.6, T * 0.76], [0.7, T], [0.8, T * 0.93], [0.91, 44]]);
-  const knee = round([[0, 18], [s, 20], [s + 0.07, 42], [0.4, K * 0.86], [0.49, K], [0.58, K * 0.93], [0.7, K * 0.67], [0.82, 54], [0.92, 33]]);
+  const knee = round([[0, 18], [s, 24], [s + 0.05, 44], [0.37, K * 0.7], [0.45, K * 0.94], [0.52, K], [0.6, K * 0.9], [0.7, K * 0.67], [0.82, 54], [0.92, 33]]);
   // How far the heel is up from flat, for the foot on the ground, and the ankle's bend for the foot in the air.
-  const heel = (u: number) => (u < s * 0.45 ? 9 - 5 * u / (s * 0.45) : 4 + 60 * ((u - s * 0.45) / (s * 0.55)) ** 2);
+  const heel = (u: number) => (u < s * 0.45 ? 9 - 5 * u / (s * 0.45) : 4 + 60 * ((u - s * 0.45) / (s * 0.55)) ** 1.5);
   const ankle = round([[0, -8], [s, -24], [s + 0.12, -26], [0.5, -6], [0.7, 6], [0.9, 2]]);
 
   // On the ground the ball of the foot moves straight back at the speed of the run.
@@ -115,6 +116,7 @@ export function makeFaster(run: Loop, target: GaitTarget, body: RigBody): Loop &
   }
   whole.root = whole.root.map(r => [r[0], r[1] + height, r[2]]);
 
+  const TOE_BEND = 50; // as far as toes bend back at push-off, let go again over the next fifth of a stride
   const upper = body.legs[0].upper, lower = body.legs[0].lower, end = body.legs[0].end, toe = BONE.toeL;
   const thighLong = Math.hypot(...[0, 1, 2].map(c => bind[lower * 3 + c] - bind[upper * 3 + c])), shin = L - thighLong;
   const free = (u: number, f: number) => { // where the angles alone would put the ankle
@@ -139,7 +141,7 @@ export function makeFaster(run: Loop, target: GaitTarget, body: RigBody): Loop &
     q.set(qmul(outward, qaxis(X, lift)), upper * 4); q.set(qmul(outward, qaxis(X, lift - knee(u) * RAD)), lower * 4);
     body.hang(q, p, lower); body.hang(q, p, end);
     bendLimb(q, p, bind, body.legs[0], -x * side, at.y, at.z);
-    const footTurn = qmul(qaxis([0, 1, 0], 0.06), qaxis(X, -pitch * RAD)), bent = down ? Math.min(50, Math.max(0, pitch)) : 25 * Math.max(0, 1 - (u - s) / 0.12);
+    const footTurn = qmul(qaxis([0, 1, 0], 0.06), qaxis(X, -pitch * RAD)), bent = down ? Math.min(TOE_BEND, Math.max(0, pitch)) : Math.min(TOE_BEND, heel(s)) * (1 - ease((u - s) / 0.24));
     const world = (i: number) => [q[i * 4], q[i * 4 + 1], q[i * 4 + 2], q[i * 4 + 3]] as Quat;
     const parts: Quat[] = [];
     parts[0] = qmul(qinv(world(BONE.pelvis)), world(upper)); parts[1] = qmul(qinv(world(upper)), world(lower));

@@ -32,7 +32,7 @@ export function createMatchView(renderer: THREE.WebGLRenderer, assets: Assets, {
   const effects = createWeather(scene, weather, stadium.lamps, quality);
   pitch.setWet(effects.wet);
 
-  const animator = new Animator(assets.clips, assets.players, count, seed), players = new PlayerRenderer(assets.players, assets.textures, count);
+  const animator = new Animator(assets.clips, assets.moves, assets.players, count, seed), players = new PlayerRenderer(assets.players, assets.textures, count);
   players.setWet(effects.wet);
   const marks = new GroundShadows(count, plan, weather);
   scene.add(players.group, marks.mesh);

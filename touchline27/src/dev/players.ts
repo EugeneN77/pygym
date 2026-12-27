@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Animator, type AgentState } from '../anim/animator';
+import { Animator, newAgent, type AgentState } from '../anim/animator';
 import { loadAssets } from '../assets';
 import { createRng } from '../core/rng';
 import { hooks } from '../debug';
@@ -11,16 +11,16 @@ import { stage } from './stage';
 export async function playersScene(canvas: HTMLCanvasElement, query: URLSearchParams): Promise<void> {
   const count = Number(query.get('count') ?? 30), nearCap = Number(query.get('near') ?? 6);
   const { renderer, stats, scene, camera, draw } = stage(canvas);
-  const { players: pack, clips, textures } = await loadAssets();
-  const players = new PlayerRenderer(pack, textures, count), animator = new Animator(clips, pack, count, 27), rng = createRng(27);
+  const { players: pack, clips, moves, textures } = await loadAssets();
+  const players = new PlayerRenderer(pack, textures, count), animator = new Animator(clips, moves, pack, count, 27), rng = createRng(27);
   scene.add(players.group);
   const looks: PlayerLook[] = Array.from({ length: count }, (_, i) => ({
     build: i % 6, team: (i % 2) as 0 | 1, number: i % 15 + 1, skin: (Math.floor(i / 2) % 4) as 0 | 1 | 2 | 3, hairColor: [0x1a120c, 0x3b2616, 0x6b4a2a][i % 3], bald: i % 7 === 3,
   }));
   players.setLooks(looks);
-  const agents: AgentState[] = Array.from({ length: count }, (_, i) => ({
+  const agents: AgentState[] = Array.from({ length: count }, (_, i) => newAgent({
     x: ((i % 6) - 2.5) * (2.2 + Math.floor(i / 6) * 0.8), z: 4 - Math.floor(i / 6) * 9, heading: rng.range(-0.5, 0.5) + (i % 2 ? Math.PI : 0),
-    speed: 0, turnRate: 0, accel: 0, level: 1, build: looks[i].build,
+    level: 1, build: looks[i].build,
   }));
   const speeds = agents.map((_, i) => [0, 1.5, 3, 4.5, 5.5][i % 5]);
   const distances = new Float32Array(count), priority = new Uint8Array(count), levels = new Uint8Array(count).fill(1), next = new Uint8Array(count);

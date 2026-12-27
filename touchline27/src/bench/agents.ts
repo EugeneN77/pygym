@@ -1,4 +1,4 @@
-import type { AgentState } from '../anim/animator';
+import { newAgent, type AgentState } from '../anim/animator';
 import { clamp } from '../core/math';
 import { createRng } from '../core/rng';
 import type { PlayerLook } from '../render/players';
@@ -42,7 +42,7 @@ export function createAgents(count: 14 | 30, seed: number): Agents {
   };
   const states: AgentState[] = roles.map((r, i) => {
     const g = line(r, 'set');
-    return { x: g.x, z: g.z, heading: r.team === 0 ? 0 : Math.PI, speed: 0, turnRate: 0, accel: 0, level: 1, build: looks[i].build };
+    return newAgent({ x: g.x, z: g.z, heading: r.team === 0 ? 0 : Math.PI, level: 1, build: looks[i].build });
   });
 
   let clock = 0, stage: keyof typeof PHASE = 'run';

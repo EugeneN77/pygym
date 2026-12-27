@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { expect } from 'vitest';
 import { RigBody } from '../../../pipeline/moves/body';
-import { loadMoves, sampleMove, type Move, type MoveId, type MoveSet } from '../../../src/anim/moves';
+import { loadMoves, sampleMove, type Move, type MoveId, type MoveSet, type Track } from '../../../src/anim/moves';
 import { loadPlayers } from '../../../src/anim/playerPack';
 import { BONE, BONES } from '../../../src/anim/skeleton';
 
@@ -122,4 +122,4 @@ export function expectHuman(m: Move, name: string = m.id): void {
   expect(footDrift(m), `${name}: planted feet`).toBeLessThan(0.02);
   expect(low.depth, `${name}: ${low.part} at ${low.at.toFixed(2)} s`).toBeGreaterThan(-0.01);
 }
-export const get = (id: MoveId, track?: 'self' | 'partner') => moves.get(id, track);
+export const get = (id: MoveId, track?: Track) => moves.get(id, track);

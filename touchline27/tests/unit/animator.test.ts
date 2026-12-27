@@ -1,78 +1,10 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { Animator, MAX_STEP, type AgentState } from '../../src/anim/animator';
-import { loadClips } from '../../src/anim/clips';
-import { loadPlayers } from '../../src/anim/playerPack';
+import { Animator, MAX_STEP, newAgent, type AgentState } from '../../src/anim/animator';
 import { BONE, BONES, LEVEL_BONES } from '../../src/anim/skeleton';
 import { anim } from '../../src/config/anim';
 import { qHalfTwist, qMul } from '../../src/core/math';
-
-const read = (name: string) => {
-  const file = readFileSync(new URL(`../../assets/${name}`, import.meta.url));
-  return file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer;
-};
-const players = loadPlayers(read('players.bin'));
-const clips = loadClips(read('clips.bin'));
-const DEG = 180 / Math.PI;
-const agent = (over: Partial<AgentState> = {}): AgentState =>
-  ({ x: 0, z: 0, heading: 0, speed: 0, turnRate: 0, accel: 0, level: 0, build: 3, ...over });
-
-/** Height of the ball of the foot when standing flat. */
-function restingHeight(build: number): number {
-  let y = 0;
-  for (let i = BONE.toeL; i >= 0; i = BONES[i].parent) y += players.bindLocal[(build * BONES.length + i) * 3 + 1];
-  return y;
-}
-
-/** Moves one agent through a script and watches what its body does. */
-class Run {
-  readonly a: AgentState;
-  readonly animator: Animator;
-  time = 0;
-  maxFootSlide = 0; maxJointStepDeg = 0; anyNaN = false; highestPlant = 0; plantedFrames = 0; frames = 0; lowestToe = 9;
-  private anchor: ([number, number] | null)[] = [null, null];
-  private last: Float32Array | null = null;
-  constructor(start: Partial<AgentState> = {}, seed = 1) {
-    this.a = agent(start);
-    this.animator = new Animator(clips, players, 1, seed);
-  }
-  /** Same rules as the game: long frames only simulate a quarter of a second. */
-  step(dt: number, drive?: (t: number, a: AgentState) => void) {
-    const a = this.a, move = Math.min(dt, 0.25);
-    const before = a.speed;
-    this.time += move; drive?.(this.time, a);
-    a.accel = (a.speed - before) / move;
-    a.heading += a.turnRate * move;
-    a.x += Math.sin(a.heading) * a.speed * move; a.z -= Math.cos(a.heading) * a.speed * move;
-    this.animator.update(dt, [a]);
-    this.watch();
-  }
-  watch() {
-    const p = new Float32Array(3), { animator } = this;
-    this.frames++;
-    for (const [foot, bone] of [BONE.toeL, BONE.toeR].entries()) {
-      animator.jointWorld(0, bone, p);
-      this.lowestToe = Math.min(this.lowestToe, p[1]);
-      if (!animator.planted[foot]) { this.anchor[foot] = null; continue; }
-      this.plantedFrames++;
-      const from = this.anchor[foot] ??= [p[0], p[2]];
-      this.maxFootSlide = Math.max(this.maxFootSlide, Math.hypot(p[0] - from[0], p[2] - from[1]));
-      this.highestPlant = Math.max(this.highestPlant, p[1]);
-    }
-    const pose = animator.pose;
-    if (pose.some(Number.isNaN)) this.anyNaN = true;
-    if (this.last) for (const b of LEVEL_BONES[this.a.level]) {
-      let trace = 0;
-      for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) trace += pose[b * 12 + r * 4 + c] * this.last[b * 12 + r * 4 + c];
-      this.maxJointStepDeg = Math.max(this.maxJointStepDeg, Math.acos(Math.max(-1, Math.min(1, (trace - 1) / 2))) * DEG);
-    }
-    this.last = pose.slice();
-  }
-  go(seconds: number, hz = 60, drive?: (t: number, a: AgentState) => void): this {
-    for (let i = 0; i < Math.round(seconds * hz); i++) this.step(1 / hz, drive);
-    return this;
-  }
-}
+import { largestJump } from './helpers/act';
+import { clips, DEG, moves, players, restingHeight, Run } from './helpers/run';
 
 /** Speeds up, cuts left and right, stops and goes again. */
 const zigzag = (t: number, a: AgentState) => {
@@ -132,6 +64,8 @@ describe('planted feet', () => {
 
 test('no joint jumps while speed and turn change', () =>
   expect(new Run().go(10, 60, zigzag).maxJointStepDeg).toBeLessThan(25));
+test.each([5.5, 7.5, 9, 9.7])('no joint jumps in a steady run at %s m/s', v =>
+  expect(largestJump(new Run({ speed: v }).go(1), 2)).toBeLessThan(30)); // a sprinter's shin and foot swing up to 28 degrees in a sixtieth
 
 test('30, 60 and 120 Hz agree', () => {
   const phaseAfter = (hz: number) => new Run({ speed: 1 }).go(4, hz, (t, a) => { a.speed = 1 + t; }).animator.phase(0);
@@ -162,7 +96,7 @@ test('a player moved to a new spot does not stretch a leg back to the old one', 
 });
 
 test('teammates at the same speed are not in step', () => {
-  const animator = new Animator(clips, players, 15, 7), agents = Array.from({ length: 15 }, () => agent({ speed: 3.5 }));
+  const animator = new Animator(clips, moves, players, 15, 7), agents = Array.from({ length: 15 }, () => newAgent({ speed: 3.5 }));
   for (let i = 0; i < 120; i++) animator.update(1 / 60, agents);
   const phases = agents.map((_, i) => animator.phase(i) % 1).sort((a, b) => a - b);
   const gaps = phases.map((p, i) => (i ? p - phases[i - 1] : p + 1 - phases[14]));
@@ -230,8 +164,8 @@ test('shorts swing in a run and hang still on a standing player', () => {
 });
 
 test('thirty animated players fit the frame budget', () => {
-  const animator = new Animator(clips, players, 30, 1);
-  const agents = Array.from({ length: 30 }, (_, i) => agent({ x: i, speed: 1 + i * 0.15, level: i < 6 ? 0 : i < 20 ? 1 : 2, build: i % 6 }));
+  const animator = new Animator(clips, moves, players, 30, 1);
+  const agents = Array.from({ length: 30 }, (_, i) => newAgent({ x: i, speed: 1 + i * 0.15, level: i < 6 ? 0 : i < 20 ? 1 : 2, build: i % 6 }));
   for (let i = 0; i < 200; i++) animator.update(1 / 60, agents);
   const start = performance.now();
   for (let i = 0; i < 300; i++) animator.update(1 / 60, agents);

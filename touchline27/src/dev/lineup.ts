@@ -1,4 +1,4 @@
-import { Animator, type AgentState } from '../anim/animator';
+import { Animator, newAgent, type AgentState } from '../anim/animator';
 import { loadAssets } from '../assets';
 import { hooks } from '../debug';
 import { PlayerRenderer } from '../render/players';
@@ -8,12 +8,10 @@ const HAIR = [0x120d0a, 0x1a120c, 0x5a3d22, 0x0f0c0b, 0x8a6a3c, 0x3b2616];
 
 /** The six builds side by side, for checking kits and faces. Used by tests/browser/kits.cjs. */
 export async function lineupScene(canvas: HTMLCanvasElement): Promise<void> {
-  const { scene, camera, draw } = stage(canvas), { players: pack, clips, textures } = await loadAssets();
-  const players = new PlayerRenderer(pack, textures, 6), animator = new Animator(clips, pack, 6, 5);
+  const { scene, camera, draw } = stage(canvas), { players: pack, clips, moves, textures } = await loadAssets();
+  const players = new PlayerRenderer(pack, textures, 6), animator = new Animator(clips, moves, pack, 6, 5);
   scene.add(players.group);
-  const agents: AgentState[] = Array.from({ length: 6 }, (_, i) => ({
-    x: (i - 2.5) * 1.05, z: 0, heading: 0, speed: 0, turnRate: 0, accel: 0, level: 0, build: i,
-  }));
+  const agents: AgentState[] = Array.from({ length: 6 }, (_, i) => newAgent({ x: (i - 2.5) * 1.05, build: i }));
   Object.assign(hooks, {
     /** Turns everyone to `heading`, dressed for `team`, and points the camera at a height. */
     pose(team: 0 | 1, heading: number, wet: number, level: 0 | 1 | 2 = 0) {
