@@ -16,6 +16,8 @@ export const MOVE_IDS = {
   setPieces: ['scrumBind', 'scrumDrive', 'lineoutThrow', 'lineoutJump', 'tapAndGo'],
 } as const;
 export type MoveId = (typeof MOVE_IDS)[keyof typeof MOVE_IDS][number];
+/** Poses for carrying the ball. They hold one or both arms still over any other movement. */
+export type HoldId = 'carryL' | 'carryR' | 'carryBoth';
 
 /** These repeat for as long as they are needed and live in clips.bin. The other 60 play once and live in moves.bin. */
 export const LOOP_IDS = ['idle', 'idleReady', 'idleHands', 'walk', 'jog', 'run', 'fast', 'sprint', 'shuffleL', 'shuffleR', 'backpedal'] as const satisfies readonly MoveId[];
@@ -30,12 +32,18 @@ const SLOT = BONES.map((_, i) => MOVE_BONES.indexOf(i));
 const FINGERS = BONES.map((b, i) => ({ b, i })).filter(({ b }) => /^(thumb|index|middle|ring|little)\d[LR]$/.test(b.name)).map(({ i }) => i);
 const FINGER = BONES.map((_, i) => FINGERS.indexOf(i));
 
+/**
+ * A whole-body move replaces the stride. An upper-body move has the arms to itself, and bends the trunk on top of what the
+ * stride does with it: its trunk is given as turns away from standing straight.
+ */
 export interface Move {
-  id: MoveId;
+  id: MoveId | HoldId;
   seconds: number;
   frames: number;
   /** Whether the move owns the whole body, or only the spine upwards while the legs keep running. */
   part: 'full' | 'upper';
+  /** Arms the move needs for itself even while they carry the ball: 1 left, 2 right, 3 both. */
+  arms: 0 | 1 | 2 | 3;
   /** Which blend time brings the move in. */
   blend: keyof typeof blend;
   /** Moments that matter, in seconds from the start. */
@@ -58,9 +66,13 @@ export interface Move {
 export type Track = 'self' | 'partner' | 'mirror';
 
 export interface MoveSet {
-  has(id: MoveId, track?: Track): boolean;
+  has(id: MoveId | HoldId, track?: Track): boolean;
   /** `partner` is the other player's half of a paired move. */
-  get(id: MoveId, track?: Track): Move;
+  get(id: MoveId | HoldId, track?: Track): Move;
+  /** Where the ball sits in the hand: tucked left, tucked right, left palm, right palm. Position and rotation, seven numbers each. */
+  readonly grips: Float32Array;
+  /** For each build, how much further out they tuck the ball on the left and on the right: three numbers each, as the chest sees it. */
+  readonly clear: Float32Array;
 }
 
 export function loadMoves(buffer: ArrayBuffer): MoveSet {
@@ -69,8 +81,9 @@ export function loadMoves(buffer: ArrayBuffer): MoveSet {
     const part = (n: string) => arrays[`${m.key}.${n}`];
     all.set(m.key, { ...m, travel: part('travel'), rot: part('rot'), root: part('root'), curl: part('curl'), contact: part('contact'), fingers: arrays.fingers } as Move);
   }
-  const key = (id: MoveId, track: Track) => (track === 'self' ? id : `${id}.${track}`);
+  const key = (id: string, track: Track) => (track === 'self' ? id : `${id}.${track}`);
   return {
+    grips: arrays.grips as Float32Array, clear: arrays.clear as Float32Array,
     has: (id, track = 'self') => all.has(key(id, track)),
     get(id, track = 'self') {
       const move = all.get(key(id, track));

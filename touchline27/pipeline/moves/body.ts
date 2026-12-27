@@ -11,7 +11,8 @@ const N = BONES.length;
 
 /** World rotations (71 × 4) and positions (71 × 3). */
 export interface Shape { q: Float64Array; p: Float64Array }
-export type Part = 'hands' | 'feet' | 'rest';
+/** `trunk` is the part of `rest` that is neither head nor limbs. */
+export type Part = 'hands' | 'feet' | 'rest' | 'trunk';
 
 interface Skin { bone: Uint8Array; at: Float32Array; weight: Float32Array; count: number }
 
@@ -38,6 +39,7 @@ export class RigBody {
     this.skin = {
       hands: skinOf(pack, build, bind, 0, n => /^(hand|thumb|index|middle|ring|little)/.test(n)),
       feet: skinOf(pack, build, bind, 1, n => /^(foot|toe)/.test(n)),
+      trunk: skinOf(pack, build, bind, 1, n => /^(pelvis|spine|clavicle)/.test(n)),
       rest: skinOf(pack, build, bind, 1, n => !/^(hand|foot|toe|hem|shorts|ballSocket)/.test(n)),
     };
   }
@@ -59,6 +61,17 @@ export class RigBody {
     const { parent } = BONES[i], { bind } = this.rig;
     qApply(p, i * 3, q, parent * 4, bind[i * 3] - bind[parent * 3], bind[i * 3 + 1] - bind[parent * 3 + 1], bind[i * 3 + 2] - bind[parent * 3 + 2]);
     for (let c = 0; c < 3; c++) p[i * 3 + c] += p[parent * 3 + c];
+  }
+
+  /** Where the skin is, three numbers a point. */
+  points({ q, p }: Shape, part: Part): Float64Array {
+    const { bone, at, weight, count } = this.skin[part], out = new Float64Array(count * 3), v = new Float64Array(3);
+    for (let i = 0; i < count; i++) for (let k = i * 4; k < i * 4 + 4; k++) {
+      if (weight[k] === 0) continue;
+      qApply(v, 0, q, bone[k] * 4, at[k * 3], at[k * 3 + 1], at[k * 3 + 2]);
+      for (let c = 0; c < 3; c++) out[i * 3 + c] += weight[k] * (p[bone[k] * 3 + c] + v[c]);
+    }
+    return out;
   }
 
   /** Height of the lowest bit of skin. With `side`, only that hand or foot. */

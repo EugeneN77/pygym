@@ -1,12 +1,15 @@
 /** Plays moves on the runner and compares what the body does. */
-import type { AgentState } from '../../../src/anim/animator';
+import type { AgentState, Carry } from '../../../src/anim/animator';
 import type { Move, MoveId, MoveSet } from '../../../src/anim/moves';
 import { loadMoves } from '../../../src/anim/moves';
 import { BONE, BONES, LEVEL_BONES } from '../../../src/anim/skeleton';
 import { encodeMoves } from '../../../pipeline/moves/pack';
-import { qaxis, qmul, type Quat } from '../../../pipeline/bvh';
+import { qaxis, qmul, qrotate, type Quat } from '../../../pipeline/bvh';
+import { RigBody, type Shape } from '../../../pipeline/moves/body';
+import { palmOf } from '../../../pipeline/moves/poseKit';
+import { ballIn } from '../../../src/core/ball';
 import { ease } from '../../../pipeline/moves/take';
-import { body, DEG, moves, type V } from './human';
+import { body, DEG, moves, players, type V } from './human';
 import { loop } from './gait';
 import { Run } from './run';
 
@@ -18,7 +21,8 @@ export function withCelebration(): MoveSet {
   if (moves.has('celebrate1')) return moves;
   if (celebration) return celebration;
   const idle = loop('idle'), frames = 73;
-  const stand = BONES.map((_, i) => [...idle.rot.subarray(i * 4, i * 4 + 4)] as Quat), root = [...idle.root.subarray(0, 3)] as V;
+  // An upright trunk leaves the runner's own as it is.
+  const stand = BONES.map((b, i) => (/^(pelvis|spine|neck|head)/.test(b.name) ? [0, 0, 0, 1] : [...idle.rot.subarray(i * 4, i * 4 + 4)]) as Quat), root = [...idle.root.subarray(0, 3)] as V;
   const rot = Array.from({ length: frames }, (_, f) => {
     const up = ease(f / 24), frame = stand.slice();
     frame[BONE.upperArmL] = qmul(qaxis([0, 0, 1], -2.3 * up), stand[BONE.upperArmL]);
@@ -28,7 +32,7 @@ export function withCelebration(): MoveSet {
   const extra = loadMoves(encodeMoves([{ id: 'celebrate1', part: 'upper', blend: 'run', marks: {}, take: {
     rot, root: rot.map(() => root), curl: rot.map(() => [0.3, 0.3]), contact: rot.map(() => [true, true]), travel: rot.map(() => [0, 0, 0]),
   } }], body).slice().buffer as ArrayBuffer);
-  return celebration = { has: (id, track) => extra.has(id, track) || moves.has(id, track), get: (id, track) => (extra.has(id, track) ? extra : moves).get(id, track) };
+  return celebration = { grips: moves.grips, clear: moves.clear, has: (id, track) => extra.has(id, track) || moves.has(id, track), get: (id, track) => (extra.has(id, track) ? extra : moves).get(id, track) };
 }
 
 export const running = (speed: number) => new Run({ speed }, 1, withCelebration()).go(1);
@@ -106,4 +110,40 @@ export function bendsNow(r: Run): Record<'calfL' | 'calfR' | 'foreArmL' | 'foreA
     return angle(`thigh${s}`, `calf${s}`, `foot${s}`) * (out < -0.01 ? -1 : 1);
   };
   return { calfL: knee('L'), calfR: knee('R'), foreArmL: angle('upperArmL', 'foreArmL', 'handL'), foreArmR: angle('upperArmR', 'foreArmR', 'handR') };
+}
+
+/** A player who has settled into carrying the ball. */
+export function carrying({ how, ...state }: Partial<AgentState> & { how: Carry }): Run {
+  const r = new Run(state, 1, withCelebration());
+  r.animator.carry(0, how);
+  return r.go(1);
+}
+const bones = BONES.map(() => new Float64Array(7));
+const placed = (r: Run): Shape => {
+  const q = new Float64Array(BONES.length * 4), p = new Float64Array(BONES.length * 3);
+  bones.forEach((o, i) => { r.animator.bone(0, i, o); p.set(o.subarray(0, 3), i * 3); q.set(o.subarray(3), i * 4); });
+  return { q, p };
+};
+const bodies = players.builds.map((_, b) => new RigBody(players, b));
+/** A point as the ball sees it. */
+function fromBall(r: Run, at: readonly number[]): V {
+  const o = new Float64Array(7);
+  if (!r.animator.ball(0, o)) throw new Error('nobody holds the ball');
+  return qrotate([-o[3], -o[4], -o[5], o[6]], [at[0] - o[0], at[1] - o[1], at[2] - o[2]]);
+}
+/** Gap between the ball's skin and the palms that should be on it, metres. */
+export const palmToBall = (r: Run, how: Carry): number =>
+  Math.max(...[0, 1].filter(s => how === 'both' || how === (s ? 'right' : 'left')).map(s => Math.abs(ballIn(...fromBall(r, palmOf(bodies[r.a.build], placed(r), s as 0 | 1).at)))));
+/** How far the ball cuts into the carrier, metres. Hands wrap round it, so they do not count. */
+export function skinInBall(r: Run): number {
+  const points = bodies[r.a.build].points(placed(r), 'rest');
+  let worst = 0;
+  for (let i = 0; i < points.length; i += 3) worst = Math.max(worst, ballIn(...fromBall(r, [points[i], points[i + 1], points[i + 2]])));
+  return worst;
+}
+/** A point as the chest sees it. */
+export function fromChest(r: Run, at: readonly number[]): V {
+  const o = new Float64Array(7);
+  r.animator.bone(0, BONE.spine4, o);
+  return qrotate([-o[3], -o[4], -o[5], o[6]], [at[0] - o[0], at[1] - o[1], at[2] - o[2]]);
 }

@@ -20,6 +20,8 @@ export interface Take {
   contact: [boolean, boolean][];
   /** Where the player counts as standing: right, back, and turned to the right in radians. */
   travel: Vec3[];
+  /** Where the ball is, for moves that handle it. */
+  ball?: { at: Vec3; turn: Quat }[];
 }
 
 export const ease = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
@@ -90,6 +92,7 @@ export function mirrorTake(t: Take): Take {
     root: t.root.map(r => [-r[0], r[1], r[2]]),
     curl: t.curl.map(([l, r]) => [r, l]), contact: t.contact.map(([l, r]) => [r, l]),
     travel: t.travel.map(([x, z, turn]) => [0 - x, z, 0 - turn]),
+    ball: t.ball?.map(({ at, turn: [x, y, z, w] }) => ({ at: [-at[0], at[1], at[2]], turn: [x, -y, -z, w] })),
   };
 }
 
