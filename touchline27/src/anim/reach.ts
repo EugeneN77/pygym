@@ -1,4 +1,4 @@
-import { clamp, qApply, qAxis, qBetween, qMul, type Floats } from '../core/math';
+import { clamp, hypot, qApply, qAxis, qBetween, qMul, type Floats } from '../core/math';
 import { BONE } from './skeleton';
 
 /** Two bones that end in a hand or foot, and the axis their middle joint folds about, in the upper bone's own frame. */
@@ -12,7 +12,7 @@ export const LEG_LIMBS: readonly [Limb, Limb] = ['L', 'R'].map(s =>
 export function armLimbs(bind: Floats): [Limb, Limb] {
   return ['L', 'R'].map(s => {
     const upper = BONE[`upperArm${s}`], lower = BONE[`foreArm${s}`];
-    const x = bind[lower * 3] - bind[upper * 3], y = bind[lower * 3 + 1] - bind[upper * 3 + 1], n = Math.hypot(x, y);
+    const x = bind[lower * 3] - bind[upper * 3], y = bind[lower * 3 + 1] - bind[upper * 3 + 1], n = hypot(x, y);
     return { upper, lower, end: BONE[`hand${s}`], hinge: [-y / n, x / n, 0] };
   }) as unknown as [Limb, Limb];
 }
@@ -26,8 +26,8 @@ const off = (bind: Floats, a: number, b: number, c: number) => bind[b * 3 + c] -
  */
 export function bendLimb(q: Floats, p: Floats, bind: Floats, limb: Limb, x: number, y: number, z: number, reach = 0.9995): void {
   const { upper, lower, end, hinge } = limb, h = upper * 3, k = lower * 3, n = end * 3;
-  const upperLength = Math.hypot(off(bind, upper, lower, 0), off(bind, upper, lower, 1), off(bind, upper, lower, 2));
-  const lowerLength = Math.hypot(off(bind, lower, end, 0), off(bind, lower, end, 1), off(bind, lower, end, 2));
+  const upperLength = hypot(off(bind, upper, lower, 0), off(bind, upper, lower, 1), off(bind, upper, lower, 2));
+  const lowerLength = hypot(off(bind, lower, end, 0), off(bind, lower, end, 1), off(bind, lower, end, 2));
   const dx = x - p[h], dy = y - p[h + 1], dz = z - p[h + 2];
   const d = clamp(Math.sqrt(dx * dx + dy * dy + dz * dz), Math.abs(upperLength - lowerLength) + 0.02, (upperLength + lowerLength) * reach);
 
@@ -48,7 +48,7 @@ export function bendLimb(q: Floats, p: Floats, bind: Floats, limb: Limb, x: numb
   wx = ux + t[8]; wy = uy + t[9]; wz = uz + t[10];
   qBetween(t, 4, wx, wy, wz, dx, dy, dz);
   qMul(q, upper * 4, t, 4, q, upper * 4); qMul(q, lower * 4, t, 4, q, lower * 4);
-  settle(q, p, bind, limb);
+  rejoin(q, p, bind, limb);
 }
 
 /** Turns the limb about the line from its root to its end until the middle joint points as near as it can to (x, y, z), a direction. */
@@ -67,11 +67,11 @@ export function swingLimb(q: Floats, p: Floats, bind: Floats, limb: Limb, x: num
   const angle = Math.atan2(cx * ax + cy * ay + cz * az, mx * vx + my * vy + mz * vz);
   qAxis(t, 4, ax, ay, az, angle * share);
   qMul(q, upper * 4, t, 4, q, upper * 4); qMul(q, lower * 4, t, 4, q, lower * 4);
-  settle(q, p, bind, limb);
+  rejoin(q, p, bind, limb);
 }
 
 /** Works out where the middle and end joints are after their bones turned. */
-function settle(q: Floats, p: Floats, bind: Floats, { upper, lower, end }: Limb): void {
+export function rejoin(q: Floats, p: Floats, bind: Floats, { upper, lower, end }: Limb): void {
   const h = upper * 3, k = lower * 3, n = end * 3;
   qApply(p, k, q, upper * 4, off(bind, upper, lower, 0), off(bind, upper, lower, 1), off(bind, upper, lower, 2));
   for (let c = 0; c < 3; c++) p[k + c] += p[h + c];

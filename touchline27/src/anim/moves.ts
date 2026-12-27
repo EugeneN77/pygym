@@ -75,6 +75,8 @@ export interface MoveSet {
   readonly clear: Float32Array;
   /** For each build and each kick, how far their boot must move to meet the ball: three numbers, as the kicker faces. */
   readonly strikes: Float32Array;
+  /** How the second player of each paired move holds on. See `HOLD_SIZE` in `pairs.ts`. */
+  readonly holds: Float32Array;
 }
 
 export function loadMoves(buffer: ArrayBuffer): MoveSet {
@@ -85,7 +87,7 @@ export function loadMoves(buffer: ArrayBuffer): MoveSet {
   }
   const key = (id: string, track: Track) => (track === 'self' ? id : `${id}.${track}`);
   return {
-    grips: arrays.grips as Float32Array, clear: arrays.clear as Float32Array, strikes: arrays.strikes as Float32Array,
+    grips: arrays.grips as Float32Array, clear: arrays.clear as Float32Array, strikes: arrays.strikes as Float32Array, holds: arrays.holds as Float32Array,
     has: (id, track = 'self') => all.has(key(id, track)),
     get(id, track = 'self') {
       const move = all.get(key(id, track));

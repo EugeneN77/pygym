@@ -1,5 +1,5 @@
 import { anim } from '../config/anim';
-import { clamp, smooth, wrapAngle } from '../core/math';
+import { clamp, smooth, wrapAngle, hypot } from '../core/math';
 
 /** How far a held foot may trail behind the animation before it has to let go, metres and radians. */
 const LIMIT = { standing: 0.12, standingTurn: 0.5, moving: 0.45, movingTurn: 0.8 };
@@ -20,6 +20,8 @@ export interface FootWish {
   /** Height of the ball of the foot when it rests on the turf. */
   ground: number;
   standing: boolean;
+  /** A held foot rests on the turf, whatever `y` says. */
+  flat: boolean;
 }
 
 /**
@@ -56,7 +58,7 @@ export class FootLock {
     const k = agent * 2 + foot, l = k * 3, e = k * 4, { lock, left, out } = this;
     if (!w.contact) this.loose[k] = 0;
     if (this.planted[k]) {
-      const off = Math.hypot(lock[l] - w.x, lock[l + 1] - w.z), turn = Math.abs(wrapAngle(lock[l + 2] - w.heading));
+      const off = hypot(lock[l] - w.x, lock[l + 1] - w.z), turn = Math.abs(wrapAngle(lock[l + 2] - w.heading));
       const far = w.standing ? off > LIMIT.standing || turn > LIMIT.standingTurn : off > LIMIT.moving || turn > LIMIT.movingTurn;
       if (!w.contact) this.release(k, w, anim.footRelease, 0);
       else if (far && !w.standing) this.letGo(agent, foot, w);
@@ -71,7 +73,7 @@ export class FootLock {
       this.planted[k] = 1; this.height[k] = out[1];
       lock[l] = out[0]; lock[l + 1] = out[2]; lock[l + 2] = w.heading + out[3];
     }
-    this.height[k] += (clamp(w.y, w.ground, w.ground + TIPTOE) - this.height[k]) * (1 - Math.exp(-dt * 25));
+    this.height[k] += ((w.flat ? w.ground : clamp(w.y, w.ground, w.ground + TIPTOE)) - this.height[k]) * (1 - Math.exp(-dt * 25));
     out[0] = lock[l]; out[1] = this.height[k]; out[2] = lock[l + 1]; out[3] = wrapAngle(lock[l + 2] - w.heading);
     return out;
   }
@@ -89,6 +91,6 @@ export class FootLock {
     left[e] = lock[l] - w.x; left[e + 1] = this.height[k] - w.y; left[e + 2] = lock[l + 1] - w.z;
     left[e + 3] = wrapAngle(lock[l + 2] - w.heading);
     // A foot left far behind takes longer to catch up, so it never whips forward.
-    this.length[k] = Math.max(seconds, Math.hypot(left[e], left[e + 2]) / CATCH_UP);
+    this.length[k] = Math.max(seconds, hypot(left[e], left[e + 2]) / CATCH_UP);
   }
 }

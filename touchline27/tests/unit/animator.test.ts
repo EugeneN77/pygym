@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { Animator, MAX_STEP, newAgent, type AgentState } from '../../src/anim/animator';
 import { BONE, BONES, LEVEL_BONES } from '../../src/anim/skeleton';
 import { anim } from '../../src/config/anim';
-import { qHalfTwist, qMul } from '../../src/core/math';
+import { halfTwist, qAxis, qMul } from '../../src/core/math';
 import { largestJump } from './helpers/act';
 import { clips, DEG, moves, players, restingHeight, Run } from './helpers/run';
 
@@ -189,8 +189,7 @@ describe('twist bones share a limb\'s spin so skin does not wring', () => {
     const chain = BONE[to] * 3; // `to` hangs straight off `from`, so its bind offset is the limb
     expect(BONES[BONE[to]].parent).toBe(BONE[from]);
     const u = [0, 1, 2].map(c => players.bindLocal[3 * BONES.length * 3 + chain + c]), n = Math.hypot(...u);
-    qHalfTwist(out, 0, out, 0, u[0] / n, u[1] / n, u[2] / n);
-    return 4 * Math.asin(out[0] * u[0] / n + out[1] * u[1] / n + out[2] * u[2] / n) * DEG;
+    return 2 * halfTwist(out, 0, u[0] / n, u[1] / n, u[2] / n, 0) * DEG;
   };
   test.each([
     ['clavicleR', 'upperArmTwistR', 'upperArmR', 'foreArmR'], ['pelvis', 'thighTwistL', 'thighL', 'calfL'],
@@ -209,4 +208,12 @@ describe('twist bones share a limb\'s spin so skin does not wring', () => {
     const hand = spin(run, 'foreArmR', 'handR', 'foreArmR', 'handR'), half = spin(run, 'foreArmR', 'foreArmTwistR', 'foreArmR', 'handR');
     expect(Math.abs(half - hand / 2)).toBeLessThan(1);
   });
+});
+
+test('a limb that turns past half way round does not flip its twist bone', () => {
+  const q = new Float64Array(4); let last = 0, worst = 0;
+  for (let deg = 0; deg <= 200; deg += 5) { qAxis(q, 0, 0, 1, 0, deg * Math.PI / 180); const now = halfTwist(q, 0, 0, 1, 0, last); worst = Math.max(worst, Math.abs(now - last)); last = now; }
+  expect(worst * 180 / Math.PI).toBeCloseTo(2.5, 5); expect(last * 180 / Math.PI).toBeCloseTo(100, 5);
+  // Nobody's arm turns further than that: from there it stays.
+  qAxis(q, 0, 0, 1, 0, 250 * Math.PI / 180); expect(halfTwist(q, 0, 0, 1, 0, last)).toBeLessThan(115 * Math.PI / 180);
 });

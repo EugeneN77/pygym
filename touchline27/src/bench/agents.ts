@@ -1,5 +1,5 @@
 import { newAgent, type AgentState } from '../anim/animator';
-import { clamp } from '../core/math';
+import { clamp, hypot } from '../core/math';
 import { createRng } from '../core/rng';
 import type { PlayerLook } from '../render/players';
 import { PITCH } from '../world/pitchPlan';
@@ -53,7 +53,7 @@ export function createAgents(count: 14 | 30, seed: number): Agents {
       if (stage === 'realign') { centre.x = path.range(-9, 9); centre.z = clamp(centre.z + path.range(-9, 7), -24, 14); }
     }
     states.forEach((a, i) => {
-      const r = roles[i], g = line(r, stage === 'realign' ? 'set' : 'met'), dx = g.x - a.x, dz = g.z - a.z, far = Math.hypot(dx, dz);
+      const r = roles[i], g = line(r, stage === 'realign' ? 'set' : 'met'), dx = g.x - a.x, dz = g.z - a.z, far = hypot(dx, dz);
       // Support runners weave a little. Everybody slows as they arrive.
       const pace = stage === 'realign' ? 3.4 : r.team === 0 ? TOP_SPEED : 3.6;
       let wish = far < 0.35 ? 0 : Math.min(pace * r.pace, Math.sqrt(2 * SLOW_DOWN * 0.55 * far));
@@ -64,7 +64,7 @@ export function createAgents(count: 14 | 30, seed: number): Agents {
       // Nobody runs into the player in front.
       for (let j = 0; j < states.length; j++) {
         if (j === i) continue;
-        const ox = states[j].x - a.x, oz = states[j].z - a.z, gap = Math.hypot(ox, oz);
+        const ox = states[j].x - a.x, oz = states[j].z - a.z, gap = hypot(ox, oz);
         if (gap > 3 || (ox * Math.sin(a.heading) - oz * Math.cos(a.heading)) < gap * 0.55) continue;
         wish = Math.min(wish, Math.max(0, (gap - CLOSEST - 0.25) * 2.2));
       }
@@ -75,7 +75,7 @@ export function createAgents(count: 14 | 30, seed: number): Agents {
     });
     // Whoever is still too close gives way, slowly enough for feet to keep up.
     for (let i = 0; i < states.length; i++) for (let j = 0; j < i; j++) {
-      const a = states[i], b = states[j], dx = a.x - b.x, dz = a.z - b.z, gap = Math.hypot(dx, dz);
+      const a = states[i], b = states[j], dx = a.x - b.x, dz = a.z - b.z, gap = hypot(dx, dz);
       if (gap >= CLOSEST || gap === 0) continue;
       const push = Math.min(0.15 * dt, (CLOSEST - gap) / 2) / gap;
       a.x += dx * push; a.z += dz * push; b.x -= dx * push; b.z -= dz * push;

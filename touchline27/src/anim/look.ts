@@ -1,4 +1,4 @@
-import { clamp, qApply, qBetween, qBlend, qMul, wrapAngle, type Floats } from '../core/math';
+import { clamp, hypot, qApply, qBetween, qBlend, qMul, wrapAngle, type Floats } from '../core/math';
 import { BONE } from './skeleton';
 
 /** Furthest a head turns and tips against the chest, radians. */
@@ -30,7 +30,7 @@ export class Look {
     if (now[n + 2] < 0.002) { now[n] = now[n + 1] = 0; if (target[k + 3] === 0) return false; }
     const neck = BONE.neck1 * 3, dx = target[k] - p[neck], dy = target[k + 1] - p[neck + 1] - 0.15, dz = target[k + 2] - p[neck + 2];
     qApply(t, 0, q, BONE.spine4 * 4, 0, 0, -1);
-    const chest = Math.atan2(t[0], -t[2]), flat = Math.hypot(dx, dz);
+    const chest = Math.atan2(t[0], -t[2]), flat = hypot(dx, dz);
     let side = wrapAngle(Math.atan2(dx, -dz) - chest);
     // Straight behind, stay on the side the head is already turned to.
     if (Math.abs(side) > 2.4 && side * now[n] < 0) side = -side;

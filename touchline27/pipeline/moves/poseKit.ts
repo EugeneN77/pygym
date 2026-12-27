@@ -4,6 +4,7 @@
  * the hands trail the trunk by a few hundredths of a second, which is what makes it look alive.
  */
 import { MOVE_FPS } from '../../src/anim/moves';
+import { palmOfBind } from '../../src/anim/bodyShape';
 import { bendLimb, swingLimb } from '../../src/anim/reach';
 import { BONE, BONES } from '../../src/anim/skeleton';
 import { qaxis, qbetween, qinv, qmul, qrotate, type Quat, type Vec3 } from '../bvh';
@@ -30,7 +31,7 @@ export interface Step { at: Vec3; /** Degrees to the right. */ heading: number; 
  * A leg swinging freely, by its joints, in degrees: thigh forwards of straight down and out to the side, bend of the knee,
  * toes pointed down. `turn` swings the whole leg round to the right.
  */
-export interface Swing { hip: number; out?: number; knee: number; point: number; turn?: number }
+export interface Swing { hip: number; out?: number; knee: number; point: number; turn?: number; /** Everything is told as the hips see it, for legs of someone who falls. Counts for all swings of that leg. */ hips?: boolean }
 
 /** Whatever a key leaves out follows the curve through the keys that do have it, or the base movement. Turns are pitch (forwards), yaw (right) and roll (right), in degrees. */
 export interface Key {
@@ -69,20 +70,13 @@ const mix = (a: Vec3, b: Vec3, t: number): Vec3 => add(a, scale(sub(b, a), t));
 const quat = (q: Float64Array, i: number) => [q[i * 4], q[i * 4 + 1], q[i * 4 + 2], q[i * 4 + 3]] as Quat;
 const point = (p: Float64Array, i: number) => [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]] as Vec3;
 
-/** Palm skin sits this far from the hand's bones, metres. */
-const PALM = 0.024;
 interface Hand { bone: number; /** Middle of the palm's skin from the wrist. */ centre: Vec3; normal: Vec3; fingers: Vec3 }
 const handsOf = new WeakMap<RigBody, [Hand, Hand]>();
 /** The hands of a body as they are built: in the hand bone's own axes. */
 export function hands(body: RigBody): [Hand, Hand] {
   const known = handsOf.get(body);
   if (known) return known;
-  const { bind } = body.rig, at = (n: string) => [0, 1, 2].map(c => bind[BONE[n] * 3 + c]) as Vec3;
-  const made = ['L', 'R'].map(s => {
-    const wrist = at(`hand${s}`), along = sub(at(`middle1${s}`), wrist), across = sub(at(`thumb1${s}`), wrist);
-    const n = unit(cross(along, across)), normal = (s === 'R') === (n[0] < 0) ? n : scale(n, -1);
-    return { bone: BONE[`hand${s}`], centre: add(scale(along, 0.6), scale(normal, PALM)), normal, fingers: unit(along) };
-  }) as [Hand, Hand];
+  const made = (['L', 'R'] as const).map(s => ({ bone: BONE[`hand${s}`], ...palmOfBind(body.rig.bind, s) })) as unknown as [Hand, Hand];
   handsOf.set(body, made);
   return made;
 }
@@ -218,7 +212,7 @@ export function buildMove(body: RigBody, base: Base | null, keys: Key[], { secon
     if (!path) return null;
     const a = used[0].t, b = used[used.length - 1].t, on = keys.filter(key => key[k ? 'footR' : 'footL']).map(key => key.t);
     const from = on.filter(t => t < a).pop() ?? a - 0.1, to = on.find(t => t > b) ?? b + 0.1;
-    return { path, share: (t: number) => (t < a ? ease((t - from) / (a - from)) : t > b ? 1 - ease((t - b) / (to - b)) : 1) };
+    return { path, hips: used.some(key => key[name]!.hips), share: (t: number) => (t < a ? ease((t - from) / (a - from)) : t > b ? 1 - ease((t - b) / (to - b)) : 1) };
   });
 
   const take: Take = { rot: [], root: [], curl: [], contact: [], travel: [], ball: ballPath ? [] : undefined };
@@ -273,7 +267,7 @@ export function buildMove(body: RigBody, base: Base | null, keys: Key[], { secon
       const free = swings[k], share = free?.share(t) ?? 0;
       if (!free || share <= 0) return;
       contact[k] = false;
-      const [hip, side, bent, tip, round] = free.path(t), thigh = qmul(qaxis([0, 1, 0], -round * RAD), qmul(qaxis([0, 0, 1], (k ? side : -side) * RAD), qaxis([1, 0, 0], hip * RAD)));
+      const [hip, side, bent, tip, round] = free.path(t), own: Quat = free.hips ? quat(q, BONE.pelvis) : [0, 0, 0, 1], thigh = qmul(qmul(own, qaxis([0, 1, 0], -round * RAD)), qmul(qaxis([0, 0, 1], (k ? side : -side) * RAD), qaxis([1, 0, 0], hip * RAD)));
       const shin = qmul(thigh, qaxis([1, 0, 0], -bent * RAD)), sole = qmul(shin, qaxis([1, 0, 0], -tip * RAD));
       for (const [b, to] of [[limb.upper, thigh], [limb.lower, shin], [limb.end, sole], [toe, sole]] as [number, Quat][]) {
         q.set(blendTurn(quat(q, b), to, share), b * 4);

@@ -1,4 +1,4 @@
-import { qAxis, qMul, qMulInv, type Floats } from '../core/math';
+import { hypot, qAxis, qMul, qMulInv, type Floats } from '../core/math';
 import { BONES } from './skeleton';
 
 const N = BONES.length;
@@ -6,7 +6,7 @@ const N = BONES.length;
 const STRIDE = 3 + 6 + 1;
 /** A fade takes the time asked for up to this turn, radians, and proportionally longer beyond. */
 const FULL_TURN = 1.05;
-export const fadeSeconds = (seconds: number, turn: number) => seconds * Math.max(1, turn / FULL_TURN);
+export const fadeSeconds = (seconds: number, turn: number, full = FULL_TURN) => seconds * Math.max(1, turn / full);
 const tmp = new Float64Array(8);
 
 /**
@@ -36,7 +36,7 @@ export class Inertia {
     for (let k = 0; k < bones.length; k++) {
       const i = bones[k], q = i * 4, d = (agent * N + i) * STRIDE, { data } = this;
       qMulInv(tmp, 0, shown, so + q, next, q);
-      const sign = tmp[3] < 0 ? -1 : 1, s = Math.hypot(tmp[0], tmp[1], tmp[2]);
+      const sign = tmp[3] < 0 ? -1 : 1, s = hypot(tmp[0], tmp[1], tmp[2]);
       let x0 = 2 * Math.atan2(s, tmp[3] * sign);
       if (s > 1e-6) for (let c = 0; c < 3; c++) data[d + c] = tmp[c] * sign / s;
       else { data[d] = 1; data[d + 1] = data[d + 2] = 0; x0 = 0; }

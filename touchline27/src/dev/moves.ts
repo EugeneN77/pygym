@@ -2,13 +2,16 @@ import { Animator, newAgent, type AgentState, type Carry } from '../anim/animato
 import { MOVE_IDS, type Move, type MoveId } from '../anim/moves';
 import { loadAssets } from '../assets';
 import { ballInKick, launchPoint, type KickKind } from '../core/kickPath';
+import { timing } from '../config/timing';
+import { HITS, paceAfterHit, type HitId } from '../core/hits';
+import { smooth, wrapAngle } from '../core/math';
 import { hooks } from '../debug';
 import { createBall } from '../render/ball';
 import { PlayerRenderer } from '../render/players';
 import { sampleLooks } from './shots';
 import { stage } from './stage';
 
-export interface Actor { state?: Partial<AgentState>; carry?: Carry; plays?: [id: MoveId, at: number][]; carries?: [how: Carry, at: number][] }
+export interface Actor { state?: Partial<AgentState>; carry?: Carry; plays?: [id: MoveId, at: number][]; carries?: [how: Carry, at: number][]; /** Tackles by another of the actors, told by their place in the list. */ hits?: [id: HitId | 'heldUp', by: number, at: number][] }
 
 /** How far and how high the viewer's kicks go, m/s ahead and up. */
 const FLIGHT: Record<KickKind, [number, number]> = { chip: [9, 9], punt: [15, 19], dropKick: [16, 14], placeKick: [21, 15] };
@@ -31,6 +34,17 @@ export async function movesScene(canvas: HTMLCanvasElement): Promise<void> {
     a.x = d.x + travel[f] * c - travel[f + 1] * s; a.z = d.z + travel[f] * s + travel[f + 1] * c; a.heading = d.heading + travel[f + 2];
     return true;
   };
+  /** Tackles that are going on: who has whom, since when, how fast they were, and where the tackler came from as the carrier sees it. */
+  let tackles: { on: number; by: number; id: HitId | 'heldUp'; at: number; speed: number; from: [number, number, number] }[] = [];
+  /** What the rules will do later: the carrier slows down and the tackler is brought to their place. */
+  const tackled = (dt: number): void => {
+    for (const { on, by, id, at, speed, from } of tackles) {
+      const a = agents[on], b = agents[by], t = time - at, place = HITS[id as HitId] ?? HITS.hitFrontChest, w = smooth(t / timing.align), c = Math.cos(a.heading), s = Math.sin(a.heading);
+      a.speed = b.speed = paceAfterHit(speed, t); a.x += s * a.speed * dt; a.z -= c * a.speed * dt; b.crouch = 0;
+      const x = from[0] + (place.x - from[0]) * w, z = from[1] + (place.z - from[1]) * w;
+      b.x = a.x + x * c - z * s; b.z = a.z + x * s + z * c; b.heading = a.heading + from[2] + wrapAngle(place.turn - from[2]) * w;
+    }
+  };
   /** The ball between hand and boot, and on its way. */
   const kicked = (i: number): boolean => {
     const plays = actors[i].plays?.filter(([id, at]) => isKick(id) && at <= time), last = plays?.[plays.length - 1];
@@ -49,16 +63,21 @@ export async function movesScene(canvas: HTMLCanvasElement): Promise<void> {
   const now = (at: number) => Math.round(at * 60) === frame;
   const advance = () => {
     const dt = 1 / 60;
-    actors.forEach(({ plays = [], carries = [] }, i) => {
+    actors.forEach(({ plays = [], carries = [], hits = [] }, i) => {
       for (const [id, at] of plays) if (now(at)) {
         animator.play(i, id);
         const move = moves.get(id), { x, z, heading } = agents[i];
         if (move.part === 'full') doing[i] = { move, at: time, x, z, heading };
       }
       for (const [how, at] of carries) if (now(at)) animator.carry(i, how);
+      for (const [id, by, at] of hits) if (now(at)) {
+        const a = agents[i], b = agents[by], dx = b.x - a.x, dz = b.z - a.z, c = Math.cos(a.heading), s = Math.sin(a.heading);
+        animator.hit(i, by, id); tackles.push({ on: i, by, id, at: time, speed: a.speed, from: [dx * c + dz * s, dz * c - dx * s, wrapAngle(b.heading - a.heading)] });
+      }
     });
     time = ++frame / 60;
-    agents.forEach((a, i) => { if (!carried(i)) { a.x += Math.sin(a.heading + a.drift) * a.speed * dt; a.z -= Math.cos(a.heading + a.drift) * a.speed * dt; } });
+    tackled(dt);
+    agents.forEach((a, i) => { if (!carried(i) && !tackles.some(t => t.on === i || t.by === i)) { a.x += Math.sin(a.heading + a.drift) * a.speed * dt; a.z -= Math.cos(a.heading + a.drift) * a.speed * dt; } });
     animator.update(dt, agents);
     ball.mesh.visible = agents.some((_, i) => animator.ball(i, held) || kicked(i));
     if (ball.mesh.visible) ball.place(held, held.subarray(3));
@@ -67,7 +86,7 @@ export async function movesScene(canvas: HTMLCanvasElement): Promise<void> {
     /** `settle` seconds pass before the first move starts. */
     cast(list: Actor[], settle = 1) {
       if (players) { scene.remove(players.group); players.dispose(); }
-      actors = list; doing = []; frame = -Math.round(settle * 60); time = frame / 60; levels = new Uint8Array(list.length);
+      actors = list; doing = []; tackles = []; frame = -Math.round(settle * 60); time = frame / 60; levels = new Uint8Array(list.length);
       players = new PlayerRenderer(pack, textures, list.length); animator = new Animator(clips, moves, pack, list.length, 27);
       scene.add(players.group);
       const looks = sampleLooks(list.length, 31).map((l, i) => ({ ...l, build: list[i].state?.build ?? 3, team: (i % 2) as 0 | 1, number: 9 + i, bald: false }));

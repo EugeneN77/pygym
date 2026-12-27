@@ -11,6 +11,7 @@ import { capturedMoves } from './captured';
 import { carries } from './carry';
 import { evasionMoves } from './evasion';
 import { kickMoves, strikes } from './kicks';
+import { holds, tackleMoves } from './tackles';
 import type { Take } from './take';
 
 export interface BuiltMove {
@@ -27,7 +28,7 @@ export interface BuiltMove {
 /** `bodies` are the six builds. Moves are made for the reference one. */
 export async function packMoves(bodies: readonly RigBody[], clips: ClipSet): Promise<Uint8Array> {
   const body = bodies[MOTION_BUILD], { moves, grips, clear } = carries(bodies, clips), kicks = kickMoves(body);
-  return encodeMoves([...moves, ...await capturedMoves(body), ...ballMoves(body), ...await evasionMoves(body), ...kicks], body, { grips, clear, strikes: strikes(bodies, kicks) });
+  return encodeMoves([...moves, ...await capturedMoves(body), ...ballMoves(body), ...await evasionMoves(body), ...kicks, ...tackleMoves(body)], body, { grips, clear, strikes: strikes(bodies, kicks), holds });
 }
 
 export function encodeMoves(moves: BuiltMove[], body: RigBody, extra: Record<string, TypedArray> = {}): Uint8Array {

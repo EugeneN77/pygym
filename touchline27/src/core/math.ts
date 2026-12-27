@@ -4,6 +4,9 @@
  */
 export type Floats = Float32Array | Float64Array;
 
+/** Length of a vector. `Math.hypot` makes garbage on every call. */
+export const hypot = (x: number, y: number, z = 0) => Math.sqrt(x * x + y * y + z * z);
+
 /** out = a × b. Safe when out is one of the inputs. */
 export function qMul(out: Floats, o: number, a: Floats, i: number, b: Floats, j: number): void {
   const ax = a[i], ay = a[i + 1], az = a[i + 2], aw = a[i + 3], bx = b[j], by = b[j + 1], bz = b[j + 2], bw = b[j + 3];
@@ -55,11 +58,15 @@ export function qBetween(out: Floats, o: number, ax: number, ay: number, az: num
   out[o] = x; out[o + 1] = y; out[o + 2] = z; out[o + 3] = w;
 }
 
-/** The part of q that spins about a unit axis, halved. */
-export function qHalfTwist(out: Floats, o: number, q: Floats, i: number, x: number, y: number, z: number): void {
-  let along = q[i] * x + q[i + 1] * y + q[i + 2] * z, w = q[i + 3];
-  if (w < 0) { along = -along; w = -w; }
-  qAxis(out, o, x, y, z, Math.atan2(along, w)); // atan2 gives half the twist already
+/** Furthest that half a twist goes, radians. No limb turns further about itself. */
+const MOST_TWIST = 1.92;
+/**
+ * Half of what q spins about a unit axis, radians. A full turn cannot be told from none, so the answer that lies nearest to
+ * `last`, the one from a moment ago, is the right one.
+ */
+export function halfTwist(q: Floats, i: number, x: number, y: number, z: number, last: number): number {
+  const half = Math.atan2(q[i] * x + q[i + 1] * y + q[i + 2] * z, q[i + 3]);
+  return clamp(half + Math.PI * Math.round((last - half) / Math.PI), -MOST_TWIST, MOST_TWIST);
 }
 
 export const clamp = (x: number, min: number, max: number) => (x < min ? min : x > max ? max : x);
