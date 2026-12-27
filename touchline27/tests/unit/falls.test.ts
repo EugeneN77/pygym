@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { falling, fallingAt, fallingWithout, frameCost, Heap, kitGap, poseGap, standing, standsAgain } from './helpers/fall';
+import { falling, fallingAt, fallingWithout, frameCost, Heap, kitGap, layingBack, poseGap, standing, standsAgain } from './helpers/fall';
 import { gridOf, HIT_IDS } from './helpers/pair';
 import type { HitId } from '../../src/core/hits';
 
@@ -34,6 +34,15 @@ test.each(['explodes', 'never settles', 'loses its numbers'] as const)('a fall t
 test.each([[1.5, 0], [1.3, 2], [0.9, 3]])('nobody falls through a player on their feet %s m ahead who walks at %s m/s, or is kicked away', (ahead, pace) => {
   const f = fallingAt(ahead, pace);
   expect(f.nearest).toBeGreaterThan(0.06); expect(f.fastest).toBeLessThan(11); expect(f.rests).toBe(true);
+});
+test.each(gridOf(HIT_IDS, [true, false]) as [HitId, boolean][])('after %s, with physics: %s, the ball is laid back from wherever the fall left the body', (id, physics) => {
+  for (const [speed, carrier] of [[2, 2], [6, 4], [9, 0]]) {
+    const b = layingBack(id, speed, { carrier, ...(physics ? {} : { physics: null }) }), told = `${speed} m/s, build ${carrier}: ${JSON.stringify(b)}`;
+    // On the own team's side and on the turf. The body stays down until it is told to get up, and does not snap round.
+    expect(b.behind, told).toBeGreaterThan(0.45); expect(b.high, told).toBeLessThan(0.15);
+    expect(b.hips, told).toBeLessThan(0.6); expect(b.spin, told).toBeLessThan(720); expect(b.jump, told).toBeLessThan(JUMP_LIMIT);
+    expect(b.stands, told).toBeLessThan(1.6);
+  }
 });
 test('without physics everything still works', () => {
   const f = fallingWithout('hitLeftLegs', 6);

@@ -88,13 +88,13 @@ function fit(part: PartName, skin: number[][], joint: number[], bind: Float64Arr
   return [joint, end, share(off, 0.5)];
 }
 
-/** Puts a body's capsules where its bones are: 13 × 6 numbers in the world. `q` and `p` start at bone `from`. */
-export function placeShape({ ends }: BodyShape, q: Floats, p: Floats, from: number, out: Float64Array, parts = COUNT): void {
+/** Puts a body's capsules where its bones are: 13 × 6 numbers in the world, from `at` on. `q` and `p` start at bone `from`. */
+export function placeShape({ ends }: BodyShape, q: Floats, p: Floats, from: number, out: Float64Array, parts = COUNT, at = 0): void {
   for (let k = 0; k < parts; k++) {
     const b = from + PART_BONE[k];
     for (let e = k * 6; e < k * 6 + 6; e += 3) {
-      qApply(out, e, q, b * 4, ends[e], ends[e + 1], ends[e + 2]);
-      for (let c = 0; c < 3; c++) out[e + c] += p[b * 3 + c];
+      qApply(out, at + e, q, b * 4, ends[e], ends[e + 1], ends[e + 2]);
+      for (let c = 0; c < 3; c++) out[at + e + c] += p[b * 3 + c];
     }
   }
 }

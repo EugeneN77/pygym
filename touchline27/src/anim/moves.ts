@@ -44,6 +44,8 @@ export interface Move {
   part: 'full' | 'upper';
   /** Arms the move needs for itself even while they carry the ball: 1 left, 2 right, 3 both. */
   arms: 0 | 1 | 2 | 3;
+  /** A whole-body move that ends on the ground. */
+  lies: boolean;
   /** Which blend time brings the move in. */
   blend: keyof typeof blend;
   /** Moments that matter, in seconds from the start. */
@@ -83,7 +85,7 @@ export function loadMoves(buffer: ArrayBuffer): MoveSet {
   const { meta, arrays } = readPack(buffer), all = new Map<string, Move>();
   for (const m of meta.moves) {
     const part = (n: string) => arrays[`${m.key}.${n}`];
-    all.set(m.key, { ...m, travel: part('travel'), rot: part('rot'), root: part('root'), curl: part('curl'), contact: part('contact'), fingers: arrays.fingers } as Move);
+    all.set(m.key, { ...m, lies: m.part === 'full' && part('root')[m.frames * 3 - 2] < LYING, travel: part('travel'), rot: part('rot'), root: part('root'), curl: part('curl'), contact: part('contact'), fingers: arrays.fingers } as Move);
   }
   const key = (id: string, track: Track) => (track === 'self' ? id : `${id}.${track}`);
   return {
@@ -96,6 +98,9 @@ export function loadMoves(buffer: ArrayBuffer): MoveSet {
     },
   };
 }
+
+/** Hips this low at the end mean that the player lies there, metres. */
+const LYING = 0.4;
 
 /** Curl beyond which fingers dig into the palm. The scale of `Move.curl`. */
 export const FULL_CURL = 1.4;

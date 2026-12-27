@@ -5,7 +5,7 @@ import { loadFalls, type Falls } from '../../../src/anim/falls';
 import { BONE, BONES } from '../../../src/anim/skeleton';
 import { timing } from '../../../src/config/timing';
 import { HITS, paceAfterHit, type HitId } from '../../../src/core/hits';
-import { qApply, qMul } from '../../../src/core/math';
+import { qApply, qMul, wrapAngle } from '../../../src/core/math';
 import { HIT_IDS, PairRun, shapes } from './pair';
 import { clips, DEG, moves, players } from './run';
 
@@ -201,4 +201,30 @@ export function frameCost(playing: number, fallers: number): number {
     for (let k = 0; k < 40; k++) { const t = performance.now(); heap.step(); if (n > 1) costs.push(performance.now() - t); }
   }
   return costs.sort((a, b) => a - b)[costs.length >> 1];
+}
+
+export interface LaidBack { /** Metres behind the hips, on the own team's side, and above the turf. */ behind: number; high: number; /** Highest that hips came. */ hips: number; /** Fastest that somebody who lies flat turned round on the turf, degrees a second, and most that any bone turned in a frame. */ spin: number; jump: number; jumpAt: string; /** Seconds until on both feet after `getUp`. */ stands: number }
+/** Somebody is tackled, lies still, lays the ball back, stays down a while and then gets up. */
+export function layingBack(id: HitId, speed: number, { physics = falls, carrier = 3, wait = 0.8 }: { physics?: Falls | null; carrier?: number; wait?: number } = {}): LaidBack {
+  const dt = 1 / 60, r = new PairRun(id, carrier, 3, speed), h = HITS[id], out: LaidBack = { behind: -9, high: 9, hips: 0, spin: 0, jump: 0, jumpAt: '', stands: 9 }, ball = new Float64Array(7);
+  r.animator.setFalls(physics);
+  while (r.time < timing.fallAfter - 1e-6) r.step(dt);
+  let far = 0; for (let t = r.time; t < 3; t += dt) far += paceAfterHit(speed, t + dt / 2) * dt;
+  const x = r.a.x, z = r.a.z - far, v = paceAfterHit(speed, r.time);
+  r.animator.fall(0, 0, -v, x, z); r.animator.fall(1, 0, -v, x + h.x, z + h.z);
+  while (!r.animator.resting(0) && r.time < 5) r.step(dt);
+  // The tackler rolls away.
+  r.animator.getUp(1); r.jump = 0; r.jumpAt = '';
+  r.animator.play(0, 'presentBall');
+  const m = moves.get('presentBall'), way = () => { const q = r.joint(0, 'neck1'), p = r.joint(0, 'pelvis'), x = q[0] - p[0], z = q[2] - p[2]; return { angle: Math.atan2(x, -z), flat: Math.hypot(x, z) > 0.3 }; };
+  let was = way();
+  for (let t = 0; t < m.seconds + wait; t += dt) {
+    r.step(dt);
+    const now = way(); out.hips = Math.max(out.hips, r.joint(0, 'pelvis')[1]); if (now.flat && was.flat) out.spin = Math.max(out.spin, Math.abs(wrapAngle(now.angle - was.angle)) * DEG / dt); was = now;
+  }
+  r.animator.ball(0, ball); const p = r.joint(0, 'pelvis');
+  out.behind = ball[2] - p[2]; out.high = ball[1]; out.jump = r.jump; out.jumpAt = r.jumpAt;
+  r.animator.getUp(0);
+  for (let t = 0; t < 5; t += dt) { r.step(dt); if (r.joint(0, 'pelvis')[1] > 0.85) { out.stands = t; break; } }
+  return out;
 }

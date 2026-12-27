@@ -4,12 +4,13 @@ import { clamp, halfTwist, hypot, qApply, qAxis, qBlend, qMul, smooth, wrapAngle
 import { createRng } from '../core/rng';
 import { timing } from '../config/timing';
 import type { HitId } from '../core/hits';
+import type { Grips } from '../core/holds';
 import { Actions } from './actions';
 import { createShapes } from './bodyShape';
 import { Carrying, type Carry } from './carry';
 import { sampleClip, type Clip, type ClipSet } from './clips';
 import type { Falls } from './falls';
-import { layHand } from './palms';
+import { layHand, PALM_SIZE } from './palms';
 import { FootLock, type FootWish } from './footlock';
 import { fadeSeconds, Inertia } from './inertia';
 import { gaitFor, newGait, type Gait } from './locomotion';
@@ -62,6 +63,8 @@ const TOE_LENGTH = 0.07;
 const MAX_PEEL = 0.7;
 /** Fastest a heel lifts or settles that way, radians per second. */
 const PEEL_SPEED = 9;
+/** Two players whose hips are less than this far ahead of each other stand side by side, metres. */
+const ABREAST = 0.45;
 /** In a tackle a joint takes longer to change over from this turn on, radians: it starts at a sprint and hardly has time. */
 const HARD_TURN = 0.85;
 /** Fastest that toes bend up on the turf, and let go again, radians per second. */
@@ -169,13 +172,15 @@ export class Animator {
   private readonly heel: Float32Array;
   private readonly toes: Float32Array;
   private readonly cloth: Float32Array; // angle and speed for each kit bone
-  private readonly palms: Float32Array; // way that each hand on the turf points, x and z
+  private readonly palms: Float32Array; // what the turf did to each hand, see `layHand`
   private readonly twisted: Float32Array; // half the spin of each limb that has a twist bone, and what its bone shows of it
   private readonly detail: Uint8Array;
   private readonly builds: Uint8Array;
   /** Where each player is drawn: x, z, heading. */
   private readonly drawn: Float64Array;
-  private readonly turn: Uint8Array; // whose turn is over this frame
+  private readonly turn: Uint8Array; // 1 for players who are being worked on in this frame, 2 for those who are done
+  private readonly late = new Float64Array(4); // how far whoever each hand holds has come since they were drawn, x and z
+  private readonly came = new Float64Array(2); // how far the player who is worked on has come since the last frame, x and z
   private readonly detailTime: Float32Array;
   private readonly last: Float64Array; // x, z, speed, hip height; NaN before the first frame
   private readonly shown: Float32Array;
@@ -232,7 +237,7 @@ export class Animator {
     this.phases = new Float64Array(count); this.idle = new Float64Array(count);
     this.rhythm = new Float32Array(count); this.carriage = new Float32Array(count * 4);
     this.tilt = new Float32Array(count * 2); this.drop = new Float32Array(count); this.heel = new Float32Array(count * 2); this.toes = new Float32Array(count * 2);
-    this.cloth = new Float32Array(count * KIT.length * 2); this.palms = new Float32Array(count * 4); this.twisted = new Float32Array(count * TWISTS.length * 2);
+    this.cloth = new Float32Array(count * KIT.length * 2); this.palms = new Float32Array(count * 2 * PALM_SIZE); for (let k = PALM_SIZE - 1; k < this.palms.length; k += PALM_SIZE) this.palms[k] = 1; this.twisted = new Float32Array(count * TWISTS.length * 2);
     this.builds = new Uint8Array(count); this.drawn = new Float64Array(count * 3); this.turn = new Uint8Array(count);
     this.pairs = new Pairs(count, createShapes(pack), moves);
     this.detail = new Uint8Array(count); this.detailTime = new Float32Array(count);
@@ -255,10 +260,27 @@ export class Animator {
   /** Strides taken so far, plus where the player started in the loop. */
   phase(agent: number): number { return this.phases[agent]; }
 
-  /** Starts a move. `at` is how many seconds of it are already over, `rate` how fast it runs. */
-  play(agent: number, id: MoveId, { at = 0, rate = 1 }: { at?: number; rate?: number } = {}): void {
-    const move = this.moves.get(id);
-    this.actions.play(agent, this.moves.has(id, 'mirror') ? this.nearer(agent, move, this.moves.get(id, 'mirror'), at) : move, at, rate);
+  /**
+   * Starts a move. `at` is how many seconds of it are already over, `rate` how fast it runs. Moves that exist both ways round
+   * begin on the nearer foot, unless `mirror` says which it has to be. A dig passes to the left, and mirrored to the right.
+   */
+  play(agent: number, id: MoveId, { at = 0, rate = 1, mirror = id === 'digPass' ? false : undefined }: { at?: number; rate?: number; mirror?: boolean } = {}): void {
+    const { moves } = this, move = moves.get(id), other = moves.has(id, 'mirror') ? moves.get(id, 'mirror') : null;
+    this.actions.play(agent, !other || mirror === false ? move : mirror || this.nearer(agent, move, other, at) === other ? other : move, at, rate);
+  }
+
+  /**
+   * Has a player bind on to others in a ruck, a scrum or a lineout. The left hand goes to `partner`, the right one to `also`.
+   * Which half of the move they do follows from where those are: a hooker has one on either side, props and others a team-mate
+   * on the left or on the right. `grips` says where on those bodies the hands go, as the places in `HOLDS` do.
+   */
+  bind(agent: number, id: MoveId, partner: number, at = 0, also = partner, grips?: Grips): void {
+    const { moves, last, drawn } = this, right = (other: number) => (last[other * 4] - last[agent * 4]) * Math.cos(drawn[agent * 3 + 2]) + (last[other * 4 + 1] - last[agent * 4 + 1]) * Math.sin(drawn[agent * 3 + 2]);
+    const ahead = (other: number) => Math.abs((last[other * 4] - last[agent * 4]) * Math.sin(drawn[agent * 3 + 2]) - (last[other * 4 + 1] - last[agent * 4 + 1]) * Math.cos(drawn[agent * 3 + 2]));
+    const mate = ahead(also) < ahead(partner) ? also : partner, middle = also === partner || ahead(also) < ABREAST && ahead(partner) < ABREAST;
+    const track = middle && moves.has(id, 'partner') ? 'partner' : moves.has(id, 'mirror') && right(mate) < 0 ? 'mirror' : 'self', move = moves.get(id, track);
+    this.actions.play(agent, move, at, 1);
+    this.pairs.bind(agent, partner, also, move, grips);
   }
 
   /** Of a move and its mirror image, the one whose legs are closer to where the player's are now. */
@@ -376,9 +398,17 @@ export class Animator {
   private take(i: number, agents: readonly AgentState[], dt: number, whole: number): void {
     if (this.turn[i]) return;
     this.turn[i] = 1;
-    const other = this.pairs.partner[i];
-    if (other >= 0) this.take(other, agents, dt, whole);
+    const { partner, whose } = this.pairs, held = partner[i] >= 0;
+    if (held) for (let h = i * 2; h < i * 2 + 2; h++) this.take(whose[h], agents, dt, whole);
+    // In a scrum everybody holds on to the next one, all the way round, so somebody has to come before those they hold.
+    for (let h = 0; h < 2; h++) {
+      const o = whose[i * 2 + h], ahead = held && this.turn[o] < 2 && !Number.isNaN(this.last[o * 4]);
+      this.late[h * 2] = ahead ? agents[o].x - this.last[o * 4] : 0; this.late[h * 2 + 1] = ahead ? agents[o].z - this.last[o * 4 + 1] : 0;
+    }
+    const fresh = Number.isNaN(this.last[i * 4]);
+    this.came[0] = fresh ? 0 : agents[i].x - this.last[i * 4]; this.came[1] = fresh ? 0 : agents[i].z - this.last[i * 4 + 1];
     this.animate(i, agents[i], dt, whole);
+    this.turn[i] = 2;
   }
 
   /** `dt` is what running and springs move on by, `whole` the full time since the last frame, which moves follow. */
@@ -411,6 +441,8 @@ export class Animator {
     const { bind } = body, { clip } = set, phase = this.phases[i], idle = this.idle[i];
     this.drawing = body;
     const up = actions.down[i] === 1 && changed || this.falls?.state(i) === 'lost';
+    // Whoever goes to ground of their own accord stays there until another move begins.
+    if (changed && move?.lies && !isPaired(move.id)) actions.down[i] = 1;
     if (up) {
       this.compose(i, bind, clip, loops, phase, idle, move, actions.time[i], local, root);
       this.pickUp(i, a, body, move, clip);
@@ -451,11 +483,12 @@ export class Animator {
     }
     const paired = move !== null && isPaired(move.id), time = actions.time[i];
     this.pairs.press(i, a.build, other < 0 ? 0 : this.builds[other], time, dt, this.q, this.p, this.turns, this.joints);
+    this.pairs.apart(i, this.builds, this.count, this.turn, this.came[0], this.came[1], dt, this.q, this.p, this.turns, this.joints);
     this.pairs.rest(i, a.build, paired, dt, this.q, this.p);
     if (this.detail[i] < 2 && anim.footLock) this.plant(i, a, body, gait, dt); else this.feet.reset(i);
     if (move && move.id in KICKS) this.strike(i, a, body, move);
     this.grasp(i, a, body, move);
-    this.pairs.hands(i, a.build, other < 0 ? 0 : this.builds[other], time, dt, this.q, this.p, body.bind, body.arms, this.turns, this.joints, this.hangHand);
+    this.pairs.hands(i, this.builds, time, dt, this.q, this.p, body.bind, body.arms, this.turns, this.joints, this.late, this.hangHand);
     this.makeRoom(i, a, other, dt);
     this.carrying.place(i, a.build, false, dt, this.q, this.p, body.bind, body.arms, this.hangBone);
     this.lay(i, body);
@@ -526,15 +559,17 @@ export class Animator {
     this.rootLeft[l] = this.rootLeft[l + 2] = 0; this.rootLeft[l + 1] = joints[hip + 1] / body.legs - root[1]; this.rootLeft[l + 3] = 0; this.rootTime[i] = blend.getUp;
     this.fade[i] = this.fadeEnd[i];
     this.feet.reset(i); this.drop[i] = 0; this.heel.fill(0, i * 2, i * 2 + 2); this.toes.fill(0, i * 2, i * 2 + 2); this.tilt.fill(0, i * 2, i * 2 + 2);
+    // What the turf did to the hands is part of what is on screen by now.
+    this.palms.fill(0, i * 2 * PALM_SIZE, (i + 1) * 2 * PALM_SIZE); for (const h of SIDES) this.palms[(i * 2 + h + 1) * PALM_SIZE - 1] = 1;
     this.pairs.release(i); this.carrying.loosen(i); this.falls?.release(i); this.fallTo.fill(NaN, l, l + 4);
-    // Whoever has got up is no longer down. A fall that the physics gave up goes on.
-    if (move === null || !isPaired(move.id)) actions.down[i] = 0;
+    // Whoever has got up is no longer down. A fall that the physics gave up goes on, and so does lying in another way.
+    if (move === null || !isPaired(move.id) && !move.lies) actions.down[i] = 0;
   }
 
   /** Hands stay on top of the turf, where there are fingers to be seen. */
   private lay(i: number, body: Body): void {
     if (this.detail[i] > 0) return;
-    for (const h of SIDES) layHand(this.q, this.p, body.bind, body.arms[h], h, this.carrying.busy(i, h), this.palms, (i * 2 + h) * 2);
+    for (const h of SIDES) layHand(this.q, this.p, body.bind, body.arms[h], h, this.carrying.busy(i, h), this.palms, (i * 2 + h) * PALM_SIZE, this.lastDt);
   }
 
   /** Free arms and legs get out of the way of whoever the player is locked together with. */

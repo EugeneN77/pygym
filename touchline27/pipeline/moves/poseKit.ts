@@ -187,6 +187,12 @@ export function buildMove(body: RigBody, base: Base | null, keys: Key[], { secon
     if (!ballPath) return model;
     const inChest = balls.reduce((near, k) => (Math.abs(k.t - t) < Math.abs(near.t - t) ? k : near)).ball!.space === 'chest';
     const turn = turnOf(three(track.ballTurn, t));
+    // From one of those to the other it turns the shortest way, as the chest sees it.
+    const n = balls.findIndex(k => k.t > t), a = balls[n - 1], b = balls[n];
+    if (n > 0 && (a.ball!.space === 'chest') !== (b.ball!.space === 'chest')) {
+      const [from, to] = [a, b].map(k => { const own = turnOf(k.ball!.turn ?? [0, 0, 0]); return k.ball!.space === 'chest' ? own : qmul(qinv(chests.get(k)!.turn), own); });
+      return { at: ballPath(t, s => (s === 'chest' ? chest : model)), turn: qmul(chest.turn, blendTurn(from, to, ease((t - a.t) / (b.t - a.t)))) };
+    }
     return { at: ballPath(t, s => (s === 'chest' ? chest : model)), turn: inChest ? qmul(chest.turn, turn) : turn };
   };
   const reaches = (['handL', 'handR'] as const).map((name, side) => {

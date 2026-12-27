@@ -15,7 +15,7 @@ const at = (s: Shape, i: number) => [...s.p.subarray(i * 3, i * 3 + 3)] as V;
 /** Which hands hold the ball in a move. One-handed offloads use the hand on the side they go to. */
 const holding = (id: string): (0 | 1)[] => (id === 'offloadL' ? [0] : id === 'offloadR' ? [1] : [1, 0]);
 /** The ball as the main hand has it: position and rotation. */
-function ballOf(m: Move, s: Shape): { at: V; turn: Quat } {
+export function ballOf(m: Move, s: Shape): { at: V; turn: Quat } {
   const h = holding(m.id)[0], b = h ? BONE.handR : BONE.handL, g = [...moves.grips.subarray((2 + h) * 7, (2 + h) * 7 + 7)];
   const o = qrotate(turn(s, b), g.slice(0, 3) as V), p = at(s, b);
   return { at: [p[0] + o[0], p[1] + o[1], p[2] + o[2]], turn: qmul(turn(s, b), g.slice(3) as Quat) };

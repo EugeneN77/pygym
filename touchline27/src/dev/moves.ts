@@ -5,6 +5,7 @@ import { loadAssets } from '../assets';
 import { ballInKick, launchPoint, type KickKind } from '../core/kickPath';
 import { timing } from '../config/timing';
 import { HITS, paceAfterHit, type HitId } from '../core/hits';
+import type { Grips } from '../core/holds';
 import { smooth, wrapAngle } from '../core/math';
 import { hooks } from '../debug';
 import { createBall } from '../render/ball';
@@ -12,7 +13,7 @@ import { PlayerRenderer } from '../render/players';
 import { sampleLooks } from './shots';
 import { stage } from './stage';
 
-export interface Actor { state?: Partial<AgentState>; carry?: Carry; plays?: [id: MoveId, at: number][]; carries?: [how: Carry, at: number][]; /** Tackles by another of the actors, told by their place in the list. */ hits?: [id: HitId | 'heldUp', by: number, at: number][] }
+export interface Actor { state?: Partial<AgentState>; carry?: Carry; plays?: [id: MoveId, at: number][]; /** Moves that bind the player on to others, told by their places in the list: left hand, then right hand, and where on those the hands go. */ binds?: [id: MoveId, at: number, on: number, also?: number, grips?: Grips][]; carries?: [how: Carry, at: number][]; /** Tackles by another of the actors, told by their place in the list. */ hits?: [id: HitId | 'heldUp', by: number, at: number][] }
 
 /** How far and how high the viewer's kicks go, m/s ahead and up. */
 const FLIGHT: Record<KickKind, [number, number]> = { chip: [9, 9], punt: [15, 19], dropKick: [16, 14], placeKick: [21, 15] };
@@ -73,12 +74,13 @@ export async function movesScene(canvas: HTMLCanvasElement): Promise<void> {
   const now = (at: number) => Math.round(at * 60) === frame;
   const advance = () => {
     const dt = 1 / 60;
-    actors.forEach(({ plays = [], carries = [], hits = [] }, i) => {
+    actors.forEach(({ plays = [], binds = [], carries = [], hits = [] }, i) => {
       for (const [id, at] of plays) if (now(at)) {
         animator.play(i, id);
         const move = moves.get(id), { x, z, heading } = agents[i];
         if (move.part === 'full') doing[i] = { move, at: time, x, z, heading };
       }
+      for (const [id, at, on, also, grips] of binds) if (now(at)) animator.bind(i, id, on, 0, also, grips);
       for (const [how, at] of carries) if (now(at)) animator.carry(i, how);
       for (const [id, by, at] of hits) if (now(at)) {
         const a = agents[i], b = agents[by], dx = b.x - a.x, dz = b.z - a.z, c = Math.cos(a.heading), s = Math.sin(a.heading);

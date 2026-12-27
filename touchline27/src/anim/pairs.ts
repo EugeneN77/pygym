@@ -1,13 +1,14 @@
 /** Brings two bodies together: the tackler to the carrier, a shoulder onto the skin, hands round it, and nobody inside anybody. */
 import { timing } from '../config/timing';
 import { HITS, type Hit } from '../core/hits';
+import type { Grips } from '../core/holds';
 import { clamp, hypot, qApply, qAxis, qBetween, qBlend, qMul, qMulInv, smooth, wrapAngle, type Floats } from '../core/math';
 import { closest, COUNT, PART, PART_BONE, placeShape, type BodyShape, type BodyShapes } from './bodyShape';
 import { MOVE_IDS, type Move, type MoveId, type MoveSet } from './moves';
 import { bendLimb, LEG_LIMBS, rejoin, swingLimb, type Limb } from './reach';
 import { BONE, BONES } from './skeleton';
 
-/** Moves for two. Each has a line in `MoveSet.holds`. */
+/** Moves for two that are made for each other. Each has a line in `MoveSet.holds`. */
 export const PAIRED = MOVE_IDS.tackling.filter(id => id !== 'tackleMiss');
 /**
  * What `MoveSet.holds` says about the second player of each: the part of them that presses, the part it presses on, then for
@@ -25,8 +26,26 @@ const SHOULDERS = [PART.upperArmL, PART.upperArmR];
 const GIVE = 0.012;
 /** Furthest a body is moved to meet the other, metres, how quickly, and how long it takes to go back afterwards, seconds. */
 const MOST = 0.3, FOLLOW = 0.02, BACK = 0.3, PUSH_SPEED = 3;
-/** Seconds a hand takes to let go, and how fast an elbow gets out of the way, radians a second. */
-const LET_GO = 0.15, ELBOW_SPEED = 14;
+/** Seconds that hands take to find a team-mate or an opponent to bind to. They are there when the move says `bind`. */
+const TAKE_HOLD = 0.16;
+/** What hands may bind to. */
+const BINDS = [PART.chest, PART.pelvis, PART.thighL, PART.thighR];
+/** How much an arm of a bound player minds cutting into somebody, next to being comfortable. */
+const CUTS = 4;
+/** An elbow that is this badly off is stuck in somebody: about 4 cm deep. */
+const STUCK = CUTS * 0.04 ** 2;
+/** Most parts of others that an arm can meet. */
+const MEETS = 48;
+/** Furthest that a hand binds, as a share of the arm, and how much a bound body gives way upwards, metres. */
+const REACHES = 0.93, RISES = 0.04;
+/** Furthest that a bound body moves up for hands that fall short, metres, how quickly, and how near the other has to be for that. */
+const NEARER = 0.2, NEARER_SPEED = 1, COMES = 0.2;
+/** Trunk, head, shoulders and thighs of a bound player keep out of everybody this near, metres. Arms are placed afterwards. */
+const FRAME_PARTS = [PART.head, PART.chest, PART.pelvis, PART.upperArmL, PART.upperArmR, PART.thighL, PART.thighR], NEARBY = 1.7, CROWD = 7;
+/** A body whose hips are this low lies on the ground. */
+const LIES = 0.45;
+/** Seconds a hand takes to let go, and how fast an elbow gets out of the way, radians a second, in a tackle and while two hold on to each other. */
+const LET_GO = 0.15, ELBOW_SPEED = 14, BOUND_ELBOW = 5;
 /** Furthest a hand turns about its forearm, radians. */
 const WRIST = 1.3;
 /** Furthest an upper arm turns about itself without strain, radians. */
@@ -57,6 +76,20 @@ export class Pairs {
   private readonly move: (Move | null)[];
   private readonly place: (Hit | null)[];
   private readonly line: Int16Array;
+  /** Whom each hand holds, −1 for nobody. */
+  readonly whose: Int16Array;
+  /** For each hand, the last six numbers of `HOLD_SIZE`. Binding hands find them for themselves. */
+  private readonly grips: Float64Array;
+  /** 1 for binding hands that hold on where the move has them, so that the elbow belongs where the move has it too. */
+  private readonly asMoved: Uint8Array;
+  /** When binding hands start to take hold, seconds into the move, and how far each has come, 0–1. */
+  private readonly from: Float64Array;
+  private readonly taken: Float64Array;
+  /** How far a bound body has moved up to those it holds, x and z, and by how much each hand still falls short, x and z. */
+  private readonly pull: Float64Array;
+  private readonly short: Float64Array;
+  /** 1 for players who bind on to somebody where they stand, instead of being brought to them. */
+  readonly bound: Uint8Array;
   /** How far each is drawn from where the game has them: x, z, heading. */
   private readonly shift: Float64Array;
   /** How far the body is pushed or pulled to touch its partner: x, y, z. */
@@ -75,10 +108,22 @@ export class Pairs {
   private readonly aside: Float64Array;
   private readonly mine = new Float64Array(COUNT * 6);
   private readonly theirs = new Float64Array(COUNT * 6);
+  /** The bodies around a bound player, the same with nothing of the upper arms but the shoulders, how wide their parts are, whose they are, and how many. */
+  private readonly crowd = new Float64Array(COUNT * 6 * CROWD);
+  private readonly frames = new Float64Array(COUNT * 6 * CROWD);
+  private others = 0;
+  /** The parts of others that an arm can reach: ends, width, and how many. */
+  private readonly meet = new Float64Array(MEETS * 6);
+  private readonly meetWide = new Float64Array(MEETS);
+  private meets = 0;
+  private readonly wide: Float64Array[] = Array(CROWD);
+  private readonly who = new Int16Array(CROWD);
   private readonly near = new Float64Array(6);
   private readonly t = new Float64Array(16);
   private readonly out = new Float64Array(3);
   private readonly way = new Float64Array(3);
+  private readonly spot = new Float64Array(6);
+  private readonly point = new Float64Array(6);
   private readonly turned = new Float64Array(8);
   /** How far `press` has moved the body so far. */
   private readonly moved = new Float64Array(3);
@@ -89,12 +134,34 @@ export class Pairs {
     this.partner = new Int16Array(count).fill(-1); this.holder = new Int16Array(count).fill(-1); this.swung = new Float64Array(count * 12); this.move = Array<Move | null>(count).fill(null); this.place = Array<Hit | null>(count).fill(null);
     this.line = new Int16Array(count); this.shift = new Float64Array(count * 3); this.push = new Float64Array(count * 3); this.lift = new Float64Array(count);
     this.elbow = new Float64Array(count * 6); this.fresh = new Uint8Array(count * 2); this.undo = new Float64Array(count * 24); this.last = new Float64Array(count * 24); this.wrist = new Float64Array(count * 2); this.since = new Float64Array(count).fill(BACK); this.aside = new Float64Array(count * 6);
+    this.whose = new Int16Array(count * 2).fill(-1); this.grips = new Float64Array(count * 12); this.asMoved = new Uint8Array(count * 2); this.from = new Float64Array(count); this.taken = new Float64Array(count * 2); this.pull = new Float64Array(count * 2); this.short = new Float64Array(count * 4); this.bound = new Uint8Array(count);
   }
 
   join(i: number, partner: number, move: Move, place: Hit | null): void {
     this.fresh.fill(1, i * 2, i * 2 + 2); this.aside.fill(0, i * 6, i * 6 + 6);
     if (this.holder[partner] < 0 || this.partner[this.holder[partner]] !== partner) this.holder[partner] = i;
     this.partner[i] = partner; this.move[i] = move; this.place[i] = place; this.line[i] = PAIRED.indexOf(move.id as (typeof PAIRED)[number]);
+    this.whose.fill(partner, i * 2, i * 2 + 2); this.bound[i] = 0;
+    for (let c = 0; c < 12; c++) this.grips[i * 12 + c] = this.moves.holds[this.line[i] * HOLD_SIZE + 2 + c];
+  }
+
+  /**
+   * Has a player bind: the left hand on one body, the right hand on another or the same. They stay where the game has them. `grips`
+   * says where on those bodies the hands go. Without it that is whatever is closest to where the move puts them. Someone who holds
+   * the same two already keeps hold of them.
+   */
+  bind(i: number, left: number, right: number, move: Move, grips?: Grips): void {
+    const held = this.bound[i] === 1 && this.partner[i] >= 0 && this.whose[i * 2] === left && this.whose[i * 2 + 1] === right, g = i * 12, until = move.marks.letGo ?? Infinity;
+    this.partner[i] = left; this.whose[i * 2] = left; this.whose[i * 2 + 1] = right; this.move[i] = move; this.place[i] = null; this.bound[i] = 1; this.line[i] = -1;
+    this.from[i] = move.marks.bind - TAKE_HOLD;
+    this.grips[g + 5] = this.grips[g + 11] = until;
+    if (held) return;
+    for (const h of HANDS) {
+      const o = g + h * 6, grip = grips?.[h];
+      this.grips[o] = grip ? PART[grip.part] : -1; this.asMoved[i * 2 + h] = grip ? 0 : 1;
+      if (grip) { this.grips[o + 1] = grip.along; for (let c = 0; c < 3; c++) this.grips[o + 2 + c] = grip.out[c]; }
+    }
+    this.fresh.fill(1, i * 2, i * 2 + 2); this.aside.fill(0, i * 6, i * 6 + 6); this.taken.fill(0, i * 2, i * 2 + 2); this.pull.fill(0, i * 2, i * 2 + 2); this.short.fill(0, i * 4, i * 4 + 4);
   }
 
   /** Lets go of everybody at once, without a fade. */
@@ -114,8 +181,9 @@ export class Pairs {
       shift[k] = (drawn[other * 3] + x * c - z * s - out.x) * w; shift[k + 1] = (drawn[other * 3 + 1] + x * s + z * c - out.z) * w;
       shift[k + 2] = wrapAngle(drawn[other * 3 + 2] + place.turn - out.heading) * w;
     } else if (shift[k] !== 0 || shift[k + 1] !== 0 || shift[k + 2] !== 0 || push[k] !== 0) {
-      const less = Math.exp(-dt / (BACK / 3));
-      for (let c = 0; c < 3; c++) { shift[k + c] *= less; push[k + c] *= less; if (Math.abs(shift[k + c]) < 1e-5) shift[k + c] = 0; if (Math.abs(push[k + c]) < 1e-5) push[k + c] = 0; }
+      // While a player is bound, `apart` looks after the push.
+      const less = Math.exp(-dt / (BACK / 3)), free = other < 0 ? less : 1;
+      for (let c = 0; c < 3; c++) { shift[k + c] *= less; push[k + c] *= free; if (Math.abs(shift[k + c]) < 1e-5) shift[k + c] = 0; if (Math.abs(push[k + c]) < 1e-5) push[k + c] = 0; }
     } else return false;
     out.x += shift[k]; out.z += shift[k + 1]; out.heading += shift[k + 2];
     return true;
@@ -128,6 +196,7 @@ export class Pairs {
    */
   press(i: number, build: number, otherBuild: number, time: number, dt: number, q: Floats, p: Floats, turns: Floats, joints: Floats): void {
     const { mine, theirs, near, push, shapes, t, moves: { holds } } = this, k = i * 3, other = this.partner[i];
+    if (other >= 0 && this.bound[i]) return;
     if (other >= 0) {
       const own = shapes[build], their = shapes[otherBuild], line = this.line[i] * HOLD_SIZE, w = smooth(time / timing.align);
       placeShape(own, q, p, 0, mine); placeShape(their, turns, joints, other * N, theirs);
@@ -170,12 +239,74 @@ export class Pairs {
         if (low + moved[1] + wy * by < 0 && wy < 0) { const flat = hypot(wx, wz); if (flat > 0.05) { wx /= flat; wz /= flat; by = Math.min(0.05, by / flat); } wy = 0; }
         this.shove(wx * by, wy * by, wz * by);
       }
-      const x = moved[0], y = moved[1], z = moved[2], size = hypot(x, y, z), fit = size > MOST ? MOST / size : 1;
-      const dx = x * fit - push[k], dy = y * fit - push[k + 1], dz = z * fit - push[k + 2], step = hypot(dx, dy, dz), go = Math.min(1, PUSH_SPEED * dt / Math.max(1e-9, step));
-      push[k] += dx * go; push[k + 1] += dy * go; push[k + 2] += dz * go;
+      this.pushOn(k, dt);
     }
+    this.moveBody(k, p);
+  }
+
+  /** Lets the push follow what `moved` asks for, no faster than bodies do. */
+  private pushOn(k: number, dt: number): void {
+    const { push, moved } = this, x = moved[0], y = moved[1], z = moved[2], size = hypot(x, y, z), fit = size > MOST ? MOST / size : 1;
+    const dx = x * fit - push[k], dy = y * fit - push[k + 1], dz = z * fit - push[k + 2], step = hypot(dx, dy, dz), go = Math.min(1, PUSH_SPEED * dt / Math.max(1e-9, step));
+    push[k] += dx * go; push[k + 1] += dy * go; push[k + 2] += dz * go;
+  }
+  private moveBody(k: number, p: Floats): void {
+    const { push } = this;
     if (push[k] === 0 && push[k + 1] === 0 && push[k + 2] === 0) return;
     for (let b = 1; b < N; b++) for (let c = 0; c < 3; c++) p[b * 3 + c] += push[k + c];
+  }
+
+  /**
+   * Keeps a bound player out of everybody around. Whoever has been drawn this frame, and whoever lies on the ground, stays put.
+   * `done` says which those are. `builds`, `turns` and `joints` are everybody's. The others are still where they were a frame ago:
+   * they will get out of the way of this body themselves, but its arms have to know about them. `dx`, `dz` is how far this player
+   * has come since then, and the rest of the pack with them.
+   */
+  apart(i: number, builds: Floats | Uint8Array, count: number, done: Uint8Array, dx: number, dz: number, dt: number, q: Floats, p: Floats, turns: Floats, joints: Floats): void {
+    this.others = this.meets = 0;
+    if (!this.bound[i] || this.partner[i] < 0) return;
+    const { mine, near, push, shapes, moved, crowd, frames, wide } = this, k = i * 3, own = shapes[builds[i]], hip = BONE.pelvis * 3;
+    let others = 0, still = 0;
+    for (let late = 0; late < 2; late++) {
+      for (let j = 0; j < count && others < CROWD; j++) {
+        const h = (j * N + BONE.pelvis) * 3, stays = joints[h + 1] < LIES || done[j] === 2;
+        if (j === i || stays === (late === 1) || !(hypot(joints[h] - p[hip], joints[h + 2] - p[hip + 2]) < NEARBY) || !(joints[h + 1] < LIES || this.bound[j] && this.partner[j] >= 0)) continue;
+        const from = others * COUNT * 6;
+        placeShape(shapes[builds[j]], turns, joints, j * N, crowd, COUNT, from);
+        if (late) for (let c = from; c < from + COUNT * 6; c += 3) { crowd[c] += dx; crowd[c + 2] += dz; }
+        this.who[others] = j; wide[others++] = shapes[builds[j]].radius;
+      }
+      if (!late) still = others;
+    }
+    this.others = others; frames.set(crowd);
+    for (let j = 0; j < still; j++) onlyShoulders(frames, j * COUNT * 6);
+    placeShape(own, q, p, 0, mine); onlyShoulders(mine, 0);
+    // Up to those the hands have to reach.
+    const { pull, short, t } = this, l = i * 2;
+    qApply(t, 0, q, 0, 0, 0, -1);
+    // Straight ahead only: sideways would bring heads together.
+    let far = 0;
+    for (let h = i * 4; h < i * 4 + 4; h += 2) far = Math.max(far, short[h] * t[0] + short[h + 1] * t[2]);
+    if (far > 1e-6 && far < COMES) { const on = Math.min(NEARER, pull[l] * t[0] + pull[l + 1] * t[2] + Math.min(far, NEARER_SPEED * dt)); pull[l] = t[0] * on; pull[l + 1] = t[2] * on; }
+    // What pushed the player away a moment ago fades, so that they come back as soon as there is room.
+    const less = Math.exp(-dt / BACK);
+    moved.fill(0); this.shove(pull[l] + (push[k] - pull[l]) * less, push[k + 1] * less, pull[l + 1] + (push[k + 2] - pull[l + 1]) * less);
+    for (let n = 0; n < 12; n++) {
+      let worst = GIVE, wx = 0, wy = 0, wz = 0;
+      for (let j = 0; j < still; j++) for (const part of FRAME_PARTS) for (let b = 0; b < COUNT; b++) {
+        // Arms make room for bodies, not the other way round.
+        if (b === PART.foreArmL || b === PART.foreArmR) continue;
+        closest(mine, part * 6, frames, (j * COUNT + b) * 6, near);
+        const depth = own.radius[part] + wide[j][b] - near[3];
+        if (depth > worst) { worst = depth; wx = near[0]; wy = near[1]; wz = near[2]; }
+      }
+      if (worst <= GIVE) break;
+      // Sideways if at all possible: nobody floats on top of a ruck.
+      const flat = hypot(wx, wz), up = clamp(moved[1] + wy * (worst - GIVE), -RISES, RISES) - moved[1], by = flat > 0.2 ? Math.min(0.06, (worst - GIVE + 0.001 - wy * up) / flat) : 0;
+      if (by <= 0 && Math.abs(up) < 1e-4) break;
+      this.shove(wx * by, up, wz * by);
+    }
+    this.pushOn(k, dt); this.moveBody(k, p);
   }
 
   /** Moves trunk, head and upper limbs, as `press` sees them. */
@@ -188,8 +319,8 @@ export class Pairs {
   /** Which arms `giveWay` may move: both of someone who is held, and those that have let go of whoever holds on. */
   loose(i: number, time: number): number {
     if (this.partner[i] < 0) return ARMS_GIVE;
-    const { holds } = this.moves, line = this.line[i] * HOLD_SIZE + 2;
-    return (time > holds[line + 5] + LET_GO / 2 ? 1 : 0) | (time > holds[line + 11] + LET_GO / 2 ? 2 : 0);
+    const { grips } = this, g = i * 12;
+    return (time > grips[g + 5] + LET_GO / 2 ? 1 : 0) | (time > grips[g + 11] + LET_GO / 2 ? 2 : 0);
   }
 
   /** Keeps a body that goes to ground on top of the turf, however wide it is. */
@@ -209,13 +340,22 @@ export class Pairs {
    * Lays both palms on the partner's skin and keeps the arms outside them. An elbow stays about where it was a moment ago, so it
    * never jumps from one side of a body to the other: from there it looks for the place that cuts least and is most comfortable.
    */
-  hands(i: number, build: number, otherBuild: number, time: number, dt: number, q: Floats, p: Floats, bind: Floats, arms: readonly [Limb, Limb], turns: Floats, joints: Floats, hang: (hand: 0 | 1) => void): void {
-    const { theirs, t, elbow, undo, out, way, moves: { holds } } = this, other = this.partner[i], chest = BONE.spine4 * 4;
-    if (other < 0) { if ((this.since[i] += dt) < BACK) this.letGo(i, q, p, bind, arms, hang); return; }
-    const { palm } = this.shapes[build], { radius } = this.shapes[otherBuild], line = this.line[i] * HOLD_SIZE + 2;
-    placeShape(this.shapes[otherBuild], turns, joints, other * N, theirs);
+  hands(i: number, builds: Uint8Array, time: number, dt: number, q: Floats, p: Floats, bind: Floats, arms: readonly [Limb, Limb], turns: Floats, joints: Floats, late: Float64Array, hang: (hand: 0 | 1) => void): void {
+    const { theirs, t, elbow, undo, out, way, grips, whose, from, taken } = this, build = builds[i], chest = BONE.spine4 * 4;
+    if (this.partner[i] < 0) { if ((this.since[i] += dt) < BACK) this.letGo(i, q, p, bind, arms, hang); return; }
+    const { palm } = this.shapes[build];
     for (const h of HANDS) {
-      const o = line + h * 6, part = holds[o], share = smooth(time / (timing.align * 0.9)) * (1 - smooth((time - holds[o + 5]) / LET_GO)), e = part * 6, k = (i * 2 + h) * 3;
+      const other = whose[i * 2 + h], { radius } = this.shapes[builds[other]];
+      if (h === 0 || other !== whose[i * 2]) {
+        placeShape(this.shapes[builds[other]], turns, joints, other * N, theirs);
+        // Somebody who is drawn later is still where they were a frame ago.
+        const dx = late[h * 2], dz = late[h * 2 + 1];
+        if (dx !== 0 || dz !== 0) for (let c = 0; c < COUNT * 6; c += 3) { theirs[c] += dx; theirs[c + 2] += dz; }
+      }
+      const o = i * 12 + h * 6;
+      if (this.bound[i]) this.reachFor(i * 2 + h, o, arms[h], h, palm, other, radius, time >= from[i] ? dt : 0, q, p, bind, turns);
+      const share = (this.bound[i] ? smooth(taken[i * 2 + h]) : smooth(time / (timing.align * 0.9))) * (1 - smooth((time - grips[o + 5]) / LET_GO));
+      const part = grips[o], e = part * 6, k = (i * 2 + h) * 3;
       const limb = arms[h], { upper, lower, end } = limb, w = end * 3, u4 = i * 24 + h * 12;
       // The arm as the move has it.
       for (let c = 0; c < 4; c++) { undo[u4 + c] = q[upper * 4 + c]; undo[u4 + 4 + c] = q[lower * 4 + c]; undo[u4 + 8 + c] = q[end * 4 + c]; }
@@ -224,11 +364,12 @@ export class Pairs {
       into(t, 0, q, chest, t[0], t[1], t[2]);
       const first = this.fresh[i * 2 + h] === 1;
       if (first) { this.fresh[i * 2 + h] = 0; this.wrist[i * 2 + h] = 0; for (let c = 0; c < 3; c++) elbow[k + c] = t[c]; }
+      const holds = this.bound[i] === 1 && taken[i * 2 + h] >= 1;
       let x = 0, y = 0, z = 0;
       if (share > 0) {
         // Straight out of the partner's skin.
-        qApply(t, 0, turns, (other * N + FRAME[part]) * 4, holds[o + 2], holds[o + 3], holds[o + 4]);
-        const u = holds[o + 1], ax = theirs[e + 3] - theirs[e], ay = theirs[e + 4] - theirs[e + 1], az = theirs[e + 5] - theirs[e + 2], long = Math.max(1e-9, ax * ax + ay * ay + az * az);
+        qApply(t, 0, turns, (other * N + FRAME[part]) * 4, grips[o + 2], grips[o + 3], grips[o + 4]);
+        const u = grips[o + 1], ax = theirs[e + 3] - theirs[e], ay = theirs[e + 4] - theirs[e + 1], az = theirs[e + 5] - theirs[e + 2], long = Math.max(1e-9, ax * ax + ay * ay + az * az);
         const along = part <= PART.pelvis ? 0 : (t[0] * ax + t[1] * ay + t[2] * az) / long;
         let nx = t[0] - ax * along, ny = t[1] - ay * along, nz = t[2] - az * along;
         const n = Math.max(1e-6, hypot(nx, ny, nz)); nx /= n; ny /= n; nz /= n;
@@ -255,7 +396,7 @@ export class Pairs {
         qApply(t, 0, q, chest, elbow[k], elbow[k + 1], elbow[k + 2]);
         swingLimb(q, p, bind, limb, t[0], t[1], t[2]);
         if (n) break;
-        this.clearElbow(build, dt, q, p, bind, limb, radius, share);
+        this.clearElbow(build, (holds ? BOUND_ELBOW : ELBOW_SPEED) * dt, this.bound[i] === 1, !holds, q, p, bind, limb, radius, this.bound[i] && this.asMoved[i * 2 + h] ? 0 : share);
         into(elbow, k, q, chest, p[lower * 3] - p[upper * 3], p[lower * 3 + 1] - p[upper * 3 + 1], p[lower * 3 + 2] - p[upper * 3 + 2]);
       }
       this.slow(i, h, time, dt, q, p, bind, limb, first);
@@ -266,6 +407,64 @@ export class Pairs {
     }
     this.since[i] = 0;
   }
+
+  /** Lets a binding hand take hold as soon as its place on the other body is within reach, and notes what it still lacks. */
+  private reachFor(k: number, o: number, { upper, lower, end }: Limb, h: 0 | 1, palm: Float64Array, other: number, radius: Float64Array, dt: number, q: Floats, p: Floats, bind: Floats, turns: Floats): void {
+    const { t, spot, taken, theirs, grips } = this, u = upper * 3, long = this.span(bind, u, lower * 3) + this.span(bind, lower * 3, end * 3);
+    this.gather(p, u, long, other, radius);
+    if (dt === 0) return;
+    if (grips[o] < 0) {
+      qApply(t, 0, q, end * 4, palm[h * 6], palm[h * 6 + 1], palm[h * 6 + 2]);
+      this.nearest(o, other, p[end * 3] + t[0], p[end * 3 + 1] + t[1], p[end * 3 + 2] + t[2], radius, turns);
+    }
+    const part = grips[o], e = part * 6;
+    qApply(t, 0, turns, (other * N + FRAME[part]) * 4, grips[o + 2], grips[o + 3], grips[o + 4]);
+    for (let c = 0; c < 3; c++) spot[c] = theirs[e + c] + (theirs[e + 3 + c] - theirs[e + c]) * grips[o + 1] + t[c] * radius[part] - p[u + c];
+    const d = hypot(spot[0], spot[1], spot[2]), lacks = Math.max(0, d - long * REACHES) / d;
+    this.short[k * 2] = spot[0] * lacks; this.short[k * 2 + 1] = spot[2] * lacks;
+    // Nobody stretches for a body that has not come yet.
+    taken[k] = clamp(taken[k] + (d < long * (taken[k] >= 1 ? 1.15 : 1.02) ? dt : -dt) / TAKE_HOLD, 0, 1);
+  }
+  /** Writes down the bit of somebody's skin that is closest to a point as the place to hold. */
+  private nearest(o: number, other: number, x: number, y: number, z: number, radius: Float64Array, turns: Floats): void {
+    const { theirs, near, grips, point, out } = this;
+    // `closest` wants a line.
+    point[0] = point[3] = x; point[1] = point[4] = y; point[2] = point[5] = z;
+    let best = Infinity;
+    for (const part of BINDS) {
+      closest(point, 0, theirs, part * 6, near);
+      if (near[3] - radius[part] >= best) continue;
+      best = near[3] - radius[part]; grips[o] = part; grips[o + 1] = near[5]; out[0] = near[0]; out[1] = near[1]; out[2] = near[2];
+    }
+    into(grips, o + 2, turns, (other * N + FRAME[grips[o]]) * 4, out[0], out[1], out[2]);
+  }
+  /** Parts of the partner and of everybody around that an arm of this length can touch. */
+  private gather(p: Floats, u: number, long: number, other: number, radius: Float64Array): void {
+    const { point, near, theirs, crowd, wide, meet, meetWide } = this;
+    this.meets = 0;
+    for (let c = 0; c < 3; c++) point[c] = point[3 + c] = p[u + c];
+    for (let j = -1; j < this.others; j++) for (let b = 0; b < COUNT; b++) {
+      if (j >= 0 && this.who[j] === other) break;
+      const from = j < 0 ? theirs : crowd, at = (Math.max(0, j) * COUNT + b) * 6, r = (j < 0 ? radius : wide[j])[b];
+      closest(point, 0, from, at, near);
+      if (near[3] > long + r + 0.05 || this.meets === MEETS) continue;
+      for (let c = 0; c < 6; c++) meet[this.meets * 6 + c] = from[at + c];
+      meetWide[this.meets++] = r;
+    }
+  }
+  /** Sum of the squares of what the arm in `mine` cuts into the parts it can meet. */
+  private meeting(upper: number, lower: number): number {
+    const { mine, meet, meetWide, near } = this;
+    let sum = 0;
+    for (let n = 0; n < this.meets; n++) for (let a = 0; a < 2; a++) {
+      closest(mine, a * 6, meet, n * 6, near);
+      // The shoulder does not move.
+      const deep = (a ? lower : upper) + meetWide[n] - near[3];
+      if (deep > 0 && (a || near[4] > 0.25)) sum += deep * deep;
+    }
+    return sum;
+  }
+  private span(bind: Floats, a: number, b: number): number { return hypot(bind[a] - bind[b], bind[a + 1] - bind[b + 1], bind[a + 2] - bind[b + 2]); }
 
   /**
    * Swings whole arms and legs out of the other player and the turf, from the shoulder or the hip. `mask` says which may move;
@@ -400,8 +599,12 @@ export class Pairs {
     aside[k] += (x * free - aside[k]) * follow; aside[k + 1] += (y * free - aside[k + 1]) * follow; aside[k + 2] += (z * free - aside[k + 2]) * follow;
   }
 
-  /** Turns the elbow about the line from shoulder to wrist, as far as it can go in `dt`, to where it is best off. */
-  private clearElbow(build: number, dt: number, q: Floats, p: Floats, bind: Floats, limb: Limb, radius: Float64Array, share: number): void {
+  /**
+   * Turns the elbow about the line from shoulder to wrist, `most` radians at most, to where it is best off. Someone who binds
+   * (`round`) looks all the way round for that at `first`, and later on whenever the arm is stuck in somebody. Others only look as far
+   * as they get now.
+   */
+  private clearElbow(build: number, most: number, round: boolean, first: boolean, q: Floats, p: Floats, bind: Floats, limb: Limb, radius: Float64Array, share: number): void {
     const { t, way, ring } = this, s = limb.upper * 3, e = limb.lower * 3, w = limb.end * 3, own = this.shapes[build].radius;
     const ax = p[w] - p[s], ay = p[w + 1] - p[s + 1], az = p[w + 2] - p[s + 2], long = hypot(ax, ay, az);
     if (long < 0.05) return;
@@ -412,11 +615,15 @@ export class Pairs {
     // Towards the other shoulder: an upper arm hardly crosses the chest.
     qApply(ring, 9, q, BONE.spine4 * 4, limb.upper === BONE.upperArmL ? 1 : -1, 0, 0);
     ring[12] = hypot(ex, ey, ez); ring[13] = Math.max(1e-6, hypot(rx, ry, rz) * hypot(way[0], way[1], way[2]));
-    // The arm as it hangs from the shoulder at rest: which way it points, and its elbow's axis.
-    const shoulder = (limb.upper - 1) * 4, b3 = limb.upper * 3, l3 = limb.lower * 3, most = ELBOW_SPEED * dt;
-    qApply(t, 4, q, shoulder, bind[l3] - bind[b3], bind[l3 + 1] - bind[b3 + 1], bind[l3 + 2] - bind[b3 + 2]);
-    qApply(t, 8, q, shoulder, limb.hinge[0], limb.hinge[1], limb.hinge[2]);
+    this.restArm(q, bind, limb);
     let at = 0, best = this.strain(0, p, s, w, own, radius, share);
+    if (round && (first || best > STUCK)) {
+      // Somewhere else has to be clearly better, or the elbow would swing to and fro.
+      let least = best * 0.8;
+      for (let n = -5; n <= 6; n++) if (n) { const c = this.strain(n * Math.PI / 6, p, s, w, own, radius, share); if (c < least) { least = c; at = n * Math.PI / 6; } }
+      at = clamp(at, -most, most);
+      if (at !== 0) best = Math.abs(at) < most ? least : -Infinity;
+    }
     for (let step = most; step > most / 10; step /= 2) {
       const from = at;
       for (let way = -1; way < 2; way += 2) {
@@ -431,6 +638,12 @@ export class Pairs {
     swingLimb(q, p, bind, limb, t[0] - p[s], t[1] - p[s + 1], t[2] - p[s + 2]);
   }
 
+  /** The arm as it hangs from the shoulder at rest: which way it points in t[4..6], and its elbow's axis in t[8..10]. */
+  private restArm(q: Floats, bind: Floats, { upper, lower, hinge }: Limb): void {
+    const { t } = this, shoulder = (upper - 1) * 4, b = upper * 3, l = lower * 3;
+    qApply(t, 4, q, shoulder, bind[l] - bind[b], bind[l + 1] - bind[b + 1], bind[l + 2] - bind[b + 2]);
+    qApply(t, 8, q, shoulder, hinge[0], hinge[1], hinge[2]);
+  }
   /** Puts the elbow in t[0..2], turned this far round its circle. */
   private elbowAt(angle: number): void {
     const { t, ring } = this, c = Math.cos(angle), n = Math.sin(angle);
@@ -456,11 +669,12 @@ export class Pairs {
     return Math.atan2(((hy * z - hz * y) * ax + (hz * x - hx * z) * ay + (hx * y - hy * x) * az) / long, hx * x + hy * y + hz * z);
   }
 
-  /** How badly an arm with its elbow at t[0..2] cuts into the partner and the turf. */
+  /** How badly an arm with its elbow at t[0..2] cuts into the partner, the turf and, for bound players, whoever else is close. */
   private cut(p: Floats, s: number, w: number, upper: number, lower: number, radius: Float64Array): number {
     const { mine, theirs, near, t } = this;
     for (let c = 0; c < 3; c++) { mine[c] = p[s + c]; mine[3 + c] = mine[6 + c] = t[c]; mine[9 + c] = p[w + c]; }
     let sum = Math.max(0, upper - t[1]) ** 2;
+    if (this.meets) return CUTS * (sum + this.meeting(upper, lower));
     for (let a = 0; a < 2; a++) for (let b = 0; b < COUNT; b++) {
       closest(mine, a * 6, theirs, b * 6, near);
       const depth = (a ? lower : upper) + radius[b] - near[3];
@@ -469,6 +683,9 @@ export class Pairs {
     return sum;
   }
 }
+
+/** Leaves nothing of the upper arms but the shoulder joints. */
+function onlyShoulders(shape: Float64Array, from: number): void { for (const part of SHOULDERS) shape.copyWithin(from + part * 6 + 3, from + part * 6, from + part * 6 + 3); }
 
 /** A direction in the world, as a bone sees it. */
 function into(out: Floats, o: number, q: Floats, i: number, x: number, y: number, z: number): void {
