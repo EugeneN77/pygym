@@ -57,14 +57,24 @@ export async function fetchSource(id: SourceId): Promise<string> {
   return path;
 }
 
-/** Reads one file out of a zip source, unpacking it into the cache the first time. */
-export async function readFromZip(id: 'makehuman' | 'mhAssets', entry: string): Promise<Buffer> {
+const unpacking = new Map<string, Promise<string>>();
+
+async function unpack(id: 'makehuman' | 'mhAssets', entry: string): Promise<string> {
+  const out = `${CACHE}${id}/${entry}`;
+  if (existsSync(out)) return out;
   const zip = await fetchSource(id);
   const inner = id === 'makehuman' ? `makehuman-${MAKEHUMAN_COMMIT}/makehuman/data/${entry}` : entry;
-  const out = `${CACHE}${id}/${entry}`;
-  if (!existsSync(out)) {
-    await mkdir(dirname(out), { recursive: true });
-    await writeFile(out, execFileSync('unzip', ['-p', zip, inner], { maxBuffer: 1 << 28 }));
-  }
-  return readFile(out);
+  await mkdir(dirname(out), { recursive: true });
+  // Written under another name first, so nobody ever reads half a file.
+  const part = `${out}.${process.pid}.part`;
+  await writeFile(part, execFileSync('unzip', ['-p', zip, inner], { maxBuffer: 1 << 28 }));
+  await rename(part, out);
+  return out;
+}
+
+/** Reads one file out of a zip source, unpacking it into the cache the first time. */
+export async function readFromZip(id: 'makehuman' | 'mhAssets', entry: string): Promise<Buffer> {
+  const key = `${id}/${entry}`;
+  if (!unpacking.has(key)) unpacking.set(key, unpack(id, entry));
+  return readFile(await unpacking.get(key)!);
 }
