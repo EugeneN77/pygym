@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { LEVEL_BONES } from '../../src/anim/skeleton';
-import { advance, bendsNow, footSlip, gap3, handAt, headAngles, joint, largestGap, largestJump, LEG_BONES, moving, playFor, playFrom, poseGap, running, shoulderAt, withCelebration } from './helpers/act';
+import { advance, bendsNow, footSlip, gap3, handAt, headAngles, joint, largestGap, largestJump, LEG_BONES, moving, playFor, playFrom, poseGap, running, shoulderAt } from './helpers/act';
 import { moves, Run } from './helpers/run';
 
 /** Degrees a bone may turn in a sixtieth of a second. A sprinter's shin and foot reach 28, and toes on top of that a little more. */
@@ -134,4 +134,3 @@ test('asking for a bone gives its place and turn in the world', () => {
   expect(Math.hypot(...out.slice(3))).toBeCloseTo(1, 4);
   expect(at.every(Number.isFinite)).toBe(true);
 });
-test('the helper celebration is an upper-body move', () => expect(withCelebration().get('celebrate1').part).toBe('upper'));

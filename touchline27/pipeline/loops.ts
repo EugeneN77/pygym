@@ -5,6 +5,7 @@ import { writePack, type TypedArray } from '../src/core/pack';
 import { parseBvh, qaxis, qinv, qmul, qrotate, qslerp, type Quat, type Vec3 } from './bvh';
 import { curlFingers, placeBone, retarget, type Motion, type Rig } from './retarget';
 import type { RigBody } from './moves/body';
+import { handsOnHips } from './moves/mood';
 import { fetchSource, type MotionId } from './sources';
 import { makeFaster, setLean, type GaitTarget } from './sprint';
 
@@ -163,6 +164,7 @@ export async function packClips(body: RigBody): Promise<Uint8Array> {
     if (cut.leanDeg !== undefined) setLean(loop, body, cut.leanDeg);
     add(cut.name, cut.speed, loop);
     if (cut.name === 'run') for (const [name, target] of Object.entries(FASTER)) add(name, target.speed, makeFaster(loop, target, body), 2 / target.stepsPerSecond);
+    if (cut.name === 'idle') { const { rot, root } = handsOnHips(body, loop); add('idleHands', 0, { rot, root, contact: loop.contact }); }
     if (cut.name === 'shuffleR') add('shuffleL', cut.speed, mirrorLoop(loop));
   }
   return writePack({ fps: FPS, clips }, arrays);

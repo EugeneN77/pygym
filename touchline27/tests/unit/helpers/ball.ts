@@ -51,6 +51,12 @@ export function peakTimes(m: Move, arm: 'L' | 'R'): Record<string, number> {
   return Object.fromEntries(parts.map(p => [p, best[p][1]]));
 }
 export const ordered = (times: Record<string, number>) => Object.values(times).every((t, i, all) => i === 0 || t > all[i - 1]);
+/** Height of the middle of the ball, and how far the palms of the hands that hold it are from its skin, metres. */
+export const ballHeight = (m: Move, t: number): number => ballOf(m, shape(m, t)).at[1];
+export function handsToBallIn(m: Move, t: number): number {
+  const s = shape(m, t), ball = ballOf(m, s);
+  return Math.max(...holding(m.id).map(h => Math.abs(ballIn(...seen(ball, palmOf(body, s, h).at)))));
+}
 /** Whether the ball is in the hands at a height between two limits. */
 export function hasBall(m: Move, t: number, [low, high]: [number, number]): boolean {
   const s = shape(m, t), ball = ballOf(m, s);

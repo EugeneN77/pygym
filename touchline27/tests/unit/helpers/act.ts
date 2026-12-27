@@ -1,42 +1,18 @@
 /** Plays moves on the runner and compares what the body does. */
 import type { AgentState, Carry } from '../../../src/anim/animator';
-import type { Move, MoveId, MoveSet } from '../../../src/anim/moves';
-import { loadMoves } from '../../../src/anim/moves';
+import type { Move, MoveId } from '../../../src/anim/moves';
 import { BONE, BONES, LEVEL_BONES } from '../../../src/anim/skeleton';
-import { encodeMoves } from '../../../pipeline/moves/pack';
-import { qaxis, qmul, qrotate, type Quat } from '../../../pipeline/bvh';
+import { qrotate } from '../../../pipeline/bvh';
 import { RigBody, type Shape } from '../../../pipeline/moves/body';
 import { palmOf } from '../../../pipeline/moves/poseKit';
 import { ballIn } from '../../../src/core/ball';
-import { ease } from '../../../pipeline/moves/take';
-import { body, DEG, moves, players, type V } from './human';
-import { loop } from './gait';
+import { DEG, moves, players, type V } from './human';
 import { Run } from './run';
 
 export const LEG_BONES = BONES.map((b, i) => ({ b, i })).filter(({ b }) => /^(pelvis|thigh|calf|foot|toe)/.test(b.name)).map(({ i }) => i);
 
-let celebration: MoveSet | null = null;
-/** The real moves, with a stand-in for `celebrate1` until it exists: both arms go up over 0.4 s. */
-export function withCelebration(): MoveSet {
-  if (moves.has('celebrate1')) return moves;
-  if (celebration) return celebration;
-  const idle = loop('idle'), frames = 73;
-  // An upright trunk leaves the runner's own as it is.
-  const stand = BONES.map((b, i) => (/^(pelvis|spine|neck|head)/.test(b.name) ? [0, 0, 0, 1] : [...idle.rot.subarray(i * 4, i * 4 + 4)]) as Quat), root = [...idle.root.subarray(0, 3)] as V;
-  const rot = Array.from({ length: frames }, (_, f) => {
-    const up = ease(f / 24), frame = stand.slice();
-    frame[BONE.upperArmL] = qmul(qaxis([0, 0, 1], -2.3 * up), stand[BONE.upperArmL]);
-    frame[BONE.upperArmR] = qmul(qaxis([0, 0, 1], 2.3 * up), stand[BONE.upperArmR]);
-    return frame;
-  });
-  const extra = loadMoves(encodeMoves([{ id: 'celebrate1', part: 'upper', blend: 'run', marks: {}, take: {
-    rot, root: rot.map(() => root), curl: rot.map(() => [0.3, 0.3]), contact: rot.map(() => [true, true]), travel: rot.map(() => [0, 0, 0]),
-  } }], body).slice().buffer as ArrayBuffer);
-  return celebration = { grips: moves.grips, clear: moves.clear, strikes: moves.strikes, holds: moves.holds, has: (id, track) => extra.has(id, track) || moves.has(id, track), get: (id, track) => (extra.has(id, track) ? extra : moves).get(id, track) };
-}
-
-export const running = (speed: number) => new Run({ speed }, 1, withCelebration()).go(1);
-export const moving = (state: Partial<AgentState>) => new Run(state, 1, withCelebration()).go(1);
+export const running = (speed: number) => new Run({ speed }, 1).go(1);
+export const moving = (state: Partial<AgentState>) => new Run(state, 1).go(1);
 /** Carries the player along with a whole-body move, as the game does. */
 export function follow(m: Move, from: number, to: number, a: AgentState): void {
   const at = (t: number) => {
@@ -52,10 +28,10 @@ export function advance(r: Run, seconds: number, hz = 60, drive?: (t: number, a:
   return r;
 }
 export function playFrom(id: MoveId, at: number, steps: number[]): Run {
-  const r = new Run({ speed: 0 }, 1, withCelebration()).go(0.5);
+  const r = new Run({ speed: 0 }, 1).go(0.5);
   r.a.x = 0; r.a.z = 0;
   r.animator.play(0, id, { at });
-  const m = withCelebration().get(id);
+  const m = moves.get(id);
   let t = at;
   follow(m, 0, at, r.a);
   for (const dt of steps) { follow(m, t, t + dt, r.a); t += dt; r.animator.update(dt, [r.a]); }
@@ -114,7 +90,7 @@ export function bendsNow(r: Run): Record<'calfL' | 'calfR' | 'foreArmL' | 'foreA
 
 /** A player who has settled into carrying the ball. */
 export function carrying({ how, ...state }: Partial<AgentState> & { how: Carry }): Run {
-  const r = new Run(state, 1, withCelebration());
+  const r = new Run(state, 1);
   r.animator.carry(0, how);
   return r.go(1);
 }
