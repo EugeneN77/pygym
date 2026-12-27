@@ -1,19 +1,16 @@
 import * as THREE from 'three';
 import { loadAssets, type Assets } from '../assets';
 import { match } from '../config/match';
-import { QUALITY } from '../config/quality';
 import { SHOTS, type CameraShot } from '../config/shots';
 import { hooks } from '../debug';
-import { createMatchView, type MatchView } from '../render/matchView';
-import { fitPixels, ResolutionScaler } from '../render/resolution';
+import { ResolutionScaler } from '../render/resolution';
 import { createStats } from '../render/stats';
-import { createAgents, type Agents } from './agents';
 import { PRESET_NAMES, WEATHER_NAMES, type DeviceInfo } from './report';
 import { BenchRunner, CASES, longTest, STANDARD, type BenchCase, type Facts, type FrameCost } from './runner';
 import { checkSupport, GpuTimer, measureRefresh, MESSAGES } from './support';
+import { createStage, type Scene } from './stage';
 import { Ui, type Look, type Screen } from './ui';
 
-type Scene = Pick<BenchCase, 'preset' | 'players' | 'weather'>;
 const FRAME_MS = 1000 / 60;
 
 /** The phone test: menu, benchmark, long test, results and look-around mode. */
@@ -22,7 +19,7 @@ export async function startApp(canvas: HTMLCanvasElement, query: URLSearchParams
   const fast = query.has('fast');
   let screen: Screen = 'menu', stopped = false;
   const look: Look = { shot: 'behindCarrier', weather: match.weather, preset: 'high', slow: false };
-  const ui = new Ui({ runTest: () => begin(false), longTest: () => begin(true), lookAround, toMenu, look: change });
+  const ui = new Ui({ runTest: () => begin(false), longTest: () => begin(true), lookAround, credits, toMenu, look: change });
   const halt = (text: string, press?: () => void) => { stopped = true; screen = 'message'; ui.message(text, press); };
 
   // For the phone's Back gesture: false means that there is nowhere to go back to, so the app may close.
@@ -62,6 +59,11 @@ export async function startApp(canvas: HTMLCanvasElement, query: URLSearchParams
     runner.start(); show('test'); ui.test('Getting ready');
   }
   function lookAround(): void { scaler = new ResolutionScaler(FRAME_MS); scale = 1; show('look'); ui.look(look); }
+  async function credits(): Promise<void> {
+    show('credits'); ui.credits('');
+    const text = await fetch('credits.txt').then(r => (r.ok ? r.text() : Promise.reject(new Error(String(r.status))))).catch(() => 'The credits could not be opened.');
+    if (screen === 'credits') ui.credits(text);
+  }
   function change(to: Partial<Look>): void { Object.assign(look, to); if (to.preset || to.weather) { scaler = new ResolutionScaler(FRAME_MS); scale = 1; } ui.look(look); }
 
   const wanted = (): { scene: Scene; shot: CameraShot; speed: number } => {
@@ -122,39 +124,3 @@ export async function startApp(canvas: HTMLCanvasElement, query: URLSearchParams
 
 function screenSize() { return { w: Math.max(window.screen.width, window.screen.height), h: Math.min(window.screen.width, window.screen.height) }; }
 function heap(): number { return ((performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0) / 1048576; }
-
-/** Holds the match that is on show, and rebuilds it when another preset, weather or number of players is wanted. */
-function createStage(renderer: THREE.WebGLRenderer, assets: Assets, fast: boolean) {
-  let view: MatchView | null = null, agents: Agents | null = null, shown = '', announced = '', width = 0, height = 0, cssW = 0, cssH = 0;
-  let x = 0, z = 0;
-  const key = (s: Scene) => `${s.preset} ${s.players} ${s.weather}`;
-  const fit = (preset: Scene['preset']) => {
-    cssW = innerWidth; cssH = innerHeight;
-    const size = fitPixels(cssW, cssH, devicePixelRatio, fast ? 40_000 : QUALITY[preset].maxPixels);
-    width = size.width; height = size.height; view!.setSize(width, height);
-  };
-  return {
-    ready: (s: Scene) => key(s) === shown,
-    /** True the first time a scene is asked for, so that the caller can show a message first. */
-    announce(s: Scene) { const first = announced !== key(s); announced = key(s); return first; },
-    build(s: Scene) {
-      view?.dispose();
-      view = createMatchView(renderer, assets, { weather: s.weather, quality: QUALITY[s.preset], players: s.players, seed: match.seed });
-      agents = createAgents(s.players as 14 | 30, match.seed);
-      view.setLooks(agents.looks); view.setPriority(agents.carrier, 1); view.setMood(0.3);
-      const c = agents.states[agents.carrier]; x = c.x; z = c.z;
-      shown = key(s); fit(s.preset);
-    },
-    update(dt: number, shot: CameraShot, scale: number) {
-      if (innerWidth !== cssW || innerHeight !== cssH) fit(shown.split(' ')[0] as Scene['preset']);
-      agents!.update(dt);
-      // The camera trails the ball carrier like one on a cable.
-      const c = agents!.states[agents!.carrier], ease = 1 - Math.exp(-dt * 2.2);
-      x += (c.x - x) * ease; z += (c.z - z) * ease;
-      const close = shot === SHOTS.closeUp;
-      view!.setScale(scale); view!.aim(shot, close ? c.x : x, close ? c.z : z); view!.update(dt, agents!.states);
-    },
-    draw() { view!.render(); },
-    get size() { return { width, height }; },
-  };
-}

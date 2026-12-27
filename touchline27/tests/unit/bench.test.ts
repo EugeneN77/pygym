@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest';
+import * as THREE from 'three';
 import { createAgents } from '../../src/bench/agents';
+import { SHOTS } from '../../src/config/shots';
 import { formatReport, summarise, type CaseResult, type DeviceInfo } from '../../src/bench/report';
 import { BenchRunner, CASES, longTest } from '../../src/bench/runner';
 import { PITCH } from '../../src/world/pitchPlan';
@@ -134,4 +136,24 @@ test('two teams, each with shirts 1 to 15 in different builds', () => {
   expect(new Set(looks.map(l => l.build)).size).toBe(6);
   states.forEach((s, i) => expect(s.build).toBe(looks[i].build));
   expect(createAgents(14, 27).states).toHaveLength(14);
+});
+
+test('the test shows most of the attack, and nobody as only a head at the bottom of the picture', () => {
+  const agents = createAgents(30, 27), { eye, target, fov } = SHOTS.behindCarrier, point = new THREE.Vector3();
+  const camera = new THREE.PerspectiveCamera(fov, 2.17, 0.1, 200);
+  const seen: number[] = [], cut: string[] = [];
+  for (let i = 0; i < 60 * 6; i++) { // one run and the contact after it
+    agents.update(1 / 60);
+    const c = agents.states[agents.carrier];
+    camera.position.set(c.x + eye[0], eye[1], c.z + eye[2]); camera.lookAt(c.x + target[0], target[1], c.z + target[2]); camera.updateMatrixWorld();
+    const at = (a: typeof c, y: number) => point.set(a.x, y, a.z).project(camera);
+    const attack = agents.states.filter((_, k) => agents.looks[k].team === 0);
+    seen.push(attack.filter(a => { const p = at(a, 1); return p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1; }).length);
+    attack.forEach((a, k) => {
+      const head = at(a, 1.8), show = head.z < 1 && Math.abs(head.x) < 1 && head.y > -1 && head.y < 1;
+      if (show && at(a, 0).y < -1.12) cut.push(`${k} at ${i}`);
+    });
+  }
+  expect(Math.min(...seen)).toBeGreaterThanOrEqual(9);
+  expect(cut).toEqual([]);
 });

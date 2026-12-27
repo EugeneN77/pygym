@@ -1,0 +1,117 @@
+# Touchline Rugby 27 · phone test
+
+This is **stage 0** of the game: the real players, stadium and weather, running on a phone, with a test that measures how fast they draw. There is no ball, no controls and no rules yet. The [design](../docs/superpowers/specs/2026-12-27-touchline-rugby-27-design.md) describes the whole game and its stages.
+
+## Using the app
+
+| Button | What it does |
+| --- | --- |
+| **Run test** | Six scenes, about 2 minutes. Unplug the phone, lay it down and leave it alone |
+| **Long test** | One scene for 14 minutes, to see whether the phone slows down as it warms up |
+| **Look around** | Pick the camera, weather and quality, and slow the players down |
+| **Copy results** | Copies the full report, to paste into a message |
+
+Leaving the app during a test restarts the current scene, so an interruption cannot spoil the numbers.
+
+### Reading the results
+
+- **Fps** is the typical number of pictures per second.
+- **Slowest** is the speed of the slowest 1% of pictures. This is what stutter feels like.
+- **Pass** needs both:
+
+| Preset | Fps | Slowest | Meant for |
+| --- | --- | --- | --- |
+| Performance | 30 | 30 | Older phones |
+| Balanced | 60 | 45 | Mid-range phones |
+| High | 60 | 50 | Galaxy S24 Ultra |
+| Max | no target | no target | High at full screen sharpness, to see what is left over |
+
+## Which phones
+
+Android 8 or newer, with an up-to-date Android System WebView. The reference phone is the Galaxy S24 Ultra.
+
+## Not tested
+
+- **The app has never run on a real phone or an emulator.** The page inside it is tested in desktop Chromium with a software renderer, which says nothing about speed on a phone.
+- The Android part is checked by its build, by Android's lint, and by `check-apk.sh`.
+- Balanced and Performance have not been tried on a mid-range phone.
+
+## Building
+
+Needs Node 22, and Java 21 with Gradle 8.14 for the APK. The scripts expect Linux.
+
+```bash
+npm ci
+```
+```bash
+npm run build
+```
+```bash
+npm run serve
+```
+
+The page also has scenes for development: add `?scene=shots`, `players`, `lineup`, `world` or `clip` to the address.
+
+### Checks
+
+```bash
+npm run typecheck
+```
+```bash
+npm test
+```
+
+The browser checks use Playwright, which has to be installed separately. Each reads the last build:
+
+| Command | Checks |
+| --- | --- |
+| `node tests/browser/players.cjs` | Skinning, planted feet and detail levels |
+| `node tests/browser/kits.cjs` | Numbers, names and colours |
+| `node tests/browser/shots.cjs` | Draw calls, triangles and memory for every camera, weather and preset |
+| `node tests/browser/bench.cjs` | Every screen of the phone test |
+| `node tests/browser/clip.cjs` | Records `out/match.mp4` and `out/stride.mp4`. Needs ffmpeg |
+
+### The APK
+
+Once per computer:
+
+```bash
+bash android/install-sdk.sh
+```
+```bash
+bash android/make-key.sh
+```
+
+Then, after `npm run build`:
+
+```bash
+bash android/build-apk.sh
+```
+```bash
+bash android/check-apk.sh out/touchline27-stage0.apk
+```
+
+`make-key.sh` puts the signing key in `~/tl27-keys`, outside this public repository. Android accepts an update only if it is signed with the same key, so keep a copy of both files somewhere safe. Set `TL27_KEYS` to use a key kept elsewhere.
+
+### Rebuilding the bodies and movement
+
+`assets/` holds finished files, so this is only needed after a change in `pipeline/`. It downloads about 350 MB once, and checks every file against a fixed checksum.
+
+```bash
+npm run assets
+```
+
+## Settings
+
+Each file checks its numbers at start-up, so a typo fails at once instead of looking odd.
+
+| File | Holds |
+| --- | --- |
+| `src/config/quality.ts` | The four presets: sharpness, shadows, grass, crowd, glow |
+| `src/config/anim.ts` | Blending times, lean, planted feet, differences between players |
+| `src/config/light.ts` | Sun, floodlights, fog and exposure per weather |
+| `src/config/shots.ts` | Cameras |
+| `src/config/stadium.ts` | Pitch and stands |
+| `src/config/match.ts` | Seed and starting weather |
+
+[Credits and licences](CREDITS.md)

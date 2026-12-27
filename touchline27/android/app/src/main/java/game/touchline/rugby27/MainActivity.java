@@ -30,7 +30,7 @@ public final class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String HOME = "https://" + HOST + "/index.html";
     private static final Map<String, String> TYPES = Map.of(
-            "html", "text/html", "js", "text/javascript", "css", "text/css", "json", "application/json",
+            "html", "text/html", "js", "text/javascript", "css", "text/css", "txt", "text/plain", "json", "application/json",
             "webp", "image/webp", "png", "image/png", "woff2", "font/woff2", "bin", "application/octet-stream");
 
     private WebView web;

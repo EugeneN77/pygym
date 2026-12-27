@@ -95,12 +95,12 @@ function lineUp(count: number, rng: ReturnType<typeof createRng>): Role[] {
   const each = count / 2, front = Math.ceil(each * 0.55), roles: Role[] = [];
   for (const team of [0, 1] as const) for (let i = 0; i < each; i++) {
     const first = i < front, n = first ? front : each - front, k = first ? i : i - front;
-    // The ball carrier is in the middle of the front line. Others fan out to both sides and hang back.
-    const slot = first ? (k % 2 ? 1 : -1) * Math.ceil(k / 2) : k - (n - 1) / 2, wide = first ? (team === 0 ? 4.6 : 4.1) : team === 0 ? 6 : 8;
-    roles.push({
-      team, x: slot * wide + (first && k === 0 ? 0 : rng.range(-0.5, 0.5)) + (first && team === 1 ? 1.5 : 0) + (first ? 0 : 1.9),
-      back: first ? Math.abs(slot) * (team === 0 ? 1.5 : 0.35) : team === 0 ? 8 + Math.abs(slot) * 0.6 : 9 + Math.abs(slot) * 1.2, pace: first && k === 0 ? 0.97 : rng.range(0.86, 1),
-    });
+    // The ball carrier is in the middle of the front line, with others fanned out to both sides.
+    const slot = first ? (k % 2 ? 1 : -1) * Math.ceil(k / 2) : k - (n - 1) / 2, far = Math.abs(slot), carrier = first && k === 0;
+    // The attack keeps close enough to its carrier to be in the picture, because this is what the phone has to draw.
+    const [x, back] = team === 0 ? (first ? [slot * 2.5, far * 0.6] : [slot * 3, 3.2 + far * 0.3])
+      : first ? [slot * 4.1 + 1.5, far * 0.35] : [slot * 8 + 1.9, 9 + far * 1.2];
+    roles.push({ team, x: x + (carrier ? 0 : rng.range(-0.4, 0.4)), back, pace: carrier ? 0.97 : rng.range(team === 0 ? 0.95 : 0.86, 1) });
   }
   return roles;
 }

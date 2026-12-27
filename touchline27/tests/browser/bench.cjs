@@ -76,6 +76,13 @@ async function testFlow() {
 
 async function lookFlow() {
   const { page, errors, close } = await start();
+  await page.click('text=Credits');
+  await page.waitForFunction(() => /NSF EIA-0196217/.test(document.querySelector('.text')?.textContent), null, { timeout: 5000 });
+  const credits = await page.textContent('.text');
+  check('credits carry the licences that must travel with the app', ['three.js authors', 'Permission is hereby granted', 'The Barlow Project Authors', 'SIL OPEN FONT LICENSE'].every(t => credits.includes(t)));
+  await wellPlaced(page, 'credits');
+  check('Back from the credits returns to the menu', (await back(page)) === true && (await screenOf(page)) === 'menu');
+
   await page.click('text=Look around');
   await wellPlaced(page, 'look around');
   for (const [press, wanted] of [['Rain', 'Rain'], ['Balanced', 'Balanced'], ['Close-up', 'Close-up'], ['Slow motion', 'Slow motion']]) {

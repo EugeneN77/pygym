@@ -73,11 +73,12 @@ function rainMaterial(time: { value: number }, lamps: readonly THREE.Vector3[]):
         float away = length(toEye);
         vec3 side = normalize(cross(fall, toEye));
         // Never thinner than a pixel. What it gains in width it loses in brightness.
+        // Right in front of the lens a streak would look like a pole, so it fades out there.
         float wide = max(0.0016, away * 0.0006);
         vec3 p = drop + side * position.x * wide + fall * position.y * ${rainfall.smear.toFixed(4)};
         float glint = 0.0;
         for (int i = 0; i < ${lamps.length}; i++) glint += pow(max(dot(normalize(uLamps[i] - drop), -toEye / away), 0.0), 7.0);
-        vLight = (0.22 + 1.5 * glint) * (0.0016 / wide) * smoothstep(0.4, 1.6, away) * step(0.0, p.y);
+        vLight = (0.22 + 1.5 * glint) * (0.0016 / wide) * smoothstep(1.8, 4.5, away) * step(0.0, p.y);
         vAt = position.xy;
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
       }`,

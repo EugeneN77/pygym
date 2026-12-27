@@ -4,10 +4,10 @@ import { SHOTS, type ShotName } from '../config/shots';
 import { formatReport, PRESET_NAMES, verdict, type CaseResult, type DeviceInfo } from './report';
 import { copyText, MESSAGES } from './support';
 
-export type Screen = 'menu' | 'test' | 'results' | 'look' | 'message';
+export type Screen = 'menu' | 'test' | 'results' | 'look' | 'credits' | 'message';
 export interface Look { shot: ShotName; weather: Weather; preset: QualityName; slow: boolean }
 export interface Handlers {
-  runTest(): void; longTest(): void; lookAround(): void; toMenu(): void;
+  runTest(): void; longTest(): void; lookAround(): void; credits(): void; toMenu(): void;
   look(change: Partial<Look>): void;
 }
 
@@ -45,7 +45,11 @@ export class Ui {
     this.show('menu', el('div', 'panel',
       el('h1', '', 'Touchline', el('br'), 'Rugby 27'), el('p', 'lead', 'Phone test'),
       button('Run test', 'main', this.on.runTest), el('p', 'hint', 'About 2 minutes. Keep the phone unplugged and still.'),
-      el('div', 'row', button('Long test', '', this.on.longTest), button('Look around', '', this.on.lookAround))));
+      el('div', 'row', button('Long test', '', this.on.longTest), button('Look around', '', this.on.lookAround), button('Credits', '', this.on.credits))));
+  }
+
+  credits(text: string): void {
+    this.show('credits', el('div', 'sheet', el('header', '', el('h2', '', 'Credits'), button('Menu', '', this.on.toMenu)), el('div', 'scroll text', text)));
   }
 
   test(title: string): void {

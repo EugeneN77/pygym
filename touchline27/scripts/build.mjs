@@ -1,6 +1,6 @@
 // Bundles the game into dist/: one page, one script, generated assets and fonts.
 import { build } from 'esbuild';
-import { cp, mkdir, rm } from 'node:fs/promises';
+import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -16,3 +16,9 @@ await cp(`${root}index.html`, `${root}dist/index.html`);
 if (existsSync(`${root}assets`)) await cp(`${root}assets`, `${root}dist/assets`, { recursive: true });
 await cp(`${root}node_modules/@fontsource/barlow/files/barlow-latin-700-normal.woff2`, `${root}dist/assets/barlow-700.woff2`);
 await cp(`${root}node_modules/@fontsource/barlow/files/barlow-latin-500-normal.woff2`, `${root}dist/assets/barlow-500.woff2`);
+
+// The licences of three.js and Barlow say that their text must travel with every copy.
+const text = path => readFile(root + path, 'utf8');
+const credits = (await text('CREDITS.md')).replace(/^# .*\n+/, '').replaceAll('**', '');
+await writeFile(`${root}dist/credits.txt`, [credits,
+  'THREE.JS\n\n' + await text('node_modules/three/LICENSE'), 'BARLOW\n\n' + await text('node_modules/@fontsource/barlow/LICENSE')].join('\n\n'));
