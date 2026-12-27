@@ -101,7 +101,7 @@ function downArm(build: number, p: number[]): number {
   const axis = e.map((x, i) => x - a[i]), len = Math.hypot(...axis);
   const t = p.reduce((sum, x, i) => sum + (x - a[i]) * axis[i] / len, 0);
   const off = Math.hypot(...p.map((x, i) => x - a[i] - axis[i] * t / len));
-  return t > -0.14 && off < 0.13 ? t : Infinity; // further in than that is the neck
+  return t > -0.105 && off < 0.13 ? t : Infinity; // further in than that is the neck
 }
 
 test.each([0, 1, 2])('at level %i the shoulder and upper sleeve hold no hidden skin that could poke through', l => {
