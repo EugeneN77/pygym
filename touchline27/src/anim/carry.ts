@@ -30,6 +30,7 @@ export class Carrying {
   private readonly grip: Float32Array; // 0 tucked, 1 between the palms
   private readonly second: Float32Array; // how firmly the other hand is on the ball
   private readonly on: Uint8Array;
+  private readonly coming: Uint8Array; // 1 until a ball from elsewhere has been taken into the hands
   private readonly at: Float64Array; // ball position and rotation
   private readonly left: Float64Array; // what is still to fade after changing hands: position, seconds so far, rotation
   private readonly poses: Float64Array[]; // tucked left, tucked right, both
@@ -38,13 +39,15 @@ export class Carrying {
   constructor(count: number, private readonly moves: MoveSet, sample: (move: Move, out: Float64Array) => void) {
     this.holds = new Uint8Array(count * 2); this.tucked = new Uint8Array(count); this.main = new Uint8Array(count).fill(1);
     this.next = new Uint8Array(count); this.swap = new Float32Array(count); this.arm = new Float32Array(count * 2);
-    this.grip = new Float32Array(count).fill(1); this.second = new Float32Array(count); this.on = new Uint8Array(count);
+    this.grip = new Float32Array(count).fill(1); this.second = new Float32Array(count); this.on = new Uint8Array(count); this.coming = new Uint8Array(count);
     this.at = new Float64Array(count * 7); this.left = new Float64Array(count * 8);
     this.poses = (['carryL', 'carryR', 'carryBoth'] as const).map(id => { const out = new Float64Array(N * 4); sample(moves.get(id), out); return out; });
   }
 
-  set(i: number, how: Carry): void {
+  /** `from` is where the ball is now, if it comes from somewhere: seven numbers. It settles into the hands from there. */
+  set(i: number, how: Carry, from?: ArrayLike<number>): void {
     const { holds } = this, side = how === 'left' ? 0 : 1, held = holds[i * 2] + holds[i * 2 + 1];
+    if (from && !held && how !== 'none') { for (let c = 0; c < 7; c++) this.at[i * 7 + c] = from[c]; this.coming[i] = 1; }
     this.next[i] = 0;
     if (how === 'none') { holds[i * 2] = holds[i * 2 + 1] = 0; return; }
     if (how === 'both') { if (!held) this.main[i] = 1; holds[i * 2] = holds[i * 2 + 1] = 1; this.tucked[i] = 0; return; }
@@ -94,6 +97,11 @@ export class Carrying {
       }
     }
     if (!this.on[i]) left[l + 3] = 9;
+    if (this.coming[i]) {
+      this.held(this.main[i], g, q, p, 0);
+      for (let c = 0; c < 3; c++) left[l + c] = at[a + c] - t[c];
+      qMulInv(left, l + 4, at, a + 3, t, 4); left[l + 3] = 0; this.coming[i] = 0;
+    }
     this.on[i] = 1;
     const h = this.main[i], other = 1 - h, hand = HANDS[h], tuck = (1 - g) * smooth(this.arm[i * 2 + h]);
     if (tuck > 0) {

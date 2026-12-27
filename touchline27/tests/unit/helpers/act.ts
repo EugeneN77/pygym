@@ -119,7 +119,8 @@ export function carrying({ how, ...state }: Partial<AgentState> & { how: Carry }
   return r.go(1);
 }
 const bones = BONES.map(() => new Float64Array(7));
-const placed = (r: Run): Shape => {
+/** The whole body as it was last drawn. */
+export const placed = (r: Run): Shape => {
   const q = new Float64Array(BONES.length * 4), p = new Float64Array(BONES.length * 3);
   bones.forEach((o, i) => { r.animator.bone(0, i, o); p.set(o.subarray(0, 3), i * 3); q.set(o.subarray(3), i * 4); });
   return { q, p };

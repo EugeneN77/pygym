@@ -125,8 +125,19 @@ export function buildMove(body: RigBody, base: Base | null, keys: Key[], { secon
     ballTurn: channel(keys, k => k.ball?.turn, v => v),
   };
   const exact = keys.filter(k => k.exact).map(k => k.t);
-  /** `t` as seen by a part that trails by `by`, except round exact keys. */
-  const late = (t: number, by: number) => t - by * exact.reduce((w, e) => w * ease(Math.abs(t - e) / 0.12), 1) * ease(t / 0.1);
+  const every = [...new Set(keys.map(k => k.t))], clocks = new Map<number, Curve>();
+  /**
+   * `t` as seen by a part that trails by `by`. Every key reaches that part later than the hips, but less so near an exact
+   * key, which reaches it on time. In between, its clock runs smoothly, so nothing rushes in or stalls afterwards.
+   */
+  const late = (t: number, by: number): number => {
+    if (by === 0 || every.length < 2) return t;
+    if (!clocks.has(by)) {
+      const due = every.map((k, i) => (i === 0 ? k : k + by * exact.reduce((w, e) => Math.min(w, ease(Math.abs(k - e) / 0.25)), 1)));
+      clocks.set(by, curve([...due, due[due.length - 1] + 1], [...every, every[every.length - 1] + 1].map(k => [k])));
+    }
+    return clocks.get(by)!(t)[0];
+  };
   const three = (c: Curve | null, t: number): Vec3 => (c ? c(t) as Vec3 : [0, 0, 0]);
 
   /** Hips, trunk and head at time `t`. */
@@ -204,7 +215,7 @@ export function buildMove(body: RigBody, base: Base | null, keys: Key[], { secon
       raiseShoulder(shape, body, side, at);
       const elbow = turnTo(r.elbow(hand)), told = r.palm ? r.told(hand)[0] : 0;
       for (let n = 0; n < 4; n++) {
-        const wrist = sub(at, qrotate(quat(q, h.bone), h.centre));
+        const wrist = within(point(p, limb.upper), sub(at, qrotate(quat(q, h.bone), h.centre)), body.armLength);
         bendLimb(q, p, bind, limb, wrist[0], wrist[1], wrist[2], 0.995);
         swingLimb(q, p, bind, limb, elbow[0], elbow[1], elbow[2]);
         // The wrist follows the forearm, turned as far as the palm is told.
@@ -234,7 +245,8 @@ export function buildMove(body: RigBody, base: Base | null, keys: Key[], { secon
       const swing = a.step.down && b.step.down && !still ? Math.sin(Math.PI * Math.min(1, u * 1.35)) * (u * 1.35 < 1 ? 28 : 0) : 0;
       const turn = qmul(qaxis([0, 1, 0], -heading * RAD), qaxis([1, 0, 0], -(up + swing) * RAD));
       const ankle = sub([place[0], place[1] + body.ground, place[2]], qrotate(turn, sub(point(bind as unknown as Float64Array, toe), point(bind as unknown as Float64Array, limb.end))));
-      const ahead = qrotate(quat(q, BONE.pelvis), [0, 0, -1]), knee = unit(add(unit([ahead[0], 0, ahead[2]]), [Math.sin(heading * RAD), 0.25, -Math.cos(heading * RAD)]));
+      // Knees point where hips and foot point. Lying down, that is wherever the belly faces.
+      const ahead = qrotate(quat(q, BONE.pelvis), [0, 0, -1]), knee = unit(add(ahead, scale([Math.sin(heading * RAD), 0.25, -Math.cos(heading * RAD)], 1 - Math.abs(ahead[1]))));
       bendLimb(q, p, bind, limb, ankle[0], ankle[1], ankle[2]);
       swingLimb(q, p, bind, limb, knee[0], knee[1], knee[2]);
       q.set(turn, limb.end * 4); body.hang(q, p, toe);
@@ -252,6 +264,12 @@ function curveStep(list: { t: number; step: Step }[], i: number, t: number, w: n
   const a = list[i].step, b = list[Math.min(list.length - 1, i + 1)].step;
   if (a.down && b.down) return mix(a.at, b.at, w);
   return curve(list.map(s => s.t), list.map(s => s.step.at), list.map(s => s.step.down))(t) as Vec3;
+}
+
+/** A straight arm locks: the last bit of reach costs more and more, so that elbows ease out instead of snapping. */
+function within(shoulder: Vec3, wrist: Vec3, long: number): Vec3 {
+  const v = sub(wrist, shoulder), far = Math.hypot(...v) / long, from = 0.92, most = 0.985;
+  return far <= from ? wrist : add(shoulder, scale(v, (from + (most - from) * (1 - Math.exp(-(far - from) / (most - from)))) / far));
 }
 
 /** The hand turned so that its palm faces `palm`, with fingers as near to `along` as that allows. */

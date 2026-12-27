@@ -137,6 +137,7 @@ export class Animator {
   private readonly stance: Uint8Array; // which idle
   private readonly manner: Float32Array; // hips turned, crouch, tired: as shown
   private readonly hands: Float64Array; // for each hand: x, y, z, weight
+  private readonly toBall: Float64Array; // the same for a ball both hands go to
   private readonly turns: Float32Array;
   private readonly phases: Float64Array;
   private readonly idle: Float64Array;
@@ -191,7 +192,7 @@ export class Animator {
     const { left, right, back } = clips.sideways, idle = clips.loops[0];
     this.ways = [clips.loops.slice(), [idle, right], [idle, back], [idle, left]];
     this.way = new Uint8Array(count); this.stance = new Uint8Array(count); this.manner = new Float32Array(count * 3);
-    this.hands = new Float64Array(count * 8); this.turns = new Float32Array(count * N * 4);
+    this.hands = new Float64Array(count * 8); this.toBall = new Float64Array(count * 4); this.turns = new Float32Array(count * N * 4);
     this.phases = new Float64Array(count); this.idle = new Float64Array(count);
     this.rhythm = new Float32Array(count); this.carriage = new Float32Array(count * 4);
     this.tilt = new Float32Array(count * 2); this.drop = new Float32Array(count); this.heel = new Float32Array(count * 2); this.toes = new Float32Array(count * 2);
@@ -247,11 +248,15 @@ export class Animator {
   }
 
   /** Takes the ball, moves it to another hold, or lets it go. Moves that need an arm take it for as long as they last. */
-  carry(agent: number, how: Carry): void { this.carrying.set(agent, how); }
+  /** `from` is where the ball is now, seven numbers, when it arrives from the air or the ground. */
+  carry(agent: number, how: Carry, from?: ArrayLike<number>): void { this.carrying.set(agent, how, from); }
   /** Puts one hand on the ball or takes it off, as passes and offloads do. */
   setHold(agent: number, hand: 0 | 1, on: boolean): void { this.carrying.hold(agent, hand, on); }
   /** World position and rotation of the ball in the player's hands, seven numbers. False when they have none. */
   ball(agent: number, out: Float64Array): boolean { return this.carrying.ball(agent, out); }
+
+  /** Brings both hands to a ball whose middle is at this point, as far as `weight` (0–1) says. Holds until changed. */
+  reachBall(agent: number, x: number, y: number, z: number, weight: number): void { const { toBall } = this, k = agent * 4; toBall[k] = x; toBall[k + 1] = y; toBall[k + 2] = z; toBall[k + 3] = weight; }
 
   /** World position and rotation of a bone in the last pose: x, y, z, then a quaternion. */
   bone(agent: number, bone: number, out: Float64Array): void {
@@ -572,7 +577,15 @@ export class Animator {
 
   /** Steers wrists to where they are wanted. Hands and fingers keep their hold. */
   private grasp(i: number, body: Body): void {
-    const { q, p, hands, local } = this, { bind } = body;
+    const { q, p, t, hands, toBall, local, moves: { grips } } = this, { bind } = body, share = toBall[i * 4 + 3];
+    if (share > 0) for (let h = 0; h < 2; h++) {
+      // The wrist goes where this hand, turned as it is, has the ball in its palm.
+      const limb = body.arms[h], w = limb.end * 3, g = (2 + h) * 7;
+      qApply(t, 0, q, limb.end * 4, grips[g], grips[g + 1], grips[g + 2]);
+      const at = (c: number) => p[w + c] + (toBall[i * 4 + c] - t[c] - p[w + c]) * share;
+      bendLimb(q, p, bind, limb, at(0), at(1), at(2), 0.99);
+      for (const b of HAND_BONES[h]) if (b !== limb.end) this.hang(b, local, bind);
+    }
     for (let h = 0; h < 2; h++) {
       const k = (i * 2 + h) * 4, weight = hands[k + 3];
       if (weight <= 0) continue;

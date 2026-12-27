@@ -11,18 +11,38 @@ import { mirrorTake, shapeAt, type Take } from './take';
 const WIDE = BALL.width / 2, TUCK: Vec3 = [0.24, -0.09, -0.2];
 /** How far the ball may press into a shirt, metres. */
 const PRESS = 0.006;
+/** Which way fingers lie on the ball, as the ball sees it. */
+const FINGERS: Vec3 = [0, 0.42, -0.907];
+
+/**
+ * How the ball is turned when both hands grip it with the right one on its `right` side and fingers pointing along
+ * `fingers`: pitch, yaw and roll for a key.
+ */
+export function gripTurn(right: Vec3, fingers: Vec3): Vec3 {
+  const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const unit = (a: Vec3): Vec3 => { const n = Math.hypot(...a); return [a[0] / n, a[1] / n, a[2] / n]; };
+  const x = unit(right), side = unit(cross(x, fingers)), along = cross(side, x);
+  // Ball axes: x is the hands' axis, fingers lie along FINGERS, and the third is square to both.
+  const third = cross([1, 0, 0], FINGERS), at = (row: number, axis: Vec3) => x[row] * axis[0] + along[row] * (FINGERS[0] * axis[0] + FINGERS[1] * axis[1] + FINGERS[2] * axis[2]) + side[row] * (third[0] * axis[0] + third[1] * axis[1] + third[2] * axis[2]);
+  const Y: Vec3 = [0, 1, 0], Z: Vec3 = [0, 0, 1], deg = -180 / Math.PI;
+  return [Math.asin(Math.max(-1, Math.min(1, -at(1, Z)))) * deg, Math.atan2(at(0, Z), at(2, Z)) * deg, Math.atan2(at(1, [1, 0, 0]), at(1, Y)) * deg];
+}
+
 /** Both palms on the sides of the ball, forearms pointing forwards. */
 export const GRIP: { handL: Reach; handR: Reach } = (() => {
   const a = -0.1, side = (s: number): Reach => ({
-    at: [s * WIDE * Math.cos(a), 0, WIDE * Math.sin(a)], space: 'ball', palm: [-s * Math.cos(a), 0, -Math.sin(a)], elbow: [s * 0.5, -1, 0.15],
+    at: [s * WIDE * Math.cos(a), 0, WIDE * Math.sin(a)], space: 'ball', palm: [-s * Math.cos(a), 0, -Math.sin(a)], fingers: FINGERS, elbow: [s * 0.5, -1, 0.15],
   });
   return { handL: side(-1), handR: side(1) };
 })();
 
+/** The ball in both hands in front of the chest. Catches end here and passes start here. */
+export const HOLD = { ...GRIP, ball: { at: [0.02, -0.13, -0.4] as Vec3, space: 'chest' as const, turn: [24, 0, 0] as Vec3 }, curl: [0.32, 0.32] as [number, number] };
+
 /** Holding poses, and where the ball sits in each hand: tucked left, tucked right, left palm, right palm. Seven numbers each. */
 export function carries(bodies: readonly RigBody[], clips: ClipSet): { moves: BuiltMove[]; grips: Float32Array; clear: Float32Array } {
   const body = bodies[MOTION_BUILD];
-  const both = buildMove(body, null, [{ t: 0, ...GRIP, ball: { at: [0.02, -0.13, -0.4], space: 'chest', turn: [24, 0, 0] }, curl: [0.32, 0.32] }], { seconds: 0.05 });
+  const both = buildMove(body, null, [{ t: 0, ...HOLD }], { seconds: 0.05 });
   // High and tight: the point rests in the hand, the side against the ribs, the forearm along the outside. Found by
   // searching for the hold that stays clear of the trunk through every stride with the straightest wrist.
   const right = buildMove(body, null, [{
