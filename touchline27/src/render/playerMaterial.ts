@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { BONES } from '../anim/skeleton';
 import { KITS, NUMBERS, SHIRT } from './kits';
+import { put } from './shader';
 import type { PlayerTextures } from './textures';
 
 /** Values every player material shares. */
@@ -182,12 +183,6 @@ const FLESH = /* glsl */`
 `;
 
 export interface LevelUniforms { uDelta: { value: THREE.DataTexture }; uVertices: { value: number } }
-
-/** Before the first use, `source` must contain `find`: a silent miss would draw every player in a heap. */
-function put(source: string, find: string, text: string): string {
-  if (!source.includes(find)) throw new Error(`Shader has no ${find}`);
-  return source.replace(find, text);
-}
 
 export function createPlayerMaterial(shared: PlayerUniforms, level: LevelUniforms): { surface: THREE.MeshStandardMaterial; depth: THREE.MeshDepthMaterial } {
   const surface = new THREE.MeshStandardMaterial({ metalness: 0, side: THREE.DoubleSide });

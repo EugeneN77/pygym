@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { QualityPreset } from '../config/quality';
 import { createRng, type Rng } from '../core/rng';
+import { patch } from '../render/shader';
 import { LINE_WIDTH, PITCH, pitchLines } from './pitchPlan';
 
 export { LINE_WIDTH, PITCH, pitchLines, POSTS } from './pitchPlan';
@@ -50,12 +51,13 @@ const TURF = /* glsl */`
     ${linesCode()}
     return paint;
   }
-  /** Broad patches: x worn, y puddle, z colour drift. */
+  /** Broad patches: x worn, y how low the ground lies, z colour drift. */
   vec3 tlPatches(vec2 at) {
     vec3 a = texture2D(uGround, at / 71.0).rgb, b = texture2D(uGround, at.yx / 23.0 + 0.37).rgb;
     float busy = 0.10 * exp(-dot(at, at) / 160.0) + 0.09 * exp(-pow(abs(abs(at.y) - 47.0) / 4.0, 2.0)) * smoothstep(26.0, 8.0, abs(at.x));
     float worn = smoothstep(0.66, 0.95, a.r * 0.45 + b.r * 0.55 + busy);
-    return vec3(worn, smoothstep(0.52, 0.66, a.g * 0.65 + b.g * 0.35), a.b);
+    float low = texture2D(uGround, at / vec2(11.0, 7.0) + 0.61).g * 0.62 + a.g * 0.38 + 0.12 * worn;
+    return vec3(worn, low, a.b);
   }
   /** +1 or -1 by mowing band, softened to 0 where bands are finer than a pixel. */
   float tlBand(float z, float w) {
@@ -65,8 +67,8 @@ const TURF = /* glsl */`
   /** \`fibre\` is 0 to 1 blade texture, \`eye\` points from the turf to the camera. */
   vec3 tlTurf(vec2 at, vec2 w, float fibre, vec3 patches, vec3 eye) {
     float band = tlBand(at.y, w.y);
-    vec3 grass = mix(vec3(0.030, 0.082, 0.012), vec3(0.088, 0.190, 0.030), fibre);
-    grass = mix(grass, grass * vec3(1.35, 1.08, 0.75), smoothstep(0.35, 0.75, patches.z) * 0.55);
+    vec3 grass = mix(vec3(0.036, 0.074, 0.018), vec3(0.108, 0.186, 0.050), fibre);
+    grass = mix(grass, grass * vec3(1.25, 1.06, 0.85), smoothstep(0.35, 0.75, patches.z) * 0.55);
     // Blades lean away in one band and towards you in the next.
     grass *= 1.0 + band * (0.05 + 0.24 * eye.z);
     grass = mix(grass, vec3(0.115, 0.108, 0.045) * (0.55 + 0.9 * fibre), patches.x * mix(0.6, 0.25, fibre));
@@ -79,6 +81,20 @@ const TURF = /* glsl */`
   }
 `;
 
+/** Rings where raindrops land in standing water, as a lean of the surface. */
+const RIPPLES = /* glsl */`
+  uniform float uTime;
+  vec2 tlRipples(vec2 at) {
+    vec2 lean = vec2(0.0);
+    for (int i = 0; i < 2; i++) {
+      vec2 grid = at * (i == 0 ? 3.1 : 4.7) + float(i) * 0.37, cell = floor(grid), p = fract(grid) - 0.5;
+      float own = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453), age = fract(uTime * 1.3 + own * 7.0), r = length(p);
+      lean += p / max(r, 0.02) * sin((r - age * 0.5) * 70.0) * smoothstep(0.09, 0.0, abs(r - age * 0.5)) * (1.0 - age) * 0.16;
+    }
+    return lean;
+  }
+`;
+
 export function createPitch(seed: number, quality: QualityPreset): Pitch {
   const rng = createRng(seed).fork('pitch');
   const turf = turfTexture(rng.fork('blades')), ground = groundTexture(rng.fork('ground'));
@@ -88,24 +104,29 @@ export function createPitch(seed: number, quality: QualityPreset): Pitch {
   const material = new THREE.MeshStandardMaterial({ roughness: 0.95 });
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, shared);
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vAt;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = (modelMatrix * vec4(position, 1.0)).xyz;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vAt;\n${TURF}`)
-      .replace('#include <map_fragment>', /* glsl */`
+    shader.vertexShader = patch(shader.vertexShader, {
+      '#include <common>': '#include <common>\nvarying vec3 vAt;',
+      '#include <begin_vertex>': '#include <begin_vertex>\nvAt = (modelMatrix * vec4(position, 1.0)).xyz;',
+    });
+    shader.fragmentShader = patch(shader.fragmentShader, {
+      '#include <common>': `#include <common>\nvarying vec3 vAt;\n${TURF}${RIPPLES}`,
+      '#include <map_fragment>': /* glsl */`
         vec2 tlAt = vAt.xz, tlW = max(fwidth(tlAt), vec2(1e-4));
         vec3 tlEye = normalize(cameraPosition - vAt), tlPatch = tlPatches(tlAt);
         vec4 near = texture2D(uTurf, tlAt / ${TILE.toFixed(2)}), wide = texture2D(uTurf, vec2(tlAt.y, -tlAt.x) / 7.3 + 0.21);
         float tlFibre = clamp(near.b * 0.72 + wide.b * 0.42 - 0.05, 0.0, 1.0);
         diffuseColor.rgb = tlTurf(tlAt, tlW, tlFibre, tlPatch, tlEye);
-        float tlPool = uWet * tlPatch.y;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(0.95, 0.42, uWet), 0.07, tlPool);')
-      .replace('#include <normal_fragment_maps>', /* glsl */`
+        // Water lies in the hollows, and blades stick out of it.
+        float tlPool = uWet * smoothstep(0.66, 0.76, tlPatch.y - 0.10 * tlFibre) * (1.0 - 0.5 * smoothstep(0.5, 0.8, tlFibre));
+        diffuseColor.rgb *= 1.0 - 0.45 * tlPool;`,
+      '#include <roughnessmap_fragment>': 'float roughnessFactor = mix(mix(0.95, 0.5, uWet), 0.06, tlPool * (2.0 - tlPool));',
+      '#include <normal_fragment_maps>': /* glsl */`
         vec2 tlTip = (near.rg + wide.rg * 0.6 - 0.8) * mix(1.1, 0.7, uWet) * (1.0 - 0.94 * tlPool);
-        normal = normalize((viewMatrix * vec4(tlTip.x, 1.0, tlTip.y, 0.0)).xyz);`)
+        if (tlPool > 0.01) tlTip += tlRipples(tlAt) * tlPool * smoothstep(0.05, 0.01, tlW.y);
+        normal = normalize((viewMatrix * vec4(tlTip.x, 1.0, tlTip.y, 0.0)).xyz);`,
       // Dry grass is matt from every side. Without this it would shine like a table at low angles.
-      .replace('#include <aomap_fragment>', 'reflectedLight.indirectSpecular *= mix(0.12, 1.0, max(uWet * 0.55, tlPool)); reflectedLight.directSpecular *= mix(0.25, 1.0, uWet);');
+      '#include <aomap_fragment>': 'reflectedLight.indirectSpecular *= mix(0.12, 1.0, max(uWet * 0.4, tlPool)); reflectedLight.directSpecular *= mix(mix(0.25, 0.14, uWet), 1.0, tlPool * tlPool * tlPool);',
+    });
   };
   const plane = new THREE.Mesh(new THREE.PlaneGeometry(116, 168).rotateX(-Math.PI / 2), material);
   plane.name = 'turf'; plane.receiveShadow = true; plane.matrixAutoUpdate = false;
@@ -147,13 +168,13 @@ function createBlades(radius: number, rng: Rng, shared: Record<string, { value: 
   const material = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, shared, { uRadius: { value: radius } });
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>
+    shader.vertexShader = patch(shader.vertexShader, {
+      '#include <common>': `#include <common>
         uniform float uRadius, uTime;
         attribute vec3 tuft;
         varying vec3 vBlade;
-        ${TURF}`)
-      .replace('#include <begin_vertex>', /* glsl */`
+        ${TURF}`,
+      '#include <begin_vertex>': /* glsl */`
         float tile = uRadius * 2.0, own = tuft.z;
         vec2 root = tuft.xy + floor((cameraPosition.xz - tuft.xy) / tile + 0.5) * tile;
         float away = distance(cameraPosition, vec3(root.x, 0.0, root.y));
@@ -170,13 +191,14 @@ function createBlades(radius: number, rng: Rng, shared: Record<string, { value: 
         transformed.xz += vec2(-dir.y, dir.x) * 0.02 * (position.z - 1.0) * size;
         transformed.y = tall * position.y * (1.0 - 0.25 * uWet);
         vec3 eye = normalize(cameraPosition - transformed);
-        vBlade = tlTurf(root, vec2(0.02), 0.42 + 0.4 * own, patches, eye) * mix(0.75, 1.3, position.y);`);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vBlade;')
-      .replace('#include <map_fragment>', 'diffuseColor.rgb = vBlade;')
+        vBlade = tlTurf(root, vec2(0.02), 0.42 + 0.4 * own, patches, eye) * mix(0.75, 1.3, position.y);`,
+    });
+    shader.fragmentShader = patch(shader.fragmentShader, {
+      '#include <common>': '#include <common>\nvarying vec3 vBlade;',
+      '#include <map_fragment>': 'diffuseColor.rgb = vBlade;',
       // Light every blade like the ground beneath it.
-      .replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;')
-      .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;');
+      '#include <normal_fragment_begin>': 'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;',
+    });
   };
   const mesh = new THREE.Mesh(g, material);
   mesh.name = 'blades'; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.matrixAutoUpdate = false;

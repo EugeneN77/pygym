@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { PlayerLevel, PlayerPack } from '../anim/playerPack';
 import { BONE, BONES } from '../anim/skeleton';
 import { createRng } from '../core/rng';
+import { MOVING_SHADOWS } from './lighting';
 import { createPlayerMaterial, DELTA_WIDTH, playerUniforms, POSE_WIDTH, type PlayerUniforms } from './playerMaterial';
 import type { PlayerTextures } from './textures';
 
@@ -58,7 +59,7 @@ export class PlayerRenderer {
       const { surface, depth } = createPlayerMaterial(shared, { uDelta: { value: this.deltas[l] }, uVertices: { value: level.vertices } });
       const mesh = new THREE.Mesh(geometryFor(level, maxPlayers), surface);
       mesh.customDepthMaterial = depth;
-      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.castShadow = mesh.receiveShadow = true; mesh.layers.enable(MOVING_SHADOWS);
       mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.visible = false;
       this.group.add(mesh);
       return mesh;

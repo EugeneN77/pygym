@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { MOVING_SHADOWS, STILL_SHADOWS } from '../render/lighting';
 import { MeshBuilder } from './meshBuilder';
 import { PITCH, POSTS } from './pitchPlan';
 import { depthOf, ROOF_CLEARANCE, ROW_DEPTH, seatingTop, sectionLength, sectionPoint, type Section, type StadiumPlan } from './stadiumPlan';
@@ -11,8 +12,8 @@ const SHEET = { width: 2048, height: 1024, row: 128, rows: 5 };
 
 export interface Stadium {
   group: THREE.Group;
-  /** Brightness of the boards and screens, and of the floodlights. */
-  setLights(boards: number, lamps: number): void;
+  /** Brightness of the boards and screens, of the floodlight lamps, and of the light that reaches the stands. */
+  setLights(boards: number, lamps: number, stands: number): void;
   /** Middle of each bank of lamps. */
   lamps: THREE.Vector3[];
   dispose(): void;
@@ -27,7 +28,7 @@ export function buildStadium(plan: StadiumPlan): Stadium {
   addTunnel(plan, structure);
   const lamps = plan.towers.map(t => addTower(t, structure, lights));
   addPosts(furniture);
-  structure.quad([-400, -0.06, 400], [400, -0.06, 400], [400, -0.06, -400], [-400, -0.06, -400], 0x23282a);
+  structure.quad([-900, -0.06, 900], [900, -0.06, 900], [900, -0.06, -900], [-900, -0.06, -900], 0x2c3329);
 
   const sheet = new THREE.CanvasTexture(drawSheet(plan.sponsors));
   sheet.colorSpace = THREE.SRGBColorSpace; sheet.anisotropy = 4;
@@ -42,13 +43,14 @@ export function buildStadium(plan: StadiumPlan): Stadium {
   const add = (b: MeshBuilder, m: THREE.Material, name: string, shadow: boolean) => {
     const mesh = new THREE.Mesh(b.build(), m);
     mesh.name = name; mesh.castShadow = shadow; mesh.receiveShadow = name !== 'lamps' && name !== 'boards'; mesh.matrixAutoUpdate = false;
+    if (shadow) mesh.layers.enable(name === 'posts' ? MOVING_SHADOWS : STILL_SHADOWS);
     group.add(mesh);
   };
   add(structure, solid, 'structure', true); add(seats, seatPaint, 'seats', false);
   add(boards, glow, 'boards', false); add(lights, lamp, 'lamps', false); add(furniture, paint, 'posts', true);
   return {
     group, lamps,
-    setLights(b, l) { glow.color.setScalar(b); lamp.color.setRGB(l, l * 0.97, l * 0.9); },
+    setLights(b, l, s) { glow.color.setScalar(b); lamp.color.setRGB(l, l * 0.98, l * 0.93); solid.color.setScalar(s); seatPaint.color.setScalar(s); },
     dispose() {
       for (const m of group.children as THREE.Mesh[]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); }
       sheet.dispose(); seatRow.dispose(); group.removeFromParent();

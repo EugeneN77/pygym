@@ -1,0 +1,75 @@
+import * as THREE from 'three';
+import type { AgentState } from '../anim/animator';
+import { Animator } from '../anim/animator';
+import type { Assets } from '../assets';
+import { LIGHT, type Weather } from '../config/light';
+import type { QualityPreset } from '../config/quality';
+import type { CameraShot } from '../config/shots';
+import { stadium as stadiumConfig } from '../config/stadium';
+import { createCrowd } from '../world/crowd';
+import { createPitch } from '../world/pitch';
+import { buildStadium } from '../world/stadium';
+import { planStadium } from '../world/stadiumPlan';
+import { GroundShadows } from './groundShadows';
+import { pickLevels } from './levels';
+import { createLighting } from './lighting';
+import { PlayerRenderer, type PlayerLook } from './players';
+import { createPost } from './post';
+import { createWeather } from './weather';
+
+export interface MatchOptions { weather: Weather; quality: QualityPreset; players: number; seed: number }
+export type MatchView = ReturnType<typeof createMatchView>;
+
+/** Everything on screen for one match: stadium, pitch, crowd, players, light, weather and effects. */
+export function createMatchView(renderer: THREE.WebGLRenderer, assets: Assets, { weather, quality, players: count, seed }: MatchOptions) {
+  const look = LIGHT[weather], scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.15, 1400);
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NoToneMapping;
+
+  const plan = planStadium(seed, stadiumConfig), stadium = buildStadium(plan), crowd = createCrowd(plan, quality.crowd, seed), pitch = createPitch(seed, quality);
+  scene.add(stadium.group, crowd.mesh, pitch.mesh);
+  stadium.setLights(look.boards, look.lamps, look.stands); crowd.setLight(look.stands);
+  const lighting = createLighting(scene, renderer, plan, weather, quality);
+  const effects = createWeather(scene, weather, stadium.lamps, quality);
+  pitch.setWet(effects.wet);
+
+  const animator = new Animator(assets.clips, assets.players, count, seed), players = new PlayerRenderer(assets.players, assets.textures, count);
+  players.setWet(effects.wet);
+  const marks = new GroundShadows(count, plan, weather);
+  scene.add(players.group, marks.mesh);
+  const post = createPost(renderer, scene, camera, quality, look);
+
+  const distance = new Float32Array(count), priority = new Uint8Array(count), levels = new Uint8Array(count).fill(1), next = new Uint8Array(count);
+  const focus = new THREE.Vector3(), target = new THREE.Vector3();
+  let time = 0;
+
+  return {
+    scene, camera, animator, players,
+    setLooks(looks: readonly PlayerLook[]) { players.setLooks(looks); },
+    /** Players who must stay sharp, such as the ball carrier. */
+    setPriority(player: number, value: number) { priority[player] = value; },
+    setSize(width: number, height: number) { camera.aspect = width / height; camera.updateProjectionMatrix(); post.setSize(width, height); },
+    setScale(scale: number) { post.setScale(scale); },
+    setMood(mood: number) { crowd.setMood(mood); },
+    /** Frames the play. `x` and `z` are the ball carrier's place. */
+    aim(shot: CameraShot, x: number, z: number) {
+      const ox = shot.follow ? x : 0, oz = shot.follow ? z : 0;
+      camera.position.set(shot.eye[0] + ox, shot.eye[1], shot.eye[2] + oz);
+      target.set(shot.target[0] + ox, shot.target[1], shot.target[2] + oz);
+      if (camera.fov !== shot.fov) { camera.fov = shot.fov; camera.updateProjectionMatrix(); }
+      camera.lookAt(target); camera.updateMatrixWorld();
+      focus.set(shot.focus[0] + ox, 0, shot.focus[1] + oz);
+    },
+    /** Moves players, crowd and rain on by `dt` seconds. Aim the camera first. */
+    update(dt: number, agents: readonly AgentState[]) {
+      time += dt;
+      for (let i = 0; i < count; i++) distance[i] = Math.hypot(agents[i].x - camera.position.x, camera.position.y - 1, agents[i].z - camera.position.z);
+      pickLevels(distance, priority, quality.nearPlayers, levels, next); levels.set(next);
+      for (let i = 0; i < count; i++) agents[i].level = levels[i] as 0 | 1 | 2;
+      animator.update(dt, agents);
+      players.update(animator.pose, levels, dt, camera); marks.update(animator);
+      crowd.update(time); pitch.update(time); effects.update(dt, camera); lighting.update(focus);
+    },
+    render() { post.render(); },
+    dispose() { for (const part of [post, marks, players, effects, lighting, pitch, crowd, stadium]) part.dispose(); },
+  };
+}

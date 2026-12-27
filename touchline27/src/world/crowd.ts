@@ -1,12 +1,15 @@
 import * as THREE from 'three';
 import { createRng, type Rng } from '../core/rng';
 import { KITS } from '../render/kits';
+import { patch } from '../render/shader';
 import { chooseSeats, type StadiumPlan } from './stadiumPlan';
 
 export interface Crowd {
   mesh: THREE.InstancedMesh;
   /** 0 is seated and quiet, 1 is everyone on their feet. */
   setMood(v: number): void;
+  /** Light that reaches the stands. */
+  setLight(v: number): void;
   update(t: number): void;
   dispose(): void;
 }
@@ -25,24 +28,26 @@ export function createCrowd(plan: StadiumPlan, count: number, seed: number): Cro
   const material = new THREE.MeshLambertMaterial({ map: sheet, alphaTest: 0.45 });
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, { uTime: time, uMood: mood });
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>
+    shader.vertexShader = patch(shader.vertexShader, {
+      '#include <common>': `#include <common>
         uniform float uTime, uMood;
-        attribute vec2 who;`)
-      .replace('#include <uv_vertex>', `#include <uv_vertex>
+        attribute vec2 who;`,
+      '#include <uv_vertex>': `#include <uv_vertex>
         float standing = step(who.x, uMood * 1.1 - 0.05), busy = fract(who.x * 57.0);
-        vMapUv = vec2((who.y + uv.x) / ${PEOPLE}.0, (uv.y * 0.98 + 0.01 + standing) / 2.0);`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vMapUv = vec2((who.y + uv.x) / ${PEOPLE}.0, (uv.y * 0.98 + 0.01 + standing) / 2.0);`,
+      '#include <begin_vertex>': `#include <begin_vertex>
         // Seated people shift about. Standing ones bounce, each in their own time.
         float beat = uTime * mix(1.1, 5.5, standing) + who.x * 40.0;
         transformed.x += sin(beat * 0.7) * 0.035 * uv.y;
-        transformed.y += standing * abs(sin(beat)) * 0.16 * uMood * busy;`);
+        transformed.y += standing * abs(sin(beat)) * 0.16 * uMood * busy;`,
+    });
     // Grey parts of the drawing are clothes and take the spectator's own colour.
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <color_fragment>', `
+    shader.fragmentShader = patch(shader.fragmentShader, {
+      '#include <color_fragment>': `
         float dyed = 1.0 - smoothstep(0.03, 0.10, max(max(sampledDiffuseColor.r, sampledDiffuseColor.g), sampledDiffuseColor.b) - min(min(sampledDiffuseColor.r, sampledDiffuseColor.g), sampledDiffuseColor.b));
         diffuseColor.rgb *= mix(vec3(1.0), vColor.rgb * 1.6, dyed);
-        diffuseColor.rgb *= mix(0.35, 1.0, smoothstep(0.0, 0.5, fract(vMapUv.y * 2.0))); // dark between the rows`);
+        diffuseColor.rgb *= mix(0.35, 1.0, smoothstep(0.0, 0.5, fract(vMapUv.y * 2.0))); // dark between the rows`,
+    });
   };
 
   const mesh = new THREE.InstancedMesh(geometry, material, n);
@@ -65,6 +70,7 @@ export function createCrowd(plan: StadiumPlan, count: number, seed: number): Cro
   return {
     mesh,
     setMood(v) { mood.value = v; },
+    setLight(v) { material.color.setScalar(v); },
     update(t) { time.value = t; },
     dispose() { geometry.dispose(); material.dispose(); sheet.dispose(); mesh.dispose(); mesh.removeFromParent(); },
   };
