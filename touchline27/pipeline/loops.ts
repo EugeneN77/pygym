@@ -2,25 +2,35 @@
 import { readFile } from 'node:fs/promises';
 import { BONE, BONES } from '../src/anim/skeleton';
 import { writePack, type TypedArray } from '../src/core/pack';
-import { parseBvh, qinv, qmul, qslerp, type Quat, type Vec3 } from './bvh';
+import { parseBvh, qaxis, qinv, qmul, qrotate, qslerp, type Quat, type Vec3 } from './bvh';
 import { curlFingers, placeBone, retarget, type Motion, type Rig } from './retarget';
-import { fetchSource, type CmuClip } from './sources';
+import { fetchSource, type MotionId } from './sources';
 
 const FPS = 60;
 const IDLE_SECONDS = 5;
+/** The stillest two seconds of the ready stance. */
+const READY = 676;
 
 /** Balls of the feet rest this far ahead of the hips when standing, in metres. */
 const STANCE_AHEAD = 0.05;
 
-/** Source frames. For moving loops: a left landing, the right landing after it, the next left landing. */
-interface Cut { name: string; source: CmuClip; speed: number; from: number; middle?: number; to: number; curl: number }
+/**
+ * Source frames. For moving loops: a left landing, the right landing after it, the next left landing.
+ * `way` is the direction of travel seen by the player: forwards unless stated.
+ */
+interface Cut { name: string; source: MotionId; speed: number; from: number; middle?: number; to: number; curl: number; way?: Way }
 interface MovingCut extends Cut { middle: number }
+type Way = 'forward' | 'right' | 'back';
+const AHEAD: Record<Way, [number, number]> = { forward: [0, -1], right: [1, 0], back: [0, 1] };
 
 const CUTS: Cut[] = [
-  { name: 'idle', source: '111_28', speed: 0, from: 780, to: 1060, curl: 0.45 },
-  { name: 'walk', source: '07_01', speed: 1.5, from: 68, middle: 133, to: 199, curl: 0.45 },
-  { name: 'jog', source: '35_17', speed: 3.5, from: 34, middle: 79, to: 124, curl: 0.75 },
-  { name: 'run', source: '102_10', speed: 5.5, from: 16, middle: 54, to: 93, curl: 0.8 },
+  { name: 'idle', source: 'cmu/111_28', speed: 0, from: 780, to: 1060, curl: 0.45 },
+  { name: 'walk', source: 'cmu/07_01', speed: 1.5, from: 68, middle: 133, to: 199, curl: 0.45 },
+  { name: 'jog', source: 'cmu/35_17', speed: 3.5, from: 34, middle: 79, to: 124, curl: 0.75 },
+  { name: 'run', source: 'cmu/102_10', speed: 5.5, from: 16, middle: 54, to: 93, curl: 0.8 },
+  { name: 'idleReady', source: 'cmu/77_03', speed: 0, from: READY, to: READY + 240, curl: 0.3 },
+  { name: 'shuffleR', source: 'style/Neutral_SR', speed: 1.65, from: 2722, middle: 2734, to: 2760, curl: 0.3, way: 'right' },
+  { name: 'backpedal', source: 'style/Neutral_BR', speed: 1.45, from: 510, middle: 530, to: 549, curl: 0.3, way: 'back' },
 ];
 
 interface Loop { rot: Quat[][]; root: Vec3[] }
@@ -65,32 +75,39 @@ function symmetrise(loop: Loop): Loop {
 
 const toeHeight = (rig: Rig) => rig.bind[BONE.toeL * 3 + 1];
 
-/** A foot is down while its ball is close to the ground and moving back with it. */
-function contacts(loop: Loop, rig: Rig, speed: number): boolean[] {
-  const n = loop.rot.length, toe = loop.rot.map((q, f) => placeBone(rig, q, loop.root[f], BONE.toeL));
+/** A foot is down while its ball is close to the ground and the ground carries it along. */
+function contacts(loop: Loop, rig: Rig, speed: number, [ax, az]: [number, number], bone: number): boolean[] {
+  const n = loop.rot.length, toe = loop.rot.map((q, f) => placeBone(rig, q, loop.root[f], bone));
   const lowest = Math.min(...toe.map(p => p[1]));
   return toe.map((p, f) => {
     const a = toe[(f + n - 1) % n], b = toe[(f + 1) % n], dt = 2 / FPS;
-    const slip = Math.hypot((b[0] - a[0]) / dt, (b[2] - a[2]) / dt - speed, (b[1] - a[1]) / dt);
+    const slip = Math.hypot((b[0] - a[0]) / dt + ax * speed, (b[2] - a[2]) / dt + az * speed, (b[1] - a[1]) / dt);
     return p[1] < lowest + 0.05 && slip < 0.4 * speed;
   });
 }
 
 function movingLoop(m: Motion, cut: MovingCut, rig: Rig): Loop & { contact: Uint8Array } {
-  const half = cut.middle - cut.from, whole = cut.to - cut.from;
+  const half = cut.middle - cut.from, whole = cut.to - cut.from, way = cut.way ?? 'forward', ahead = AHEAD[way];
   const travel = Math.hypot(m.root[whole][0] - m.root[0][0], m.root[whole][2] - m.root[0][2]);
   const frames = 2 * Math.round(travel / cut.speed * FPS / 2);
-  const loop = symmetrise(close(m, frames, u => (u < 0.5 ? u * 2 * half : half + (u - 0.5) * 2 * (whole - half))));
-
-  const down = contacts(loop, rig, cut.speed);
-  const start = down.findIndex((d, f) => d && !down[(f + frames - 1) % frames]);
-  const planted = down.flatMap((d, f) => (d ? [placeBone(rig, loop.rot[f], loop.root[f], BONE.toeL)[1]] : []));
+  let loop: Loop, left: boolean[], right: boolean[];
+  if (way === 'right') { // one foot leads and the other follows, so the two sides stay different
+    loop = close(m, frames, u => u * whole);
+    const middle = [0, 1, 2].map(c => loop.root.reduce((s, r) => s + r[c], 0) / frames);
+    loop.root = loop.root.map(r => [r[0] - middle[0], r[1], r[2] - middle[2]]);
+    left = contacts(loop, rig, cut.speed, ahead, BONE.toeL); right = contacts(loop, rig, cut.speed, ahead, BONE.toeR);
+  } else {
+    loop = symmetrise(close(m, frames, u => (u < 0.5 ? u * 2 * half : half + (u - 0.5) * 2 * (whole - half))));
+    left = contacts(loop, rig, cut.speed, ahead, BONE.toeL); right = left.map((_, f) => left[(f + frames / 2) % frames]);
+  }
+  const start = left.findIndex((d, f) => d && !left[(f + frames - 1) % frames]);
+  const planted = left.flatMap((d, f) => (d ? [placeBone(rig, loop.rot[f], loop.root[f], BONE.toeL)[1]] : []));
   const lift = toeHeight(rig) - planted.reduce((s, y) => s + y, 0) / planted.length;
   const turn = <T>(a: T[]) => a.map((_, f) => a[(f + start) % frames]);
   const contact = new Uint8Array(frames * 2);
   for (let f = 0; f < frames; f++) {
-    contact[f * 2] = Number(down[(f + start) % frames]);
-    contact[f * 2 + 1] = Number(down[(f + start + frames / 2) % frames]);
+    contact[f * 2] = Number(left[(f + start) % frames]);
+    contact[f * 2 + 1] = Number(right[(f + start) % frames]);
   }
   return { rot: turn(loop.rot), root: turn(loop.root).map(r => [r[0], r[1] + lift, r[2]]), contact };
 }
@@ -108,19 +125,34 @@ function standingLoop(m: Motion, seconds: number, rig: Rig): Loop & { contact: U
   };
 }
 
+const mirrorLoop = (loop: Loop & { contact: Uint8Array }): Loop & { contact: Uint8Array } => ({
+  rot: loop.rot.map(frame => frame.map((_, i) => { const o = frame[MIRROR[i]]; return [o[0], -o[1], -o[2], o[3]] as Quat; })),
+  root: loop.root.map(r => [-r[0], r[1], r[2]]),
+  contact: loop.contact.map((_, i) => loop.contact[i ^ 1]),
+});
+
 export async function packClips(rig: Rig): Promise<Uint8Array> {
   const arrays: Record<string, TypedArray> = {}, clips: object[] = [];
+  const add = (name: string, speed: number, loop: Loop & { contact: Uint8Array }) => {
+    const frames = loop.rot.length;
+    clips.push({ name, frames, speed, cycle: speed * frames / FPS });
+    arrays[`${name}.rot`] = Float32Array.from(loop.rot.flat(2));
+    arrays[`${name}.root`] = Float32Array.from(loop.root.flat());
+    arrays[`${name}.contact`] = loop.contact;
+  };
   for (const cut of CUTS) {
-    const bvh = parseBvh(await readFile(await fetchSource(`cmu/${cut.source}`), 'utf8'));
-    const moves = cut.middle !== undefined;
-    const motion = retarget(bvh, rig, cut.from, cut.to, moves ? 'travel' : 'hips');
+    const bvh = parseBvh(await readFile(await fetchSource(cut.source), 'utf8'));
+    const moves = cut.middle !== undefined, way = cut.way ?? 'forward';
+    const motion = retarget(bvh, rig, cut.from, cut.to, moves ? 'travel' : 'hips', cut.source.startsWith('style') ? 'zero' : 'firstFrame');
+    if (way !== 'forward') { // so far the travel points straight ahead
+      const turn = qaxis([0, 1, 0], way === 'back' ? Math.PI : -Math.PI / 2);
+      motion.root = motion.root.map(r => qrotate(turn, r));
+      for (const frame of motion.rot) frame[BONE.pelvis] = qmul(turn, frame[BONE.pelvis]);
+    }
     curlFingers(motion, rig, cut.curl);
     const loop = moves ? movingLoop(motion, cut as MovingCut, rig) : standingLoop(motion, IDLE_SECONDS, rig);
-    const frames = loop.rot.length;
-    clips.push({ name: cut.name, frames, speed: cut.speed, cycle: cut.speed * frames / FPS });
-    arrays[`${cut.name}.rot`] = Float32Array.from(loop.rot.flat(2));
-    arrays[`${cut.name}.root`] = Float32Array.from(loop.root.flat());
-    arrays[`${cut.name}.contact`] = loop.contact;
+    add(cut.name, cut.speed, loop);
+    if (cut.name === 'shuffleR') add('shuffleL', cut.speed, mirrorLoop(loop));
   }
   return writePack({ fps: FPS, clips }, arrays);
 }

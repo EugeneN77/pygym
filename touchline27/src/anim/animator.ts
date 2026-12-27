@@ -1,11 +1,12 @@
 import { anim, blend } from '../config/anim';
-import { clamp, qApply, qAxis, qBetween, qBlend, qHalfTwist, qMul, smooth } from '../core/math';
+import { clamp, qApply, qAxis, qBlend, qHalfTwist, qMul, smooth } from '../core/math';
 import { createRng } from '../core/rng';
 import { sampleClip, type ClipSet } from './clips';
 import { FootLock, type FootWish } from './footlock';
 import { Inertia } from './inertia';
 import { gaitFor, newGait, type Gait } from './locomotion';
 import type { PlayerPack } from './playerPack';
+import { bendLimb, LEG_LIMBS } from './reach';
 import { BONE, BONES, LEVEL_BONES } from './skeleton';
 
 /** What the game tells the animator about one player each frame. */
@@ -306,7 +307,7 @@ export class Animator {
 
     for (let f = 0; f < 2; f++) {
       const { foot, toe } = LEGS[f];
-      this.bendLeg(LEGS[f], body, this.then[f * 3], this.then[f * 3 + 1], this.then[f * 3 + 2]);
+      bendLimb(q, p, bind, LEG_LIMBS[f], this.then[f * 3], this.then[f * 3 + 1], this.then[f * 3 + 2]);
       for (let c = 0; c < 4; c++) q[foot * 4 + c] = mix[f * 4 + c];
       qMul(q, toe * 4, q, foot * 4, local, toe * 4); // toes stay flat while the heel peels
       this.liftHeel(f, a.heading); qMul(q, foot * 4, t, 0, q, foot * 4);
@@ -335,35 +336,6 @@ export class Animator {
     for (let c = 0; c < 3; c++) then[f * 3 + c] = to[c] - t[12 + c];
     const flat = Math.hypot(then[f * 3] - p[thigh * 3], then[f * 3 + 2] - p[thigh * 3 + 2]);
     return flat < reachable ? p[thigh * 3 + 1] - then[f * 3 + 1] - Math.sqrt(reachable * reachable - flat * flat) : 9;
-  }
-
-  /** Two-bone solve: sets the knee for the distance, then swings the whole leg onto the target. */
-  private bendLeg({ thigh, calf, foot }: (typeof LEGS)[0], body: Body, x: number, y: number, z: number): void {
-    const { q, p, t } = this, h = thigh * 3, k = calf * 3, n = foot * 3, { bind } = body;
-    const dx = x - p[h], dy = y - p[h + 1], dz = z - p[h + 2];
-    const far = (body.thigh + body.calf) * 0.9995, near = Math.abs(body.thigh - body.calf) + 0.02;
-    const d = clamp(Math.sqrt(dx * dx + dy * dy + dz * dz), near, far);
-
-    qApply(t, 0, q, thigh * 4, -1, 0, 0); // the way the knee hinges
-    const ux = p[k] - p[h], uy = p[k + 1] - p[h + 1], uz = p[k + 2] - p[h + 2];
-    let wx = p[n] - p[k], wy = p[n + 1] - p[k + 1], wz = p[n + 2] - p[k + 2];
-    const wn = wx * t[0] + wy * t[1] + wz * t[2], un = ux * t[0] + uy * t[1] + uz * t[2];
-    // Parts of thigh and shin square to the hinge, and the angle between them now and as needed.
-    const cx = uy * wz - uz * wy, cy = uz * wx - ux * wz, cz = ux * wy - uy * wx;
-    const now = Math.atan2(cx * t[0] + cy * t[1] + cz * t[2], ux * wx + uy * wy + uz * wz - un * wn);
-    const flatU = Math.sqrt(Math.max(1e-9, body.thigh * body.thigh - un * un)), flatW = Math.sqrt(Math.max(1e-9, body.calf * body.calf - wn * wn));
-    const dot = (d * d - body.thigh * body.thigh - body.calf * body.calf) / 2 - un * wn;
-    const wanted = Math.acos(clamp(dot / (flatU * flatW), -1, 0.99999));
-
-    qAxis(t, 4, t[0], t[1], t[2], wanted - now);
-    qMul(q, calf * 4, t, 4, q, calf * 4);
-    qApply(t, 8, q, calf * 4, bind[n] - bind[k], bind[n + 1] - bind[k + 1], bind[n + 2] - bind[k + 2]);
-    wx = ux + t[8]; wy = uy + t[9]; wz = uz + t[10];
-    qBetween(t, 4, wx, wy, wz, dx, dy, dz);
-    qMul(q, thigh * 4, t, 4, q, thigh * 4); qMul(q, calf * 4, t, 4, q, calf * 4);
-    qApply(p, k, q, thigh * 4, bind[k] - bind[h], bind[k + 1] - bind[h + 1], bind[k + 2] - bind[h + 2]);
-    qApply(p, n, q, calf * 4, bind[n] - bind[k], bind[n + 1] - bind[k + 1], bind[n + 2] - bind[k + 2]);
-    for (let c = 0; c < 3; c++) { p[k + c] += p[h + c]; p[n + c] += p[k + c]; }
   }
 
   /** Twist bones, swinging kit and the ball socket follow the finished limbs. */

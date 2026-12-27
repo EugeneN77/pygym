@@ -8,7 +8,8 @@
     "typecheck": "tsc --noEmit",
     "build": "node scripts/build.mjs",
     "serve": "node scripts/serve.mjs",
-    "assets": "tsx pipeline/run.ts"
+    "assets": "tsx pipeline/run.ts",
+    "motion": "tsx pipeline/motion.ts"
   },
   "dependencies": {
     "@fontsource/barlow": "6.0.1",

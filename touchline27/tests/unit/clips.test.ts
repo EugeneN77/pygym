@@ -15,7 +15,8 @@ interface Clip { name: string; frames: number; speed: number; cycle: number; rot
 const clips: Clip[] = meta.clips.map((c: Clip) => ({
   ...c, rot: arrays[`${c.name}.rot`], root: arrays[`${c.name}.root`], contact: arrays[`${c.name}.contact`],
 }));
-const moving = clips.filter(c => c.speed > 0);
+const forward = clips.filter(c => c.speed > 0 && !/shuffle|back/.test(c.name));
+const moving = clips.filter(c => c.speed > 0 && !/shuffle/.test(c.name));
 const clip = (name: string) => clips.find(c => c.name === name)!;
 
 type V = [number, number, number];
@@ -74,8 +75,8 @@ function place(c: Clip, frame: number, bone: number): V {
 }
 
 test('there is a loop for standing, walking, jogging and running', () => {
-  expect(clips.map(c => [c.name, c.speed])).toEqual([['idle', 0], ['walk', 1.5], ['jog', 3.5], ['run', 5.5]]);
-  expect(statSync(new URL('../../assets/clips.bin', import.meta.url)).size).toBeLessThan(1_000_000);
+  expect(forward.map(c => [c.name, c.speed])).toEqual([['walk', 1.5], ['jog', 3.5], ['run', 5.5]]);
+  expect(statSync(new URL('../../assets/clips.bin', import.meta.url)).size).toBeLessThan(2_000_000);
   for (const c of clips) {
     expect(c.rot.length).toBe(c.frames * N * 4);
     expect(c.root.length).toBe(c.frames * 3);
@@ -110,7 +111,7 @@ test.each(moving)('$name lands on the left foot at the start and the right foot 
   expect(lands(1)).toEqual([c.frames / 2]);
 });
 
-test.each(moving)('$name plants its foot on the ground, moving back as fast as the player moves forward', c => {
+test.each(forward)('$name plants its foot on the ground, moving back as fast as the player moves forward', c => {
   for (const [foot, s] of ['L', 'R'].entries()) {
     let distance = 0, steps = 0;
     for (let f = 0; f < c.frames; f++) {

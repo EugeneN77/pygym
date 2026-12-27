@@ -1,4 +1,4 @@
-/** Moves motion capture from the CMU skeleton onto the game skeleton. */
+/** Moves motion capture onto the game skeleton. */
 import { BONE, BONES } from '../src/anim/skeleton';
 import { jointPositions, qaxis, qbetween, qinv, qmul, qrotate, qslerp, type Bvh, type Quat, type Vec3 } from './bvh';
 
@@ -32,28 +32,39 @@ const LIMBS: [string, string, string, string][] = [
   ['upperArm', 'foreArm', 'Arm', 'ForeArm'], ['foreArm', 'hand', 'ForeArm', 'Hand'], ['hand', 'middle1', 'Hand', 'HandIndex1'],
 ];
 
+/** What the 100STYLE recordings call the joints that CMU's names mean. */
+const STYLE_NAMES: Record<string, string> = {
+  LowerBack: 'Chest', Spine: 'Chest2', Spine1: 'Chest4', Neck1: 'Neck',
+  ...Object.fromEntries(['Left', 'Right'].flatMap(s => [
+    ['Shoulder', 'Collar'], ['Arm', 'Shoulder'], ['ForeArm', 'Elbow'], ['Hand', 'Wrist'],
+    ['UpLeg', 'Hip'], ['Leg', 'Knee'], ['Foot', 'Ankle'], ['ToeBase', 'Toe'],
+  ].map(([cmu, style]) => [s + cmu, s + style]))),
+};
+
 /** Yaw that turns a ground direction to face -Z. */
 function faceForward(x: number, z: number): Quat {
   return qaxis([0, 1, 0], Math.PI - Math.atan2(x, z));
 }
 
 /**
- * Frame 0 of these files is a T-pose, which ties the two skeletons together: every bone
- * turns by as much as its source joint has turned since the T-pose.
+ * A T-pose ties the two skeletons together: every bone turns by as much as its source joint has
+ * turned since then. CMU files hold it in frame 0, 100STYLE files when every joint is at zero.
  */
-export function retarget(bvh: Bvh, rig: Rig, from: number, to: number, facing: 'travel' | 'hips'): Motion {
-  const id = (name: string) => {
-    const i = bvh.joints.findIndex(j => j.name === name);
+export function retarget(bvh: Bvh, rig: Rig, from: number, to: number, facing: 'travel' | 'hips', restPose: 'firstFrame' | 'zero' = 'firstFrame'): Motion {
+  const id = (cmu: string) => {
+    const name = restPose === 'zero' ? STYLE_NAMES[cmu] ?? cmu : cmu, i = bvh.joints.findIndex(j => j.name === name);
     if (i < 0) throw new Error(`source has no joint ${name}`);
     return i;
   };
-  const rest = bvh.rotations(0), restAt = jointPositions(bvh, 0, rest);
+  const rest = restPose === 'zero' ? bvh.joints.map(() => IDENTITY) : bvh.rotations(0), restAt = jointPositions(bvh, 0, rest);
   const side = { L: 'Left', R: 'Right' } as const;
 
   const align = new Map<string, Quat>();
   for (const s of ['L', 'R'] as const) {
     for (const [bone, end, source, sourceEnd] of LIMBS) {
-      const dir = qrotate(HALF_TURN, sub(restAt[id(side[s] + sourceEnd)], restAt[id(side[s] + source)]));
+      // 100STYLE has no joint beyond the wrist: its hands point along the forearm.
+      const [near, far] = restPose === 'zero' && bone === 'hand' ? ['ForeArm', 'Hand'] : [source, sourceEnd];
+      const dir = qrotate(HALF_TURN, sub(restAt[id(side[s] + far)], restAt[id(side[s] + near)]));
       align.set(bone + s, qbetween(sub(joint(rig, end + s), joint(rig, bone + s)), dir));
     }
     // Feet are flat in both poses, so only their toe-out differs.
@@ -105,11 +116,14 @@ export function retarget(bvh: Bvh, rig: Rig, from: number, to: number, facing: '
   return motion;
 }
 
-/** Curls the fingers towards the palm. `amount` 0 is flat, 1 is a loose fist. */
-export function curlFingers(motion: Motion, rig: Rig, amount: number): void {
+export interface FingerBend { bone: number; axis: Vec3; angle: number }
+
+/** How each finger joint folds towards the palm, and how far for a loose fist, in radians. In bone order. */
+export function fingerBends(rig: Rig): FingerBend[] {
   const bend: Record<string, [number, number, number]> = {
     thumb: [8, 18, 18], index: [42, 58, 34], middle: [50, 62, 36], ring: [54, 64, 36], little: [56, 64, 36],
   };
+  const out: FingerBend[] = [];
   for (const s of ['L', 'R']) {
     const hand = joint(rig, `hand${s}`), a = sub(joint(rig, `index1${s}`), hand), b = sub(joint(rig, `little1${s}`), hand);
     const flip = s === 'L' ? -1 : 1;
@@ -118,11 +132,17 @@ export function curlFingers(motion: Motion, rig: Rig, amount: number): void {
       const u = sub(joint(rig, `${finger}2${s}`), joint(rig, `${finger}1${s}`));
       const n: Vec3 = [u[1] * palm[2] - u[2] * palm[1], u[2] * palm[0] - u[0] * palm[2], u[0] * palm[1] - u[1] * palm[0]];
       const len = length(n), axis: Vec3 = [n[0] / len, n[1] / len, n[2] / len];
-      degrees.forEach((d, k) => {
-        const q = qaxis(axis, d * amount * Math.PI / 180);
-        for (const frame of motion.rot) frame[BONE[`${finger}${k + 1}${s}`]] = q;
-      });
+      degrees.forEach((d, k) => out.push({ bone: BONE[`${finger}${k + 1}${s}`], axis, angle: d * Math.PI / 180 }));
     }
+  }
+  return out;
+}
+
+/** Curls the fingers towards the palm. `amount` 0 is flat, 1 is a loose fist. */
+export function curlFingers(motion: Motion, rig: Rig, amount: number): void {
+  for (const { bone, axis, angle } of fingerBends(rig)) {
+    const q = qaxis(axis, angle * amount);
+    for (const frame of motion.rot) frame[bone] = q;
   }
 }
 

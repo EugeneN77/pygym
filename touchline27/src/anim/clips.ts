@@ -1,6 +1,9 @@
 import { qBlend, type Floats } from '../core/math';
 import { readPack } from '../core/pack';
+import type { LOOP_IDS } from './moves';
 import { BONES } from './skeleton';
+
+type LoopId = (typeof LOOP_IDS)[number];
 
 export interface Clip {
   name: string;
@@ -9,30 +12,46 @@ export interface Clip {
   speed: number;
   /** Metres covered in one loop: two steps. */
   cycle: number;
-  /** Share of the loop each foot spends on the ground. */
+  /** Share of the loop the left foot spends on the ground. */
   stance: number;
+  /** For the left and right foot: when it lands and how long it stays down, as shares of the loop. */
+  feet: readonly [{ lands: number; stays: number }, { lands: number; stays: number }];
   /** Frames × 71 × 4 local rotations. */
   rot: Float32Array;
   /** Frames × 3 pelvis positions, forward travel removed. */
   root: Float32Array;
+  /** Frames × 2, left then right: 1 while that foot is on the ground. */
+  contact: Uint8Array;
 }
 
 export interface ClipSet {
   fps: number;
-  /** Slowest first. Every moving loop lands on the left foot at 0 and the right foot at one half. */
+  /** Standing, then forwards from slow to fast. Every moving one lands on the left foot at 0 and the right foot at one half. */
   loops: Clip[];
+  /** Moving without looking where they go. */
+  sideways: { left: Clip; right: Clip; back: Clip };
+  /** Ways to stand: at rest, ready to defend, hands on hips. */
+  idles: Clip[];
 }
 
 export function loadClips(buffer: ArrayBuffer): ClipSet {
-  const { meta, arrays } = readPack(buffer);
+  const { meta, arrays } = readPack(buffer), all = new Map<string, Clip>();
+  for (const c of meta.clips as Clip[]) {
+    const contact = arrays[`${c.name}.contact`], n = c.frames;
+    const foot = (k: number) => {
+      let down = 0, lands = 0;
+      for (let f = 0; f < n; f++) { down += contact[f * 2 + k]; if (contact[f * 2 + k] && !contact[((f + n - 1) % n) * 2 + k]) lands = f; }
+      return { lands: lands / n, stays: down / n };
+    };
+    const feet = [foot(0), foot(1)] as const;
+    all.set(c.name, { ...c, stance: feet[0].stays, feet, rot: arrays[`${c.name}.rot`] as Float32Array, root: arrays[`${c.name}.root`] as Float32Array, contact: contact as Uint8Array });
+  }
+  const pick = (...names: LoopId[]) => names.flatMap(n => all.get(n) ?? []);
   return {
     fps: meta.fps,
-    loops: meta.clips.map((c: Clip) => {
-      const contact = arrays[`${c.name}.contact`];
-      let down = 0;
-      for (let f = 0; f < c.frames; f++) down += contact[f * 2];
-      return { ...c, stance: down / c.frames, rot: arrays[`${c.name}.rot`], root: arrays[`${c.name}.root`] };
-    }),
+    loops: pick('idle', 'walk', 'jog', 'run', 'fast', 'sprint'),
+    sideways: { left: all.get('shuffleL')!, right: all.get('shuffleR')!, back: all.get('backpedal')! },
+    idles: pick('idle', 'idleReady', 'idleHands'),
   };
 }
 
