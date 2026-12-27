@@ -27,6 +27,7 @@
   .panel { width: min(360px, 100%); display: grid; gap: 10px; }
   h1 { font-size: clamp(38px, 12vh, 60px); line-height: .92; letter-spacing: -.01em; }
   .lead { font-size: 20px; color: var(--ball); }
+  .warning { color: #ff9a86; font-weight: 700; }
   .panel .main { min-height: 58px; font-size: 21px; margin-top: 6px; }
   .hint { color: var(--quiet); font-size: 14px; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; } .panel .row button { flex: 1 1 auto; padding: 0 12px; }
@@ -36,7 +37,7 @@
   .bar { flex: 1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
   .bar i { display: block; height: 100%; background: var(--ball); transform: scaleX(0); transform-origin: 0 50%; }
 
-  .ui[data-screen=results], .ui[data-screen=credits] { background: var(--turf); }
+  .ui[data-screen=results], .ui[data-screen=credits], .ui[data-screen=problem] { background: var(--turf); }
   .text { flex: 1; min-height: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--quiet); user-select: text; }
   .sheet { height: 100%; display: flex; flex-direction: column; gap: 10px; }
   .sheet header { display: flex; align-items: center; gap: 10px; }

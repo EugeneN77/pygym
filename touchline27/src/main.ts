@@ -16,7 +16,7 @@ try {
   if (query.get('scene') === 'world') await worldScene(canvas, query);
   if (query.get('scene') === 'clip') await clipScene(canvas);
   if (query.get('scene') === 'shots') await shotsScene(canvas);
-  hooks.ready = true;
+  if (!hooks.failed) hooks.ready = true;
 } catch (error) {
   hooks.failed = String((error as Error).stack ?? error);
 }

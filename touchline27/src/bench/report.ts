@@ -19,15 +19,19 @@ export interface CaseResult {
   width: number;
   height: number;
   textureMB: number;
-  /** Memory used by the script, or 0 if the phone does not say. */
-  heapMB: number;
   /** Smallest share of full width and height drawn. */
   scale: number;
   /** Times the case began again because the app went to the background. */
   restarts: number;
 }
 
-export interface DeviceInfo { gpu: string; browser: string; screen: string; refreshHz: number; loadMs: number }
+export interface DeviceInfo {
+  gpu: string; browser: string; screen: string; refreshHz: number; loadMs: number;
+  /** Things that are missing from the picture. Any one of them makes the numbers worthless. */
+  faults: string[];
+  /** Things worth knowing that leave the numbers alone. */
+  notes: string[];
+}
 
 export const PRESET_NAMES: Record<QualityName, string> = { performance: 'Performance', balanced: 'Balanced', high: 'High', max: 'Max' };
 export const WEATHER_NAMES: Record<Weather, string> = { clear: 'clear', floodlit: 'night', rain: 'rain' };
@@ -47,7 +51,10 @@ export function summarise(frameMs: readonly number[]): { medianFps: number; low1
   return { medianFps: 1000 / median(frameMs), low1Fps: 1000 * slowest.length / slowest.reduce((a, b) => a + b, 0) };
 }
 
-export function verdict(r: Pick<CaseResult, 'preset' | 'medianFps' | 'low1Fps'>): 'PASS' | 'FAIL' | 'no target' {
+export type Verdict = 'PASS' | 'FAIL' | 'no target' | 'NOT VALID';
+export function verdict(r: Pick<CaseResult, 'preset' | 'medianFps' | 'low1Fps'>, device: Pick<DeviceInfo, 'faults'>): Verdict {
+  // A picture with parts missing is quicker to draw, so a good number would be a lie.
+  if (device.faults.length) return 'NOT VALID';
   const target = TARGETS[r.preset];
   if (!target) return 'no target';
   return Math.round(r.medianFps) >= target[0] && Math.round(r.low1Fps) >= target[1] ? 'PASS' : 'FAIL';
@@ -55,13 +62,14 @@ export function verdict(r: Pick<CaseResult, 'preset' | 'medianFps' | 'low1Fps'>)
 
 /** Plain text that survives being pasted into a chat. */
 export function formatReport(results: readonly CaseResult[], device: DeviceInfo): string {
-  const lines = ['Touchline Rugby 27 phone test', `${device.gpu} · ${device.browser}`, `Screen ${device.screen}, ${device.refreshHz} Hz · loaded in ${(device.loadMs / 1000).toFixed(1)} s`, ''];
+  const lines = ['Touchline Rugby 27 phone test', `${device.gpu} · ${device.browser}`, `Screen ${device.screen}, ${device.refreshHz} Hz · loaded in ${(device.loadMs / 1000).toFixed(1)} s`,
+    ...device.faults.map(f => `PROBLEM: ${f}`), ...device.notes.map(n => `Note: ${n}`), ''];
   for (const r of results) {
     const name = r.label ? `${r.label} · ` : '';
     lines.push(
-      `${name}${PRESET_NAMES[r.preset]} · ${r.players} players · ${WEATHER_NAMES[r.weather]}: ${Math.round(r.medianFps)} fps, slowest 1% ${Math.round(r.low1Fps)} fps, ${verdict(r)}`,
+      `${name}${PRESET_NAMES[r.preset]} · ${r.players} players · ${WEATHER_NAMES[r.weather]}: ${Math.round(r.medianFps)} fps, slowest 1% ${Math.round(r.low1Fps)} fps, ${verdict(r, device)}`,
       `  players ${r.animMs.toFixed(1)} ms, drawing ${r.drawMs.toFixed(1)} ms, ${r.gpuMs === null ? 'graphics chip time not available' : `graphics chip ${r.gpuMs.toFixed(1)} ms`}`,
-      `  ${r.width} × ${r.height}${r.scale < 1 ? ` at ${Math.round(r.scale * 100)}%` : ''}, ${r.calls} draw calls, ${r.triangles.toLocaleString('en')} triangles, textures ${Math.round(r.textureMB)} MB${r.heapMB ? `, memory ${Math.round(r.heapMB)} MB` : ''}${
+      `  ${r.width} × ${r.height}${r.scale < 1 ? ` at ${Math.round(r.scale * 100)}%` : ''}, ${r.calls} draw calls, ${r.triangles.toLocaleString('en')} triangles, textures ${Math.round(r.textureMB)} MB${
         r.restarts ? `, restarted ${r.restarts} ${r.restarts === 1 ? 'time' : 'times'}` : ''}`,
     );
   }

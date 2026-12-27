@@ -9,9 +9,12 @@ This is **stage 0** of the game: the real players, stadium and weather, running 
 | **Run test** | Six scenes, about 2 minutes. Unplug the phone, lay it down and leave it alone |
 | **Long test** | One scene for 14 minutes, to see whether the phone slows down as it warms up |
 | **Look around** | Pick the camera, weather and quality, and slow the players down |
+| **Last results** | Opens the last report again, also after a restart |
 | **Copy results** | Copies the full report, to paste into a message |
 
-Leaving the app during a test restarts the current scene, so an interruption cannot spoil the numbers.
+Leaving the app during a test restarts the current scene, so an interruption cannot spoil the numbers. A call that only drops down over the game, or an open notification shade, is not noticed. Use Do Not Disturb.
+
+On a Galaxy S24 Ultra, first pick **QHD+** under Settings → Display → Screen resolution. At the usual FHD+ the screen is too small for Max to differ from High.
 
 ### Reading the results
 
@@ -25,6 +28,10 @@ Leaving the app during a test restarts the current scene, so an interruption can
 | Balanced | 60 | 45 | Mid-range phones |
 | High | 60 | 50 | Galaxy S24 Ultra |
 | Max | no target | no target | High at full screen sharpness, to see what is left over |
+
+**Not valid** means that the phone could not draw part of the picture. The numbers then say nothing, and the report says what was refused.
+
+The report leaves out script memory, because the browser gives a page only a stale figure. `tests/browser/faults.cjs` measures it on a computer instead.
 
 ## Which phones
 
@@ -66,9 +73,10 @@ The browser checks use Playwright, which has to be installed separately. Each re
 | Command | Checks |
 | --- | --- |
 | `node tests/browser/players.cjs` | Skinning, planted feet and detail levels |
-| `node tests/browser/kits.cjs` | Numbers, names and colours |
+| `node tests/browser/kits.cjs` | Draws every kit into `out/` to look at, and checks for errors |
 | `node tests/browser/shots.cjs` | Draw calls, triangles and memory for every camera, weather and preset |
 | `node tests/browser/bench.cjs` | Every screen of the phone test |
+| `node tests/browser/faults.cjs` | Missing files, refused shaders, slow starts and memory growth |
 | `node tests/browser/clip.cjs` | Records `out/match.mp4` and `out/stride.mp4`. Needs ffmpeg |
 
 ### The APK
@@ -95,7 +103,7 @@ bash android/check-apk.sh out/touchline27-stage0.apk
 
 ### Rebuilding the bodies and movement
 
-`assets/` holds finished files, so this is only needed after a change in `pipeline/`. It downloads about 350 MB once, and checks every file against a fixed checksum.
+`assets/` holds finished files, so this is only needed after a change in `pipeline/`. The first run of this command or of `npm test` downloads about 350 MB, and checks every file against a fixed checksum.
 
 ```bash
 npm run assets
@@ -103,7 +111,7 @@ npm run assets
 
 ## Settings
 
-Each file checks its numbers at start-up, so a typo fails at once instead of looking odd.
+All but `shots.ts` and `match.ts` check their numbers at start-up, so a typo fails at once instead of looking odd.
 
 | File | Holds |
 | --- | --- |
@@ -114,4 +122,4 @@ Each file checks its numbers at start-up, so a typo fails at once instead of loo
 | `src/config/stadium.ts` | Pitch and stands |
 | `src/config/match.ts` | Seed and starting weather |
 
-[Credits and licences](CREDITS.md)
+[Credits and licences](CREDITS.md) · [Decisions made while building](../docs/superpowers/plans/2026-12-27-touchline-27-stage-0-decisions.md)

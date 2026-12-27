@@ -15,6 +15,17 @@ export function checkSupport(): string | null {
   return fine ? null : MESSAGES.old;
 }
 
+/** What the phone's graphics driver has against a shader, with the line it points at. */
+export function describeShaderError(gl: WebGLRenderingContext | WebGL2RenderingContext, program: WebGLProgram, vertex: WebGLShader, fragment: WebGLShader): string {
+  for (const [kind, shader] of [['Vertex', vertex], ['Fragment', fragment]] as const) {
+    if (gl.getShaderParameter(shader, gl.COMPILE_STATUS)) continue;
+    const said = (gl.getShaderInfoLog(shader) ?? '').trim().slice(0, 400), at = /\d+:(\d+)/.exec(said);
+    const line = at ? (gl.getShaderSource(shader) ?? '').split('\n')[Number(at[1]) - 1]?.trim().slice(0, 200) : undefined;
+    return `${kind} shader: ${said}${line ? ` | ${line}` : ''}`;
+  }
+  return `Two shaders do not fit together: ${(gl.getProgramInfoLog(program) ?? '').trim().slice(0, 400)}`;
+}
+
 /** Copies text, trying the old way when the new one is refused. Returns whether it worked. */
 export async function copyText(text: string, box: HTMLTextAreaElement): Promise<boolean> {
   try { await navigator.clipboard.writeText(text); return true; } catch { /* WebView often refuses this */ }

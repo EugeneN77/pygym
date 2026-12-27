@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Touchline 27</string>
+    <string name="stopped">The game page keeps crashing on this phone. Update Android System WebView and Chrome in the Play Store, then open the app again. If it still happens, please report it with your phone model and Android version.</string>
     <color name="turf">#0B1D14</color>
     <style name="Game" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/turf</item>

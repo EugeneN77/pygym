@@ -69,6 +69,10 @@ async function testFlow() {
   check('when copying is refused, the text is selected and a hint shows', (await page.textContent('.note')) === 'Press and hold to copy.'
     && (await page.evaluate(() => { const t = document.querySelector('textarea'); return document.activeElement === t && t.selectionEnd - t.selectionStart; })) === text.length);
   check('Back from the results returns to the menu', (await back(page)) === true && (await screenOf(page)) === 'menu');
+  await wellPlaced(page, 'menu with last results');
+  await page.reload(); await page.waitForFunction(() => window.__tl27?.ready, null, { timeout: 60_000 });
+  await page.click('text=Last results');
+  check('the last results are still there after a restart', (await page.inputValue('textarea')) === text);
   check('no console errors', errors.length === 0, errors.slice(0, 3).join('\n'));
 
   await close();

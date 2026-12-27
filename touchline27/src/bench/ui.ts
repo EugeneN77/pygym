@@ -1,16 +1,17 @@
 import type { Weather } from '../config/match';
 import type { QualityName } from '../config/quality';
 import { SHOTS, type ShotName } from '../config/shots';
-import { formatReport, PRESET_NAMES, verdict, type CaseResult, type DeviceInfo } from './report';
+import { formatReport, PRESET_NAMES, verdict, type CaseResult, type DeviceInfo, type Verdict } from './report';
 import { copyText, MESSAGES } from './support';
 
-export type Screen = 'menu' | 'test' | 'results' | 'look' | 'credits' | 'message';
+export type Screen = 'menu' | 'test' | 'results' | 'look' | 'credits' | 'message' | 'problem';
 export interface Look { shot: ShotName; weather: Weather; preset: QualityName; slow: boolean }
 export interface Handlers {
-  runTest(): void; longTest(): void; lookAround(): void; credits(): void; toMenu(): void;
+  runTest(): void; longTest(): void; lookAround(): void; lastResults(): void; credits(): void; toMenu(): void;
   look(change: Partial<Look>): void;
 }
 
+const VERDICTS: Record<Verdict, string> = { PASS: 'Pass', FAIL: 'Too slow', 'no target': '–', 'NOT VALID': 'Not valid' };
 const WEATHERS: Record<Weather, string> = { clear: 'Clear', floodlit: 'Night', rain: 'Rain' };
 
 type Child = Node | string;
@@ -41,11 +42,15 @@ export class Ui {
     this.root.replaceChildren(...children);
   }
 
-  menu(): void {
+  /** Shown while there is nothing to press yet. */
+  starting(): void {
+    this.show('menu', el('div', 'panel', el('h1', '', 'Touchline', el('br'), 'Rugby 27'), el('p', 'lead', 'Loading…')));
+  }
+  menu(warning: string, hasResults: boolean): void {
     this.show('menu', el('div', 'panel',
-      el('h1', '', 'Touchline', el('br'), 'Rugby 27'), el('p', 'lead', 'Phone test'),
+      el('h1', '', 'Touchline', el('br'), 'Rugby 27'), warning ? el('p', 'warning', warning) : el('p', 'lead', 'Phone test'),
       button('Run test', 'main', this.on.runTest), el('p', 'hint', 'About 2 minutes. Keep the phone unplugged and still.'),
-      el('div', 'row', button('Long test', '', this.on.longTest), button('Look around', '', this.on.lookAround), button('Credits', '', this.on.credits))));
+      el('div', 'row', button('Long test', '', this.on.longTest), button('Look around', '', this.on.lookAround), ...(hasResults ? [button('Last results', '', this.on.lastResults)] : []), button('Credits', '', this.on.credits))));
   }
 
   credits(text: string): void {
@@ -61,20 +66,33 @@ export class Ui {
     if (this.status && this.status.textContent !== status) this.status.textContent = status;
   }
 
-  results(results: readonly CaseResult[], device: DeviceInfo): void {
-    const text = formatReport(results, device), box = el('textarea'), note = el('span', 'note');
-    box.readOnly = true; box.value = text; box.setAttribute('aria-label', 'Full results');
+  /** Text to read, and to send on by pressing one button. */
+  private copyable(text: string, label: string) {
+    const box = el('textarea'), note = el('span', 'note');
+    box.readOnly = true; box.value = text; box.setAttribute('aria-label', 'Full text');
     note.setAttribute('role', 'status');
-    const rows = results.map(r => {
-      const v = verdict(r);
-      const row = el('tr', '', el('td', '', r.label || PRESET_NAMES[r.preset]), el('td', '', String(r.players)), el('td', 'n', String(Math.round(r.medianFps))), el('td', 'n', String(Math.round(r.low1Fps))),
-        el('td', `verdict ${v === 'PASS' ? 'pass' : v === 'FAIL' ? 'fail' : ''}`, v === 'PASS' ? 'Pass' : v === 'FAIL' ? 'Too slow' : '–'));
-      return row;
-    });
-    const copy = button('Copy results', 'main', async () => {
+    const copy = button(label, 'main', async () => {
       const ok = await copyText(text, box);
       note.textContent = ok ? MESSAGES.copied : MESSAGES.copy;
       if (!ok) { box.focus(); box.select(); }
+    });
+    return { box, note, copy };
+  }
+
+  /** The game cannot go on. Says why, in a form that can be sent back. */
+  problem(text: string, restart: () => void): void {
+    const { box, note, copy } = this.copyable(text, 'Copy details');
+    this.show('problem', el('div', 'sheet', el('header', '', el('h2', '', 'Something went wrong'), note, copy, button('Restart', '', restart)),
+      el('p', '', 'Copy the details and send them back, so that it can be fixed.'), box));
+  }
+
+  results(results: readonly CaseResult[], device: DeviceInfo): void {
+    const { box, note, copy } = this.copyable(formatReport(results, device), 'Copy results');
+    const rows = results.map(r => {
+      const v = verdict(r, device);
+      const row = el('tr', '', el('td', '', r.label || PRESET_NAMES[r.preset]), el('td', '', String(r.players)), el('td', 'n', String(Math.round(r.medianFps))), el('td', 'n', String(Math.round(r.low1Fps))),
+        el('td', `verdict ${v === 'PASS' ? 'pass' : v === 'no target' ? '' : 'fail'}`, VERDICTS[v]));
+      return row;
     });
     this.show('results', el('div', 'sheet',
       el('header', '', el('h2', '', 'Results'), note, copy, button('Menu', '', this.on.toMenu)),

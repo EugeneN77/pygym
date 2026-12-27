@@ -5,6 +5,8 @@ import android.app.Activity;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
+import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
@@ -16,6 +18,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.TextView;
 import android.window.OnBackInvokedDispatcher;
 
 import java.io.ByteArrayInputStream;
@@ -33,7 +36,12 @@ public final class MainActivity extends Activity {
             "html", "text/html", "js", "text/javascript", "css", "text/css", "txt", "text/plain", "json", "application/json",
             "webp", "image/webp", "png", "image/png", "woff2", "font/woff2", "bin", "application/octet-stream");
 
+    /** Two crashes closer together than this, in milliseconds, mean that starting again will not help. */
+    private static final long TOO_SOON = 60_000;
+
+    /** Null only once the page has crashed for good. */
     private WebView web;
+    private long lastClosed = -TOO_SOON;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -44,14 +52,15 @@ public final class MainActivity extends Activity {
             window.setDecorFitsSystemWindows(false);
             window.getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
         }
-        showGame();
+        showGame("");
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
         }
     }
 
+    /** Opens the game. The query tells it why the last page was closed, if it was. */
     @SuppressLint("SetJavaScriptEnabled")
-    private void showGame() {
+    private void showGame(String query) {
         web = new WebView(this);
         web.setBackgroundColor(Color.rgb(11, 29, 20));
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -59,6 +68,7 @@ public final class MainActivity extends Activity {
         web.setHorizontalScrollBarEnabled(false);
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true); // keeps the last results
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setGeolocationEnabled(false);
@@ -66,11 +76,27 @@ public final class MainActivity extends Activity {
         settings.setTextZoom(100); // large system text would push buttons off the screen
         web.setWebViewClient(new GameClient());
         setContentView(web);
-        web.loadUrl(HOME);
+        web.loadUrl(HOME + query);
+    }
+
+    /** The page crashes again and again. Says so instead of trying forever. */
+    private void showStopped() {
+        web = null;
+        TextView text = new TextView(this);
+        text.setText(R.string.stopped);
+        text.setTextSize(20);
+        text.setTextColor(Color.rgb(243, 246, 241));
+        text.setGravity(Gravity.CENTER);
+        text.setPadding(96, 48, 96, 48);
+        setContentView(text);
     }
 
     /** Lets the game step back a screen, and closes the app when it is already on the menu. */
     private void goBack() {
+        if (web == null) {
+            finish();
+            return;
+        }
         web.evaluateJavascript("!!(window.__tl27 && window.__tl27.back && window.__tl27.back())", handled -> {
             if (!"true".equals(handled)) finish();
         });
@@ -87,18 +113,18 @@ public final class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        web.onResume();
+        if (web != null) web.onResume();
     }
 
     @Override
     protected void onPause() {
-        web.onPause();
+        if (web != null) web.onPause();
         super.onPause();
     }
 
     @Override
     protected void onDestroy() {
-        web.destroy();
+        if (web != null) web.destroy();
         super.onDestroy();
     }
 
@@ -151,8 +177,12 @@ public final class MainActivity extends Activity {
         @Override
         public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
             if (view == web) {
+                long now = SystemClock.elapsedRealtime();
+                boolean again = now - lastClosed < TOO_SOON;
+                lastClosed = now;
                 web.destroy();
-                showGame();
+                if (again) showStopped();
+                else showGame(detail.didCrash() ? "?closed=crash" : "?closed=memory");
             }
             return true;
         }

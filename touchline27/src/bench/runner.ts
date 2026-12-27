@@ -3,12 +3,18 @@ import type { QualityName } from '../config/quality';
 import { median, summarise, type CaseResult } from './report';
 
 export interface BenchCase { label: string; preset: QualityName; players: 14 | 30; weather: Weather }
-export interface Timing { warmUpMs: number; measureMs: number }
+export interface Timing {
+  /** Left out at the start of a case and after every interruption, while the phone gets up to speed. */
+  warmUpMs: number;
+  measureMs: number;
+  /** Cases follow each other without a new warm-up. */
+  seamless?: boolean;
+}
 /** Milliseconds one frame took: moving players, drawing them, and the graphics chip if it can be timed. */
 export interface FrameCost { animMs: number; drawMs: number; gpuMs?: number | null }
 /** What was on screen. */
-export type Facts = Pick<CaseResult, 'calls' | 'triangles' | 'width' | 'height' | 'textureMB' | 'heapMB' | 'scale'>;
-const NOTHING: Facts = { calls: 0, triangles: 0, width: 0, height: 0, textureMB: 0, heapMB: 0, scale: 1 };
+export type Facts = Pick<CaseResult, 'calls' | 'triangles' | 'width' | 'height' | 'textureMB' | 'scale'>;
+const NOTHING: Facts = { calls: 0, triangles: 0, width: 0, height: 0, textureMB: 0, scale: 1 };
 
 const one = (preset: QualityName, players: 14 | 30, weather: Weather, label = ''): BenchCase => ({ label, preset, players, weather });
 
@@ -20,7 +26,7 @@ export const STANDARD: Timing = { warmUpMs: 2000, measureMs: 15000 };
 
 /** Fourteen minutes of the heaviest normal case, measured minute by minute to show what heat does. */
 export function longTest(): { cases: BenchCase[]; timing: Timing } {
-  return { cases: Array.from({ length: 14 }, (_, i) => one('high', 30, 'rain', `Minute ${i + 1}`)), timing: { warmUpMs: 0, measureMs: 60000 } };
+  return { cases: Array.from({ length: 14 }, (_, i) => one('high', 30, 'rain', `Minute ${i + 1}`)), timing: { warmUpMs: 2000, measureMs: 60000, seamless: true } };
 }
 
 /**
@@ -35,6 +41,7 @@ export class BenchRunner {
   private began = NaN;
   private previous = NaN;
   private restarts = 0;
+  private warmUp = 0;
   private frames: number[] = [];
   private anim: number[] = [];
   private draw: number[] = [];
@@ -50,9 +57,12 @@ export class BenchRunner {
   /** Share of the whole test that is finished, 0 to 1. */
   get progress(): number {
     if (this.done) return 1;
-    const within = Number.isNaN(this.began) ? 0 : (this.previous - this.began) / (this.timing.warmUpMs + this.timing.measureMs);
+    const within = Number.isNaN(this.began) ? 0 : (this.previous - this.began) / (this.warmUp + this.timing.measureMs);
     return Math.min(1, (Math.max(0, this.index) + Math.min(1, within)) / this.cases.length);
   }
+
+  /** True while frames are not counted yet. */
+  get settling(): boolean { return Number.isNaN(this.began) || this.previous - this.began < this.warmUp; }
 
   /** Begins the current case again and forgets its frames. */
   interrupt(): void {
@@ -65,7 +75,7 @@ export class BenchRunner {
     const c = this.current;
     if (!c) return;
     if (Number.isNaN(this.began)) { this.began = this.previous = nowMs; return; }
-    const took = nowMs - this.previous, warm = this.previous - this.began >= this.timing.warmUpMs;
+    const took = nowMs - this.previous, warm = !this.settling;
     this.previous = nowMs;
     if (warm) {
       this.frames.push(took); this.anim.push(cost.animMs); this.draw.push(cost.drawMs);
@@ -73,7 +83,7 @@ export class BenchRunner {
       const f = this.facts, calls = Math.max(f.calls, facts.calls), triangles = Math.max(f.triangles, facts.triangles), scale = Math.min(f.scale, facts.scale);
       Object.assign(f, facts); f.calls = calls; f.triangles = triangles; f.scale = scale;
     }
-    if (nowMs - this.began >= this.timing.warmUpMs + this.timing.measureMs && this.frames.length) this.finish(c);
+    if (nowMs - this.began >= this.warmUp + this.timing.measureMs && this.frames.length) this.finish(c);
   }
 
   private finish(c: BenchCase): void {
@@ -82,11 +92,10 @@ export class BenchRunner {
       animMs: median(this.anim), drawMs: median(this.draw), gpuMs: this.gpu.length ? median(this.gpu) : null, ...this.facts, restarts: this.restarts,
     });
     this.index++; this.restarts = 0;
-    // Minutes of the long test follow each other without a gap.
     const next = this.previous;
     this.reset();
-    if (this.timing.warmUpMs === 0) this.began = this.previous = next;
+    if (this.timing.seamless) { this.began = this.previous = next; this.warmUp = 0; }
   }
 
-  private reset(): void { this.began = this.previous = NaN; this.frames = []; this.anim = []; this.draw = []; this.gpu = []; this.facts = { ...NOTHING }; }
+  private reset(): void { this.began = this.previous = NaN; this.warmUp = this.timing.warmUpMs; this.frames = []; this.anim = []; this.draw = []; this.gpu = []; this.facts = { ...NOTHING }; }
 }

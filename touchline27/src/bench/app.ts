@@ -5,60 +5,105 @@ import { SHOTS, type CameraShot } from '../config/shots';
 import { hooks } from '../debug';
 import { ResolutionScaler } from '../render/resolution';
 import { createStats } from '../render/stats';
-import { PRESET_NAMES, WEATHER_NAMES, type DeviceInfo } from './report';
+import { formatReport, PRESET_NAMES, WEATHER_NAMES, type CaseResult, type DeviceInfo } from './report';
 import { BenchRunner, CASES, longTest, STANDARD, type BenchCase, type Facts, type FrameCost } from './runner';
-import { checkSupport, GpuTimer, measureRefresh, MESSAGES } from './support';
+import { checkSupport, describeShaderError, GpuTimer, measureRefresh, MESSAGES } from './support';
 import { createStage, type Scene } from './stage';
 import { Ui, type Look, type Screen } from './ui';
 
 const FRAME_MS = 1000 / 60;
 
+const SAVED = 'touchline27.lastTest';
+const CLOSED: Record<string, string> = { crash: 'Android closed the page because it crashed.', memory: 'Android closed the page to free memory.' };
+
+interface Saved { results: CaseResult[]; device: DeviceInfo }
+/** The last test, kept so that a stray swipe or a crash does not cost anyone 14 minutes. */
+function readSaved(): Saved | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVED) ?? 'null') as Saved | null;
+    return saved && saved.results.length ? saved : null;
+  } catch { return null; }
+}
+
 /** The phone test: menu, benchmark, long test, results and look-around mode. */
 export async function startApp(canvas: HTMLCanvasElement, query: URLSearchParams): Promise<void> {
   // For the automatic checks: one-second cases in a small picture.
   const fast = query.has('fast');
-  let screen: Screen = 'menu', stopped = false;
+  let screen: Screen = 'menu', stopped = false, saved = readSaved(), warning = '';
+  let runner: BenchRunner | null = null, long = false, scaler: ResolutionScaler | null = null, scale = 1, previous = NaN, drawn = 0, counted = 0;
+  let graphics: WebGL2RenderingContext | null = null;
+  const cost: FrameCost = { animMs: 0, drawMs: 0, gpuMs: null };
+  let facts: Facts | undefined;
   const look: Look = { shot: 'behindCarrier', weather: match.weather, preset: 'high', slow: false };
-  const ui = new Ui({ runTest: () => begin(false), longTest: () => begin(true), lookAround, credits, toMenu, look: change });
-  const halt = (text: string, press?: () => void) => { stopped = true; screen = 'message'; ui.message(text, press); };
-
-  // For the phone's Back gesture: false means that there is nowhere to go back to, so the app may close.
-  hooks.back = () => { if (screen === 'menu' || screen === 'message') return false; toMenu(); return true; };
-
-  const problem = checkSupport();
-  if (problem) { halt(problem); return; }
-  ui.menu();
-
   const device: DeviceInfo = {
     gpu: 'unknown graphics chip', browser: /Chrome\/([\d.]+)/.exec(navigator.userAgent)?.[0].replace('/', ' ').replace(/(\.0)+$/, '') ?? 'unknown browser',
-    screen: `${Math.round(screenSize().w * devicePixelRatio)} × ${Math.round(screenSize().h * devicePixelRatio)}`, refreshHz: await measureRefresh(), loadMs: 0,
+    screen: `${Math.round(screenSize().w * devicePixelRatio)} × ${Math.round(screenSize().h * devicePixelRatio)}`, refreshHz: 0, loadMs: 0, faults: [], notes: [],
   };
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+  const ui = new Ui({ runTest: () => begin(false), longTest: () => begin(true), lookAround, lastResults, credits, toMenu, look: change });
+  const halt = (next: Screen) => { stopped = true; show(next); };
+  const lost = () => { halt('message'); ui.message(MESSAGES.lost, () => location.reload()); };
+
+  // For the phone's Back gesture: false means that there is nowhere to go back to, so the app may close.
+  hooks.back = () => { if (screen === 'menu' || screen === 'message' || screen === 'problem') return false; toMenu(); return true; };
+
+  /** Whatever goes wrong on a phone far away has to be readable there. */
+  const fail = (error: unknown) => {
+    if (stopped) return;
+    if (graphics?.isContextLost()) { lost(); return; }
+    const text = String((error as Error | undefined)?.stack ?? error);
+    hooks.failed = text; device.faults.push(text); halt('problem');
+    ui.problem(formatReport(runner?.results ?? [], device), () => location.reload());
+  };
+  addEventListener('error', e => fail(e.error ?? e.message));
+  addEventListener('unhandledrejection', e => fail(e.reason));
+
+  const problem = checkSupport();
+  if (problem) { halt('message'); ui.message(problem); return; }
+  ui.starting();
+  const closed = CLOSED[query.get('closed') ?? ''];
+  if (closed) { warning = `${closed}${saved ? ' Finished results are under Last results.' : ''}`; device.notes.push(closed); }
+
+  let renderer: THREE.WebGLRenderer, assets: Assets;
+  try {
+    device.refreshHz = await measureRefresh();
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); if (!stopped) lost(); });
+    graphics = renderer.getContext() as WebGL2RenderingContext;
+    [assets] = await Promise.all([loadAssets(), document.fonts.load('700 100px Barlow'), document.fonts.load('500 40px Barlow')]);
+  } catch (error) { fail(error); return; }
+  if (stopped) return;
   const gl = renderer.getContext() as WebGL2RenderingContext, stats = createStats(renderer), timer = new GpuTimer(gl);
   const chip = gl.getExtension('WEBGL_debug_renderer_info');
   device.gpu = String(gl.getParameter(chip ? chip.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
-  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); halt(MESSAGES.lost, () => location.reload()); });
-
-  const [assets] = await Promise.all([loadAssets(), document.fonts.load('700 100px Barlow'), document.fonts.load('500 40px Barlow')]) as [Assets, unknown, unknown];
+  // three.js would carry on without the thing it could not draw, which makes the test faster and wrong.
+  renderer.debug.onShaderError = (context, program, vertex, fragment) => {
+    if (context.isContextLost()) return;
+    const fault = describeShaderError(context, program, vertex, fragment);
+    console.error(fault);
+    if (!device.faults.includes(fault)) device.faults.push(fault);
+    warning = 'This phone could not draw part of the picture. Run the test and send the results.';
+    if (screen === 'menu') ui.menu(warning, saved !== null);
+  };
   const stage = createStage(renderer, assets, fast);
-
-  let runner: BenchRunner | null = null, long = false, scaler: ResolutionScaler | null = null, scale = 1, previous = NaN, drawn = 0, counted = 0;
-  const cost: FrameCost = { animMs: 0, drawMs: 0, gpuMs: null };
-  let facts: Facts | undefined;
 
   function show(next: Screen): void { screen = next; hooks.screen = next; }
   function toMenu(): void {
     runner = null; scaler = null; scale = 1;
-    show('menu'); ui.menu();
+    show('menu'); ui.menu(warning, saved !== null);
   }
   function begin(isLong: boolean): void {
     long = isLong; scaler = isLong ? new ResolutionScaler(FRAME_MS) : null; scale = 1;
     const plan = isLong ? longTest() : { cases: CASES, timing: STANDARD };
-    runner = new BenchRunner(plan.cases, fast ? { warmUpMs: isLong ? 0 : 300, measureMs: 1000 } : plan.timing);
+    runner = new BenchRunner(plan.cases, fast ? { ...plan.timing, warmUpMs: 300, measureMs: 1000 } : plan.timing);
     hooks.runner = runner;
     runner.start(); show('test'); ui.test('Getting ready');
   }
   function lookAround(): void { scaler = new ResolutionScaler(FRAME_MS); scale = 1; show('look'); ui.look(look); }
+  function lastResults(): void { if (saved) { show('results'); ui.results(saved.results, saved.device); } }
+  function keep(results: readonly CaseResult[]): void {
+    saved = { results: [...results], device: { ...device } };
+    try { localStorage.setItem(SAVED, JSON.stringify(saved)); } catch { /* a full or closed store only costs the copy */ }
+  }
   async function credits(): Promise<void> {
     show('credits'); ui.credits('');
     const text = await fetch('credits.txt').then(r => (r.ok ? r.text() : Promise.reject(new Error(String(r.status))))).catch(() => 'The credits could not be opened.');
@@ -86,19 +131,24 @@ export async function startApp(canvas: HTMLCanvasElement, query: URLSearchParams
       stage.build(scene); facts = undefined;
       // The first picture is slow, because the phone translates every shader for it. Get it out of the way.
       stage.update(FRAME_MS / 1000, shot, scale); stage.draw();
+      const code = gl.getError();
+      const note = `graphics error 0x${code.toString(16)} in ${PRESET_NAMES[scene.preset]}, ${WEATHER_NAMES[scene.weather]}`;
+      if (code && !gl.isContextLost() && !device.notes.includes(note)) device.notes.push(note);
       runner?.interrupt(); previous = NaN;
       if (screen === 'look') ui.loading(false);
       return;
     }
     const took = Number.isNaN(previous) ? FRAME_MS : now - previous;
     if (runner?.current && screen === 'test') {
+      const before = runner.results.length;
       runner.frame(now, cost, facts);
+      if (runner.results.length > before) keep(runner.results);
       const c = runner.current as BenchCase | null;
       if (!c) { const { results } = runner; show('results'); ui.results(results, device); runner = null; previous = NaN; return; }
       ui.progress(runner.progress, long ? `${c.label} of 14` : `${runner.results.length + 1} of ${CASES.length}: ${PRESET_NAMES[c.preset]}, ${c.players} players, ${WEATHER_NAMES[c.weather]}`);
       if (!stage.ready(c)) { previous = NaN; return; }
     }
-    if (scaler && !Number.isNaN(previous)) scale = scaler.push(took);
+    if (scaler && !Number.isNaN(previous) && !runner?.settling) scale = scaler.push(took);
     previous = now;
 
     const began = performance.now();
@@ -112,15 +162,14 @@ export async function startApp(canvas: HTMLCanvasElement, query: URLSearchParams
     // Adding up every texture takes a moment, so look only now and then.
     if (screen === 'test' && (!facts || drawn % 20 === 0)) {
       const { calls, triangles, textureBytes } = stats.read();
-      facts = { calls, triangles, textureMB: textureBytes / 1048576, heapMB: heap(), scale, ...stage.size };
+      facts = { calls, triangles, textureMB: textureBytes / 1048576, scale, ...stage.size };
     }
     if (screen === 'look' && now - counted > 1000) { ui.progress(0, `${Math.round((drawn * 1000) / (now - counted))} fps${scale < 1 ? ` at ${Math.round(scale * 100)}% size` : ''}`); drawn = 0; counted = now; }
   };
 
   document.addEventListener('visibilitychange', () => { runner?.interrupt(); previous = NaN; });
-  show('menu');
+  toMenu();
   requestAnimationFrame(frame);
 }
 
 function screenSize() { return { w: Math.max(window.screen.width, window.screen.height), h: Math.min(window.screen.width, window.screen.height) }; }
-function heap(): number { return ((performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0) / 1048576; }

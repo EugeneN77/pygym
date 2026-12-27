@@ -6,11 +6,11 @@ import { formatReport, summarise, type CaseResult, type DeviceInfo } from '../..
 import { BenchRunner, CASES, longTest } from '../../src/bench/runner';
 import { PITCH } from '../../src/world/pitchPlan';
 
-const device: DeviceInfo = { gpu: 'Adreno (TM) 750', browser: 'Chrome 143', screen: '3120 × 1440', refreshHz: 120, loadMs: 2140 };
+const device: DeviceInfo = { gpu: 'Adreno (TM) 750', browser: 'Chrome 143', screen: '3120 × 1440', refreshHz: 120, loadMs: 2140, faults: [], notes: [] };
 const cost = { animMs: 1, drawMs: 2 };
 const sample = (over: Partial<CaseResult>): CaseResult[] => [{
   label: '', preset: 'high', players: 30, weather: 'rain', medianFps: 60, low1Fps: 60, frames: 900, animMs: 0.8, drawMs: 2.1, gpuMs: null,
-  calls: 31, triangles: 483_000, width: 2549, height: 1176, textureMB: 160, heapMB: 40, scale: 1, restarts: 0, ...over,
+  calls: 31, triangles: 483_000, width: 2549, height: 1176, textureMB: 160, scale: 1, restarts: 0, ...over,
 }];
 const clock = { now: 0 };
 const startedRunner = () => { clock.now = 1000; const r = new BenchRunner(); r.start(); return r; };
@@ -60,7 +60,7 @@ test('a slow phone still gets a measured result', () => {
   expect(r.results[0].medianFps).toBeCloseTo(2.5, 1);
 });
 test('a case reports its middle costs, its heaviest picture and its smallest size', () => {
-  const r = startedRunner(), facts = { calls: 20, triangles: 1000, width: 10, height: 5, textureMB: 90, heapMB: 30, scale: 1 };
+  const r = startedRunner(), facts = { calls: 20, triangles: 1000, width: 10, height: 5, textureMB: 90, scale: 1 };
   for (let i = 0; !r.results.length; i++) r.frame(clock.now += 16, { animMs: i % 3, drawMs: 4, gpuMs: i % 2 ? 9 : null }, i === 500 ? { ...facts, calls: 25, scale: 0.8 } : facts);
   expect(r.results[0]).toMatchObject({ animMs: 1, drawMs: 4, gpuMs: 9, calls: 25, triangles: 1000, width: 10, textureMB: 90, scale: 0.8 });
 });
@@ -72,7 +72,30 @@ test('the long test reports each of its 14 minutes', () => {
   expect(r.results[13].label).toBe('Minute 14');
   expect(cases.every(c => c.preset === 'high' && c.players === 30 && c.weather === 'rain')).toBe(true);
 });
+test('the long test lets the phone settle at the start and after an interruption, and loses no time between minutes', () => {
+  clock.now = 0;
+  const { cases, timing } = longTest(), r = new BenchRunner(cases, timing), waking = () => { for (const ms of [400, 120, 80, 50]) r.frame(clock.now += ms, cost); };
+  r.start(); r.frame(clock.now, cost); waking(); feed(r, 90);
+  expect(r.results).toHaveLength(1);
+  r.interrupt(); clock.now += 30_000; r.frame(clock.now, cost); waking(); feed(r, 63);
+  expect(r.results).toHaveLength(2);
+  for (const c of r.results) expect(c.low1Fps).toBeGreaterThan(55);
+  expect(r.results.map(c => c.restarts)).toEqual([0, 1]);
+  const before = r.results.length; feed(r, 120.1);
+  expect(r.results).toHaveLength(before + 2);
+});
+test('the runner says when frames are not counted yet', () => {
+  const r = startedRunner(); expect(r.settling).toBe(true);
+  feed(r, 1); expect(r.settling).toBe(true);
+  feed(r, 2); expect(r.settling).toBe(false);
+  r.interrupt(); expect(r.settling).toBe(true);
+});
 
+test('a picture with missing parts never passes, and the report says what the phone refused', () => {
+  const text = formatReport(sample({ medianFps: 60, low1Fps: 60 }), { ...device, faults: ['Fragment shader of "players": ERROR 0:12'], notes: ['Android closed the page once'] });
+  expect(text).not.toContain('PASS'); expect(text).toContain('NOT VALID');
+  expect(text).toContain('Fragment shader of "players": ERROR 0:12'); expect(text).toContain('Android closed the page once');
+});
 test('report states the verdict against the spec', () => {
   const text = formatReport(sample({ preset: 'high', players: 30, medianFps: 60, low1Fps: 52 }), device);
   expect(text).toContain('High · 30 players · rain: 60 fps, slowest 1% 52 fps, PASS');
