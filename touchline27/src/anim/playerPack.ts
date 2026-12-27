@@ -49,3 +49,11 @@ export function packNormal(x: number, y: number, z: number): number {
   if (z < 0) [u, v] = [(1 - Math.abs(v)) * (u < 0 ? -1 : 1), (1 - Math.abs(u)) * (v < 0 ? -1 : 1)];
   return Math.round((u * 0.5 + 0.5) * 4095) + 4096 * Math.round((v * 0.5 + 0.5) * 4095);
 }
+
+export function unpackNormal(packed: number): [number, number, number] {
+  let x = (packed % 4096) / 4095 * 2 - 1, y = Math.floor(packed / 4096) / 4095 * 2 - 1;
+  const z = 1 - Math.abs(x) - Math.abs(y);
+  if (z < 0) [x, y] = [(1 - Math.abs(y)) * (x < 0 ? -1 : 1), (1 - Math.abs(x)) * (y < 0 ? -1 : 1)];
+  const len = Math.hypot(x, y, z);
+  return [x / len, y / len, z / len];
+}

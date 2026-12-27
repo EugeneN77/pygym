@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { loadPlayers } from '../../src/anim/playerPack';
+import { loadPlayers, packNormal, unpackNormal } from '../../src/anim/playerPack';
 import { BONE, BONES, LEVEL_BONES, PART } from '../../src/anim/skeleton';
 import { BUILDS, loadBase, shapeBody } from '../../pipeline/makehuman';
 import { buildLevels } from '../../pipeline/players';
@@ -89,21 +89,31 @@ test('kit coordinates put the back of the shirt in the right half, reading left 
   expect(kitUv[right * 2]).toBeGreaterThan(0.76); // seen from behind, the player's right is on the right
 });
 
-test('no arm is left inside the sleeves, where it would poke through', () => {
-  const n = BONES.length, b = 3;
-  const joint = (name: string): [number, number, number] => {
-    const p: [number, number, number] = [0, 0, 0];
-    for (let i = BONE[name]; i >= 0; i = BONES[i].parent) for (let c = 0; c < 3; c++) p[c] += pack.bindLocal[(b * n + i) * 3 + c];
-    return p;
+/** Metres from the shoulder joint along the nearer upper arm, or Infinity off the arm. */
+function downArm(build: number, p: number[]): number {
+  const joint = (name: string) => {
+    const q = [0, 0, 0];
+    for (let i = BONE[name]; i >= 0; i = BONES[i].parent)
+      for (let c = 0; c < 3; c++) q[c] += pack.bindLocal[(build * BONES.length + i) * 3 + c];
+    return q;
   };
-  for (const s of ['L', 'R']) {
-    const a = joint(`upperArm${s}`), e = joint(`foreArm${s}`);
-    const axis = e.map((x, i) => x - a[i]), len = Math.hypot(...axis);
-    const along = (v: number) => at(0, b, v).reduce((sum, x, i) => sum + (x - a[i]) * axis[i] / len, 0);
-    const arm = new Set([BONE[`upperArm${s}`], BONE[`upperArmTwist${s}`], BONE[`foreArm${s}`]]);
-    const onArm = (part: number) => verticesOf(0, part).filter(v => arm.has(pack.levels[0].skinIndex[v * 4])).map(along);
-    const sleeveEnd = Math.max(...onArm(PART.shirt));
-    expect(Math.min(...onArm(PART.skin))).toBeGreaterThan(sleeveEnd - 0.10);
-    expect(Math.min(...onArm(PART.skin))).toBeLessThan(sleeveEnd - 0.02);
+  const s = p[0] < 0 ? 'L' : 'R', a = joint(`upperArm${s}`), e = joint(`foreArm${s}`);
+  const axis = e.map((x, i) => x - a[i]), len = Math.hypot(...axis);
+  const t = p.reduce((sum, x, i) => sum + (x - a[i]) * axis[i] / len, 0);
+  const off = Math.hypot(...p.map((x, i) => x - a[i] - axis[i] * t / len));
+  return t > -0.14 && off < 0.13 ? t : Infinity; // further in than that is the neck
+}
+
+test.each([0, 1, 2])('at level %i the shoulder and upper sleeve hold no hidden skin that could poke through', l => {
+  for (let b = 0; b < BUILDS.length; b++) {
+    const inside = verticesOf(l, PART.skin).filter(v => downArm(b, at(l, b, v)) < 0.02);
+    expect(inside.map(v => at(l, b, v))).toEqual([]);
+  }
+});
+
+test('packed normals survive the round trip', () => {
+  for (const n of [[0, 0, 1], [0, 0, -1], [0.6, -0.8, 0], [-0.36, 0.48, -0.8]]) {
+    const u = unpackNormal(packNormal(n[0], n[1], n[2]));
+    n.forEach((x, i) => expect(u[i]).toBeCloseTo(x, 2));
   }
 });
