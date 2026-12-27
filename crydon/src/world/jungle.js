@@ -82,7 +82,9 @@ export function buildJungle(rng, S, mats, col, ground, props, density) {
   // keep a gap in the canopy where the sun comes from, so light reaches the court and west front
   const sa = CONFIG.light.sunAzimuth * Math.PI / 180, corridor = (x, z, z0, d0, d1, half) => { const d = x * Math.sin(sa) + (z - z0) * Math.cos(sa), l = Math.abs(x * Math.cos(sa) - (z - z0) * Math.sin(sa)); return d > d0 && d < d1 && l < half; };
   const lane = (x, z) => corridor(x, z, 14, 24, 92, 30) || corridor(x, z, (S.naveStart + S.naveEnd) / 2, 14, 54, -S.naveEnd / 2);
-  const sunny = (x, z) => free(5)(x, z) && (!lane(x, z) || rng.chance(0.10));
+  // and keep the long view from the establishing shot to the west front open (crowns are about 9 m wide)
+  const sight = (x, z) => z > S.court.z1 && Math.abs(x + 4) < 12 + 22 * Math.max(0, (S.court.z1 + 46 - z) / (S.court.z1 + 46));
+  const sunny = (x, z) => free(5)(x, z) && !sight(x, z) && (!lane(x, z) || rng.chance(0.10));
   const seed = rng.fork('tree'), gA = giantTree(seed, 0), gL = giantTree(seed.fork('l'), 1), uA = understoryTree(seed, 0), uL = understoryTree(seed.fork('u'), 1), pA = treeFern(seed);
   const parts = (g) => [[g[0], mats.bark], [g[1], mats.leaf]];
   scatters.push(new Scatter('giants', tall(spots(N(J.giants), 34, 112, 10, sunny), 0.85, 1.35, 2.2), 17, [{ parts: parts(gA), dist: 62 }, { parts: parts(gL), dist: 999 }], { height: 18 }));

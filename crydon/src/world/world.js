@@ -17,7 +17,7 @@ import { U } from '../render/materials.js';
 /** Everything that depends on the seed. Dispose and construct again to regenerate. */
 export class World {
   async build(renderer, scene, mats, sun, tick) {
-    const q = QUALITY[CONFIG.quality], rng = new RNG(CONFIG.seed), S = (this.S = sitePlan()), t0 = performance.now(); this.group = new THREE.Group(); this.group.name = 'world'; scene.add(this.group); this.scene = scene;
+    const q = QUALITY[CONFIG.quality], rng = new RNG(CONFIG.seed), S = (this.S = sitePlan()), t0 = performance.now(); this.group = new THREE.Group(); this.group.name = 'world'; scene.add(this.group); this.scene = scene; this.shared = new Set(Object.values(mats));
     const ground = makeHeight(CONFIG.seed, S), col = (this.col = new Colliders()); col.ground = ground; this.water = S.water; U.uWater.value = S.water;
     await tick('Raising the cathedral', 0.15); const cath = buildCathedral(rng.fork('cathedral'), S, mats, col), props = cath.props; this.props = props;
     await tick('Carving saints', 0.35); const st = buildStatues(rng.fork('statues'), S, mats, col, props, ground);
@@ -36,7 +36,7 @@ export class World {
   }
   update(camera, dt, t, focus) { this.weather.update(t); for (const s of this.scatters) s.update(camera); this.fires.update(t, dt, focus); }
   dispose() {
-    this.group.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); }); this.scene.remove(this.group); for (const r of [this.bakes.rainRT, this.bakes.cmpRT, this.bakes.vol, this.flood.a, this.flood.b, this.flood.rt]) { r.depthTexture?.dispose(); r.dispose(); }
-    this.weather.group.traverse((o) => o.material?.dispose()); this.flood.mat.dispose(); this.flood.sim.dispose();
+    this.group.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material && !this.shared.has(o.material)) o.material.dispose(); }); this.scene.remove(this.group); for (const r of [this.bakes.rainRT, this.bakes.cmpRT, this.bakes.vol, this.flood.a, this.flood.b, this.flood.rt]) { r.depthTexture?.dispose(); r.dispose(); }
+    for (const o of this.flood.owned) o.dispose();
   }
 }

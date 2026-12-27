@@ -23,6 +23,7 @@ button:hover { border-color: var(--ember); color: #fff; } :focus-visible { outli
 .begin { font-size: 1.45rem; padding: .25em 1.5em .3em; border-color: var(--ember); background: rgba(10, 14, 13, .45); }
 [hidden] { display: none !important; }
 .keys { position: absolute; left: clamp(1.25rem, 6vw, 6rem); right: 1.25rem; bottom: 1.6rem; margin: 0; display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; font-size: .95rem; text-shadow: 0 1px 6px #000; transition: opacity 2s; } .keys div { display: flex; gap: .5em; } .keys dt { color: var(--ember); } .keys dd { margin: 0; }
+.keys::before { content: ""; position: fixed; inset: auto 0 0 0; height: 11rem; z-index: -1; background: linear-gradient(to top, rgba(7, 10, 9, .88), rgba(7, 10, 9, .55) 45%, transparent); pointer-events: none; }
 .quiet .keys, .photo .keys, .building .keys { opacity: 0; } .photo #ui { opacity: 0; }
 .marks { position: absolute; left: clamp(1.25rem, 3vw, 2.5rem); top: 1.4rem; display: flex; gap: .55rem; opacity: 0; transition: opacity 1.5s; } .playing .marks { opacity: 1; }
 .marks span { width: 13px; height: 20px; border: 1.5px solid rgba(227, 220, 203, .6); border-radius: 60% 45% 50% 50% / 85% 70% 35% 35%; transition: background .8s, box-shadow .8s, border-color .8s; } .marks .lit { background: radial-gradient(circle at 50% 75%, #fff1c9, #ff9a4a 45%, #d9480f); border-color: #ffb36b; box-shadow: 0 0 16px 3px rgba(255, 122, 40, .6); }

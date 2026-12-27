@@ -24,7 +24,7 @@ export class Water {
           float n=(2.*s.r-s.g+c*L)*k; for(int i=0;i<${DROPS};i++){ vec2 q=(v-d[i].xy)/d[i].z; n+=d[i].w*exp(-dot(q,q)*4.); }
           vec2 cell=floor(v*48.); float r=h(cell+floor(tm*30.)*.37); if(r>1.-.0035*rain){ vec2 q=(fract(v*48.)-.5)*6.; n-=.010*exp(-dot(q,q)*3.); }
           float dep=lv-texture(bed,v).r; n*=smoothstep(-.02,.05,dep); o=vec4(clamp(n,-.35,.35),s.r,0.,1.); }` });
-    this.scene = new THREE.Scene(); this.cam = new THREE.Camera(); const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.sim); q.frustumCulled = false; this.scene.add(q);
+    this.scene = new THREE.Scene(); this.cam = new THREE.Camera(); const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.sim); q.frustumCulled = false; this.scene.add(q); this.owned = [q.geometry, bed.tex, this.sim];
 
     this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }); this.vcam = new THREE.PerspectiveCamera(); this.tm = new THREE.Matrix4();
     const g = new THREE.PlaneGeometry(bed.rect.z, bed.rect.w); g.rotateX(-Math.PI / 2); g.translate(bed.rect.x + bed.rect.z / 2, 0, bed.rect.y + bed.rect.w / 2);

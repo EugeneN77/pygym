@@ -106,9 +106,9 @@ export const CONFIG = {
   animation: {
     speed: 1.0,               // global playback multiplier
     blend: {                  // cross-fade seconds, keyed by destination state
-      default: 0.20, idle: 0.28, walk: 0.24, run: 0.22, roll: 0.09,
+      default: 0.20, idle: 0.28, walk: 0.24, run: 0.22, roll: 0.11,
       attack1: 0.10, attack2: 0.12, attack3: 0.14, block: 0.12,
-      hit: 0.06, death: 0.14, victory: 0.30, kindle: 0.30,
+      hit: 0.08, death: 0.14, victory: 0.30, kindle: 0.30,
     },
     bakeRate: 30,             // clip sampling rate, Hz
   },

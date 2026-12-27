@@ -22,7 +22,7 @@ export class Cape {
     this.rest = rest; const link = (a, b, s) => this.links.push([a, b, rest[a].distanceTo(rest[b]), s]);
     for (let r = 0; r < this.nr; r++) for (let c = 0; c < this.nc; c++) { const i = r * this.nc + c; if (r) link(i - this.nc, i, 1); if (c && r) link(i - 1, i, 1); if (r && c) { link(i - this.nc - 1, i, 0.45); link(i - this.nc, i - 1, 0.45); } if (r > 1) link(i - 2 * this.nc, i, C.bend); if (c > 1 && r) link(i - 2, i, C.bend); }
     // capsules: [bone A, bone B, radius, offset z]; the hero's own armour, slightly inflated
-    this.caps = [['hips', 'chest', 0.185, -0.005], ['chest', 'neck', 0.175, -0.01], ['thighL', 'shinL', 0.115, 0], ['thighR', 'shinR', 0.115, 0], ['shinL', 'footL', 0.095, 0], ['shinR', 'footR', 0.095, 0], ['upperArmL', 'foreArmL', 0.088, 0], ['upperArmR', 'foreArmR', 0.088, 0], ['foreArmL', 'handL', 0.075, 0], ['foreArmR', 'handR', 0.075, 0], ['neck', 'head', 0.12, 0]].map(([a, b, r, z]) => ({ a: sk.bone(a), b: sk.bone(b), r: r * k, z: z * k, A: new THREE.Vector3(), B: new THREE.Vector3() }));
+    this.caps = [['hips', 'chest', 0.185, -0.005], ['chest', 'neck', 0.175, -0.01], ['thighL', 'shinL', 0.115, 0], ['thighR', 'shinR', 0.115, 0], ['shinL', 'footL', 0.095, 0], ['shinR', 'footR', 0.095, 0], ['upperArmL', 'foreArmL', 0.088, 0], ['upperArmR', 'foreArmR', 0.088, 0], ['foreArmL', 'handL', 0.075, 0], ['foreArmR', 'handR', 0.075, 0], ['neck', 'head', 0.12, 0]].map(([a, b, r, z]) => ({ a: sk.bone(a), b: sk.bone(b), r: r * k, z: z * k, A: new THREE.Vector3(), B: new THREE.Vector3(), A0: new THREE.Vector3(), B0: new THREE.Vector3(), A1: new THREE.Vector3(), B1: new THREE.Vector3() })); this.fresh = true;
 
     this.bones = rest.map((p, i) => { const b = new THREE.Bone(); b.name = `cape_${Math.floor(i / this.nc)}_${i % this.nc}`; b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; b.matrixWorld.makeTranslation(p.x, p.y, p.z); return b; });
     this.skeleton = new THREE.Skeleton(this.bones, rest.map((p) => new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z)));
@@ -37,13 +37,13 @@ export class Cape {
   }
   pin(c, out) { return out.copy(this.pins[c]).applyMatrix4(this.chest.matrixWorld); }
   /** Drop the cloth straight down from the shoulders (spawn, teleport). */
-  reset() { const back = new THREE.Vector3(0, 0, -1).transformDirection(this.chest.matrixWorld); back.y = 0; for (let c = 0; c < this.nc; c++) { this.pin(c, P); this.pinPrev.set([P.x, P.y, P.z], c * 3); for (let r = 0; r < this.nr; r++) { const i = r * this.nc + c, d = this.rest[c].y - this.rest[i].y, s = 0.10 * r / this.nr + 0.05; this.p.set([P.x + back.x * s, P.y - d, P.z + back.z * s], i * 3); } } this.o.set(this.p); }
+  reset() { const back = new THREE.Vector3(0, 0, -1).transformDirection(this.chest.matrixWorld); back.y = 0; for (let c = 0; c < this.nc; c++) { this.pin(c, P); this.pinPrev.set([P.x, P.y, P.z], c * 3); for (let r = 0; r < this.nr; r++) { const i = r * this.nc + c, d = this.rest[c].y - this.rest[i].y, s = 0.10 * r / this.nr + 0.05; this.p.set([P.x + back.x * s, P.y - d, P.z + back.z * s], i * 3); } } this.o.set(this.p); this.fresh = true; }
 
   update(dt, groundAt) {
     const C = CONFIG.cape, h = C.substep, p = this.p, o = this.o; this.pin(3, P); if (Math.hypot(P.x - this.pinPrev[9], P.y - this.pinPrev[10], P.z - this.pinPrev[11]) > 1.6) this.reset();
     this.acc = Math.min(this.acc + dt, 0.05); const steps = Math.floor(this.acc / h); this.acc -= steps * h; if (steps) {
       const from = this.pinPrev.slice(), to = new Float32Array(this.nc * 3); for (let c = 0; c < this.nc; c++) { this.pin(c, P); to.set([P.x, P.y, P.z], c * 3); }
-      for (const k of this.caps) { k.A.set(0, 0, k.z).applyMatrix4(k.a.matrixWorld); k.B.set(0, 0, k.z).applyMatrix4(k.b.matrixWorld); }
+      for (const k of this.caps) { k.A0.copy(k.A1); k.B0.copy(k.B1); k.A1.set(0, 0, k.z).applyMatrix4(k.a.matrixWorld); k.B1.set(0, 0, k.z).applyMatrix4(k.b.matrixWorld); if (this.fresh) { k.A0.copy(k.A1); k.B0.copy(k.B1); } } this.fresh = false;
       // the body shelters the cloth: wind from behind presses it to the back instead of wrapping it
       // round the chest. A soft plane through the shoulders enforces that while the hero is upright.
       const e = this.chest.matrixWorld.elements, L = Math.hypot(e[8], e[10]) || 1; this.front = { x: e[8] / L, z: e[10] / L, d: 0, w: clamp(e[5] * 2.2 - 0.6) }; this.front.d = (e[12] * e[8] + e[14] * e[10]) / L;
@@ -53,6 +53,7 @@ export class Cape {
   step(h, from, to, a) {
     const C = CONFIG.cape, nc = this.nc, p = this.p, o = this.o, w = U.uWind.value; this.t += h; const gust = 1 + 0.35 * Math.sin(this.t * 3.1) + 0.25 * Math.sin(this.t * 7.7);
     for (let c = 0; c < nc * 3; c++) { p[c] = o[c] = from[c] + (to[c] - from[c]) * a; }
+    for (const k of this.caps) { k.A.lerpVectors(k.A0, k.A1, a); k.B.lerpVectors(k.B0, k.B1, a); }   // limbs sweep through the sub-steps too, so a fast arm cannot jump past the cloth
     const F = this.front, push = Math.max(0, (w.x * F.x + w.y * F.z) * w.z * 0.42 * gust) * 0.8 * F.w, wx = w.x * w.z * 0.42 * gust - F.x * push, wz = w.y * w.z * 0.42 * gust - F.z * push;
     for (let i = nc; i < this.n; i++) { const k = i * 3, c = i % nc, r = (i / nc) | 0, l = (c ? i - 1 : i) * 3, R = (c < nc - 1 ? i + 1 : i) * 3, u = (i - nc) * 3, d = (r < this.nr - 1 ? i + nc : i) * 3;
       X.set(p[R] - p[l], p[R + 1] - p[l + 1], p[R + 2] - p[l + 2]); Y.set(p[d] - p[u], p[d + 1] - p[u + 1], p[d + 2] - p[u + 2]); Z.crossVectors(X, Y).normalize();
