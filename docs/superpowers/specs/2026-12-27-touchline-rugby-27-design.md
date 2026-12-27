@@ -1,6 +1,6 @@
 # Touchline Rugby 27 · Design
 
-**Status:** draft for approval · **Date:** 27 December 2026 · **Replaces:** the Rugby26 v4 specification, as the spec for a new game
+**Status:** approved by the owner on 27 December 2026 · **Date:** 27 December 2026 · **Replaces:** the Rugby26 v4 specification, as the spec for a new game
 
 ## 1. Intent
 
@@ -15,7 +15,7 @@ When two goals compete, player movement wins first, then image quality, then eve
 1. Players with real human proportions, visible muscle and cloth, and distinct builds by position.
 2. Movement with planted feet, momentum, lean, and contact that involves both bodies.
 3. A stadium, pitch, light and weather that look like a broadcast.
-4. Smooth play on a mid-range Android phone.
+4. Smooth play on the owner's phone, a Samsung Galaxy S24 Ultra, with lighter settings for mid-range phones.
 5. All of v4's rules and features, delivered in stages.
 
 ### Non-goals
@@ -80,7 +80,7 @@ The prompt's rigour carries over. Its fantasy content does not.
 | Cobblestones and rubble | Instanced grass, crowd, rain and turf divots |
 | Seeded generation | One seed sets stadium, crowd, weather, player looks and AI choices |
 | Smooth blending, set speeds | Transition times live in one config file |
-| 60 fps on a GTX 1060 | 60 fps on a mid-range phone, with phone-sized budgets |
+| 60 fps on a GTX 1060 | 60 fps on a Galaxy S24 Ultra at High quality, with phone-sized budgets |
 | <150 draw calls, <512 MB textures, <2M vertices | ≤120 draw calls, ≤200 MB textures, ≤600k triangles |
 | Five vantage points | Five fixed camera shots, captured for every build |
 | Config object at the top | Typed config files with units and safe ranges |
@@ -232,7 +232,7 @@ v4's behaviour stays: always behind the user's team, always attacking up the scr
 
 ### 6.6 Quality presets
 
-| | Performance | Balanced (default) | High |
+| | Performance | Balanced (default) | High (default on the S24 Ultra) |
 | --- | --- | --- | --- |
 | Rendered pixels, at most | 0.65 M | 1.55 M | 3.0 M |
 | Shadow map | 1024, near players only | 2048 | 2048, softer |
@@ -355,11 +355,14 @@ Stage 1 has a referee whistle, boot on ball, contact, crowd bed and crowd swells
 
 ## 8. Performance budget
 
-**Assumed phone until stage 0:** a mid-range Android from about 2022, Android 8.0 or newer, with an up-to-date System WebView and WebGL 2.
+**Reference phone:** Samsung Galaxy S24 Ultra. It is a high-end phone, so High is its default preset.
+
+**Other phones:** Android 8.0 or newer with an up-to-date System WebView and WebGL 2. Balanced and Performance exist for mid-range phones, but they are unproven until someone runs the test app on one.
 
 | Measure | Limit |
 | --- | --- |
-| Frame rate, Balanced | 60 fps typical. Slowest 1% of frames no worse than 45 fps |
+| Frame rate, High on the S24 Ultra | 60 fps typical. Slowest 1% of frames no worse than 50 fps |
+| Frame rate, Balanced on a mid-range phone | 60 fps typical. Slowest 1% of frames no worse than 45 fps |
 | Frame rate, Performance | Never below 30 fps in a full match |
 | Draw calls, shadows included | 120 |
 | Triangles, shadows included | 600,000 |
@@ -447,6 +450,7 @@ Every stage must pass these. Items marked **phone** need the owner's device.
 | --- | --- |
 | Hand-built sprints and tackles look stiff | Built first in stage 1 and shown as clips before match code depends on them |
 | Three.js cannot hold 30 players at 60 fps on the phone | Stage 0 finds out early. Cut order in section 8 |
+| It runs well on the S24 Ultra but badly on ordinary phones | Budgets stay sized for mid-range phones. Test on one before any public release |
 | Physics falls look floppy or explode | Driven towards poses, time-limited, with a plain animated fall as fallback |
 | WebView version differs between phones | Check at start-up, clear message if too old |
 | Heat slows long matches | 14-minute test on the phone, automatic resolution scaling |
