@@ -1,3 +1,4 @@
+/** Overcast arrives with stage 1. */
 export type Weather = 'clear' | 'floodlit' | 'rain';
 
 export const match = Object.freeze({

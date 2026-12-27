@@ -1,3 +1,4 @@
+import { startApp } from './bench/app';
 import { hooks } from './debug';
 import { lineupScene } from './dev/lineup';
 import { playersScene } from './dev/players';
@@ -8,6 +9,7 @@ const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const query = new URLSearchParams(location.search);
 
 try {
+  if (!query.has('scene')) await startApp(canvas, query);
   if (query.get('scene') === 'players') await playersScene(canvas, query);
   if (query.get('scene') === 'lineup') await lineupScene(canvas);
   if (query.get('scene') === 'world') await worldScene(canvas, query);

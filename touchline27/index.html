@@ -7,12 +7,72 @@
 <style>
   @font-face { font-family: Barlow; font-weight: 700; src: url(assets/barlow-700.woff2) format('woff2'); }
   @font-face { font-family: Barlow; font-weight: 500; src: url(assets/barlow-500.woff2) format('woff2'); }
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1d14; }
+  :root { --ink: #f3f6f1; --quiet: #b9c6bd; --turf: #0b1d14; --glass: rgba(9, 24, 17, .72); --line: rgba(243, 246, 241, .22); --ball: #ffcf48; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--turf); color: var(--ink); font: 500 16px/1.35 Barlow, sans-serif; }
   #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  [hidden] { display: none !important; }
+
+  /* Everything keeps clear of the camera hole and rounded corners. */
+  .ui { position: fixed; inset: 0; pointer-events: none; user-select: none;
+    padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+  .ui button, .ui textarea { pointer-events: auto; }
+  button { min-height: 48px; min-width: 48px; padding: 0 18px; border: 1px solid var(--line); border-radius: 6px; background: var(--glass); color: var(--ink); font: 700 16px/1 Barlow, sans-serif; white-space: nowrap; }
+  button:active { background: #1c4530; }
+  button:focus-visible, textarea:focus-visible { outline: 3px solid var(--ball); outline-offset: 2px; }
+  button.main, button[aria-pressed=true] { background: var(--ball); border-color: var(--ball); color: #1b1503; }
+  h1, h2, p { margin: 0; }
+
+  .ui[data-screen=menu] { display: flex; align-items: center; background: linear-gradient(90deg, rgba(6, 17, 11, .92) 0, rgba(6, 17, 11, .7) 34%, transparent 62%); }
+  .panel { width: min(340px, 100%); display: grid; gap: 10px; }
+  h1 { font-size: clamp(38px, 12vh, 60px); line-height: .92; letter-spacing: -.01em; }
+  .lead { font-size: 20px; color: var(--ball); }
+  .panel .main { min-height: 58px; font-size: 21px; margin-top: 6px; }
+  .hint { color: var(--quiet); font-size: 14px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; } .panel .row button { flex: 1; }
+
+  .strip { display: flex; align-items: center; gap: 14px; padding: 4px 4px 4px 16px; border-radius: 8px; background: var(--glass); }
+  .status { font-variant-numeric: tabular-nums; min-width: 17em; }
+  .bar { flex: 1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--ball); transform: scaleX(0); transform-origin: 0 50%; }
+
+  .ui[data-screen=results] { background: var(--turf); }
+  .sheet { height: 100%; display: flex; flex-direction: column; gap: 10px; }
+  .sheet header { display: flex; align-items: center; gap: 10px; }
+  h2 { font-size: 28px; line-height: 1; flex: 1; } .note { color: var(--ball); }
+  .columns { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(300px, 5fr) 6fr; gap: 14px; }
+  table { width: 100%; border-collapse: collapse; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  th { text-align: left; color: var(--quiet); font-weight: 500; font-size: 14px; }
+  th, td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); } td { font-size: 17px; } .n { font-weight: 700; }
+  th:nth-child(3), th:nth-child(4), .n { text-align: right; padding-right: 14px; }
+  .pass { color: #7fe0a0; font-weight: 700; } .fail { color: #ff9a86; font-weight: 700; }
+  textarea { width: 100%; height: 100%; resize: none; border: 1px solid var(--line); border-radius: 6px; padding: 10px; background: #07130d; color: var(--quiet); font: 500 13px/1.4 Barlow, sans-serif; user-select: text; }
+  .scroll { overflow: auto; pointer-events: auto; }
+
+  .ui[data-screen=look] { display: flex; flex-direction: column; justify-content: space-between; }
+  .top { display: flex; align-items: center; gap: 12px; } .top .status { flex: 1; min-width: 0; text-shadow: 0 1px 4px #000; }
+  .bottom { display: grid; gap: 8px; justify-items: start; }
+  .group { display: flex; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); } .group button { border: 0; border-radius: 0; padding: 0 13px; font-size: 15px; }
+  .group button + button { border-left: 1px solid var(--line); }
+  .wait { align-self: center; padding: 14px 22px; border-radius: 8px; background: var(--glass); font-weight: 700; font-size: 20px; }
+
+  .ui[data-screen=message] { display: grid; place-items: center; background: var(--turf); }
+  .big { max-width: 30em; font-size: 22px; line-height: 1.35; text-align: center; white-space: normal; }
+  button.big { width: 100%; max-width: none; height: 100%; border: 0; background: none; }
 </style>
 </head>
 <body>
 <canvas id="view"></canvas>
 <script type="module" src="main.js"></script>
+<script>
+  // A web component too old for the game's code cannot run main.js at all, so this part is written the old way.
+  window.addEventListener('load', function () {
+    if (window.__tl27) return;
+    var p = document.createElement('div');
+    p.className = 'ui'; p.setAttribute('data-screen', 'message');
+    p.innerHTML = '<p class="big">This phone\'s web component is too old. Update Android System WebView in the Play Store, then try again.</p>';
+    document.body.appendChild(p);
+  });
+</script>
 </body>
 </html>

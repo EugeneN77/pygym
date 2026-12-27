@@ -1,0 +1,126 @@
+// Checks the phone test in a browser, with one-second cases. Usage: node tests/browser/bench.cjs [folder to serve]
+const { open, check, finish, out } = require('./helpers.cjs');
+
+const SIZE = { width: 832, height: 384 }; // an S24 Ultra on its side, in CSS pixels
+const INSETS = { left: 44, right: 20, top: 6, bottom: 18 };
+
+/** Lets a check pretend that the app is in the background. */
+const canHide = page => page.addInitScript(() => {
+  window.hiddenNow = false;
+  Object.defineProperty(document, 'hidden', { get: () => window.hiddenNow });
+  window.setHidden = v => { window.hiddenNow = v; document.dispatchEvent(new Event('visibilitychange')); };
+});
+
+async function wellPlaced(page, screen) {
+  const bad = await page.evaluate(({ INSETS, SIZE }) => [...document.querySelectorAll('.ui button:not(.big), textarea')].filter(b => {
+    const r = b.getBoundingClientRect();
+    return r.height < 48 || r.width < 48 || r.left < INSETS.left || r.top < INSETS.top || r.right > SIZE.width - INSETS.right || r.bottom > SIZE.height - INSETS.bottom;
+  }).map(b => { const r = b.getBoundingClientRect(); return `${b.textContent || b.tagName} ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`; }), { INSETS, SIZE });
+  check(`${screen}: controls are at least 48 px and clear of the camera hole`, bad.length === 0, bad.join('; '));
+}
+const back = page => page.evaluate(() => window.__tl27.back());
+const screenOf = page => page.evaluate(() => document.querySelector('.ui').dataset.screen);
+
+async function start() {
+  const it = await open({ ...SIZE, before: canHide }), cdp = await it.page.context().newCDPSession(it.page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: INSETS });
+  await it.go('?fast=1');
+  return it;
+}
+
+async function testFlow() {
+  const { page, errors, close } = await start();
+  await page.waitForTimeout(600);
+  await wellPlaced(page, 'menu');
+  check('Back on the menu lets the app close', (await back(page)) === false);
+
+  await page.click('text=Run test');
+  await page.waitForFunction(() => window.__tl27.runner?.results.length === 1, null, { timeout: 30_000 });
+  await wellPlaced(page, 'test');
+  await page.waitForFunction(() => /^2 of 6: Balanced, 14 players, night$/.test(document.querySelector('.status').textContent) && document.querySelector('.bar i').style.transform !== '', null, { timeout: 20_000 });
+  check('the test says what it is doing', true);
+  check('Back during a test returns to the menu', (await back(page)) === true && (await screenOf(page)) === 'menu');
+
+  // Hide the page halfway through the second case.
+  await page.click('text=Run test');
+  await page.waitForFunction(() => { const r = window.__tl27.runner; return r.results.length === 1 && r.progress > 0.24; }, null, { timeout: 30_000 });
+  const away = await page.evaluate(async () => {
+    const r = window.__tl27.runner; window.setHidden(true);
+    const at = r.progress; await new Promise(f => setTimeout(f, 1500));
+    const later = r.progress; window.setHidden(false);
+    return { at, later, results: r.results.length };
+  });
+  check('hiding the page sends the case back to its start and pauses it', away.results === 1 && Math.abs(away.at - 1 / 6) < 1e-6 && away.later === away.at, JSON.stringify(away));
+  await page.waitForSelector('textarea', { timeout: 60_000 });
+  const results = await page.evaluate(() => window.__tl27.runner.results);
+  check('all six results appear', results.length === 6 && (await page.locator('tbody tr').count()) === 6);
+  check('only the hidden case was restarted', results.map(r => r.restarts).join() === '0,1,0,0,0,0', results.map(r => r.restarts).join());
+  check('time in the background is not reported as slow frames', results[1].low1Fps > 1, results[1].low1Fps.toFixed(1));
+  await wellPlaced(page, 'results');
+  await page.screenshot({ path: `${out}/results.png` });
+
+  const text = await page.inputValue('textarea');
+  await page.evaluate(() => { navigator.clipboard.writeText = async t => { window.copied = t; }; });
+  await page.click('text=Copy results'); await page.waitForFunction(() => document.querySelector('.note').textContent === 'Copied');
+  check('Copy results copies the whole report', (await page.evaluate(() => window.copied)) === text && text.includes('Max · 30 players · rain'));
+  await page.evaluate(() => { navigator.clipboard.writeText = async () => { throw new DOMException('refused', 'NotAllowedError'); }; document.execCommand = () => false; });
+  await page.click('text=Copy results');
+  await page.waitForFunction(() => document.querySelector('.note').textContent !== 'Copied');
+  check('when copying is refused, the text is selected and a hint shows', (await page.textContent('.note')) === 'Press and hold to copy.'
+    && (await page.evaluate(() => { const t = document.querySelector('textarea'); return document.activeElement === t && t.selectionEnd - t.selectionStart; })) === text.length);
+  check('Back from the results returns to the menu', (await back(page)) === true && (await screenOf(page)) === 'menu');
+  check('no console errors', errors.length === 0, errors.slice(0, 3).join('\n'));
+
+  await close();
+}
+
+async function lookFlow() {
+  const { page, errors, close } = await start();
+  await page.click('text=Look around');
+  await wellPlaced(page, 'look around');
+  for (const [press, wanted] of [['Rain', 'Rain'], ['Balanced', 'Balanced'], ['Close-up', 'Close-up'], ['Slow motion', 'Slow motion']]) {
+    await page.click(`button:text-is("${press}")`);
+    check(`${press} can be chosen`, (await page.getAttribute(`button:text-is("${wanted}")`, 'aria-pressed')) === 'true');
+  }
+  await page.waitForFunction(() => /\d fps/.test(document.querySelector('.status').textContent), null, { timeout: 20_000 });
+  check('Back from look around returns to the menu', (await back(page)) === true && (await screenOf(page)) === 'menu');
+  check('looking around logs no errors', errors.length === 0, errors.slice(0, 3).join('\n'));
+
+  // Lose the graphics on purpose.
+  await page.evaluate(() => document.querySelector('#view').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+  await page.waitForSelector('.ui[data-screen=message]');
+  check('lost graphics show a message', (await page.textContent('.big')) === 'The graphics were reset. Tap to restart.');
+  await Promise.all([page.waitForNavigation(), page.click('.big')]);
+  await page.waitForFunction(() => window.__tl27?.ready, null, { timeout: 60_000 });
+  check('a tap restarts the app', (await screenOf(page)) === 'menu');
+  await close();
+}
+
+async function longFlow() {
+  const { page, close } = await start();
+  await page.click('text=Long test');
+  await page.waitForSelector('textarea', { timeout: 60_000 });
+  check('the long test lists all 14 minutes', (await page.locator('tbody tr').count()) === 14 && (await page.inputValue('textarea')).includes('Minute 14 · High · 30 players · rain'));
+  await wellPlaced(page, 'long results');
+  await close();
+}
+
+const OLD = "This phone's web component is too old. Update Android System WebView in the Play Store, then try again.";
+
+async function noWebgl() {
+  const { page, go, close } = await open({ ...SIZE, before: p => p.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; }) });
+  await go('?fast=1');
+  check('without WebGL 2 the WebView message shows', (await page.textContent('.big')) === OLD && (await back(page)) === false);
+  await close();
+}
+
+async function oldEngine() {
+  const { page, close, base } = await open({ ...SIZE, before: p => p.route('**/main.js', r => r.fulfill({ contentType: 'text/javascript', body: 'this is not something it can read' })) });
+  await page.goto(base);
+  await page.waitForSelector('.big');
+  check('an engine that cannot read the code shows the WebView message', (await page.textContent('.big')) === OLD);
+  await close();
+}
+
+(async () => { await Promise.all([testFlow(), lookFlow(), longFlow(), noWebgl(), oldEngine()]); finish(); })()
+  .catch(error => { console.error(String(error).slice(0, 2500)); process.exit(1); });

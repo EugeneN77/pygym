@@ -1,7 +1,7 @@
 import { defineConfig } from './define';
+import type { Weather } from './match';
 
-/** Overcast arrives with stage 1. */
-export type Weather = 'clear' | 'floodlit' | 'rain';
+export type { Weather };
 
 export interface LightPreset {
   /** Exposure before tone mapping. */

@@ -1,0 +1,107 @@
+import type { Weather } from '../config/match';
+import type { QualityName } from '../config/quality';
+import { SHOTS, type ShotName } from '../config/shots';
+import { formatReport, PRESET_NAMES, verdict, type CaseResult, type DeviceInfo } from './report';
+import { copyText, MESSAGES } from './support';
+
+export type Screen = 'menu' | 'test' | 'results' | 'look' | 'message';
+export interface Look { shot: ShotName; weather: Weather; preset: QualityName; slow: boolean }
+export interface Handlers {
+  runTest(): void; longTest(): void; lookAround(): void; toMenu(): void;
+  look(change: Partial<Look>): void;
+}
+
+const WEATHERS: Record<Weather, string> = { clear: 'Clear', floodlit: 'Night', rain: 'Rain' };
+
+type Child = Node | string;
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', ...children: Child[]): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (className) e.className = className;
+  e.append(...children);
+  return e;
+}
+function button(label: string, className: string, press: () => void): HTMLButtonElement {
+  const b = el('button', className, label);
+  b.type = 'button'; b.addEventListener('click', press);
+  return b;
+}
+
+/** The screens on top of the picture. It only shows things: every decision is in app.ts. */
+export class Ui {
+  private readonly root = el('div', 'ui');
+  // Parts of the latest screen that change while it shows.
+  private bar: HTMLElement | null = null;
+  private status: HTMLElement | null = null;
+  private wait: HTMLElement | null = null;
+
+  constructor(private readonly on: Handlers) { document.body.append(this.root); }
+
+  private show(screen: Screen, ...children: Child[]): void {
+    this.root.dataset.screen = screen;
+    this.root.replaceChildren(...children);
+  }
+
+  menu(): void {
+    this.show('menu', el('div', 'panel',
+      el('h1', '', 'Touchline', el('br'), 'Rugby 27'), el('p', 'lead', 'Phone test'),
+      button('Run test', 'main', this.on.runTest), el('p', 'hint', 'About 2 minutes. Keep the phone unplugged and still.'),
+      el('div', 'row', button('Long test', '', this.on.longTest), button('Look around', '', this.on.lookAround))));
+  }
+
+  test(title: string): void {
+    this.bar = el('i'); this.status = el('span', 'status', title);
+    this.show('test', el('div', 'strip', this.status, el('div', 'bar', this.bar), button('Stop', '', this.on.toMenu)));
+  }
+  progress(share: number, status: string): void {
+    if (this.bar) this.bar.style.transform = `scaleX(${share})`;
+    if (this.status && this.status.textContent !== status) this.status.textContent = status;
+  }
+
+  results(results: readonly CaseResult[], device: DeviceInfo): void {
+    const text = formatReport(results, device), box = el('textarea'), note = el('span', 'note');
+    box.readOnly = true; box.value = text; box.setAttribute('aria-label', 'Full results');
+    note.setAttribute('role', 'status');
+    const rows = results.map(r => {
+      const v = verdict(r);
+      const row = el('tr', '', el('td', '', r.label || PRESET_NAMES[r.preset]), el('td', '', String(r.players)), el('td', 'n', String(Math.round(r.medianFps))), el('td', 'n', String(Math.round(r.low1Fps))),
+        el('td', `verdict ${v === 'PASS' ? 'pass' : v === 'FAIL' ? 'fail' : ''}`, v === 'PASS' ? 'Pass' : v === 'FAIL' ? 'Too slow' : '–'));
+      return row;
+    });
+    const copy = button('Copy results', 'main', async () => {
+      const ok = await copyText(text, box);
+      note.textContent = ok ? MESSAGES.copied : MESSAGES.copy;
+      if (!ok) { box.focus(); box.select(); }
+    });
+    this.show('results', el('div', 'sheet',
+      el('header', '', el('h2', '', 'Results'), note, copy, button('Menu', '', this.on.toMenu)),
+      el('div', 'columns',
+        el('div', 'scroll', el('table', '', el('thead', '', el('tr', '', ...['Preset', 'Players', 'Fps', 'Slowest', ''].map(h => el('th', '', h)))), el('tbody', '', ...rows))),
+        box)));
+  }
+
+  look(now: Look): void {
+    const group = <T extends string>(name: string, options: Record<T, string>, chosen: T, change: (v: T) => void) => {
+      const g = el('div', 'group');
+      g.setAttribute('role', 'group'); g.setAttribute('aria-label', name);
+      for (const key of Object.keys(options) as T[]) {
+        const b = button(options[key], '', () => change(key));
+        b.setAttribute('aria-pressed', String(key === chosen)); g.append(b);
+      }
+      return g;
+    };
+    const shots = Object.fromEntries(Object.entries(SHOTS).map(([k, s]) => [k, s.name])) as Record<ShotName, string>;
+    const slow = button('Slow motion', '', () => this.on.look({ slow: !now.slow }));
+    slow.setAttribute('aria-pressed', String(now.slow));
+    this.status = el('span', 'status'); this.wait = el('div', 'wait', 'Building the stadium…'); this.wait.hidden = true;
+    this.show('look',
+      el('div', 'top', button('Menu', '', this.on.toMenu), this.status, slow), this.wait,
+      el('div', 'bottom', group('Camera', shots, now.shot, shot => this.on.look({ shot })),
+        el('div', 'row', group('Weather', WEATHERS, now.weather, weather => this.on.look({ weather })), group('Preset', PRESET_NAMES, now.preset, preset => this.on.look({ preset })))));
+  }
+  loading(on: boolean): void { if (this.wait) this.wait.hidden = !on; }
+
+  /** A message that fills the screen. A tap anywhere runs `press`. */
+  message(text: string, press?: () => void): void {
+    this.show('message', press ? button(text, 'big', press) : el('p', 'big', text));
+  }
+}

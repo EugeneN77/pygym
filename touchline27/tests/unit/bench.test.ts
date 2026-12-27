@@ -1,0 +1,137 @@
+import { expect, test } from 'vitest';
+import { createAgents } from '../../src/bench/agents';
+import { formatReport, summarise, type CaseResult, type DeviceInfo } from '../../src/bench/report';
+import { BenchRunner, CASES, longTest } from '../../src/bench/runner';
+import { PITCH } from '../../src/world/pitchPlan';
+
+const device: DeviceInfo = { gpu: 'Adreno (TM) 750', browser: 'Chrome 143', screen: '3120 × 1440', refreshHz: 120, loadMs: 2140 };
+const cost = { animMs: 1, drawMs: 2 };
+const sample = (over: Partial<CaseResult>): CaseResult[] => [{
+  label: '', preset: 'high', players: 30, weather: 'rain', medianFps: 60, low1Fps: 60, frames: 900, animMs: 0.8, drawMs: 2.1, gpuMs: null,
+  calls: 31, triangles: 483_000, width: 2549, height: 1176, textureMB: 160, heapMB: 40, scale: 1, restarts: 0, ...over,
+}];
+const clock = { now: 0 };
+const startedRunner = () => { clock.now = 1000; const r = new BenchRunner(); r.start(); return r; };
+const feed = (r: BenchRunner, seconds: number, ms = 1000 / 60) => {
+  for (let t = 0; t < seconds * 1000 && !r.done; t += ms) r.frame(clock.now += ms, cost);
+};
+
+test('frame statistics', () => {
+  const s = summarise([...Array(99).fill(16), 40]);
+  expect(s.medianFps).toBeCloseTo(62.5, 1);
+  expect(s.low1Fps).toBeCloseTo(25, 1);
+});
+test('the slowest 1% is an average of those frames, not the single worst', () => {
+  const s = summarise([...Array(196).fill(10), 20, 20, 20, 40]);
+  expect(s.low1Fps).toBeCloseTo(1000 / 30, 3);
+  expect(summarise([])).toEqual({ medianFps: 0, low1Fps: 0 });
+});
+test('an interrupted case starts again and keeps none of its frames', () => {
+  const r = startedRunner(); feed(r, 5); r.interrupt(); feed(r, 17.1);
+  expect(r.results).toHaveLength(1);
+  expect(r.results[0].frames).toBeLessThanOrEqual(15 * 60 + 1);
+  expect(r.results[0].low1Fps).toBeGreaterThan(55);
+  expect(r.results[0].restarts).toBe(1);
+});
+test('time away from the app is never counted as a slow frame', () => {
+  const r = startedRunner(); feed(r, 8); r.interrupt(); clock.now += 60_000; feed(r, 17.1);
+  expect(r.results[0].low1Fps).toBeGreaterThan(55);
+  // Loading the next case takes time too.
+  r.interrupt(); clock.now += 3000; feed(r, 17.1);
+  expect(r.results).toHaveLength(2);
+  expect(r.results[1].low1Fps).toBeGreaterThan(55);
+});
+test('loading a case is not reported as a restart', () => {
+  const r = startedRunner(); r.interrupt(); feed(r, 17.1);
+  expect(r.results[0].restarts).toBe(0);
+});
+test('runs all six cases, then stops', () => {
+  const r = startedRunner(); feed(r, 6 * 17.2);
+  expect(r.done).toBe(true); expect(r.current).toBeNull(); expect(r.progress).toBe(1);
+  expect(r.results.map(c => `${c.preset} ${c.players} ${c.weather}`)).toEqual([
+    'performance 30 floodlit', 'balanced 14 floodlit', 'balanced 30 floodlit', 'high 14 rain', 'high 30 rain', 'max 30 rain']);
+  r.frame(clock.now + 16, cost);
+  expect(r.results).toHaveLength(CASES.length);
+});
+test('a slow phone still gets a measured result', () => {
+  const r = startedRunner(); feed(r, 40, 400);
+  expect(r.results[0].medianFps).toBeCloseTo(2.5, 1);
+});
+test('a case reports its middle costs, its heaviest picture and its smallest size', () => {
+  const r = startedRunner(), facts = { calls: 20, triangles: 1000, width: 10, height: 5, textureMB: 90, heapMB: 30, scale: 1 };
+  for (let i = 0; !r.results.length; i++) r.frame(clock.now += 16, { animMs: i % 3, drawMs: 4, gpuMs: i % 2 ? 9 : null }, i === 500 ? { ...facts, calls: 25, scale: 0.8 } : facts);
+  expect(r.results[0]).toMatchObject({ animMs: 1, drawMs: 4, gpuMs: 9, calls: 25, triangles: 1000, width: 10, textureMB: 90, scale: 0.8 });
+});
+test('the long test reports each of its 14 minutes', () => {
+  clock.now = 0;
+  const { cases, timing } = longTest(), r = new BenchRunner(cases, timing);
+  r.start(); feed(r, 14 * 60 + 5, 50);
+  expect(r.results).toHaveLength(14);
+  expect(r.results[13].label).toBe('Minute 14');
+  expect(cases.every(c => c.preset === 'high' && c.players === 30 && c.weather === 'rain')).toBe(true);
+});
+
+test('report states the verdict against the spec', () => {
+  const text = formatReport(sample({ preset: 'high', players: 30, medianFps: 60, low1Fps: 52 }), device);
+  expect(text).toContain('High · 30 players · rain: 60 fps, slowest 1% 52 fps, PASS');
+});
+test.each([
+  ['high', 60, 49, 'FAIL'], ['high', 59, 58, 'FAIL'], ['high', 59.7, 50.2, 'PASS'],
+  ['balanced', 60, 45, 'PASS'], ['balanced', 60, 44, 'FAIL'],
+  ['performance', 40, 30, 'PASS'], ['performance', 60, 29, 'FAIL'], ['max', 50, 40, 'no target'],
+] as const)('%s at %d and %d fps: %s', (preset, medianFps, low1Fps, verdict) => {
+  expect(formatReport(sample({ preset, medianFps, low1Fps }), device)).toMatch(new RegExp(`slowest 1% \\d+ fps, ${verdict}`));
+});
+test('report lists the phone and what each case cost', () => {
+  const text = formatReport(sample({ gpuMs: 9.44, restarts: 2 }), device);
+  for (const part of ['Adreno (TM) 750', 'Chrome 143', '3120 × 1440', '120 Hz', '2.1 s', '0.8 ms', '9.4 ms', '31 draw calls', '483,000 triangles', '2549 × 1176', 'restarted 2 times']) expect(text).toContain(part);
+  expect(formatReport(sample({}), device)).toContain('graphics chip time not available');
+});
+
+function minPairDistance(agents: ReturnType<typeof createAgents>, seconds: number, dt = 1 / 60): number {
+  let least = Infinity;
+  for (let t = 0; t < seconds; t += dt) {
+    agents.update(dt);
+    const s = agents.states;
+    for (let i = 0; i < s.length; i++) for (let j = 0; j < i; j++) least = Math.min(least, Math.hypot(s[i].x - s[j].x, s[i].z - s[j].z));
+  }
+  return least;
+}
+test('agents never overlap', () => expect(minPairDistance(createAgents(30, 27), 60)).toBeGreaterThan(0.6));
+test('agents never overlap on a phone that stutters, with fewer players or another seed', () => {
+  expect(minPairDistance(createAgents(30, 5), 60, 0.1)).toBeGreaterThan(0.6);
+  expect(minPairDistance(createAgents(14, 99), 60)).toBeGreaterThan(0.6);
+});
+test('agents run at believable speeds, stay on the pitch and keep moving', () => {
+  const agents = createAgents(30, 27);
+  let fastest = 0, slowest = 9, moving = 0, count = 0, wide = 0, long = 0, jolt = 0, slide = 0;
+  for (let i = 0; i < 60 * 90; i++) {
+    const before = agents.states.map(a => [a.x, a.z, a.speed]);
+    agents.update(1 / 60);
+    agents.states.forEach((a, k) => {
+      fastest = Math.max(fastest, a.speed); slowest = Math.min(slowest, a.speed);
+      count++; if (a.speed > 1) moving++;
+      wide = Math.max(wide, Math.abs(a.x)); long = Math.max(long, Math.abs(a.z)); jolt = Math.max(jolt, Math.abs(a.speed - before[k][2]));
+      // Players move the way they face, or their feet would slide.
+      const dx = a.x - before[k][0], dz = a.z - before[k][1];
+      slide = Math.max(slide, Math.abs(dx - Math.sin(a.heading) * a.speed / 60), Math.abs(dz + Math.cos(a.heading) * a.speed / 60));
+    });
+  }
+  expect(wide).toBeLessThan(PITCH.halfWidth); expect(long).toBeLessThan(PITCH.halfLength + PITCH.inGoal);
+  expect(jolt).toBeLessThan(0.2); expect(slide).toBeLessThan(0.012);
+  expect(fastest).toBeGreaterThan(4.8); expect(fastest).toBeLessThanOrEqual(5.5); expect(slowest).toBeLessThan(0.3);
+  expect(moving / count).toBeGreaterThan(0.5);
+});
+test('players move on every frame at 120 Hz, not every other one', () => {
+  const agents = createAgents(14, 27);
+  for (let i = 0; i < 120; i++) agents.update(1 / 120);
+  const a = agents.states[0], steps = Array.from({ length: 20 }, () => { const z = a.z; agents.update(1 / 120); return z - a.z; });
+  expect(Math.min(...steps)).toBeGreaterThan(Math.max(...steps) * 0.5);
+});
+test('two teams, each with shirts 1 to 15 in different builds', () => {
+  const { looks, states } = createAgents(30, 27);
+  for (const team of [0, 1]) expect(looks.filter(l => l.team === team).map(l => l.number).sort((a, b) => a - b)).toEqual(Array.from({ length: 15 }, (_, i) => i + 1));
+  expect(new Set(looks.map(l => l.build)).size).toBe(6);
+  states.forEach((s, i) => expect(s.build).toBe(looks[i].build));
+  expect(createAgents(14, 27).states).toHaveLength(14);
+});

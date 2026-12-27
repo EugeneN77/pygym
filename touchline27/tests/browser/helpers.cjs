@@ -1,10 +1,12 @@
 // Shared by the browser checks: serves dist/ and opens it in Chromium.
 const { mkdirSync } = require('node:fs');
-const { join } = require('node:path');
+const { join, resolve } = require('node:path');
 const { chromium } = require('playwright');
 
 const root = join(__dirname, '../..');
 const out = join(root, 'out');
+/** What to serve: the last build, or a folder named on the command line. */
+const folder = process.argv[2]?.includes('/') ? resolve(process.argv[2]) : join(root, 'dist');
 let failures = 0;
 
 function check(name, pass, detail = '') {
@@ -15,7 +17,7 @@ function check(name, pass, detail = '') {
 async function open({ width = 1280, height = 720, before } = {}) {
   mkdirSync(out, { recursive: true });
   const { serve } = await import('../../scripts/serve.mjs');
-  const server = await serve(join(root, 'dist'), 0);
+  const server = await serve(folder, 0);
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const page = await browser.newPage({ viewport: { width, height } });
   const errors = [];
@@ -25,7 +27,7 @@ async function open({ width = 1280, height = 720, before } = {}) {
   if (before) await before(page);
   const base = `http://127.0.0.1:${server.address().port}/`;
   return {
-    page, errors,
+    page, errors, base,
     /** Loads the page and waits until it says it is ready. */
     async go(query = '') {
       await page.goto(base + query);
