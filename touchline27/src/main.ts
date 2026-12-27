@@ -1,6 +1,7 @@
 import { hooks } from './debug';
 import { lineupScene } from './dev/lineup';
 import { playersScene } from './dev/players';
+import { worldScene } from './dev/world';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const query = new URLSearchParams(location.search);
@@ -8,6 +9,7 @@ const query = new URLSearchParams(location.search);
 try {
   if (query.get('scene') === 'players') await playersScene(canvas, query);
   if (query.get('scene') === 'lineup') await lineupScene(canvas);
+  if (query.get('scene') === 'world') await worldScene(canvas, query);
   hooks.ready = true;
 } catch (error) {
   hooks.failed = String((error as Error).stack ?? error);
