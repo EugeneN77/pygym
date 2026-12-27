@@ -10,7 +10,7 @@ const out = fileURLToPath(new URL('../assets/', import.meta.url));
 
 export async function buildMotion(players: PlayerPack): Promise<void> {
   const body = new RigBody(players);
-  await writeFile(`${out}clips.bin`, await packClips(body.rig));
+  await writeFile(`${out}clips.bin`, await packClips(body));
   await writeFile(`${out}moves.bin`, await packMoves(body));
 }
 

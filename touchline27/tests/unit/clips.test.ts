@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import { loadPlayers } from '../../src/anim/playerPack';
 import { BONE, BONES } from '../../src/anim/skeleton';
 import { readPack } from '../../src/core/pack';
+import { loop, measureGait } from './helpers/gait';
 
 const read = (name: string) => {
   const file = readFileSync(new URL(`../../assets/${name}`, import.meta.url));
@@ -75,13 +76,13 @@ function place(c: Clip, frame: number, bone: number): V {
 }
 
 test('there is a loop for standing, walking, jogging and running', () => {
-  expect(forward.map(c => [c.name, c.speed])).toEqual([['walk', 1.5], ['jog', 3.5], ['run', 5.5]]);
+  expect(forward.map(c => [c.name, c.speed])).toEqual([['walk', 1.5], ['jog', 3.5], ['run', 5.5], ['fast', 7.5], ['sprint', 9.5]]);
   expect(statSync(new URL('../../assets/clips.bin', import.meta.url)).size).toBeLessThan(2_000_000);
   for (const c of clips) {
     expect(c.rot.length).toBe(c.frames * N * 4);
     expect(c.root.length).toBe(c.frames * 3);
     expect(c.contact.length).toBe(c.frames * 2);
-    expect(c.cycle).toBeCloseTo(c.speed * c.frames / meta.fps, 5);
+    if (!/fast|sprint/.test(c.name)) expect(c.cycle).toBeCloseTo(c.speed * c.frames / meta.fps, 5);
   }
 });
 
@@ -121,10 +122,25 @@ test.each(forward)('$name plants its foot on the ground, moving back as fast as 
       expect(Math.abs(a[1] - bindHeight(`toe${s}`))).toBeLessThan(0.07);
       distance += b[2] - a[2]; steps++;
     }
-    const speed = distance / steps * meta.fps;
+    const speed = distance / steps * c.frames / (c.cycle / c.speed);
     expect(speed).toBeGreaterThan(c.speed * 0.8);
     expect(speed).toBeLessThan(c.speed * 1.2);
   }
+});
+
+test.each([['fast', 3.75, 2.0, 0.145, 7, 115], ['sprint', 4.4, 2.16, 0.11, 8, 125]] as const)('%s meets the spec', (id, rate, step, contact, lean, knee) => {
+  const g = measureGait(loop(id));
+  expect(Math.abs(g.stepsPerSecond - rate)).toBeLessThan(0.15);
+  expect(Math.abs(g.step - step)).toBeLessThan(0.05);
+  expect(Math.abs(g.contact - contact)).toBeLessThan(0.015);
+  expect(Math.abs(g.leanDeg - lean)).toBeLessThan(2);
+  expect(Math.abs(g.kneeDeg - knee)).toBeLessThan(6);
+  expect(g.hipHeight).toBeGreaterThan(0.93 * measureGait(loop('run')).hipHeight); // tall, not squatting
+});
+test('a sprinter drives with bent arms and a high knee', () => {
+  const g = measureGait(loop('sprint'));
+  expect(g.elbowDeg.min).toBeGreaterThan(55); expect(g.elbowDeg.max).toBeLessThan(125);
+  expect(g.thighLiftDeg).toBeGreaterThan(65); // from hanging straight down
 });
 
 test('players run upright and facing forwards', () => {

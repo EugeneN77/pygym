@@ -53,7 +53,7 @@ export function speedAt(m: Move, t: number): number {
   return Math.hypot(b[0] - a[0], b[1] - a[1]) / (Math.min(m.seconds, t + h) - Math.max(0, t - h));
 }
 /** Bend of every knee and elbow at one moment: positive is the way the joint really folds. */
-export function bends(s: Shape): Record<string, number> {
+export function bendsOf(s: Shape): Record<string, number> {
   const out: Record<string, number> = {}, bind = body.rig.bind;
   for (const [upper, lower, end, sign] of [['thigh', 'calf', 'foot', 1], ['upperArm', 'foreArm', 'hand', -1]] as const) for (const side of ['L', 'R']) {
     const at = (n: string): V => [bind[BONE[n] * 3], bind[BONE[n] * 3 + 1], bind[BONE[n] * 3 + 2]];
@@ -113,7 +113,7 @@ export function deepest(m: Move): { depth: number; at: number; part: string } {
 }
 /** What every move must respect, whoever or whatever made it. */
 export function expectHuman(m: Move, name: string = m.id): void {
-  for (let f = 0; f < m.frames; f += 2) for (const [joint, bend] of Object.entries(bends(shape(m, f / 60)))) {
+  for (let f = 0; f < m.frames; f += 2) for (const [joint, bend] of Object.entries(bendsOf(shape(m, f / 60)))) {
     expect(bend, `${name}: ${joint} at ${(f / 60).toFixed(2)} s`).toBeGreaterThan(-3);
     expect(bend, `${name}: ${joint} at ${(f / 60).toFixed(2)} s`).toBeLessThan(158);
   }

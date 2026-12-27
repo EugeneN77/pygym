@@ -82,7 +82,7 @@ const zigzag = (t: number, a: AgentState) => {
 };
 
 describe('planted feet', () => {
-  test.each([1.5, 2.5, 3.5, 4.5, 5.5])('hold still at %s m/s', v => {
+  test.each([1.5, 2.5, 3.5, 4.5, 5.5, 7.5, 8.5, 9.5, 9.7])('hold still at %s m/s', v => {
     for (const build of [0, 3, 5]) {
       const run = new Run({ speed: v, build }).go(5);
       expect(run.maxFootSlide).toBeLessThan(0.02);
@@ -96,14 +96,14 @@ describe('planted feet', () => {
     expect(share(5.5)).toBeGreaterThan(0.15);
     expect(share(5.5)).toBeLessThan(0.4);
   });
-  test.each([1.5, 2.5, 5.5])('do not drag the hips down at %s m/s', v => {
+  test.each([1.5, 2.5, 5.5, 7.5, 8.5, 9.5, 9.7])('do not drag the hips down at %s m/s', v => {
     const run = new Run({ speed: v }).go(1), p = new Float32Array(3);
     let lo = 9, hi = 0;
     for (let i = 0; i < 120; i++) { run.step(1 / 60); run.animator.jointWorld(0, BONE.pelvis, p); lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
     expect(hi - lo).toBeLessThan(v < 2 ? 0.065 : 0.09);
   });
-  test('hold while speeding up from 0 to 5.5 m/s in 3 s', () =>
-    expect(new Run().go(3, 60, (t, a) => { a.speed = Math.min(5.5, t * 5.5 / 3); }).maxFootSlide).toBeLessThan(0.02));
+  test('hold while speeding up from 0 to 9.6 m/s in 3 s', () =>
+    expect(new Run().go(3, 60, (t, a) => { a.speed = Math.min(9.6, t * 9.6 / 3); }).maxFootSlide).toBeLessThan(0.02));
   test('hold through cuts, stops and starts', () =>
     expect(new Run().go(10, 60, zigzag).maxFootSlide).toBeLessThan(0.02));
   test('step round when a standing player turns on the spot, instead of twisting the legs', () => {
@@ -120,8 +120,8 @@ describe('planted feet', () => {
     const run = new Run(), bind = (c: number) => { let v = 0; for (let i = BONE.toeL; i >= 0; i = BONES[i].parent) v += players.bindLocal[(3 * BONES.length + i) * 3 + c]; return v; };
     const tip = [bind(0), 0.005, bind(2) - 0.07];
     let lowest = 9;
-    for (let i = 0; i < 600; i++) {
-      run.step(1 / 60, zigzag);
+    for (let i = 0; i < 1200; i++) {
+      run.step(1 / 60, i < 600 ? zigzag : (_, a) => { a.speed = 7.5 + (i - 600) / 600 * 2.2; a.turnRate = 0; });
       const m = run.animator.pose.subarray(BONE.toeL * 12, BONE.toeL * 12 + 12);
       lowest = Math.min(lowest, m[4] * tip[0] + m[5] * tip[1] + m[6] * tip[2] + m[7]);
     }

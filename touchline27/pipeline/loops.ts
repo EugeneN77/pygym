@@ -4,7 +4,9 @@ import { BONE, BONES } from '../src/anim/skeleton';
 import { writePack, type TypedArray } from '../src/core/pack';
 import { parseBvh, qaxis, qinv, qmul, qrotate, qslerp, type Quat, type Vec3 } from './bvh';
 import { curlFingers, placeBone, retarget, type Motion, type Rig } from './retarget';
+import type { RigBody } from './moves/body';
 import { fetchSource, type MotionId } from './sources';
+import { makeFaster, setLean, type GaitTarget } from './sprint';
 
 const FPS = 60;
 const IDLE_SECONDS = 5;
@@ -18,7 +20,7 @@ const STANCE_AHEAD = 0.05;
  * Source frames. For moving loops: a left landing, the right landing after it, the next left landing.
  * `way` is the direction of travel seen by the player: forwards unless stated.
  */
-interface Cut { name: string; source: MotionId; speed: number; from: number; middle?: number; to: number; curl: number; way?: Way }
+interface Cut { name: string; source: MotionId; speed: number; from: number; middle?: number; to: number; curl: number; way?: Way; leanDeg?: number }
 interface MovingCut extends Cut { middle: number }
 type Way = 'forward' | 'right' | 'back';
 const AHEAD: Record<Way, [number, number]> = { forward: [0, -1], right: [1, 0], back: [0, 1] };
@@ -26,14 +28,20 @@ const AHEAD: Record<Way, [number, number]> = { forward: [0, -1], right: [1, 0], 
 const CUTS: Cut[] = [
   { name: 'idle', source: 'cmu/111_28', speed: 0, from: 780, to: 1060, curl: 0.45 },
   { name: 'walk', source: 'cmu/07_01', speed: 1.5, from: 68, middle: 133, to: 199, curl: 0.45 },
-  { name: 'jog', source: 'cmu/35_17', speed: 3.5, from: 34, middle: 79, to: 124, curl: 0.75 },
-  { name: 'run', source: 'cmu/102_10', speed: 5.5, from: 16, middle: 54, to: 93, curl: 0.8 },
+  { name: 'jog', source: 'cmu/35_17', speed: 3.5, from: 34, middle: 79, to: 124, curl: 0.75, leanDeg: 10 },
+  { name: 'run', source: 'cmu/102_10', speed: 5.5, from: 16, middle: 54, to: 93, curl: 0.8, leanDeg: 13 },
   { name: 'idleReady', source: 'cmu/77_03', speed: 0, from: READY, to: READY + 240, curl: 0.3 },
   { name: 'shuffleR', source: 'style/Neutral_SR', speed: 1.65, from: 2722, middle: 2734, to: 2760, curl: 0.3, way: 'right' },
   { name: 'backpedal', source: 'style/Neutral_BR', speed: 1.45, from: 510, middle: 530, to: 549, curl: 0.3, way: 'back' },
 ];
 
-interface Loop { rot: Quat[][]; root: Vec3[] }
+/** Beyond the captured run. */
+const FASTER: Record<'fast' | 'sprint', GaitTarget> = {
+  fast: { speed: 7.5, stepsPerSecond: 3.75, contact: 0.133, leanDeg: 7, kneeDeg: 115, thighDeg: 66, arms: 1.25 },
+  sprint: { speed: 9.5, stepsPerSecond: 4.4, contact: 0.103, leanDeg: 8, kneeDeg: 125, thighDeg: 76, arms: 1.45 },
+};
+
+export interface Loop { rot: Quat[][]; root: Vec3[] }
 
 const lerp = (a: Vec3, b: Vec3, t: number): Vec3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
@@ -131,11 +139,12 @@ const mirrorLoop = (loop: Loop & { contact: Uint8Array }): Loop & { contact: Uin
   contact: loop.contact.map((_, i) => loop.contact[i ^ 1]),
 });
 
-export async function packClips(rig: Rig): Promise<Uint8Array> {
+export async function packClips(body: RigBody): Promise<Uint8Array> {
+  const { rig } = body;
   const arrays: Record<string, TypedArray> = {}, clips: object[] = [];
-  const add = (name: string, speed: number, loop: Loop & { contact: Uint8Array }) => {
+  const add = (name: string, speed: number, loop: Loop & { contact: Uint8Array }, seconds = loop.rot.length / FPS) => {
     const frames = loop.rot.length;
-    clips.push({ name, frames, speed, cycle: speed * frames / FPS });
+    clips.push({ name, frames, speed, cycle: speed * seconds });
     arrays[`${name}.rot`] = Float32Array.from(loop.rot.flat(2));
     arrays[`${name}.root`] = Float32Array.from(loop.root.flat());
     arrays[`${name}.contact`] = loop.contact;
@@ -151,7 +160,9 @@ export async function packClips(rig: Rig): Promise<Uint8Array> {
     }
     curlFingers(motion, rig, cut.curl);
     const loop = moves ? movingLoop(motion, cut as MovingCut, rig) : standingLoop(motion, IDLE_SECONDS, rig);
+    if (cut.leanDeg !== undefined) setLean(loop, body, cut.leanDeg);
     add(cut.name, cut.speed, loop);
+    if (cut.name === 'run') for (const [name, target] of Object.entries(FASTER)) add(name, target.speed, makeFaster(loop, target, body), 2 / target.stepsPerSecond);
     if (cut.name === 'shuffleR') add('shuffleL', cut.speed, mirrorLoop(loop));
   }
   return writePack({ fps: FPS, clips }, arrays);
