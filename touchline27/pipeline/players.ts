@@ -419,7 +419,8 @@ function assemble(flats: Flat[], chosen: Map<PartId, Uint32Array>, l: number): B
   return { arrays: { position, uv, kitUv, part, skinIndex, skinWeight, index: order, delta }, vertices: n, triangles: order.length / 3, source };
 }
 
-export async function packPlayers(base: Base): Promise<Uint8Array> {
+/** The players pack, plus the bind pose of every build for fitting motion to. */
+export async function packPlayers(base: Base): Promise<{ bytes: Uint8Array; bind: Float32Array[] }> {
   const { levels, bind } = await buildLevels(base);
   const N = BONES.length, inverseBind = new Float32Array(bind.length * N * 12), bindLocal = new Float32Array(bind.length * N * 3);
   bind.forEach((p, b) => BONES.forEach((bone, i) => {
@@ -432,5 +433,6 @@ export async function packPlayers(base: Base): Promise<Uint8Array> {
   }));
   const arrays: Record<string, TypedArray> = { inverseBind, bindLocal };
   levels.forEach((lv, l) => { for (const [name, a] of Object.entries(lv.arrays)) arrays[`${name}${l}`] = a; });
-  return writePack({ builds: BUILDS.map(b => b.id), levels: levels.map(({ vertices, triangles }) => ({ vertices, triangles })) }, arrays);
+  const bytes = writePack({ builds: BUILDS.map(b => b.id), levels: levels.map(({ vertices, triangles }) => ({ vertices, triangles })) }, arrays);
+  return { bytes, bind };
 }

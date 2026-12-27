@@ -13,8 +13,8 @@ const CMU_COMMIT = '09a07f54f3bbb58797325f009282d0b2048a2871';
 export const CMU_CLIPS = {
   '111_28': 'b44410be23d5895756b97960e0e40e78365f71a00ca4400edec6ea806d1a085d',
   '07_01': 'f8d82ea6ed1aab0cb7d9ee680f476b65471e2322e1da84add8a8527a2cb0b9a2',
-  '16_45': '6c179f799f3b2f766ce41cf962caaae08d9342ce73fc32fbc15648bf6589e872',
-  '143_01': 'df061b170ade941a60d197150438d108a4232cc7173f29e0d805db589a6af6b4',
+  '35_17': '50c6469efea1edbba0f7acd46b1fa72e0b74b78e1698aa1b441990bd2a78d730',
+  '102_10': '61575e8de393d7d6fa6a1df9af6eff0c34ca57fbbd89b0ea6728a3acad0d315d',
 } as const;
 export type CmuClip = keyof typeof CMU_CLIPS;
 export type SourceId = 'makehuman' | 'mhAssets' | `cmu/${CmuClip}`;
