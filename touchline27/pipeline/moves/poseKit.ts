@@ -26,6 +26,12 @@ export interface Reach {
 /** Where a foot goes. `at` is under the ball of the foot, 0 high on the turf. */
 export interface Step { at: Vec3; /** Degrees to the right. */ heading: number; /** Degrees the heel is up. */ pitch?: number; down: boolean; /** Height of the step on the way here, metres. */ lift?: number }
 
+/**
+ * A leg swinging freely, by its joints, in degrees: thigh forwards of straight down and out to the side, bend of the knee,
+ * toes pointed down. `turn` swings the whole leg round to the right.
+ */
+export interface Swing { hip: number; out?: number; knee: number; point: number; turn?: number }
+
 /** Whatever a key leaves out follows the curve through the keys that do have it, or the base movement. Turns are pitch (forwards), yaw (right) and roll (right), in degrees. */
 export interface Key {
   t: number;
@@ -33,6 +39,8 @@ export interface Key {
   exact?: boolean;
   pelvis?: Vec3; pelvisTurn?: Vec3; spine?: Vec3; chest?: Vec3; head?: Vec3;
   handL?: Reach; handR?: Reach; footL?: Step; footR?: Step;
+  /** Takes over from the steps of that foot, from the last step before the first of these to the next step after the last. */
+  swingL?: Swing; swingR?: Swing;
   ball?: { at: Vec3; space: 'model' | 'chest'; turn: Vec3 };
   /** Fingers of each hand, 0 flat to 1 a loose fist. */
   curl?: [number, number];
@@ -45,6 +53,8 @@ export interface BuildOptions {
   seconds: number;
   /** How far the chest trails the hips, seconds. The hands trail twice as much. */
   lag?: number;
+  /** The player's own path over the pitch: x and z. Hips are then keyed from there, and it becomes the move's travel. */
+  path?: (t: number) => [number, number];
 }
 
 export const turnOf = ([pitch, yaw, roll]: Vec3, share = 1): Quat =>
@@ -116,7 +126,7 @@ export function neutral(body: RigBody): { rot: Quat[]; root: Vec3 } {
 const STANCE: [Step, Step] = [{ at: [-0.14, 0, 0], heading: -10, down: true }, { at: [0.14, 0, 0], heading: 10, down: true }];
 const ELBOW: [Vec3, Vec3] = [[-0.55, -0.8, 0.35], [0.55, -0.8, 0.35]];
 
-export function buildMove(body: RigBody, base: Base | null, keys: Key[], { seconds, lag = 0.033 }: BuildOptions): Take {
+export function buildMove(body: RigBody, base: Base | null, keys: Key[], { seconds, lag = 0.033, path: way }: BuildOptions): Take {
   const frames = Math.round(seconds * MOVE_FPS) + 1, plain = neutral(body), { bind } = body.rig;
   const track = {
     pelvis: channel(keys, k => k.pelvis, v => v), pelvisTurn: channel(keys, k => k.pelvisTurn, v => v),
@@ -143,7 +153,8 @@ export function buildMove(body: RigBody, base: Base | null, keys: Key[], { secon
   /** Hips, trunk and head at time `t`. */
   const trunk = (t: number, trail: number): { rot: Quat[]; shape: Shape } => {
     const f = Math.min((base?.rot.length ?? 1) - 1, Math.max(0, Math.round(t * MOVE_FPS)));
-    const rot = (base ? base.rot[f] : plain.rot).slice(), root = track.pelvis ? three(track.pelvis, t) : base ? base.root[f] : plain.root;
+    const rot = (base ? base.rot[f] : plain.rot).slice(), root = [...(track.pelvis ? three(track.pelvis, t) : base ? base.root[f] : plain.root)] as Vec3;
+    if (way) { const [x, z] = way(t); root[0] += x; root[2] += z; }
     const chestAt = late(t, trail), headAt = late(t, -trail * 0.5);
     if (track.pelvisTurn) rot[BONE.pelvis] = qmul(turnOf(three(track.pelvisTurn, t)), rot[BONE.pelvis]);
     if (track.spine) for (const b of ['spine1', 'spine2', 'spine3']) rot[BONE[b]] = qmul(turnOf(three(track.spine, late(t, trail * 0.5)), 1 / 3), rot[BONE[b]]);
@@ -202,6 +213,14 @@ export function buildMove(body: RigBody, base: Base | null, keys: Key[], { secon
     return used.length ? used : base ? null : [{ t: 0, step: STANCE[k] }];
   });
 
+  const swings = (['swingL', 'swingR'] as const).map((name, k) => {
+    const used = keys.filter(key => key[name]), path = channel(used, key => key[name], s => [s.hip, s.out ?? 0, s.knee, s.point, s.turn ?? 0]);
+    if (!path) return null;
+    const a = used[0].t, b = used[used.length - 1].t, on = keys.filter(key => key[k ? 'footR' : 'footL']).map(key => key.t);
+    const from = on.filter(t => t < a).pop() ?? a - 0.1, to = on.find(t => t > b) ?? b + 0.1;
+    return { path, share: (t: number) => (t < a ? ease((t - from) / (a - from)) : t > b ? 1 - ease((t - b) / (to - b)) : 1) };
+  });
+
   const take: Take = { rot: [], root: [], curl: [], contact: [], travel: [], ball: ballPath ? [] : undefined };
   for (let f = 0; f < frames; f++) {
     const t = f / MOVE_FPS, { shape } = trunk(t, lag), { q, p } = shape, hand = late(t, lag * 2);
@@ -250,13 +269,32 @@ export function buildMove(body: RigBody, base: Base | null, keys: Key[], { secon
       bendLimb(q, p, bind, limb, ankle[0], ankle[1], ankle[2]);
       swingLimb(q, p, bind, limb, knee[0], knee[1], knee[2]);
       q.set(turn, limb.end * 4); body.hang(q, p, toe);
-      q.set(qmul(turn, qaxis([1, 0, 0], Math.max(0, Math.min(60, up + swing)) * RAD * (contact[k] ? 1 : 0.5))), toe * 4);
+      q.set(qmul(turn, qaxis([1, 0, 0], Math.max(0, Math.min(60, up + swing)) * RAD * (1 - 0.5 * ease(place[1] / 0.12)))), toe * 4); // toes let go of the turf last
+      const free = swings[k], share = free?.share(t) ?? 0;
+      if (!free || share <= 0) return;
+      contact[k] = false;
+      const [hip, side, bent, tip, round] = free.path(t), thigh = qmul(qaxis([0, 1, 0], -round * RAD), qmul(qaxis([0, 0, 1], (k ? side : -side) * RAD), qaxis([1, 0, 0], hip * RAD)));
+      const shin = qmul(thigh, qaxis([1, 0, 0], -bent * RAD)), sole = qmul(shin, qaxis([1, 0, 0], -tip * RAD));
+      for (const [b, to] of [[limb.upper, thigh], [limb.lower, shin], [limb.end, sole], [toe, sole]] as [number, Quat][]) {
+        q.set(blendTurn(quat(q, b), to, share), b * 4);
+        if (b !== limb.upper) body.hang(q, p, b);
+      }
     });
-    take.rot.push([]); take.root.push([0, 0, 0]); take.travel.push([0, 0, 0]);
+    take.rot.push([]); take.root.push([0, 0, 0]); take.travel.push(way ? [...way(t), 0] : [0, 0, 0]);
+    contact.forEach((down, k) => { if (!down && (steps[k] || swings[k])) clearTurf(shape, body, k); });
     keep(take, f, shape);
     take.curl.push((track.curl ? track.curl(hand) : [0.3, 0.3]) as [number, number]); take.contact.push(contact);
   }
   return take;
+}
+
+/** A foot in the air never brushes through the turf. */
+function clearTurf(shape: Shape, body: RigBody, k: number): void {
+  const { q, p } = shape, limb = body.legs[k], toe = BONE[k ? 'toeR' : 'toeL'], low = body.lowest(shape, 'feet', k ? 'R' : 'L') - 0.004;
+  if (low >= 0) return;
+  const foot = quat(q, limb.end), at = limb.end * 3;
+  bendLimb(q, p, body.rig.bind, limb, p[at], p[at + 1] - low, p[at + 2]);
+  q.set(foot, limb.end * 4); body.hang(q, p, toe);
 }
 
 /** Straight between planted steps, along a curve through steps in the air. */

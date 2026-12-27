@@ -1,6 +1,7 @@
 import { Animator, newAgent, type AgentState, type Carry } from '../anim/animator';
-import type { MoveId } from '../anim/moves';
+import { MOVE_IDS, type Move, type MoveId } from '../anim/moves';
 import { loadAssets } from '../assets';
+import { ballInKick, launchPoint, type KickKind } from '../core/kickPath';
 import { hooks } from '../debug';
 import { createBall } from '../render/ball';
 import { PlayerRenderer } from '../render/players';
@@ -9,6 +10,10 @@ import { stage } from './stage';
 
 export interface Actor { state?: Partial<AgentState>; carry?: Carry; plays?: [id: MoveId, at: number][]; carries?: [how: Carry, at: number][] }
 
+/** How far and how high the viewer's kicks go, m/s ahead and up. */
+const FLIGHT: Record<KickKind, [number, number]> = { chip: [9, 9], punt: [15, 19], dropKick: [16, 14], placeKick: [21, 15] };
+const isKick = (id: string): id is KickKind => (MOVE_IDS.kicking as readonly string[]).includes(id);
+
 /** Players doing chosen moves on plain grass, stepped by hand or watched live. */
 export async function movesScene(canvas: HTMLCanvasElement): Promise<void> {
   await document.fonts.load('700 100px Barlow');
@@ -16,30 +21,62 @@ export async function movesScene(canvas: HTMLCanvasElement): Promise<void> {
   scene.add(ball.mesh);
   let players: PlayerRenderer | null = null, animator: Animator, agents: AgentState[] = [], actors: Actor[] = [], levels = new Uint8Array(0), time = 0;
   const held = new Float64Array(7);
-  const advance = (dt: number) => {
+  /** The whole-body move each player is in, when it began, and where they stood. */
+  let doing: ({ move: Move; at: number; x: number; z: number; heading: number } | null)[] = [];
+  /** A whole-body move carries its player over the pitch. True while one does. */
+  const carried = (i: number): boolean => {
+    const d = doing[i], a = agents[i];
+    if (!d || time - d.at >= d.move.seconds) { doing[i] = null; return false; }
+    const f = Math.min(d.move.frames - 1, Math.round((time - d.at) * 60)) * 3, { travel } = d.move, c = Math.cos(d.heading), s = Math.sin(d.heading);
+    a.x = d.x + travel[f] * c - travel[f + 1] * s; a.z = d.z + travel[f] * s + travel[f + 1] * c; a.heading = d.heading + travel[f + 2];
+    return true;
+  };
+  /** The ball between hand and boot, and on its way. */
+  const kicked = (i: number): boolean => {
+    const plays = actors[i].plays?.filter(([id, at]) => isKick(id) && at <= time), last = plays?.[plays.length - 1];
+    if (!last) return false;
+    const id = last[0] as KickKind, t = time - last[1], a = agents[i], c = Math.cos(a.heading), s = Math.sin(a.heading), { contact } = moves.get(id).marks;
+    if (t <= contact) { if (!ballInKick(id, t, held)) return false; }
+    else {
+      const [x, y, z] = launchPoint(id), u = t - contact, [ahead, up] = FLIGHT[id], turn = u * 9;
+      held.set([x, Math.max(0.1, y + up * u - 4.905 * u * u), z - ahead * u, Math.sin(turn / 2), 0, 0, Math.cos(turn / 2)]);
+    }
+    const [x, , z] = held; held[0] = a.x + x * c - z * s; held[2] = a.z + x * s + z * c;
+    return true;
+  };
+  // Whole frames, because adding up sixtieths would start some moves a frame early.
+  let frame = 0;
+  const now = (at: number) => Math.round(at * 60) === frame;
+  const advance = () => {
+    const dt = 1 / 60;
     actors.forEach(({ plays = [], carries = [] }, i) => {
-      for (const [id, at] of plays) if (at >= time && at < time + dt) animator.play(i, id);
-      for (const [how, at] of carries) if (at >= time && at < time + dt) animator.carry(i, how);
+      for (const [id, at] of plays) if (now(at)) {
+        animator.play(i, id);
+        const move = moves.get(id), { x, z, heading } = agents[i];
+        if (move.part === 'full') doing[i] = { move, at: time, x, z, heading };
+      }
+      for (const [how, at] of carries) if (now(at)) animator.carry(i, how);
     });
-    for (const a of agents) { a.x += Math.sin(a.heading + a.drift) * a.speed * dt; a.z -= Math.cos(a.heading + a.drift) * a.speed * dt; }
-    animator.update(dt, agents); time += dt;
-    ball.mesh.visible = agents.some((_, i) => animator.ball(i, held));
+    time = ++frame / 60;
+    agents.forEach((a, i) => { if (!carried(i)) { a.x += Math.sin(a.heading + a.drift) * a.speed * dt; a.z -= Math.cos(a.heading + a.drift) * a.speed * dt; } });
+    animator.update(dt, agents);
+    ball.mesh.visible = agents.some((_, i) => animator.ball(i, held) || kicked(i));
     if (ball.mesh.visible) ball.place(held, held.subarray(3));
   };
   Object.assign(hooks, {
     /** `settle` seconds pass before the first move starts. */
     cast(list: Actor[], settle = 1) {
       if (players) { scene.remove(players.group); players.dispose(); }
-      actors = list; time = -settle; levels = new Uint8Array(list.length);
+      actors = list; doing = []; frame = -Math.round(settle * 60); time = frame / 60; levels = new Uint8Array(list.length);
       players = new PlayerRenderer(pack, textures, list.length); animator = new Animator(clips, moves, pack, list.length, 27);
       scene.add(players.group);
       const looks = sampleLooks(list.length, 31).map((l, i) => ({ ...l, build: list[i].state?.build ?? 3, team: (i % 2) as 0 | 1, number: 9 + i, bald: false }));
       players.setLooks(looks);
       agents = list.map((a, i) => newAgent({ level: 0, ...a.state, build: looks[i].build }));
       list.forEach((a, i) => animator.carry(i, a.carry ?? 'none'));
-      for (let k = 0; k < Math.round(settle * 60); k++) advance(1 / 60);
+      while (frame < 0) advance();
     },
-    advance(seconds: number) { for (let k = 0; k < Math.round(seconds * 60); k++) advance(1 / 60); return time; },
+    advance(seconds: number) { for (let k = 0; k < Math.round(seconds * 60); k++) advance(); return time; },
     /** Looks at the first player from a place beside them: metres right, up and behind. */
     look([x, y, z]: number[], [tx, ty, tz]: number[], fov: number) {
       const a = agents[0];

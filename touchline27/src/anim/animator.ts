@@ -1,4 +1,5 @@
 import { anim, blend } from '../config/anim';
+import { ballInKick, type KickKind } from '../core/kickPath';
 import { clamp, qApply, qAxis, qBlend, qHalfTwist, qMul, smooth, wrapAngle } from '../core/math';
 import { createRng } from '../core/rng';
 import { Actions } from './actions';
@@ -8,7 +9,7 @@ import { FootLock, type FootWish } from './footlock';
 import { fadeSeconds, Inertia } from './inertia';
 import { gaitFor, newGait, type Gait } from './locomotion';
 import { Look } from './look';
-import { sampleMove, type Move, type MoveId, type MoveSet } from './moves';
+import { MOVE_IDS, sampleMove, type Move, type MoveId, type MoveSet } from './moves';
 import type { PlayerPack } from './playerPack';
 import { armLimbs, bendLimb, LEG_LIMBS, type Limb } from './reach';
 import { BONE, BONES, LEVEL_BONES } from './skeleton';
@@ -93,6 +94,9 @@ const CHEST_STAYS = 0.85;
 /** How far a full crouch lowers the hips, metres, and shortens the stride. */
 const CROUCH = { hips: 0.17, stride: 0.2, back: 30 * RAD, neck: 22 * RAD };
 const TIRED = { back: 7 * RAD, neck: 12 * RAD, breath: 1.6 * RAD };
+const KICKS: Readonly<Record<string, number>> = Object.fromEntries(MOVE_IDS.kicking.map((id, k) => [id, k]));
+/** Seconds before and after contact in which a kicking boot is steered, and round the drop in which the hands are. */
+const STEER = { before: 0.1, after: 0.16, drop: 0.1, letGo: 0.06 };
 /** Seconds that crouching, tiring and turning the hips take. */
 const SETTLE = 0.12;
 
@@ -329,7 +333,8 @@ export class Animator {
     this.lean(i, a, dt, owned);
     this.stand(i, a, body, set.body, dt);
     if (this.detail[i] < 2 && anim.footLock) this.plant(i, a, body, gait, dt); else this.feet.reset(i);
-    this.grasp(i, body);
+    if (move && move.id in KICKS) this.strike(i, a, body, move);
+    this.grasp(i, a, body, move);
     this.carrying.place(i, a.build, dt, this.q, this.p, body.bind, body.arms, b => this.hang(b, local, body.bind));
     this.finish(i, a, body, set.extra, dt, fresh);
     last[l] = a.x; last[l + 1] = a.z; last[l + 2] = a.speed; last[l + 3] = this.p[BONE.pelvis * 3 + 1];
@@ -575,15 +580,38 @@ export class Animator {
     return flat < reachable ? p[thigh * 3 + 1] - then[f * 3 + 1] - Math.sqrt(reachable * reachable - flat * flat) : 9;
   }
 
+  /** Brings the boot onto the ball, whatever the length of the leg, and lets it swing on. */
+  private strike(i: number, a: AgentState, body: Body, move: Move): void {
+    const { q, p, t, local, moves: { strikes } } = this, { bind } = body, off = this.actions.time[i] - move.marks.contact;
+    const share = off < 0 ? smooth(1 + off / STEER.before) : 1 - smooth(off / STEER.after);
+    if (share <= 0) return;
+    const { foot, toe } = LEGS[1], k = (a.build * MOVE_IDS.kicking.length + KICKS[move.id]) * 3;
+    qAxis(t, 0, 0, 1, 0, -a.heading); qApply(t, 4, t, 0, strikes[k] * share, strikes[k + 1] * share, strikes[k + 2] * share);
+    for (let c = 0; c < 4; c++) t[8 + c] = q[foot * 4 + c];
+    bendLimb(q, p, bind, LEG_LIMBS[1], p[foot * 3] + t[4], p[foot * 3 + 1] + t[5], p[foot * 3 + 2] + t[6]);
+    for (let c = 0; c < 4; c++) q[foot * 4 + c] = t[8 + c];
+    this.hang(toe, local, bind);
+  }
+
   /** Steers wrists to where they are wanted. Hands and fingers keep their hold. */
-  private grasp(i: number, body: Body): void {
-    const { q, p, t, hands, toBall, local, moves: { grips } } = this, { bind } = body, share = toBall[i * 4 + 3];
+  private grasp(i: number, a: AgentState, body: Body, move: Move | null): void {
+    const { q, p, t, hands, toBall, local, moves: { grips } } = this, { bind } = body, drop = move && move.id in KICKS ? move.marks.drop : undefined;
+    let share = toBall[i * 4 + 3], x = toBall[i * 4], y = toBall[i * 4 + 1], z = toBall[i * 4 + 2];
+    if (drop !== undefined) {
+      // Whatever the length of the arms, a kicker lets go where the fall begins.
+      const off = this.actions.time[i] - drop, near = 1 - smooth(Math.abs(off) / (off < 0 ? STEER.drop : STEER.letGo)), fall = this.mixRoot;
+      if (near > share && ballInKick(move!.id as KickKind, drop, fall)) {
+        share = near;
+        qAxis(t, 0, 0, 1, 0, -a.heading); qApply(t, 4, t, 0, fall[0], fall[1], fall[2]);
+        x = a.x + t[4]; y = t[5]; z = a.z + t[6];
+      }
+    }
     if (share > 0) for (let h = 0; h < 2; h++) {
       // The wrist goes where this hand, turned as it is, has the ball in its palm.
       const limb = body.arms[h], w = limb.end * 3, g = (2 + h) * 7;
       qApply(t, 0, q, limb.end * 4, grips[g], grips[g + 1], grips[g + 2]);
-      const at = (c: number) => p[w + c] + (toBall[i * 4 + c] - t[c] - p[w + c]) * share;
-      bendLimb(q, p, bind, limb, at(0), at(1), at(2), 0.99);
+      const at = (c: number, to: number) => p[w + c] + (to - t[c] - p[w + c]) * share;
+      bendLimb(q, p, bind, limb, at(0, x), at(1, y), at(2, z), 0.99);
       for (const b of HAND_BONES[h]) if (b !== limb.end) this.hang(b, local, bind);
     }
     for (let h = 0; h < 2; h++) {

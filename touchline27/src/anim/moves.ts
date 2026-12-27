@@ -73,6 +73,8 @@ export interface MoveSet {
   readonly grips: Float32Array;
   /** For each build, how much further out they tuck the ball on the left and on the right: three numbers each, as the chest sees it. */
   readonly clear: Float32Array;
+  /** For each build and each kick, how far their boot must move to meet the ball: three numbers, as the kicker faces. */
+  readonly strikes: Float32Array;
 }
 
 export function loadMoves(buffer: ArrayBuffer): MoveSet {
@@ -83,7 +85,7 @@ export function loadMoves(buffer: ArrayBuffer): MoveSet {
   }
   const key = (id: string, track: Track) => (track === 'self' ? id : `${id}.${track}`);
   return {
-    grips: arrays.grips as Float32Array, clear: arrays.clear as Float32Array,
+    grips: arrays.grips as Float32Array, clear: arrays.clear as Float32Array, strikes: arrays.strikes as Float32Array,
     has: (id, track = 'self') => all.has(key(id, track)),
     get(id, track = 'self') {
       const move = all.get(key(id, track));

@@ -32,7 +32,7 @@ export function withCelebration(): MoveSet {
   const extra = loadMoves(encodeMoves([{ id: 'celebrate1', part: 'upper', blend: 'run', marks: {}, take: {
     rot, root: rot.map(() => root), curl: rot.map(() => [0.3, 0.3]), contact: rot.map(() => [true, true]), travel: rot.map(() => [0, 0, 0]),
   } }], body).slice().buffer as ArrayBuffer);
-  return celebration = { grips: moves.grips, clear: moves.clear, has: (id, track) => extra.has(id, track) || moves.has(id, track), get: (id, track) => (extra.has(id, track) ? extra : moves).get(id, track) };
+  return celebration = { grips: moves.grips, clear: moves.clear, strikes: moves.strikes, has: (id, track) => extra.has(id, track) || moves.has(id, track), get: (id, track) => (extra.has(id, track) ? extra : moves).get(id, track) };
 }
 
 export const running = (speed: number) => new Run({ speed }, 1, withCelebration()).go(1);
