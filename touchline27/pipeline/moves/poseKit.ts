@@ -53,8 +53,8 @@ export interface BuildOptions {
   seconds: number;
   /** How far the chest trails the hips, seconds. The hands trail twice as much. */
   lag?: number;
-  /** The player's own path over the pitch: x and z. Hips are then keyed from there, and it becomes the move's travel. */
-  path?: (t: number) => [number, number];
+  /** The player's own path over the pitch: x and z, and radians turned to the right. Hips are then keyed from that place, and it becomes the move's travel. */
+  path?: (t: number) => [x: number, z: number, turn?: number];
 }
 
 export const turnOf = ([pitch, yaw, roll]: Vec3, share = 1): Quat =>
@@ -93,7 +93,7 @@ export function palmOf(body: RigBody, { q, p }: Shape, side: 0 | 1): { at: Vec3;
 }
 
 /** A smooth curve through values at uneven times. Flat at the ends and wherever `rest` says so. */
-function curve(times: number[], values: number[][], rest: boolean[] = []): (t: number) => number[] {
+export function curve(times: number[], values: number[][], rest: boolean[] = []): (t: number) => number[] {
   const n = times.length, slopes = values.map((v, i) => v.map((x, c) => {
     if (i === 0 || i === n - 1 || rest[i]) return 0;
     const a = times[i] - times[i - 1], b = times[i + 1] - times[i], l = (x - values[i - 1][c]) / a, r = (values[i + 1][c] - x) / b;
@@ -280,7 +280,7 @@ export function buildMove(body: RigBody, base: Base | null, keys: Key[], { secon
         if (b !== limb.upper) body.hang(q, p, b);
       }
     });
-    take.rot.push([]); take.root.push([0, 0, 0]); take.travel.push(way ? [...way(t), 0] : [0, 0, 0]);
+    take.rot.push([]); take.root.push([0, 0, 0]); take.travel.push(way ? [way(t)[0], way(t)[1], way(t)[2] ?? 0] : [0, 0, 0]);
     contact.forEach((down, k) => { if (!down && (steps[k] || swings[k])) clearTurf(shape, body, k); });
     keep(take, f, shape);
     take.curl.push((track.curl ? track.curl(hand) : [0.3, 0.3]) as [number, number]); take.contact.push(contact);

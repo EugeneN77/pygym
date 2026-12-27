@@ -85,6 +85,13 @@ export function shiftTake(t: Take, x: number, z: number): void {
   t.root = t.root.map(r => [r[0] + x, r[1], r[2] + z]);
 }
 
+/** Moves the hips by `by(seconds)`, right, up and back, and leans the whole body to the right by `lean(seconds)` degrees. */
+export function warp(t: Take, by: (s: number) => Vec3, lean: (s: number) => number = () => 0): Take {
+  t.root = t.root.map((r, f) => { const d = by(f / MOVE_FPS); return [r[0] + d[0], r[1] + d[1], r[2] + d[2]]; });
+  t.rot.forEach((frame, f) => { frame[BONE.pelvis] = qmul(qaxis([0, 0, 1], -lean(f / MOVE_FPS) * Math.PI / 180), frame[BONE.pelvis]); });
+  return t;
+}
+
 const MIRROR = BONES.map(b => BONE[b.name.replace(/[LR]$/, s => (s === 'L' ? 'R' : 'L'))] ?? BONE[b.name]);
 export function mirrorTake(t: Take): Take {
   return {
@@ -329,12 +336,14 @@ function shortBy({ p }: Shape, body: RigBody, k: number, to: Vec3): number {
 /**
  * Sets the player's own path over the pitch: a softened version of the hips' path, starting at 0.
  * `standing` is where the hips are relative to the player at the end, or at the start for moves that begin on their feet.
+ * The player turns with their `hips`, with the `path` they run, or not at all.
  */
-export function travel(t: Take, { soft = 6, turn = 'none', hips = [0, 0] }: { soft?: number; turn?: 'none' | 'hips'; hips?: [number, number] } = {}): Take {
+export function travel(t: Take, { soft = 6, turn = 'none', hips = [0, 0] }: { soft?: number; turn?: 'none' | 'hips' | 'path'; hips?: [number, number] } = {}): Take {
   const x = soften(t.root.map(r => r[0]), soft, true), z = soften(t.root.map(r => r[2]), soft, true);
   let last = 0;
+  const end = x.length - 1, way = (f: number) => { const a = Math.max(0, f - 3), b = Math.min(end, f + 3); return Math.atan2(x[b] - x[a], z[a] - z[b]); };
   const yaw = turn === 'none' ? t.rot.map(() => 0) : soften(t.rot.map((r, f) => {
-    let h = heading(r);
+    let h = turn === 'path' ? way(f) : heading(r);
     if (f > 0) h = last + Math.atan2(Math.sin(h - last), Math.cos(h - last));
     return (last = h);
   }), soft, true);

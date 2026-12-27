@@ -6,10 +6,12 @@ import { timing } from '../config/timing';
 
 export type KickKind = 'chip' | 'punt' | 'dropKick' | 'placeKick';
 type V3 = [number, number, number];
+/** Speed over time: seconds, metres a second ahead, and to the right. Even changes in between. */
+export type Pace = [t: number, ahead: number, right: number][];
 
 interface Kick {
-  /** Speed of the kicker over time: seconds, metres a second ahead, and to the right. Even changes in between. */
-  pace: [t: number, ahead: number, right: number][];
+  /** Speed of the kicker. */
+  pace: Pace;
   contact: number;
   /** When the hands let go. A placed ball has none. */
   drop?: number;
@@ -38,8 +40,9 @@ const KICKS: Record<KickKind, Kick> = {
 };
 
 /** How far a kicker has come since the kick began: x to the right and z backwards, metres. Always facing ahead. */
-export function kickerAt(kind: KickKind, t: number, out: Float64Array): void {
-  const { pace } = KICKS[kind];
+export function kickerAt(kind: KickKind, t: number, out: Float64Array): void { covered(KICKS[kind].pace, t, out); }
+/** The ground covered by `t`: x to the right and z backwards, metres. */
+export function covered(pace: Pace, t: number, out: Float64Array): void {
   let ahead = 0, right = 0;
   for (let i = 0; i + 1 < pace.length && pace[i][0] < t; i++) {
     const [a, va, ra] = pace[i], [b, vb, rb] = pace[i + 1], u = Math.min(t, b) - a, k = u / (b - a) / 2;
