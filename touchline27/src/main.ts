@@ -1,7 +1,12 @@
-import * as THREE from 'three';
+import { hooks } from './debug';
+import { playersScene } from './dev/players';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
-const renderer = new THREE.WebGLRenderer({ canvas });
-renderer.setSize(innerWidth, innerHeight, false);
-renderer.setClearColor(0x0b1d14);
-renderer.clear();
+const query = new URLSearchParams(location.search);
+
+try {
+  if (query.get('scene') === 'players') await playersScene(canvas, query);
+  hooks.ready = true;
+} catch (error) {
+  hooks.failed = String((error as Error).stack ?? error);
+}

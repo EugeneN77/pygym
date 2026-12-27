@@ -29,7 +29,7 @@ export const MAX_STEP = 1 / 15;
 /** Most time simulated for one frame, seconds, however long it took. */
 const MAX_FRAME = 0.25;
 /** A bone set stays in use this long after a player drops to a lower level, while the two meshes cross-fade. */
-const LEVEL_HOLD = 0.35;
+const LEVEL_HOLD = 0.6;
 /** A change of speed this sudden, m/s in one frame, is a new movement rather than an acceleration. */
 const SUDDEN = 1;
 
