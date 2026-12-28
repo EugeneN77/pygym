@@ -7,8 +7,8 @@
 <style>
   @font-face { font-family: Barlow; font-weight: 700; src: url(assets/barlow-700.woff2) format('woff2'); }
   @font-face { font-family: Barlow; font-weight: 500; src: url(assets/barlow-500.woff2) format('woff2'); }
-  :root { --ink: #f3f6f1; --quiet: #b9c6bd; --turf: #0b1d14; --glass: rgba(9, 24, 17, .72); --line: rgba(243, 246, 241, .22); --ball: #ffcf48; }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root { --ink: #f3f6f1; --chalk: #f3f6f1; --you: #b8f03a; --them: #ff8b2c; --quiet: #b9c6bd; --turf: #0b1d14; --glass: rgba(9, 24, 17, .72); --line: rgba(243, 246, 241, .22); --ball: #ffcf48; }
+  *, ::before { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--turf); color: var(--ink); font: 500 16px/1.35 Barlow, sans-serif; }
   #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
   [hidden] { display: none !important; }
@@ -61,6 +61,24 @@
   .ui[data-screen=message] { display: grid; place-items: center; background: var(--turf); }
   .big { max-width: 30em; font-size: 22px; line-height: 1.35; text-align: center; white-space: normal; }
   button.big { width: 100%; max-width: none; height: 100%; border: 0; background: none; }
+
+  /* The controls. Safe area first, then the thumb's reach: what you do with your body sits lowest, passes above it, the other side's ball to the left. */
+  .controls { position: fixed; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden; }
+  .buttons { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); }
+  .buttons div { position: absolute; display: grid; place-items: center; text-align: center; font: 700 17px/1.02 Barlow, sans-serif; text-shadow: 0 1px 3px rgba(4, 12, 8, .8); }
+  .buttons .main { width: 136px; height: 88px; right: 0; bottom: 0; font-size: 21px; color: #1b1503; text-shadow: none; }
+  .buttons .right { width: 104px; height: 76px; right: 0; bottom: 102px; } .buttons .left { width: 104px; height: 76px; right: 118px; bottom: 102px; }
+  .buttons .read { width: 104px; height: 76px; right: 150px; bottom: 6px; }
+  .buttons svg { position: absolute; inset: 0; } .buttons span { position: relative; width: min-content; } .buttons .main span { white-space: nowrap; width: auto; }
+  .buttons path { fill: var(--glass); stroke: var(--chalk); stroke-width: 2.5; } .buttons .main path { fill: var(--ball); stroke: #1b1503; stroke-opacity: .5; }
+  .buttons .right svg { transform: scaleX(-1); } .buttons .left span { left: 7px; } .buttons .right span { left: -7px; }
+  .buttons [data-off] { opacity: .42; }
+  .buttons [data-held] path { fill: var(--chalk); } .buttons [data-held] { color: #0b1d14; text-shadow: none; transform: scale(.95); }
+  .stick { position: absolute; width: 0; height: 0; left: calc(max(16px, env(safe-area-inset-left)) + 78px); top: calc(100% - max(16px, env(safe-area-inset-bottom)) - 78px); opacity: .5; }
+  .stick[data-held] { left: 0; top: 0; opacity: 1; }
+  .stick::before { content: ''; position: absolute; width: 112px; height: 112px; left: -56px; top: -56px; border-radius: 50%; border: 2.5px solid var(--chalk); background: rgba(9, 24, 17, .34); }
+  .stick i { position: absolute; width: 50px; height: 50px; left: -25px; top: -25px; border-radius: 50%; border: 5px solid var(--you); background: rgba(9, 24, 17, .55); }
+  .stick[data-held] i { background: var(--you); }
 </style>
 </head>
 <body>

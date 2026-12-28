@@ -2,6 +2,7 @@ import type { Weather } from '../config/match';
 import type { QualityName } from '../config/quality';
 import { SHOTS, type ShotName } from '../config/shots';
 import { formatReport, PRESET_NAMES, verdict, type CaseResult, type DeviceInfo, type Verdict } from './report';
+import { button, el, type Child } from '../ui/theme';
 import { copyText, MESSAGES } from './support';
 
 export type Screen = 'menu' | 'test' | 'results' | 'look' | 'credits' | 'message' | 'problem';
@@ -13,19 +14,6 @@ export interface Handlers {
 
 const VERDICTS: Record<Verdict, string> = { PASS: 'Pass', FAIL: 'Too slow', 'no target': '–', 'NOT VALID': 'Not valid' };
 const WEATHERS: Record<Weather, string> = { clear: 'Clear', floodlit: 'Night', rain: 'Rain' };
-
-type Child = Node | string;
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', ...children: Child[]): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  if (className) e.className = className;
-  e.append(...children);
-  return e;
-}
-function button(label: string, className: string, press: () => void): HTMLButtonElement {
-  const b = el('button', className, label);
-  b.type = 'button'; b.addEventListener('click', press);
-  return b;
-}
 
 /** The screens on top of the picture. It only shows things: every decision is in app.ts. */
 export class Ui {

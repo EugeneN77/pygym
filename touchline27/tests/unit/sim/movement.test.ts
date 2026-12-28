@@ -12,7 +12,7 @@ test('a sharp cut is told once, with its side', () => {
 test('turning right round ends in a run the other way, without a jump', () => { const r = reversed(8, 3); expect(r.vz).toBeGreaterThan(6); expect(r.mostChange).toBeLessThan(1); });
 test('bodies never share the same ground', () => { expect(closestPair(crowded(14, 5))).toBeGreaterThan(0.55); expect(longestStride(14, 5)).toBeLessThan(0.3); });
 test('half the stick is half the speed', () => expect(settledSpeed({ y: 0.5 }) / settledSpeed({ y: 1 })).toBeCloseTo(0.5, 1));
-test('a thumb that only rests on the stick moves nobody', () => expect(settledSpeed({ y: 0.1 })).toBeLessThan(0.01));
+test('a stick that is hardly pushed moves nobody. The dead zone of the thumb itself is in input.test.ts', () => expect(settledSpeed({ y: 0.015 })).toBeLessThan(0.01));
 test('somebody slow faces what they look at, somebody fast the way they run', () => { expect(facingAfter({ speed: 1.5, look: 1 })).toBeCloseTo(1, 1); expect(facingAfter({ speed: 7, look: 1 })).toBeCloseTo(0, 1); });
 test('whoever runs to a place stops there', () => { const r = runningTo(12); expect(r.past).toBeLessThan(0.35); expect(r.off).toBeLessThan(0.15); expect(r.seconds).toBeLessThan(3.2); });
 test('whoever runs off the pitch stops before the boards', () => expect(offThePitch()).toBeWithin(1.5, 3));

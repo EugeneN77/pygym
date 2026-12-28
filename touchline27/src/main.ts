@@ -6,6 +6,7 @@ import { lineupScene } from './dev/lineup';
 import { movesScene } from './dev/moves';
 import { playersScene } from './dev/players';
 import { shotsScene } from './dev/shots';
+import { touchScene } from './dev/touch';
 import { worldScene } from './dev/world';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
@@ -20,6 +21,7 @@ try {
   if (query.get('scene') === 'board') await boardScene(canvas, query);
   if (query.get('scene') === 'clip') await clipScene(canvas);
   if (query.get('scene') === 'shots') await shotsScene(canvas);
+  if (query.get('scene') === 'touch') touchScene();
   if (!hooks.failed) hooks.ready = true;
 } catch (error) {
   hooks.failed = String((error as Error).stack ?? error);

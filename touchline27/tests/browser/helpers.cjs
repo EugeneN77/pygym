@@ -14,12 +14,13 @@ function check(name, pass, detail = '') {
   console.log(`${pass ? 'ok  ' : 'FAIL'} ${name}${detail === '' ? '' : `: ${detail}`}`);
 }
 
-async function open({ width = 1280, height = 720, before } = {}) {
+/** `phone` gives a touch screen that many real pixels wide and high, with `width` and `height` still in the page's own. */
+async function open({ width = 1280, height = 720, phone, before } = {}) {
   mkdirSync(out, { recursive: true });
   const { serve } = await import('../../scripts/serve.mjs');
   const server = await serve(folder, 0);
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const page = await browser.newPage({ viewport: { width, height } });
+  const page = await browser.newPage({ viewport: { width, height }, ...(phone ? { hasTouch: true, isMobile: true, deviceScaleFactor: phone / width } : {}) });
   const errors = [];
   // Taking a screenshot makes the software driver grumble about ReadPixels. That is this script's doing.
   page.on('console', m => { if (/error|warning/.test(m.type()) && !m.text().includes('GPU stall due to ReadPixels')) errors.push(m.text().slice(0, 600)); });

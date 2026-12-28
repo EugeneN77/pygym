@@ -24,8 +24,8 @@ export const running = defineConfig('running', {
   carrying: 0.95,
   /** How far outside the playing area the boards are, and how hard somebody brakes in front of them, m/s². */
   boards: 2.7, stops: 9,
-  /** A stick pushed less than this does nothing. */
-  deadZone: 0.12,
+  /** A stick pushed less than this does nothing. The thumb's own dead zone, 12%, is taken off before that, in src/ui/input.ts. */
+  deadZone: 0.02,
 }, {
   fastest: [7, 11], slow: [0.4, 1], byPace: [0, 0.01], speedUp: [2, 12], brake: [3, 15], grip: [3, 20], cutAngle: [20, 90], cutSpeed: [2, 9], cutTime: [0.1, 0.5],
   cutCost: [0, 0.6], cutCostMore: [0, 0.8], cutGrip: [1, 10], shuffle: [0, 5], turning: [2, 20], room: [0.4, 1.2], roomDown: [0.2, 1], tiredCost: [0, 0.4], tires: [10, 600], rests: [10, 600], carrying: [0.8, 1], boards: [1, 6], stops: [5, 20], deadZone: [0, 0.4],
