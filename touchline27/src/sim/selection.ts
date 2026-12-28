@@ -17,6 +17,12 @@ function withBall(state: MatchState): number {
   return pass && players[pass.to].team === 0 ? pass.to : -1;
 }
 
+/** Whether somebody can be under a kick by the time it comes down. The way they run now does not count. */
+export function inTime(state: MatchState, p: PlayerState): boolean {
+  if (!state.landing) return false;
+  const { x, z } = markBall(state); return timeTo(p, x, z, 0, 0, false) <= state.landing.in + control.late;
+}
+
 /** Hands control on when somebody else has the ball, or can get to it much sooner. */
 export function select(state: MatchState): void {
   const was = state.selected; choose(state); state.chosenFor = state.selected === was ? state.chosenFor + STEP : 0;
@@ -29,6 +35,8 @@ function choose(state: MatchState): void {
   const { x, z, vx, vz } = markBall(state), now = players[state.selected]; let best: PlayerState | null = null, least = Infinity;
   for (const p of players) if (p.team === 0 && useful(p)) { const t = timeTo(p, x, z, vx, vz); if (t < least) { best = p; least = t; } }
   if (!best || best === now) return;
+  // Steering somebody who will be too late for a kick is no use to anyone.
+  if (state.landing && inTime(state, best) && !inTime(state, now)) { state.selected = best.id; return; }
   // Whoever is being steered somewhere stays the user's for longer, and longer still if they have only just been given to them. The way they run is the user's doing and does not count.
   const pushed = hypot(state.stickX, state.stickY) >= running.deadZone, gain = control.gain + (pushed ? control.steered + control.settling * Math.max(0, 1 - state.chosenFor / control.settled) : 0);
   if (now.team !== 0 || !useful(now) || timeTo(now, x, z, vx, vz, false) > least + gain) state.selected = best.id;

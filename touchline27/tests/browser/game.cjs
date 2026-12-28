@@ -91,7 +91,8 @@ async function display() {
     };
   });
   await page.addInitScript(() => { localStorage.tl27 = JSON.stringify({ minutes: 2, quality: 'high', userKicks: !location.search.includes('receive') }); });
-  await go('?still=1&auto=1&seed=1'); await page.click('.ball');
+  // A match with line-outs, and with tries and conversions by the user's side. Scrums are too rare to wait for.
+  await go('?still=1&auto=1&seed=7'); await page.click('.ball');
   await page.waitForFunction(() => [...document.querySelectorAll('.flag')].every(f => f.complete));
   // One look every quarter of a second, all through the match.
   const looks = await page.evaluate(() => { const list = [], { play, advance } = window.__tl27, s = play.session.match.state; let after = 0; while (after < 3 && list.length < 4000) { advance(15); list.push(window.look()); if (s.phase === 'fullTime') after += 0.25; } return list; });

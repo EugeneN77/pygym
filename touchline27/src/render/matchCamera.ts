@@ -143,7 +143,11 @@ class Following implements MatchCamera {
       if (landing) see(landing.x, 0, landing.z, EDGE.other);
       see(players[selected].x, 1, players[selected].z, EDGE.other); if (pass) see(pass.toX, 1, pass.toZ, EDGE.other);
     }
-    if (ball.holder >= 0) see(players[ball.holder].x, 1, players[ball.holder].z, EDGE.carrier); else see(ball.x, ball.y, ball.z, EDGE.ball);
+    if (ball.holder >= 0) see(players[ball.holder].x, 1, players[ball.holder].z, EDGE.carrier); else {
+      // It turns this much later than it wants to. So it looks to where a kick will be by then, or a ball that shoots up would leave the picture.
+      if (mode === 'high') see(ball.x + ball.vx * c.turns, Math.max(0, ball.y + ball.vy * c.turns), ball.z + ball.vz * c.turns, EDGE.ball);
+      see(ball.x, ball.y, ball.z, EDGE.ball);
+    }
   }
 
   /** What is on screen: the camera on its cable, which never hangs quite still. */

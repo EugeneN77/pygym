@@ -7,7 +7,8 @@ describe('the match camera', () => {
   const first = cameraOver(fullMatch(1));
   test('always looks up the pitch', () => { for (const f of first) if (f.mode !== 'try') expect(f.target.z).toBeLessThan(f.eye.z); });
   test('the carrier stays in the middle of the picture', () => expect(shareInside(first, 'carrier', 0.7)).toBeGreaterThan(0.97));
-  test('a high ball never leaves the picture', () => expect(shareInside(cameraOver(highBalls()), 'ball', 0.95)).toBeGreaterThan(0.99));
+  // Behind the dead-ball line it is out of play, and the seats are in the camera's way.
+  test('a high ball never leaves the picture', () => expect(shareInside(cameraOver(highBalls()), 'ball', 0.95)).toBeGreaterThan(0.999));
   test('eight of the fourteen players are in view in open play, on average', () => expect(averageVisible(first)).toBeGreaterThan(8));
   test.each([[-30, 0], [0, 0], [30, 0], [-30, 1], [0, 1], [30, 1]] as const)('a conversion from x = %i of team %i shows ball and both posts', (x, team) => expect(inPicture(conversionCamera(x, team), ['ball', 'postL', 'postR'])).toBe(true));
   test('never jerks, dips under 0.8 m or enters a stand', () => {

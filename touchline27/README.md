@@ -1,8 +1,46 @@
-# Touchline Rugby 27 · phone test
+# Touchline Rugby 27
 
-This is **stage 0** of the game: the real players, stadium and weather, running on a phone, with a test that measures how fast they draw. There are no controls and no rules yet. For **stage 1**, the movement (passing, kicking, tackles, falls, rucks, scrums) and the rules of a whole Sevens match with its opponents are built. Both can be tried on a computer, but the app does not show them yet. The [design](../docs/superpowers/specs/2026-12-27-touchline-rugby-27-design.md) describes the whole game and its stages.
+A Rugby Sevens match for Android phones, South Africa against New Zealand. It is played in 3D, in a full stadium, on touch controls, without a network connection and without asking for a single permission. The players are invented.
 
-## Using the app
+This is **stage 1** of four. Fifteens, more teams, penalties, drop goals, a tutorial and tournaments come later: the [design](../docs/superpowers/specs/2026-12-27-touchline-rugby-27-design.md) describes the whole game.
+
+## Playing
+
+Pick a side, the length, the level, who kicks off and the weather, then tap **Play**. You always attack up the screen. The player with the lime ring is yours, and control moves to whoever has the ball or can get to it best.
+
+The left thumb steers: put it down anywhere on the left side of the screen. The right thumb has up to four buttons, which change with the situation:
+
+| When | Touch | Keyboard |
+| --- | --- | --- |
+| Run | Stick, further is faster | W A S D |
+| Kick off | Aim with the stick, **Kick off**. Pull back for a short one | A, D and Space |
+| You have the ball | **Pass left**, **Pass right** | Q, E |
+| You are being tackled | **Offload left**, **Offload right**, before you go down | Q, E |
+| You want to kick | Tap **Kick** for a chip, hold it for a long one | Space |
+| A kick is coming down | Get into the ring, **Catch** | F |
+| They have the ball | **Tackle**, or **Intercept** a pass | Space, F |
+| A ruck | **Secure** yours, **Steal** theirs | Space |
+| Conversion | **Convert** while the marker is in the green | Space |
+| Pause | The icon, or Android's Back | Esc |
+
+A try is 5 points and a conversion 2. When the clock shows 0:00 the half goes on until the ball is dead.
+
+Swipe Back from the right edge. A strip along the left edge belongs to the stick.
+
+### Settings
+
+| Setting | Choices |
+| --- | --- |
+| Graphics | Performance, Balanced or High. The first start picks High on the fastest phones and Balanced on others |
+| Sound | Crowd, whistle, tackles and kicks |
+| Vibration | A tap on tackles and kicks |
+| Phone test | Measures how fast the phone draws the game |
+
+The game remembers all of this. A match is not kept when the app closes.
+
+## The phone test
+
+It is under Settings.
 
 | Button | What it does |
 | --- | --- |
@@ -37,11 +75,14 @@ The report leaves out script memory, because the browser gives a page only a sta
 
 Android 8 or newer, with an up-to-date Android System WebView. The reference phone is the Galaxy S24 Ultra.
 
-## Not tested
+## What only a phone can tell
 
-- **The app has never run on a real phone or an emulator.** The page inside it is tested in desktop Chromium with a software renderer, which says nothing about speed on a phone.
+- **The app has never run on a real phone or an emulator.** The page inside it is tested in desktop Chromium with a software renderer, which says nothing about speed, heat or battery on a phone.
+- How the touch controls feel: the delay, the reach of the buttons, and the strip along the left edge.
+- Vibration, and how the sound mix comes across on small speakers.
+- Pausing for a call, the notification shade and the app switcher.
+- Balanced and Performance on a mid-range phone.
 - The Android part is checked by its build, by Android's lint, and by `check-apk.sh`.
-- Balanced and Performance have not been tried on a mid-range phone.
 
 ## Building
 
@@ -56,6 +97,8 @@ npm run build
 ```bash
 npm run serve
 ```
+
+`npm run serve` shows the game at the address that it prints, with the keyboard controls above. Add `?seed=7` for a certain match, or `&auto=1` to let the computer play your side too.
 
 The page also has scenes for development: add `?scene=shots`, `players`, `lineup`, `world`, `moves`, `clip` or `board` to the address.
 
@@ -95,29 +138,37 @@ plays 200 matches between two equal sides and 600 short games with each of two p
 
 | 14 minutes, both sides Medium | Result | Limit |
 | --- | --- | --- |
-| Points in total | 44.51 | 25.00 to 55.00 |
-| Tries, first side | 3.38 | 1.80 to 4.50 |
-| Tries, second side | 3.68 | 1.80 to 4.50 |
-| Decided games won by the first side | 42.4% | 40.0% to 60.0% |
-| Draws | 4.5% | 0.0% to 15.0% |
-| Phases a possession | 2.72 | 1.20 to 4.00 |
-| Passes a team in 2 minutes | 9.52 | 4.00 to 20.00 |
-| Conversions good | 65.2% | 45.0% to 80.0% |
-| Kicks in play a match | 9.85 | 1.00 to 20.00 |
-| Real time against playing time, longest | 1.24 | 1.00 to 4.00 |
-| Rucks kept | 77.2% | – |
-| Tackles made | 85.8% | – |
-| Offloads a match | 22.95 | – |
-| Interceptions a match | 1.78 | – |
+| Points in total | 43.66 | 25.00 to 55.00 |
+| Tries, first side | 3.56 | 1.80 to 4.50 |
+| Tries, second side | 3.36 | 1.80 to 4.50 |
+| Decided games won by the first side | 52.9% | 40.0% to 60.0% |
+| Draws | 5.5% | 0.0% to 15.0% |
+| Phases a possession | 2.73 | 1.20 to 4.00 |
+| Passes a team in 2 minutes | 9.53 | 4.00 to 20.00 |
+| Conversions good | 65.3% | 45.0% to 80.0% |
+| Kicks in play a match | 9.56 | 1.00 to 20.00 |
+| Real time against playing time, longest | 1.25 | 1.00 to 4.00 |
+| Rucks kept | 77.0% | – |
+| Tackles made | 85.9% | – |
+| Offloads a match | 23.50 | – |
+| Interceptions a match | 1.68 | – |
 
 | 2 minutes against | Average wins | Points for and against | Stick up wins | Points for and against |
 | --- | --- | --- | --- | --- |
-| Easy | 93.7% | 16.7 to 3.5 | 78.8% | 10.4 to 3.2 |
-| Medium | 75.2% | 11.8 to 6.1 | 45.6% | 5.5 to 5.9 |
-| Hard | 56.5% | 8.8 to 7.7 | 24.8% | 2.9 to 7.6 |
-| Expert | 34.9% | 6.5 to 9.7 | 14.2% | 1.5 to 9.3 |
+| Easy | 95.4% | 16.1 to 3.3 | 75.1% | 10.5 to 3.6 |
+| Medium | 74.8% | 11.7 to 6.2 | 42.1% | 5.3 to 6.4 |
+| Hard | 54.0% | 8.8 to 8.1 | 24.0% | 2.7 to 8.1 |
+| Expert | 33.2% | 6.1 to 10.2 | 11.3% | 1.5 to 9.9 |
 
 The limits for these are `FAIR` in `src/dev/season.ts`.
+
+### Does the picture agree with the rules?
+
+```bash
+npm run judge -- --matches 24
+```
+
+plays 24 matches through everything but the drawing, and measures every picture: feet that slide, joints that jump, a ball that is not in the hand or not on the boot, bodies inside each other, and players who are not where the rules have them. It fails if something is off by too much or too often. The limits are in `src/dev/judge.ts`.
 
 ### Checks
 
@@ -128,7 +179,7 @@ npm run typecheck
 npm test
 ```
 
-The browser checks use Playwright, which has to be installed separately. Each reads the last build:
+The browser checks use Playwright, which has to be installed separately. Each reads the last build, or the folder that is named after it, such as the files out of an APK:
 
 | Command | Checks |
 | --- | --- |
@@ -137,10 +188,15 @@ The browser checks use Playwright, which has to be installed separately. Each re
 | `node tests/browser/shots.cjs` | Draw calls, triangles and memory for every camera, weather and preset |
 | `node tests/browser/bench.cjs` | Every screen of the phone test |
 | `node tests/browser/match.cjs` | Plays a whole match of 14 minutes and checks draw calls, triangles, textures and memory |
+| `node tests/browser/game.cjs` | Start screen, settings, a match, pause, full time, and every sign on the display |
+| `node tests/browser/touch.cjs` | Thumbs on the stick and the buttons |
+| `node tests/browser/sound.cjs` | What is heard, and when it goes quiet |
+| `node tests/browser/crowd.cjs` | The crowd at rest, after a try, and settling down |
 | `node tests/browser/faults.cjs` | Missing files, refused shaders, slow starts and memory growth |
 | `node tests/browser/moves.cjs` | Plays all 71 moves and draws each as a strip into `out/moves/`, and checks the viewer |
 | `node tests/browser/board.cjs medium` | Plays a match of one minute with the keyboard and saves a picture of every phase into `out/board/` |
 | `node tests/browser/clip.cjs` | Records `out/match.mp4` and `out/stride.mp4`. Needs ffmpeg |
+| `node tests/browser/clip.cjs game 30 7` | Films 30 seconds of the app itself, match 7, into `out/game.mp4` |
 | `node tests/browser/clip.cjs --set movement` | Records running, passing and kicking, the ten tackles, and getting up as four films |
 
 ### The APK
@@ -160,7 +216,7 @@ Then, after `npm run build`:
 bash android/build-apk.sh
 ```
 ```bash
-bash android/check-apk.sh out/touchline27-stage0.apk
+bash android/check-apk.sh out/touchline-rugby-27.apk
 ```
 
 `make-key.sh` puts the signing key in `~/tl27-keys`, outside this public repository. Android accepts an update only if it is signed with the same key, so keep a copy of both files somewhere safe. Set `TL27_KEYS` to use a key kept elsewhere.
@@ -187,10 +243,14 @@ All but `shots.ts` and `match.ts` check their numbers at start-up, so a typo fai
 | --- | --- |
 | `src/config/quality.ts` | The four presets: sharpness, shadows, grass, crowd, glow |
 | `src/config/anim.ts` | Blending times, lean, planted feet, differences between players |
-| `src/config/timing.ts` | How long contacts, passes, kicks and getting up take. The rules will use the same numbers |
+| `src/config/timing.ts` | How long contacts, passes, kicks and getting up take. The rules use the same numbers |
+| `src/config/rules.ts` | Pitch, points, clock, set pieces |
+| `src/config/play.ts` | Speeds, passes, kicks, tackles, rucks, who gets control, and how the computer thinks |
+| `src/config/skill.ts` | The four levels |
+| `src/config/camera.ts` | The camera of a match |
 | `src/config/light.ts` | Sun, floodlights, fog and exposure per weather |
 | `src/config/shots.ts` | Cameras |
 | `src/config/stadium.ts` | Pitch and stands |
 | `src/config/match.ts` | Seed and starting weather |
 
-[Credits and licences](CREDITS.md) · [Decisions made while building](../docs/superpowers/plans/2026-12-27-touchline-27-stage-0-decisions.md)
+[Credits and licences](CREDITS.md). Decisions made while building: [phone test](../docs/superpowers/plans/2026-12-27-touchline-27-stage-0-decisions.md), [movement](../docs/superpowers/plans/2026-12-27-touchline-27-stage-1a-decisions.md), [rules](../docs/superpowers/plans/2026-12-27-touchline-27-stage-1b-decisions.md), [match](../docs/superpowers/plans/2026-12-27-touchline-27-stage-1c-decisions.md).

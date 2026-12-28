@@ -6,6 +6,7 @@ import { timing } from '../config/timing';
 import { hypot } from '../core/math';
 import { gather } from './ball';
 import { across, dir, emit, STEP } from './flow';
+import { steer } from './movement';
 import type { MatchState, Pass, PlayerState, Side } from './types';
 
 export const flightTime = (metres: number): number => passes.flight + passes.perMetre * metres;
@@ -74,14 +75,15 @@ export function tryIntercept(state: MatchState, p: PlayerState): void {
   emit(state, { type: 'intercept', player: p.id, in: handOn(state, p) });
 }
 const reachOf = ({ setup }: MatchState, p: PlayerState): number => (p.team === 0 && !setup.autoplay ? passes.interceptReach : SKILL[setup.difficulty].interceptReach);
-/** Seconds until a pass comes within somebody's reach, or gets closest to them. */
+/** Seconds until a pass comes within somebody's reach, or gets closest to them, if both go on as they are: they may still be turning to where they want to run. */
 function handOn(state: MatchState, p: PlayerState): number {
   // The ball still flies on in the step in which this is asked.
   const { pass } = state, most = timing.intercept; if (!pass) return most / 2;
-  let least = Infinity, at = 0;
+  const will = { ...p }; let least = Infinity, at = 0;
   for (let t = STEP; t <= most; t += STEP) {
+    steer(will, p.wishX, p.wishZ, p.look, STEP); will.x += will.vx * STEP; will.z += will.vz * STEP;
     const u = (pass.time + t - pass.wait) / pass.flight; if (u < passes.openFrom) continue; if (u > passes.openTo) break;
-    const far = hypot(pass.fromX + (pass.toX - pass.fromX) * u - p.x - p.vx * t, pass.fromZ + (pass.toZ - pass.fromZ) * u - p.z - p.vz * t); if (far <= reachOf(state, p)) return t - STEP;
+    const far = hypot(pass.fromX + (pass.toX - pass.fromX) * u - will.x, pass.fromZ + (pass.toZ - pass.fromZ) * u - will.z); if (far <= reachOf(state, p)) return t - STEP;
     if (far < least) { least = far; at = t - STEP; }
   }
   return at;

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { defending, gapAfter, heldKickThroughTry, meets, passAtTackleEnd, play, selectedDuring, selectionAfterFall, selectionChanges, SITUATIONS, statsAfterOffload, takenAway, tapsOn, twoEqualDefenders, underTheBall } from './drive';
+import { defending, gapAfter, heldKickThroughTry, meets, passAtTackleEnd, play, selectedDuring, selectionAfterFall, selectionChanges, SITUATIONS, statsAfterOffload, takenAway, tapsOn, steeredUnderKick, twoEqualDefenders, underTheBall } from './drive';
 
 test.each(SITUATIONS)('$name shows the right buttons', ({ make, buttons }) => expect(make().buttons()).toEqual(buttons));
 test('a button held since before the conversion does not take it', () => { const m = heldKickThroughTry(); play(m, 2, { main: true }); expect(m.state.phase).toBe('conversion'); });
@@ -15,6 +15,9 @@ test('control goes with the ball: to the receiver as it leaves the hands, to who
 });
 test('letting go of the stick tracks the carrier', () => expect(gapAfter(defending({ stick: 0 }), 2)).toBeLessThan(gapAfter(defending({ stick: 0 }), 0)));
 test('letting go of the stick runs under a high kick', () => { const u = underTheBall(); expect(u.far).toBeGreaterThan(5); expect(u.holder).toBe(0); });
+test('under a high kick control goes to somebody who can be there in time, even while the user steers somebody who cannot', () => expect(steeredUnderKick(40, 8)).toBe(1));
+test('whoever can be under a high kick in time stays the user\'s, although a team-mate is nearer', () => expect(steeredUnderKick(10, 3)).toBe(0));
+test('a kick that nobody can reach in time takes nobody off the user', () => expect(steeredUnderKick(60, 45)).toBe(0));
 test('an offload is also a pass in the numbers', () => expect(statsAfterOffload()).toMatchObject({ passes: [1, 0], offloads: [1, 0] }));
 test.each([[0, 10, 0, -8], [0, 10, 0, 6], [5, 5, -8, 0], [3, 12, 4, -6], [-8, 2, 5, 5], [0, 4, 0, 0]])('the moment at which two runners meet is right: from %d, %d at %d, %d', (x, z, vx, vz) => { const { far, reaches } = meets(x, z, vx, vz); expect(far).toBeCloseTo(reaches, 1); });
 test('somebody faster who runs away is not reached', () => expect(meets(0, 10, 0, 11).time).toBe(6));

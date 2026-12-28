@@ -3,6 +3,7 @@ import { PerspectiveCamera } from 'three';
 import '../sim/drive';
 import { guideOf } from '../../../src/render/markers';
 import { createMatch, IDLE } from '../../../src/sim/match';
+import { inTime } from '../../../src/sim/selection';
 import type { Match, MatchState } from '../../../src/sim/types';
 import { createHud } from '../../../src/ui/hud';
 import { fullMatch } from './camera';
@@ -13,7 +14,7 @@ export function stateWith({ ball, ...rest }: { ball?: object } & Record<string, 
 }
 
 const WANTED: Record<string, (m: Match) => boolean> = {
-  kickOff: m => m.buttons().main?.id === 'kickOff', kickInAir: m => m.buttons().read?.id === 'catch',
+  kickOff: m => m.buttons().main?.id === 'kickOff', kickInAir: m => m.buttons().read?.id === 'catch' && inTime(m.state, m.state.players[m.state.selected]),
   held: m => { const { left, right } = m.buttons(); return left?.id === 'offloadL' && (left.enabled || right!.enabled); },
   ruckOurs: m => m.buttons().main?.id === 'secure' && m.buttons().main!.enabled, ruckTheirs: m => m.buttons().main?.id === 'steal' && m.buttons().main!.enabled,
   ruckDone: m => m.state.phase === 'ruck' && !m.buttons().main?.enabled, conversion: m => m.buttons().main?.id === 'convert', theirConversion: m => m.state.phase === 'conversion' && m.state.scored?.team === 1,

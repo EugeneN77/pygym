@@ -3,6 +3,7 @@ package game.touchline.rugby27;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -41,6 +42,9 @@ public final class MainActivity extends Activity {
     /** Two crashes closer together than this, in milliseconds, mean that starting again will not help. */
     private static final long TOO_SOON = 60_000;
 
+    /** The thumb that steers often starts at the left edge, where a swipe would go back. So many dp of it belong to the game. Back still works from the right edge. */
+    private static final int EDGE = 48;
+
     /** Null only once the page has crashed for good. */
     private WebView web;
     private long lastClosed = -TOO_SOON;
@@ -78,6 +82,11 @@ public final class MainActivity extends Activity {
         settings.setTextZoom(100); // large system text would push buttons off the screen
         web.setWebViewClient(new GameClient());
         web.addJavascriptInterface(new Touch(), "tl27Touch");
+        if (Build.VERSION.SDK_INT >= 29) {
+            int strip = Math.round(EDGE * getResources().getDisplayMetrics().density);
+            web.addOnLayoutChangeListener((view, left, top, right, bottom, l, t, r, b) ->
+                    view.setSystemGestureExclusionRects(Collections.singletonList(new Rect(0, 0, strip, bottom - top))));
+        }
         setContentView(web);
         web.loadUrl(HOME + query);
     }

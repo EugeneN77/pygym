@@ -3,6 +3,7 @@ import { Vector3, type Camera } from 'three';
 import { PITCH, rules } from '../config/rules';
 import { clamp } from '../core/math';
 import { buttonsOf } from '../sim/buttons';
+import { inTime } from '../sim/selection';
 import type { Match, MatchState, Phase, PieceKind, SimEvent, SquadPlayer, Team } from '../sim/types';
 import { other } from '../game/nations';
 import { el } from './theme';
@@ -31,7 +32,7 @@ export function promptFor(state: MatchState): string {
     case 'steal': return 'Tap Steal';
   }
   if (left?.id === 'offloadL' && (left.enabled || right?.enabled)) return 'Offload before you go down';
-  return read?.id === 'catch' ? 'Get under it, then tap Catch' : '';
+  return read?.id !== 'catch' ? '' : inTime(state, state.players[state.selected]) ? 'Get under it, then tap Catch' : 'Chase the ball';
 }
 /** Seconds as `m:ss`. It says 0:00 only when time is up. */
 export function clockText(seconds: number): string { const s = Math.max(0, Math.ceil(seconds)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }

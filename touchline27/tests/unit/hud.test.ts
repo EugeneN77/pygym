@@ -9,6 +9,10 @@ test.each([
   [{ half: 1, phase: 'lineout' }, '1st half · Lineout'], [{ half: 2, phase: 'open', lastPlay: true }, 'Last play'], [{ phase: 'halfTime' }, 'Half-time']])('status %#', (state, text) => expect(statusLine(stateWith(state))).toBe(text));
 test('a ball over the line is not a negative distance away', () => expect(statusLine(stateWith({ phase: 'open', attacking: 0, ball: { z: -53 } }))).toBe('1st half · Phase 1 · 0 m'));
 test.each([['kickOff', 'Aim, then tap Kick off. Pull back for a short one'], ['kickInAir', 'Get under it, then tap Catch'], ['held', 'Offload before you go down'], ['ruckOurs', 'Tap Secure'], ['ruckTheirs', 'Tap Steal'], ['conversion', 'Tap Convert in the green']])('prompt for %s', (s, text) => expect(promptFor(situation(s))).toBe(text));
+test('nobody is told to get under a kick that they cannot reach', () => {
+  const state = situation('kickInAir'), p = state.players[state.selected]; Object.assign(p, { x: state.landing!.x, z: state.landing!.z + 60 }); expect(promptFor(state)).toBe('Chase the ball');
+  Object.assign(p, { z: state.landing!.z + 2 }); expect(promptFor(state)).toBe('Get under it, then tap Catch'); state.landing = null; expect(promptFor(state)).toBe('Chase the ball');
+});
 test('no advice when there is nothing to tap', () => { expect(promptFor(situation('ruckDone'))).toBe(''); expect(promptFor(situation('theirConversion'))).toBe(''); });
 test('nothing is written to the page when nothing changed', () => expect(pageWrites(60, still())).toBe(0));
 test('and little when only the clock and one player move', () => expect(pageWrites(60, moving())).toBeWithin(20, 150));

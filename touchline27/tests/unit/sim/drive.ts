@@ -832,6 +832,12 @@ export function gapAfter({ m, stick }: { m: Match; stick: number }, seconds: num
 export function underTheBall(): { far: number; holder: number } {
   const m = match({ team: 1, carrier: [0, -10], foes: [[6, 22]] }), { state } = m, [p] = state.players; state.selected = 0; startKick(state, 'punt', 0, 0.5); launched(m); const far = hypot(p.x - state.landing!.x, p.z - state.landing!.z); playUntil(m, s => s.ball.holder >= 0 || s.landing === null, 4); return { far, holder: state.ball.holder };
 }
+/** They kick high. The user steers a player so many metres from where it will land, and a team-mate stands `mate` metres from there. Who is the user's a moment later. */
+export function steeredUnderKick(own: number, mate: number): number {
+  const m = match({ team: 1, carrier: [0, -10], foes: [[0, 40], [0, 40]] }), { state } = m, [p, q] = state.players; state.selected = 0; startKick(state, 'punt', 0, 0.5); launched(m); const { x, z } = state.landing!;
+  Object.assign(p, { x: x - own, z, vx: 0, vz: 0, onside: true }); Object.assign(q, { x: x + mate, z, vx: 0, vz: 0, onside: true }); state.selected = 0; state.chosenFor = 0;
+  play(m, 0.3, { x: 1 }); return state.selected;
+}
 /** Somebody who taps on six times a second for a quarter of a second longer than the button is there. What came of it in twenty matches: balls won, kicks nobody meant, and dives at nobody just after a ruck. */
 export function tapsOn(what: 'steal' | 'secure'): { won: number; kicks: number; dives: number } {
   let won = 0, kicks = 0, dives = 0;

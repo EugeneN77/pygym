@@ -39,7 +39,7 @@ export function cameraOver(match: Iterable<Match>): Film {
     const at = (i: number): P => [state.players[i].x, 1, state.players[i].z];
     film.push({
       mode: camera.mode, at: state.time, open: state.phase === 'open' || state.phase === 'tackle', eye, target: camera.target.clone(), fov: camera.fov, carrier: ball.state === 'held' && ball.holder >= 0 ? at(ball.holder) : null,
-      ball: [ball.x, ball.y, ball.z], flying: ball.state === 'kick' && ball.bounces === 0, landing: state.landing ? [state.landing.x, 0, state.landing.z] : null, players: state.players.map((_, i) => at(i)), cut,
+      ball: [ball.x, ball.y, ball.z], flying: ball.state === 'kick' && ball.bounces === 0 && Math.abs(ball.z) < PITCH.halfLength + PITCH.inGoal, landing: state.landing ? [state.landing.x, 0, state.landing.z] : null, players: state.players.map((_, i) => at(i)), cut,
     });
   }
   return film;

@@ -1,4 +1,5 @@
 // Records out/match.mp4 (match camera, 8 s) and out/stride.mp4 (jog to run from the side, at a quarter of the speed).
+// node tests/browser/clip.cjs game [seconds] [seed] [from second] [pictures a second] [weather] films the app itself, with its display, while the computer plays both sides.
 // With --set movement: the four films of src/dev/films.ts, for judging how players move.
 // Several browsers share the work. Each steps through the whole scene but draws only its own part.
 // Usage: node tests/browser/clip.cjs [match|stride] [seconds], node tests/browser/clip.cjs play [seconds] [seed] [from second] for a real match, or node tests/browser/clip.cjs --set movement [film]
@@ -20,6 +21,31 @@ if (movement && second !== 'movement') throw new Error(`No set called ${second}.
 if (first === 'play') CLIPS.play.set = `window.__tl27.play(${Number(third) || 1}, ${Number(process.argv[5]) || 0})`;
 const names = movement ? [third].filter(Boolean).concat(third ? [] : Object.keys(CLIPS).filter(n => CLIPS[n].own)) : first ? [first] : ['match', 'stride'], seconds = Number((!movement && second) || 8), WORKERS = 4;
 
+/** The app as it is on a phone, and one match of a minute in it. Its steps are fixed, so every browser sees the same match. */
+const GAME = { width: 891, height: 411, phone: 1782 };
+async function game([seconds = 8, seed = 3, from = 0, fps = 60, weather = 'floodlit']) {
+  const folder = join(out, 'frames-game'), total = Math.round(seconds * fps), each = 60 / fps, part = Math.ceil(total / WORKERS);
+  rmSync(folder, { recursive: true, force: true }); mkdirSync(folder, { recursive: true });
+  const problems = await Promise.all(Array.from({ length: WORKERS }, async (_, w) => {
+    const { page, errors, go, close } = await open(GAME);
+    await page.addInitScript(keep => { localStorage.tl27 = keep; }, JSON.stringify({ minutes: 1, weather, quality: 'high' }));
+    await go(`?still=1&auto=1&seed=${seed}`); await page.waitForFunction(() => window.__tl27.settled(), null, { timeout: 60_000 }); await page.click('.ball');
+    await page.evaluate(n => window.__tl27.advance(n), Math.round(from * 60) + w * part * each);
+    for (let i = w * part; i < Math.min(total, (w + 1) * part); i++) {
+      await page.evaluate(n => { window.__tl27.advance(n); window.__tl27.draw(); }, each);
+      await page.screenshot({ path: join(folder, `${String(i).padStart(4, '0')}.jpg`), type: 'jpeg', quality: 92 });
+    }
+    await close();
+    return errors;
+  }));
+  encode(folder, fps, 'game', problems);
+}
+
+function encode(folder, fps, name, problems) {
+  execFileSync('ffmpeg', ['-y', '-v', 'error', '-framerate', String(fps), '-i', join(folder, '%04d.jpg'), '-c:v', 'libx264', '-crf', '19', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', join(out, `${name}.mp4`)]);
+  check(`${name}.mp4 recorded without errors`, problems.flat().length === 0, problems.flat().slice(0, 2).join('\n'));
+}
+
 async function record(name) {
   const clip = CLIPS[name], folder = join(out, `frames-${name}`);
   rmSync(folder, { recursive: true, force: true }); mkdirSync(folder, { recursive: true });
@@ -35,10 +61,8 @@ async function record(name) {
     await close();
     return errors;
   }));
-  const file = join(out, `${name}.mp4`);
-  execFileSync('ffmpeg', ['-y', '-v', 'error', '-framerate', String(clip.fps), '-i', join(folder, '%04d.jpg'), '-c:v', 'libx264', '-crf', '19', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', file]);
-  check(`${name}.mp4 recorded without errors`, problems.flat().length === 0, problems.flat().slice(0, 2).join('\n'));
+  encode(folder, clip.fps, name, problems);
 }
 
-(async () => { for (const name of names) await record(name); finish(); })()
+(async () => { if (first === 'game') await game(process.argv.slice(3).map(v => (Number.isNaN(Number(v)) ? v : Number(v)))); else for (const name of names) await record(name); finish(); })()
   .catch(error => { console.error(String(error).slice(0, 2500)); process.exit(1); });
