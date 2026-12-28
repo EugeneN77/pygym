@@ -41,6 +41,16 @@ export function createMatchView(renderer: THREE.WebGLRenderer, assets: Assets, {
   const distance = new Float32Array(count), priority = new Uint8Array(count), levels = new Uint8Array(count).fill(1), next = new Uint8Array(count);
   const focus = new THREE.Vector3(), target = new THREE.Vector3();
   let time = 0;
+  const pick = (agents: readonly AgentState[]): void => {
+    for (let i = 0; i < count; i++) distance[i] = Math.hypot(agents[i].x - camera.position.x, camera.position.y - 1, agents[i].z - camera.position.z);
+    pickLevels(distance, priority, quality.nearPlayers, levels, next); levels.set(next);
+    for (let i = 0; i < count; i++) agents[i].level = levels[i] as 0 | 1 | 2;
+  };
+  const present = (dt: number, from: Animator): void => {
+    time += dt;
+    players.update(from.pose, levels, dt, camera); marks.update(from);
+    crowd.update(time); pitch.update(time); effects.update(dt, camera); lighting.update(focus);
+  };
 
   return {
     scene, camera, animator, players,
@@ -60,15 +70,9 @@ export function createMatchView(renderer: THREE.WebGLRenderer, assets: Assets, {
       focus.set(shot.focus[0] + ox, 0, shot.focus[1] + oz);
     },
     /** Moves players, crowd and rain on by `dt` seconds. Aim the camera first. */
-    update(dt: number, agents: readonly AgentState[]) {
-      time += dt;
-      for (let i = 0; i < count; i++) distance[i] = Math.hypot(agents[i].x - camera.position.x, camera.position.y - 1, agents[i].z - camera.position.z);
-      pickLevels(distance, priority, quality.nearPlayers, levels, next); levels.set(next);
-      for (let i = 0; i < count; i++) agents[i].level = levels[i] as 0 | 1 | 2;
-      animator.update(dt, agents);
-      players.update(animator.pose, levels, dt, camera); marks.update(animator);
-      crowd.update(time); pitch.update(time); effects.update(dt, camera); lighting.update(focus);
-    },
+    update(dt: number, agents: readonly AgentState[]) { pick(agents); animator.update(dt, agents); present(dt, animator); },
+    /** The same for players that have their own animator, which has been moved on already. */
+    present(dt: number, agents: readonly AgentState[], from: Animator) { pick(agents); present(dt, from); },
     render() { post.render(); },
     dispose() { for (const part of [post, marks, players, effects, lighting, pitch, crowd, stadium]) part.dispose(); },
   };

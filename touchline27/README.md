@@ -1,6 +1,6 @@
 # Touchline Rugby 27 · phone test
 
-This is **stage 0** of the game: the real players, stadium and weather, running on a phone, with a test that measures how fast they draw. There is no ball, no controls and no rules yet. The [design](../docs/superpowers/specs/2026-12-27-touchline-rugby-27-design.md) describes the whole game and its stages.
+This is **stage 0** of the game: the real players, stadium and weather, running on a phone, with a test that measures how fast they draw. There are no controls and no rules yet. The movement for **stage 1** (passing, kicking, tackles, falls, rucks, scrums) is built and can be looked at on a computer, but the app does not show it yet. The [design](../docs/superpowers/specs/2026-12-27-touchline-rugby-27-design.md) describes the whole game and its stages.
 
 ## Using the app
 
@@ -57,7 +57,20 @@ npm run build
 npm run serve
 ```
 
-The page also has scenes for development: add `?scene=shots`, `players`, `lineup`, `world` or `clip` to the address.
+The page also has scenes for development: add `?scene=shots`, `players`, `lineup`, `world`, `moves` or `clip` to the address.
+
+### Looking at a move
+
+`?scene=moves&move=hitFrontWaist` plays one of the 71 moves, with everybody and everything it needs around it. Add `&view=side`, `front` or `match`, and `&speed=0.25` for slow motion.
+
+| Key | What it does |
+| --- | --- |
+| Left, Right | Previous and next move |
+| V | Next view |
+| S | Next speed |
+| Space | Hold still |
+
+The names are in `src/anim/moves.ts`. An unknown name shows the first move and says so.
 
 ### Checks
 
@@ -77,7 +90,9 @@ The browser checks use Playwright, which has to be installed separately. Each re
 | `node tests/browser/shots.cjs` | Draw calls, triangles and memory for every camera, weather and preset |
 | `node tests/browser/bench.cjs` | Every screen of the phone test |
 | `node tests/browser/faults.cjs` | Missing files, refused shaders, slow starts and memory growth |
+| `node tests/browser/moves.cjs` | Plays all 71 moves and draws each as a strip into `out/moves/`, and checks the viewer |
 | `node tests/browser/clip.cjs` | Records `out/match.mp4` and `out/stride.mp4`. Needs ffmpeg |
+| `node tests/browser/clip.cjs --set movement` | Records running, passing and kicking, the ten tackles, and getting up as four films |
 
 ### The APK
 
@@ -109,6 +124,12 @@ bash android/check-apk.sh out/touchline27-stage0.apk
 npm run assets
 ```
 
+After a change to movement alone, this takes a few seconds:
+
+```bash
+npm run motion
+```
+
 ## Settings
 
 All but `shots.ts` and `match.ts` check their numbers at start-up, so a typo fails at once instead of looking odd.
@@ -117,6 +138,7 @@ All but `shots.ts` and `match.ts` check their numbers at start-up, so a typo fai
 | --- | --- |
 | `src/config/quality.ts` | The four presets: sharpness, shadows, grass, crowd, glow |
 | `src/config/anim.ts` | Blending times, lean, planted feet, differences between players |
+| `src/config/timing.ts` | How long contacts, passes, kicks and getting up take. The rules will use the same numbers |
 | `src/config/light.ts` | Sun, floodlights, fog and exposure per weather |
 | `src/config/shots.ts` | Cameras |
 | `src/config/stadium.ts` | Pitch and stands |

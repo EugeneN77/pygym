@@ -453,7 +453,7 @@ export class Animator {
       const was = changed ? actions.previous[i] : move;
       this.compose(i, bind, clip, loops, phase, idle, was, changed ? actions.previousTime[i] : actions.time[i], local, root);
       this.compose(i, bind, clip, loops, phaseBefore, idleBefore, was, changed ? actions.before(i, whole) : actions.time[i] - whole, this.then, this.mixRoot);
-      this.inertia.start(i, blend.run, set.clip, this.shown, i * N * 4, this.before, i * N * 4, this.then, local, this.lastDt);
+      this.inertia.start(i, blend.run, set.clip, this.shown, i * N * 4, this.before, i * N * 4, this.then, local, this.lastDt); this.rise.letGo(i);
       for (let k = 0; k < 3; k++) this.rootLeft[l + k] = this.rootShown[c + k] - this.mixRoot[k];
       this.rootLeft[l + 3] = 0; this.rootTime[i] = blend.run; this.fade[i] = this.fadeEnd[i];
     }

@@ -46,11 +46,15 @@ export class Rise {
   /** Turns the hips of the movement, in `local` at `b`, towards how they were. */
   turn(i: number, dt: number, local: Floats, b: number): void {
     if (this.until[i] === 0) return;
-    const { from, t } = this, k = i * STRIDE, share = 1 - smooth((this.time[i] += dt) / from[k + 5]);
-    if (share <= 0) return;
+    const { from, t } = this, k = i * STRIDE, now = this.time[i] += dt;
+    if (now >= from[k + 5]) return;
+    const share = 1 - smooth(now / from[k + 5]);
     t[0] = t[1] = t[2] = 0; t[3] = 1; qBlend(t, 4, t, 0, from, k, share); qAxis(t, 0, 0, 1, 0, from[k + 4] * share);
     qMul(local, b, t, 4, local, b); qMul(local, b, local, b, t, 0);
   }
+
+  /** For when something else sees to the hips from here on. */
+  letGo(i: number): void { this.from[i * STRIDE + 5] = 0; }
 
   /** Keeps the body on the turf. */
   ground(i: number, build: number, q: Floats, p: Floats): void {

@@ -38,6 +38,8 @@ const FROM_AHEAD = 8, COMES_IN = 0.8;
 const SEES_FIRST = 0.35, SEES_AFTER = 0.25;
 /** Carriers get up this long after they were hit, and tacklers sooner, seconds. */
 const UP_AFTER = 1.6, UP_LATER = 0.7;
+/** Once back on their feet, this long after they began to get up, tacklers walk away backwards, m/s and m/s². */
+const LEAVES_AFTER = 1.7, LEAVES_AT = 1.3, LEAVES_IN = 2.5;
 const isKick = (id: string): id is KickKind => (MOVE_IDS.kicking as readonly string[]).includes(id);
 /** Pace at the start or end of a whole-body move, m/s. */
 function paceOf({ travel, frames }: Move, end: boolean): number {
@@ -45,7 +47,7 @@ function paceOf({ travel, frames }: Move, end: boolean): number {
   return Math.hypot(travel[b * 3] - travel[a * 3], travel[b * 3 + 1] - travel[a * 3 + 1]) * 30;
 }
 
-interface Tackle { on: number; by: number; id: HitId | 'heldUp'; at: number; speed: number; from: [number, number, number]; down: boolean; up: number }
+interface Tackle { on: number; by: number; id: HitId | 'heldUp'; at: number; speed: number; from: [number, number, number]; down: boolean; up: number; upAt: number; gone: number }
 
 /** Players doing chosen moves, with what the rules will do later done by hand: tackles, passes, kicks and the ball. */
 export class Show {
@@ -107,7 +109,7 @@ export class Show {
       for (const [how, at] of carries) if (due(at)) animator.carry(i, how);
       for (const [id, by, at] of hits) if (due(at)) {
         const a = agents[i], b = agents[by], dx = b.x - a.x, dz = b.z - a.z, c = Math.cos(a.heading), s = Math.sin(a.heading);
-        animator.hit(i, by, id); this.tackles.push({ on: i, by, id, at: this.time, speed: a.speed, from: [dx * c + dz * s, dz * c - dx * s, wrapAngle(b.heading - a.heading)], down: false, up: 0 });
+        animator.hit(i, by, id); this.tackles.push({ on: i, by, id, at: this.time, speed: a.speed, from: [dx * c + dz * s, dz * c - dx * s, wrapAngle(b.heading - a.heading)], down: false, up: 0, upAt: Infinity, gone: 0 });
       }
       for (const [at, to] of gives) if (due(at)) {
         const from = new Float64Array(7);
@@ -160,8 +162,12 @@ export class Show {
     for (const tackle of this.tackles) {
       const { on, by, id, at, speed, from } = tackle, a = agents[on], b = agents[by], t = this.time - at, place = HITS[id as HitId] ?? HITS.hitFrontChest, w = smooth(t / timing.align), c = Math.cos(a.heading), s = Math.sin(a.heading);
       a.speed = b.speed = paceAfterHit(speed, t); a.x += s * a.speed * dt; a.z -= c * a.speed * dt; b.crouch = 0;
-      const x = from[0] + (place.x - from[0]) * w, z = from[1] + (place.z - from[1]) * w;
+      const x = from[0] + (place.x - from[0]) * w, z = from[1] + (place.z - from[1]) * w, leaving = this.time - tackle.upAt - LEAVES_AFTER;
       b.x = a.x + x * c - z * s; b.z = a.z + x * s + z * c; b.heading = a.heading + from[2] + wrapAngle(place.turn - from[2]) * w;
+      if (leaving > 0) {
+        b.speed = Math.min(LEAVES_AT, leaving * LEAVES_IN); b.drift = Math.PI; tackle.gone += b.speed * dt;
+        b.x -= Math.sin(b.heading) * tackle.gone; b.z += Math.cos(b.heading) * tackle.gone;
+      }
       if (id === 'heldUp') continue;
       if (!tackle.down && t >= timing.fallAfter - EPS) {
         let far = 0; for (let u = t; u < 3; u += dt) far += paceAfterHit(speed, u + dt / 2) * dt;
@@ -169,7 +175,7 @@ export class Show {
         for (const [i, p] of [[on, a], [by, b]] as const) animator.fall(i, s * a.speed, -c * a.speed, p.x + s * far, p.z - c * far);
       }
       // The tackler has to be first on their feet, and the carrier gives them room.
-      [by, on].forEach((i, n) => { if (tackle.down && tackle.up === n && animator.resting(i) && t > UP_AFTER + n * UP_LATER) { animator.getUp(i); tackle.up++; } });
+      [by, on].forEach((i, n) => { if (tackle.down && tackle.up === n && animator.resting(i) && t > UP_AFTER + n * UP_LATER) { animator.getUp(i); if (n === 0) tackle.upAt = this.time; tackle.up++; } });
     }
   }
 

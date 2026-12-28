@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { falling, fallingAt, fallingWithout, frameCost, Heap, kitGap, layingBack, poseGap, rising, standing, standsAgain } from './helpers/fall';
+import { interrupted, falling, fallingAt, fallingWithout, frameCost, Heap, kitGap, layingBack, poseGap, rising, standing, standsAgain } from './helpers/fall';
 import { gridOf, HIT_IDS } from './helpers/pair';
 import type { HitId } from '../../src/core/hits';
 
@@ -60,3 +60,7 @@ test('shirt and shorts react to a tackle and stay outside the body', () => {
   expect(f.kitDepth).toBeLessThan(0.01);
 });
 test('14 players with 6 falls fit the budget', () => expect(frameCost(14, 6)).toBeLessThan(2.5)); // ms on the build machine
+test.each([['hitFrontWaist', 0], ['hitLeftLegs', 0], ['hitBehindChest', 0], ['hitBehindChest', 0.2]] as const)('after %s, getting up can be cut short twice in a row after %s s', (id, wait) => {
+  const { jump, jumpAt } = interrupted(id, wait);
+  expect(jump, jumpAt).toBeLessThan(31);
+});

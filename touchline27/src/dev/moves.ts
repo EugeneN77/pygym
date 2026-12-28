@@ -12,8 +12,9 @@ import { Show, type Actor } from './show';
 import { stage } from './stage';
 
 /** Where the camera is from the middle of the picture: right, up and back, any length. */
-const VIEWS: Record<ViewName, [number, number, number]> = { side: [1, 0.16, -0.18], front: [0.3, 0.16, -1], match: [0, 0.6, 1] };
-const FOV = 26, SPEEDS = [1, 0.5, 0.25, 0.1], PAUSE = 0.7;
+export const VIEWS: Record<ViewName, [number, number, number]> = { side: [1, 0.16, -0.18], front: [0.3, 0.16, -1], match: [0, 0.6, 1] };
+export const FOV = 26;
+const SPEEDS = [1, 0.5, 0.25, 0.1], PAUSE = 0.7;
 
 /**
  * Players doing chosen moves on plain grass. With `move` in the address it plays by itself: `&view=side|front|match`,

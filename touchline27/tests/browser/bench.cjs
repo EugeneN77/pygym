@@ -83,7 +83,7 @@ async function lookFlow() {
   await page.click('text=Credits');
   await page.waitForFunction(() => /NSF EIA-0196217/.test(document.querySelector('.text')?.textContent), null, { timeout: 5000 });
   const credits = await page.textContent('.text');
-  check('credits carry the licences that must travel with the app', ['three.js authors', 'Permission is hereby granted', 'The Barlow Project Authors', 'SIL OPEN FONT LICENSE'].every(t => credits.includes(t)));
+  check('credits carry the licences that must travel with the app', ['three.js authors', 'Permission is hereby granted', 'The Barlow Project Authors', 'SIL OPEN FONT LICENSE', 'Ian Mason, Sebastian Starke and Taku Komura', 'https://doi.org/10.1145/3522618', 'CC BY 4.0', 'cut into loops and retargeted', 'Dimforge', 'Apache License', 'TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION'].every(t => credits.includes(t)));
   await wellPlaced(page, 'credits');
   check('Back from the credits returns to the menu', (await back(page)) === true && (await screenOf(page)) === 'menu');
 

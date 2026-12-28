@@ -248,3 +248,17 @@ export function layingBack(id: HitId, speed: number, { physics = falls, carrier 
   for (let t = 0; t < 5; t += dt) { r.step(dt); if (r.joint(0, 'pelvis')[1] > 0.85) { out.stands = t; break; } }
   return out;
 }
+/** Most that any bone turns in a frame when somebody who is getting up starts something else after `wait` seconds, and something else again a moment later. */
+export function interrupted(id: HitId, wait: number, physics: Falls | null = falls): { jump: number; jumpAt: string } {
+  const dt = 1 / 60, r = new PairRun(id, 3, 1, 5), h = HITS[id];
+  r.animator.setFalls(physics);
+  while (r.time < timing.fallAfter - 1e-6) r.step(dt);
+  const x = r.a.x, z = r.a.z - 1, v = paceAfterHit(5, r.time);
+  r.animator.fall(0, 0, -v, x, z); r.animator.fall(1, 0, -v, x + h.x, z + h.z);
+  while (!r.animator.resting(0) && r.time < 5) r.step(dt);
+  r.animator.getUp(0); r.step(dt); r.step(dt); r.jump = 0; r.jumpAt = '';
+  for (let t = 0; t < wait; t += dt) r.step(dt);
+  r.animator.play(0, 'stumble'); r.step(dt); r.step(dt); r.step(dt); r.animator.play(0, 'spin');
+  for (let t = 0; t < 0.6; t += dt) r.step(dt);
+  return { jump: r.jump, jumpAt: r.jumpAt };
+}

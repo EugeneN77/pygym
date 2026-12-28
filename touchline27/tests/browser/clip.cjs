@@ -1,24 +1,30 @@
 // Records out/match.mp4 (match camera, 8 s) and out/stride.mp4 (jog to run from the side, at a quarter of the speed).
+// With --set movement: the four films of src/dev/films.ts, for judging how players move.
 // Several browsers share the work. Each steps through the whole scene but draws only its own part.
-// Usage: node tests/browser/clip.cjs [match|stride] [seconds]
+// Usage: node tests/browser/clip.cjs [match|stride] [seconds], or node tests/browser/clip.cjs --set movement [film]
 const { mkdirSync, rmSync, writeFileSync } = require('node:fs');
 const { execFileSync } = require('node:child_process');
 const { join } = require('node:path');
 const { open, check, finish, out } = require('./helpers.cjs');
 
+/** `rate` is how fast time passes. These know for themselves how long they are. */
+const film = (name, fps, rate) => ({ fps, dt: rate / fps, before: 0, own: true, set: `window.__tl27.movement('${name}', ${rate / fps})` });
 const CLIPS = {
   match: { fps: 60, dt: 1 / 60, before: 40, set: () => window.__tl27.match('floodlit', 'behindCarrier') },
+  sprint: film('sprint', 60, 1), passKick: film('passKick', 60, 1), tackles: film('tackles', 60, 1), getUps: film('getUps', 30, 0.25),
   stride: { fps: 60, dt: 1 / 240, before: 30, set: s => window.__tl27.side('clear', s / 4) },
 };
-const names = process.argv[2] ? [process.argv[2]] : Object.keys(CLIPS), seconds = Number(process.argv[3] || 8), WORKERS = 4;
+const [first, second, third] = process.argv.slice(2), movement = first === '--set';
+if (movement && second !== 'movement') throw new Error(`No set called ${second}.`);
+const names = movement ? [third].filter(Boolean).concat(third ? [] : Object.keys(CLIPS).filter(n => CLIPS[n].own)) : first ? [first] : ['match', 'stride'], seconds = Number((!movement && second) || 8), WORKERS = 4;
 
 async function record(name) {
-  const clip = CLIPS[name], folder = join(out, `frames-${name}`), total = Math.round(seconds * clip.fps), part = Math.ceil(total / WORKERS);
+  const clip = CLIPS[name], folder = join(out, `frames-${name}`);
   rmSync(folder, { recursive: true, force: true }); mkdirSync(folder, { recursive: true });
   const problems = await Promise.all(Array.from({ length: WORKERS }, async (_, w) => {
     const { page, errors, go, close } = await open({ width: 1280, height: 720 });
     await go('?scene=clip');
-    await page.evaluate(clip.set, seconds);
+    const own = await page.evaluate(clip.set, seconds), total = clip.own ? own : Math.round(seconds * clip.fps), part = Math.ceil(total / WORKERS);
     await page.evaluate(([n, dt]) => window.__tl27.advance(n, dt), [clip.before + w * part, clip.dt]);
     for (let i = w * part; i < Math.min(total, (w + 1) * part); i++) {
       const url = await page.evaluate(dt => { window.__tl27.advance(1, dt); return window.__tl27.picture(); }, clip.dt);
