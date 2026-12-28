@@ -273,6 +273,13 @@ export function dropsWhen({ behind, left }: { behind: number; left: number }, n 
   return kicked / n;
 }
 
+/** The computer has the ball 25 m out in front of the posts, two points behind in the last minute and with nobody near: whether that shirt drops for goal. */
+export function dropsAs(n: number): boolean {
+  const m = carrier(openIn('fifteens', { half: 2, clock: 40, score: [2, 0] }), 1, n, 0, 25), { state } = m, p = shirt(state, 1, n); p.thinks = 0; for (const q of state.players) if (q.team === 0) { q.z = 45; q.x = q.shirt * 4 - 32; }
+  for (let i = 0; i < 90 && state.ball.holder === p.id; i++) { m.step(IDLE); if (state.kick?.goal != null) return true; }
+  return false;
+}
+
 /** So many matches between two sides of the computer. */
 export const seasonXV = (n: number, minutes: number): Tally[] => Array.from({ length: n }, (_, i) => playSeason(AUTO_XV(i + 1, minutes)));
 /** How often the bot taps in scrums and lineouts, in six games of five minutes. */

@@ -1,12 +1,12 @@
 # Touchline Rugby 27
 
-A Rugby Sevens match for Android phones, South Africa against New Zealand. It is played in 3D, in a full stadium, on touch controls, without a network connection and without asking for a single permission. The players are invented.
+Rugby for Android phones, South Africa against New Zealand, seven or fifteen a side. It is played in 3D, in a full stadium, on touch controls, without a network connection and without asking for a single permission. The players are invented.
 
-This is **stage 1** of four. Fifteens, more teams, penalties, drop goals, a tutorial and tournaments come later: the [design](../docs/superpowers/specs/2026-12-27-touchline-rugby-27-design.md) describes the whole game.
+This is **stage 2** of four. More teams, a tutorial and tournaments come later: the [design](../docs/superpowers/specs/2026-12-27-touchline-rugby-27-design.md) describes the whole game.
 
 ## Playing
 
-Pick a side, the length, the level, who kicks off and the weather, then tap **Play**. You always attack up the screen. The player with the lime ring is yours, and control moves to whoever has the ball or can get to it best.
+Pick Sevens or Fifteens, a side, the length, the level, who kicks off and the weather, then tap **Play**. You always attack up the screen. The player with the lime ring is yours, and control moves to whoever has the ball or can get to it best.
 
 The left thumb steers: put it down anywhere on the left side of the screen. The right thumb has up to four buttons, which change with the situation:
 
@@ -21,9 +21,20 @@ The left thumb steers: put it down anywhere on the left side of the screen. The 
 | They have the ball | **Tackle**, or **Intercept** a pass | Space, F |
 | A ruck | **Secure** yours, **Steal** theirs | Space |
 | Conversion | **Convert** while the marker is in the green | Space |
+| Your scrum or lineout, or theirs, in Fifteens | One tap on **Drive** or **Jump** while the marker is in the green | Space |
+| You get a penalty, in Fifteens | **Tap** and run, **Touch** for a lineout further up, or **Posts** for a kick at goal | Q, E, Space |
+| A kick at goal | **Shoot** while the marker is in the green | Space |
+| You are within reach of the posts, in Fifteens | **Drop goal**, then **Shoot** in the green | G |
+| The clock shows 0:00, you have the ball and pull the stick back | **Kick out** ends the half | Space |
 | Pause | The icon, or Android's Back | Esc |
 
-A try is 5 points and a conversion 2. When the clock shows 0:00 the half goes on until the ball is dead.
+A try is 5 points, a conversion 2, and a penalty goal or a drop goal 3. When the clock shows 0:00 the half goes on until the ball is dead.
+
+### Fifteens
+
+A match of Fifteens is told as 80 minutes, or as 1, 2, 3, 5, 10, 20 or 40. It has what Sevens leaves out: scrums of eight, lineouts of seven, knock-ons, penalties for holding on, kicks at goal from a tee, drop goals, players who are held up over the line, and the 50:22. A tap in the green helps a scrum or a lineout along; the better pack still wins more of them.
+
+There are no cards, no advantage, no mauls and no substitutes.
 
 Swipe Back from the right edge. A strip along the left edge belongs to the stick.
 
@@ -104,7 +115,7 @@ The page also has scenes for development: add `?scene=shots`, `players`, `lineup
 
 ### Looking at a move
 
-`?scene=moves&move=hitFrontWaist` plays one of the 74 moves, with everybody and everything it needs around it. Add `&view=side`, `front` or `match`, and `&speed=0.25` for slow motion.
+`?scene=moves&move=hitFrontWaist` plays one of the moves, with everybody and everything it needs around it. Add `&view=side`, `front` or `match`, and `&speed=0.25` for slow motion.
 
 | Key | What it does |
 | --- | --- |
@@ -117,7 +128,7 @@ The names are in `src/anim/moves.ts`. An unknown name shows the first move and s
 
 ### Playing the rules
 
-`?scene=board` is a whole match of Sevens, seen from above as numbered dots. You are the green side and attack upwards.
+`?scene=board` is a whole match of Sevens, or of Fifteens with `&format=fifteens`, seen from above as numbered dots. You are the green side and attack upwards.
 
 | Key | What it does |
 | --- | --- |
@@ -187,17 +198,17 @@ The browser checks use Playwright, which has to be installed separately. Each re
 | `node tests/browser/kits.cjs` | Draws every kit into `out/` to look at, and checks for errors |
 | `node tests/browser/shots.cjs` | Draw calls, triangles and memory for every camera, weather and preset |
 | `node tests/browser/bench.cjs` | Every screen of the phone test |
-| `node tests/browser/match.cjs` | Plays a whole match of 14 minutes and checks draw calls, triangles, textures and memory |
+| `node tests/browser/match.cjs` | Plays a whole match of each format and checks draw calls, triangles, textures, memory and time |
 | `node tests/browser/game.cjs` | Start screen, settings, a match, pause, full time, and every sign on the display |
 | `node tests/browser/touch.cjs` | Thumbs on the stick and the buttons |
 | `node tests/browser/thumbs.cjs` | Two thumbs in the game, a call in the middle of a kick, a 120 Hz screen |
 | `node tests/browser/sound.cjs` | What is heard, and when it goes quiet |
 | `node tests/browser/crowd.cjs` | The crowd at rest, after a try, and settling down |
 | `node tests/browser/faults.cjs` | Missing files, refused shaders, slow starts and memory growth |
-| `node tests/browser/moves.cjs` | Plays all 71 moves and draws each as a strip into `out/moves/`, and checks the viewer |
+| `node tests/browser/moves.cjs` | Plays every move and draws each as a strip into `out/moves/`, and checks the viewer |
 | `node tests/browser/board.cjs medium` | Plays a match of one minute with the keyboard and saves a picture of every phase into `out/board/` |
 | `node tests/browser/clip.cjs` | Records `out/match.mp4` and `out/stride.mp4`. Needs ffmpeg |
-| `node tests/browser/clip.cjs game 30 7` | Films 30 seconds of the app itself, match 7, into `out/game.mp4` |
+| `node tests/browser/clip.cjs game 30 7` | Films 30 seconds of the app itself, match 7, into `out/game.mp4`. `game 30 7 60 60 rain fifteens` films Fifteens in the rain from the second minute on |
 | `node tests/browser/clip.cjs --set movement` | Records running, passing and kicking, the ten tackles, and getting up as four films |
 
 ### The APK

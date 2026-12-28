@@ -11,8 +11,8 @@ import { FAIR, playSeason, shapeOf, winShare, type Tally } from '../src/dev/seas
 const flag = (name: string, or: string): string => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? or : process.argv[i + 1]; };
 const matches = Number(flag('matches', '200')), part = flag('part', ''), format = flag('format', 'sevens') as Format, LEVELS: Difficulty[] = ['easy', 'medium', 'hard', 'expert'];
 const PLAYERS = { bot: (m: Match) => bot(m), simple } as const, WHO = ['bot', 'simple'] as const;
-/** How long the matches between two sides of the computer and the games of a user are, minutes, and how many of the games there are to a match. A match of Fifteens takes three times as long to play. */
-const { long, short, games } = format === 'fifteens' ? { long: 14, short: 5, games: 0.5 } : { long: 14, short: 2, games: 3 };
+/** How long the matches between two sides of the computer and the games of a user are, minutes, and how many of the games there are to a match. A match of Fifteens takes three times as long to play. With half as many games, chance alone moved a share by six points. */
+const { long, short, games } = format === 'fifteens' ? { long: 14, short: 5, games: 1 } : { long: 14, short: 2, games: 3 };
 type Result = Record<'shape' | `${Difficulty} ${typeof WHO[number]}`, Tally[]>;
 
 if (part) {
@@ -21,7 +21,7 @@ if (part) {
     const setup = { format, seed, nation: seed % 2 ? 'RSA' as const : 'NZL' as const, userKicks: seed % 4 < 2 };
     result.shape.push(playSeason({ ...setup, minutes: long, difficulty: 'medium', autoplay: true }));
     // Short games in Sevens are cheap, so there are more of them.
-    for (const difficulty of LEVELS) for (const who of WHO) for (let k = 0; k < games; k++) if (games >= 1 || seed <= matches * games) result[`${difficulty} ${who}`].push(playSeason({ ...setup, seed: seed + k * 10007, minutes: short, difficulty, autoplay: false }, PLAYERS[who]));
+    for (const difficulty of LEVELS) for (const who of WHO) for (let k = 0; k < games; k++) result[`${difficulty} ${who}`].push(playSeason({ ...setup, seed: seed + k * 10007, minutes: short, difficulty, autoplay: false }, PLAYERS[who]));
   }
   process.stdout.write(JSON.stringify(result));
 } else {

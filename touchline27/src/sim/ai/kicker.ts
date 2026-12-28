@@ -31,7 +31,8 @@ export function wantsDrop(state: MatchState, team: Team): boolean {
 }
 /** A drop goal by the computer: when three points win it near the end, and now and then when nothing else works. `time` is how soon somebody will have them. */
 export function dropAway(state: MatchState, p: PlayerState, time: number, skill: Skill, rng: Stream): boolean {
-  if (!canDrop(state, p.team) || meterOf(p.x, p.goal, 0, p.z * dir(p.team)).green < drops.green) return false;
+  // A forward carries it into the next ruck, and has it from there to somebody who can kick.
+  if (p.shirt < 9 || !canDrop(state, p.team) || meterOf(p.x, p.goal, 0, p.z * dir(p.team)).green < drops.green) return false;
   const wants = wantsDrop(state, p.team);
   if (!ready(state)) { if (wants) { p.go.vx = p.go.vz = 0; p.thinks = Math.min(p.thinks, timing.upright - state.heldFor + 0.001); } return wants; }
   // For the win they try it even with somebody on their way to them.
