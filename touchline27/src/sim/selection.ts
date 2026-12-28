@@ -1,6 +1,7 @@
 /** Who the user controls. */
-import { control } from '../config/play';
-import { holderOf } from './flow';
+import { control, running } from '../config/play';
+import { hypot } from '../core/math';
+import { holderOf, STEP } from './flow';
 import { markBall, timeTo } from './chase';
 import type { MatchState, PlayerState } from './types';
 
@@ -18,6 +19,9 @@ function withBall(state: MatchState): number {
 
 /** Hands control on when somebody else has the ball, or can get to it much sooner. */
 export function select(state: MatchState): void {
+  const was = state.selected; choose(state); state.chosenFor = state.selected === was ? state.chosenFor + STEP : 0;
+}
+function choose(state: MatchState): void {
   const { phase, players } = state;
   if (phase !== 'open' && phase !== 'tackle' && phase !== 'ruck') return;
   const has = withBall(state);
@@ -25,5 +29,7 @@ export function select(state: MatchState): void {
   const { x, z, vx, vz } = markBall(state), now = players[state.selected]; let best: PlayerState | null = null, least = Infinity;
   for (const p of players) if (p.team === 0 && useful(p)) { const t = timeTo(p, x, z, vx, vz); if (t < least) { best = p; least = t; } }
   if (!best || best === now) return;
-  if (now.team !== 0 || !useful(now) || timeTo(now, x, z, vx, vz) > least + control.gain) state.selected = best.id;
+  // Whoever is being steered somewhere stays the user's for longer, and longer still if they have only just been given to them. The way they run is the user's doing and does not count.
+  const pushed = hypot(state.stickX, state.stickY) >= running.deadZone, gain = control.gain + (pushed ? control.steered + control.settling * Math.max(0, 1 - state.chosenFor / control.settled) : 0);
+  if (now.team !== 0 || !useful(now) || timeTo(now, x, z, vx, vz, false) > least + gain) state.selected = best.id;
 }

@@ -107,9 +107,11 @@ export const rucks = defineConfig('rucks', {
   /** How many of each side come without being called, and from how far. */
   attackers: 2, defenders: 1, from: 16,
   /** A scrum-half this much further away than the nearest player leaves the ball to them. */
-  halfLater: 12,
+  halfLater: 8,
   /** Somebody this close to their place takes it. */
   takes: 0.6,
+  /** Whoever has won it for the other side bends down for it this far away. */
+  bends: 0.55,
   /** Whoever fetches the ball from the front runs past this far beside the middle. */
   round: 1.6,
   /** If they still do not have it this long after it was won, nobody is in their way any more. */
@@ -117,7 +119,7 @@ export const rucks = defineConfig('rucks', {
   /** Support that gets there within this many seconds is waited for. */
   waits: 0.6,
 }, {
-  keep: [0.3, 1], byStrength: [0, 1], byTackle: [0, 0.5], least: [0, 0.4], most: [0.6, 1], arrival: [0.5, 3], tap: [0, 1.5], attackers: [0, 3], defenders: [0, 3], from: [4, 40], halfLater: [0, 40], takes: [0.2, 1.2], round: [1, 3], jam: [1, 6], waits: [0, 1.5],
+  keep: [0.3, 1], byStrength: [0, 1], byTackle: [0, 0.5], least: [0, 0.4], most: [0.6, 1], arrival: [0.5, 3], tap: [0, 1.5], attackers: [0, 3], defenders: [0, 3], from: [4, 40], halfLater: [0, 40], takes: [0.2, 1.2], bends: [0.3, 1], round: [1, 3], jam: [1, 6], waits: [0, 1.5],
 });
 
 /** Kicks from the hand. Metres, seconds, degrees, shares. */
@@ -181,9 +183,11 @@ export const scoring = defineConfig('scoring', {
 export const control = defineConfig('control', {
   /** Another defender takes over when they can be there this many seconds sooner. */
   gain: 0.8,
+  /** That much more while the user steers theirs, and then again this much when they have only just been given them, fading out over so many seconds. */
+  steered: 2.2, settling: 2.5, settled: 3,
   /** When a ruck is over or the ball is won, the big button means something else. It rests for so long, for those who are still tapping, seconds. */
   rests: 0.45,
-}, { gain: [0.1, 3], rests: [0, 1] });
+}, { gain: [0.1, 3], steered: [0, 3], settling: [0, 4], settled: [0.2, 4], rests: [0, 1] });
 
 /** How the computer plays. Metres, seconds, shares of top speed or of all cases. */
 export const minds = defineConfig('minds', {

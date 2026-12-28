@@ -7,13 +7,14 @@ import type { MatchState, PlayerState } from './types';
 
 /** Looks no further ahead than this, seconds. */
 const LATEST = 6;
-/** Seconds a player needs to get to something that moves on as it does now. */
-export function timeTo(p: PlayerState, x: number, z: number, vx: number, vz: number): number {
+/** Seconds a player needs to get to something that moves on as it does now. Without `turns` it does not matter which way they run. */
+export function timeTo(p: PlayerState, x: number, z: number, vx: number, vz: number, turns = true): number {
   // The first moment at which the distance to it is what the player can run by then.
   const dx = x - p.x, dz = z - p.z, pace = canRun(p), a = vx * vx + vz * vz - pace * pace, b = dx * vx + dz * vz, c = dx * dx + dz * dz, root = b * b - a * c;
   let t = LATEST;
   if (Math.abs(a) < 1e-3) { if (b < 0) t = -c / (2 * b); } else if (root >= 0 && (a < 0 || b < 0)) t = (-b - Math.sqrt(root)) / a;
   t = Math.min(LATEST, Math.max(0, t));
+  if (!turns) return t;
   // Whoever runs the wrong way has to turn round first.
   const away = -(p.vx * dx + p.vz * dz) / (Math.sqrt(c) || 1);
   return t + Math.max(0, away) * 0.15;

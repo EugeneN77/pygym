@@ -3,17 +3,17 @@ import { rucks } from '../config/play';
 import { PITCH, rules } from '../config/rules';
 import { SKILL } from '../config/skill';
 import { timing } from '../config/timing';
-import { HOLDS } from '../core/holds';
+import { HOLDS, type Slot } from '../core/holds';
 import { clamp, hypot, wrapAngle } from '../core/math';
 import { gather } from './ball';
-import { across, chance, emit, endPlay, enter, other, STEP } from './flow';
+import { across, chance, emit, enter, other, STEP } from './flow';
 import { canRun, runTo } from './movement';
 import { flightTime, receiverOn } from './passing';
 import type { Hold, MatchState, PlayerState, Ruck, Side, Team } from './types';
 
-const PLACES = HOLDS.ruck, HALF = PLACES.length - 1;
+const PLACES: readonly Slot[] = [...HOLDS.ruck, HOLDS.steal[1]], STEAL = HOLDS.ruck.length, HALF = STEAL - 1;
 /** The places of the side with the ball and of the other one, in the order in which they are taken. */
-const OURS = [1, 2, 3], THEIRS = [4, 5, 6];
+const OURS = [1, 2, 3], THEIRS = [4, 5, 6], IN = [...OURS, ...THEIRS, STEAL];
 /** Where the ball lies: behind the middle. */
 const BALL = 0.54;
 
@@ -46,13 +46,24 @@ function nearest(state: MatchState, r: Ruck, team: Team, x: number, z: number, w
   }
   return best;
 }
-/** Sends one more player of a team to the next place. */
+/** The place that the next one of a team takes, −1 when there is none left. The first of the other side goes for the ball while nobody keeps them off it. */
+function nextPlace(r: Ruck, team: Team): number {
+  if (team === r.team) return OURS.find(n => r.who[n] < 0) ?? -1;
+  if (r.who[STEAL] < 0 && THEIRS.every(n => r.who[n] < 0) && OURS.every(n => r.since[n] < 0)) return STEAL;
+  return THEIRS.filter(n => r.who[n] >= 0).length + (r.who[STEAL] < 0 ? 0 : 1) < THEIRS.length ? THEIRS.find(n => r.who[n] < 0)! : -1;
+}
+/** Sends one more player of a team there. */
 function call(state: MatchState, r: Ruck, team: Team, within: number = rucks.from): void {
-  for (const n of team === r.team ? OURS : THEIRS) if (r.who[n] < 0) {
-    const { x, z } = placeOf(r, n), p = nearest(state, r, team, x, z, within);
-    if (p) { r.who[n] = p.id; r.since[n] = -1; }
-    return;
-  }
+  const n = nextPlace(r, team); if (n < 0) return;
+  const { x, z } = placeOf(r, n), p = nearest(state, r, team, x, z, within);
+  if (p) { r.who[n] = p.id; r.since[n] = -1; }
+}
+
+/** Who is in a place, −1 for nobody. */
+const there = (r: Ruck, n: number | undefined): number => (n !== undefined && r.since[n] >= 0 ? r.who[n] : -1);
+/** Tells everybody who holds on to somebody in this place, or did. */
+function rebind(state: MatchState, r: Ruck, n: number): void {
+  for (const m of IN) if (r.since[m] >= 0 && m !== n && (PLACES[m].on === n || PLACES[m].also === n)) emit(state, { type: 'bind', player: r.who[m], on: there(r, PLACES[m].on), also: there(r, PLACES[m].also) });
 }
 
 /** The scrum-half, or the nearest free player if they are on the ground or far away. */
@@ -88,7 +99,9 @@ export function commit(state: MatchState, team: Team): boolean {
 /** One step for everybody who is in the ruck or on the way there. Says how long the last of those takes who still matter. */
 function gatherRound(state: MatchState, r: Ruck): number {
   let waits = 0;
-  for (let n = 1; n < HALF; n++) {
+  // Too late for the ball: somebody already keeps them off it.
+  if (r.who[STEAL] >= 0 && r.since[STEAL] < 0 && OURS.some(n => r.since[n] >= 0)) { const n = THEIRS.find(n => r.who[n] < 0); if (n !== undefined) r.who[n] = r.who[STEAL]; r.who[STEAL] = -1; }
+  for (const n of IN) {
     if (r.who[n] < 0) continue;
     const p = state.players[r.who[n]], { x, z, facing } = placeOf(r, n);
     if (r.since[n] < 0) {
@@ -97,7 +110,8 @@ function gatherRound(state: MatchState, r: Ruck): number {
       if (far > rucks.takes) { waits = Math.max(waits, far / canRun(p)); continue; }
       p.mode = 'bound'; p.act = null; p.vx = p.vz = 0; r.since[n] = r.time;
       r.strength[p.team] += Math.max(0, rucks.arrival - r.time) * (p.team === 1 && !state.setup.autoplay ? SKILL[state.setup.difficulty].ruckSupport : 1);
-      emit(state, { type: 'join', player: p.id, role: PLACES[n].role, slot: n });
+      emit(state, { type: 'join', player: p.id, hold: n === STEAL ? 'steal' : 'ruck', role: PLACES[n].role, slot: n === STEAL ? 1 : n, on: there(r, PLACES[n].on), also: there(r, PLACES[n].also) });
+      rebind(state, r, n);
     }
     // Into place over the time that two bodies take to line up.
     const left = timing.align - (r.time - r.since[n]), k = left > STEP ? STEP / left : 1;
@@ -114,14 +128,24 @@ function sideFor(state: MatchState, p: PlayerState): Side | null {
   return p.x * across(p.team, 'L') < 0 ? 'L' : 'R';
 }
 
+/** Some of those in the ruck let go. */
+function release(state: MatchState, r: Ruck, places: readonly number[]): void {
+  for (const n of places) { if (r.since[n] >= 0) state.players[r.who[n]].mode = 'free'; r.who[n] = r.since[n] = -1; }
+}
 /** Everybody lets go, and the ruck is over. */
 function letGo(state: MatchState, r: Ruck): void {
-  for (let n = 1; n < HALF; n++) if (r.who[n] >= 0 && r.since[n] >= 0) state.players[r.who[n]].mode = 'free';
+  release(state, r, IN);
   for (const p of state.players) { p.look = null; if (p.act === 'over' || p.act === 'through') p.act = null; }
   state.ruck = null;
 }
 function breakUp(state: MatchState, r: Ruck): void { letGo(state, r); state.turnedFor = 0; enter(state, 'open'); }
 
+/** Whoever won the ball for the other side goes straight for it, from wherever they are. Says how far it still is. */
+function goStraight(r: Ruck, p: PlayerState): number {
+  const dx = p.x - r.ballX, dz = p.z - r.ballZ, far = hypot(dx, dz) || 1, near = Math.min(far, rucks.bends);
+  p.act = r.won > rucks.jam ? 'through' : far < 1.6 ? 'over' : null;
+  return runTo(p, r.ballX + dx / far * near, r.ballZ + dz / far * near, Math.atan2(-dx, dz));
+}
 /** Runs to the ball, and round the others for whoever comes from the front. Says how far it still is. */
 function goRound(r: Ruck, p: PlayerState): number {
   const s = r.team === 0 ? 1 : -1, x = (p.x - r.x) * s, z = (p.z - r.z) * s;
@@ -145,7 +169,7 @@ function fetch(state: MatchState, r: Ruck): void {
   if (r.digger < 0) return;
   const p = players[r.digger];
   if (r.digs < 0) {
-    const near = goRound(r, p) < 0.35;
+    const near = (r.winner === null || kept ? goRound(r, p) : goStraight(r, p)) < 0.35;
     if (r.winner === null || !near) return;
     r.digs = 0; p.mode = 'busy'; p.vx = p.vz = p.wishX = p.wishZ = 0;
     const side = kept ? sideFor(state, p) : null, to = side ? receiverOn(state, side, p) : -1;
@@ -156,20 +180,21 @@ function fetch(state: MatchState, r: Ruck): void {
     return;
   }
   r.digs += STEP; p.wishX = p.wishZ = 0;
-  if (p.act === 'gather' && r.digs >= timing.pickUp - STEP / 2) { won(state, r); gather(state, p); p.mode = 'free'; p.act = null; p.busy = 0; breakUp(state, r); lastChance(state, r); return; }
+  if (p.act === 'gather' && r.digs >= timing.pickUp - STEP / 2) { won(state, r); gather(state, p); p.mode = 'free'; p.act = null; p.busy = 0; breakUp(state, r); return; }
   if (p.act === 'dig' && ball.holder === r.tackled && r.digs >= timing.digGather - STEP / 2) ball.holder = ball.last = p.id;
   if (ball.holder < 0) { won(state, r); breakUp(state, r); }
 }
 /** One more phase for those who kept the ball. */
 function won(state: MatchState, r: Ruck): void { if (r.winner === r.team) state.phaseCount++; }
-/** After time each side gets one more chance. Otherwise the ball could go to and fro for minutes. */
-function lastChance(state: MatchState, r: Ruck): void { if (state.lastPlay && r.winner !== r.team && ++state.lateSteals >= rules.lastChances) endPlay(state); }
-/** Who takes the ball away from the other side: the nearest who is free, or one of those in the ruck. */
+/** Who takes the ball away from the other side: whoever has their hands on it already, or the nearest who is free or in the ruck. */
 function thief(state: MatchState, r: Ruck): number {
-  const { x, z } = placeOf(r, HALF), team = other(r.team), p = nearest(state, r, team, x, z, 4);
-  if (p) return p.id;
-  for (const n of THEIRS) if (r.who[n] >= 0) { const q = state.players[r.who[n]]; q.mode = 'free'; r.who[n] = r.since[n] = -1; return q.id; }
-  return nearest(state, r, team, x, z, Infinity)?.id ?? -1;
+  const team = other(r.team); let best = nearest(state, r, team, r.ballX, r.ballZ, Infinity), from = -1;
+  for (const n of [STEAL, ...THEIRS]) {
+    if (r.since[n] < 0) continue; const q = state.players[r.who[n]];
+    if (n === STEAL || !best || hypot(q.x - r.ballX, q.z - r.ballZ) < hypot(best.x - r.ballX, best.z - r.ballZ)) { best = q; from = n; } if (n === STEAL) break;
+  }
+  if (from >= 0) release(state, r, [from]);
+  return best?.id ?? -1;
 }
 
 /** One step of a ruck. It sets where people want to go, so it comes before they move. */
@@ -182,7 +207,8 @@ export function stepRuck(state: MatchState): void {
   if (r.winner === null && r.time >= rules.ruckFrom && (waits === 0 || waits > rucks.waits || r.time > rules.ruckLimit - 0.1)) {
     const keeps = keepChance(r.strength[r.team], r.strength[other(r.team)], r.quality);
     r.winner = chance(state, 'ruck') < keeps ? r.team : other(r.team);
-    if (r.winner !== r.team) r.digger = -1;
+    // Those who have lost let go: they are driven off the ball, or have had to let the others have it.
+    if (r.winner !== r.team) { r.digger = -1; release(state, r, OURS); } else release(state, r, [STEAL]);
   }
   if (r.winner !== null) r.won += STEP;
   fetch(state, r);

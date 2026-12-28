@@ -4,7 +4,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { expect } from 'vitest';
 import type { Difficulty } from '../../../src/config/skill';
 import { HITS } from '../../../src/core/hits';
-import { HOLDS } from '../../../src/core/holds';
+import { HOLDS, type Slot } from '../../../src/core/holds';
 import { hypot, wrapAngle } from '../../../src/core/math';
 import { roll, stream } from '../../../src/core/rng';
 import { gather, launch, reachable, stepBall } from '../../../src/sim/ball';
@@ -403,12 +403,44 @@ export function outOfRuck(how: 'kept' | 'lost', x: number, z: number): number {
   Object.assign(p, { x: r.x + x, z: r.z + z, vx: 0, vz: 0 }); r.digger = p.id; r.digs = -1;
   for (let t = 0; t < 10; t += STEP) { m.step(IDLE); if (!state.ruck) return t; } void from; return Infinity;
 }
-/** The phase after the attackers have lost the ball in so many rucks, after time or before it. */
-export function afterSteals(n: number, late: boolean): Phase {
-  let phase: Phase = 'open', stolen = 0;
-  for (; stolen < n; stolen++) { const m = rucking(), { state } = m; Object.assign(state, { lastPlay: late, clock: late ? 0 : 30, lateSteals: stolen }); fate(state, 'ruck', false); playUntil(m, s => s.phase !== 'ruck', 8); expect(state.lateSteals).toBe(late ? stolen + 1 : stolen); phase = state.phase; }
-  return phase;
+/** A defender is at a ruck long before anybody of the side with the ball. What they do there, how far they are from where the move wants them, and how long after winning the ball they have it. */
+export function firstOver() {
+  const m = rucking(), { state } = m, r = state.ruck!; for (const p of state.players) if (p.team === 0 && p.id !== r.tackled) Object.assign(p, { x: p.id * 5 - 15, z: 45 }); fate(state, 'ruck', false); r.who.fill(-1, 1); let role = '', stealer = -1, off = 9, won = 0;
+  Object.assign(state.players[8], { x: r.x + 1, z: r.z - 3 }); r.who[HOLDS.ruck.length] = 8;
+  for (let t = 0; t < 5 && state.ruck; t += STEP) {
+    m.step(IDLE); for (const e of events(m, 'join')) { role = e.role; stealer = e.player; } if (r.winner === null) { const p = state.players[8], { x, z } = HOLDS.steal[1]; off = hypot(p.x - r.x - x, p.z - r.z - z); } else won += STEP;
+  }
+  return { role, off, after: won, holder: state.ball.holder === stealer ? 'stealer' : `player ${state.ball.holder}` };
 }
+/** The rucks of sixteen matches: how many there are, in how many somebody walks through others, and how many last more than four seconds. */
+export function crowds(): { rucks: number; jams: number; long: number } {
+  let rucks = 0, jams = 0, long = 0;
+  for (let seed = 1; seed <= 16; seed++) {
+    const [m, thumbs] = wholeMatch(seed, bot), { state } = m; let r = state.ruck, jam = false, time = 0;
+    checkEnd(m, thumbs, () => {
+      if (state.ruck !== r) { if (r) { rucks++; if (jam) jams++; if (time > 4) long++; } r = state.ruck; jam = false; } if (!r) return; time = r.time;
+      if (r.digger >= 0 && state.players[r.digger].act === 'through') jam = true;
+    });
+  }
+  return { rucks, jams, long };
+}
+/** Follows who has been told to hold on to whom, and compares it with who is there. */
+export function bindings(): { joins: number; wrong: string[] } {
+  let joins = 0; const wrong: string[] = [];
+  for (let seed = 1; seed <= 12; seed++) {
+    const [m, thumbs] = wholeMatch(seed, bot), { state } = m; let told = new Map<number, [hold: 'ruck' | 'steal', slot: number, on: number, also: number]>(), r = state.ruck;
+    checkEnd(m, thumbs, () => {
+      if (state.ruck !== r) { r = state.ruck; told = new Map(); } if (!r) return;
+      for (const e of events(m, 'join')) { joins++; told.set(e.player, [e.hold, e.slot, e.on, e.also]); if (HOLDS[e.hold][e.slot].role !== e.role) wrong.push(`seed ${seed}: ${e.role}`); } for (const e of events(m, 'bind')) told.set(e.player, [told.get(e.player)![0], told.get(e.player)![1], e.on, e.also]);
+      if (r.winner !== null) return;
+      const at = (slot: number | undefined): number => slot === undefined ? -1 : [...told].find(([id, [hold, n]]) => hold === 'ruck' && n === slot && state.players[id].mode === 'bound')?.[0] ?? -1;
+      for (const [id, [hold, n, on, also]] of told) { const slot: Slot = HOLDS[hold][n]; if (on !== (hold === 'ruck' ? at(slot.on) : -1) || also !== (hold === 'ruck' ? at(slot.also) : -1)) wrong.push(`seed ${seed}, ${state.time.toFixed(2)} s: player ${id} in ${hold} ${n} has ${on} and ${also}`); }
+    });
+  }
+  return { joins, wrong: wrong.slice(0, 5) };
+}
+/** The phase after a ball has been lost in a ruck when time is already up. */
+export function lostAfterTime(): Phase { const m = rucking(), { state } = m; Object.assign(state, { lastPlay: true, clock: 0 }); fate(state, 'ruck', false); return playUntil(m, s => s.phase !== 'ruck', 8).state.phase; }
 /** The same with everybody who is free standing shoulder to shoulder round the ruck. */
 export function outOfCrowd(how: 'kept' | 'lost'): number {
   const m = rucking(), { state } = m; fate(state, 'ruck', how === 'kept'); playUntil(m, s => s.ruck!.winner !== null, 5);
@@ -688,6 +720,21 @@ export function selectionAfterFall(how: 'down' | 'offside' | 'missed'): PlayerSt
   if (how === 'down') Object.assign(p, { mode: 'down', busy: 2 }); else if (how === 'offside') p.onside = false; else m.step({ ...IDLE, main: true });
   play(m, 0.2); return state.players[state.selected];
 }
+/** How often control goes from somebody who could still play to another defender while the opponents run with the ball, how often it comes straight back, and how long somebody usually keeps it, seconds. */
+export function takenAway(x: number, y: number): { aMinute: number; backAndForth: number; spell: number } {
+  let seconds = 0, times = 0, backAndForth = 0; const spells: number[] = [];
+  for (let seed = 1; seed <= 20; seed++) {
+    const [m] = wholeMatch(seed, bot), { state } = m; let last = -1, at = 0, before = -1;
+    while (state.phase !== 'fullTime') {
+      const main = m.buttons().main?.id, ours = state.attacking === 0; m.step({ ...IDLE, ...(main === 'kickOff' || main === 'convert' ? bot(m) : ours ? { y: 1 } : { x, y }) });
+      if (state.attacking === 0 || state.phase !== 'open' || state.ball.holder < 7) { last = -1; continue; }
+      seconds += STEP; const { selected } = state; if (last < 0) { at = state.time; before = -1; }
+      if (last >= 0 && last !== selected) { const p = state.players[last]; if (p.mode === 'free' && p.onside) { times++; spells.push(state.time - at); if (before === selected && state.time - at < 1) backAndForth++; } before = last; at = state.time; }
+      last = selected;
+    }
+  }
+  return { aMinute: times / seconds * 60, backAndForth, spell: spells.sort((a, b) => a - b)[spells.length >> 1] };
+}
 export function twoEqualDefenders(seconds: number): number[] {
   const m = match({ team: 1, carrier: [0, 0], foes: [[-4, 14], [4, 14]] }), { state } = m, c = state.players[7], had: number[] = []; state.selected = 0; c.wishZ = 1; for (const p of state.players) if (p.team === 0 && p.id > 1) p.onside = false;
   for (let t = 0; t < seconds; t += STEP) { c.wishX = Math.sin(t * 5) * 3; Object.assign(state.players[1], { x: c.x * 2 - state.players[0].x, z: state.players[0].z }); m.step({ ...IDLE, y: 0.13 }); had.push(state.selected); } return had;
@@ -924,7 +971,8 @@ export function moments({ told, got, left }: Story): Record<string, { kept: numb
   for (const { at, e } of told) {
     const lead = leadOf(e); if (lead === null || !['windUp', 'pass', 'dig', 'catch', 'gather', 'intercept'].includes(e.type) || !('player' in e)) continue;
     const when = e.type === 'windUp' ? told.filter(o => o.e.type === 'launch' && o.e.player === e.player) : (e.type === 'catch' || e.type === 'gather' || e.type === 'intercept' ? got : left).filter(o => o.player === e.player), next = when.find(o => o.at >= at)?.at ?? Infinity, off = Math.abs(next - at - lead), sum = all[e.type] ??= { kept: 0, off: 0 };
-    // Later than this it is another ball.
+    // The whistle may go first. And later than this it is another ball.
+    if (told.some(o => o.e.type === 'whistle' && o.at >= at && o.at <= at + lead)) continue;
     if (off < 1) { sum.kept++; sum.off = Math.max(sum.off, off); }
   }
   return all;

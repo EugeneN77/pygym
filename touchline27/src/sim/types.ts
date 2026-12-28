@@ -136,7 +136,7 @@ export interface Hold {
   quality: number;
 }
 
-/** A ruck over somebody who was tackled. The places are those of `HOLDS.ruck`. */
+/** A ruck over somebody who was tackled. The places are those of `HOLDS.ruck`, and after them that of somebody who goes for the ball. */
 export interface Ruck {
   /** Whose ball it is, and who lies there with it. */
   team: Team; tackled: number;
@@ -189,14 +189,14 @@ export interface MatchState {
   phaseCount: number;
   /** Time is up, and the half ends when play does. */
   lastPlay: boolean;
-  /** How often the ball has been lost in a ruck since then. */
-  lateSteals: number;
   attacking: Team;
   score: [number, number];
   players: PlayerState[];
   ball: BallState;
   /** Who the user controls. */
   selected: number;
+  /** Seconds since that changed. */
+  chosenFor: number;
   /** How far a kick is charged, 0 to 1. */
   power: number;
   /** Where a kick comes down, and in how many seconds. */
@@ -253,7 +253,12 @@ export type SimEvent =
   /** Somebody who is down begins to rise, and is free in this many seconds. */
   | { type: 'getUp'; player: number; in: number }
   | { type: 'evade'; player: number; how: 'cut' | 'sidestep' | 'spin' | 'fend' | 'stumble'; side: Side }
-  | { type: 'join'; player: number; role: string; slot: number }
+  /**
+   * Somebody takes a place in `HOLDS.ruck`, or in `HOLDS.steal` at the ball. `on` and `also` are the players whom their left and right
+   * hand hold, −1 while there is nobody. `bind` tells it again to somebody who is there already when that changes.
+   */
+  | { type: 'join'; player: number; hold: 'ruck' | 'steal'; role: string; slot: number; on: number; also: number }
+  | { type: 'bind'; player: number; on: number; also: number }
   | { type: 'dig'; player: number; to: number; releaseIn: number }
   | { type: 'turnover'; team: Team }
   /** Everybody has been moved to their places in this step. */

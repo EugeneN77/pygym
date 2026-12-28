@@ -1,11 +1,14 @@
 import { expect, test } from 'vitest';
-import { defending, gapAfter, heldKickThroughTry, meets, passAtTackleEnd, play, selectedDuring, selectionAfterFall, selectionChanges, SITUATIONS, statsAfterOffload, tapsOn, twoEqualDefenders, underTheBall } from './drive';
+import { defending, gapAfter, heldKickThroughTry, meets, passAtTackleEnd, play, selectedDuring, selectionAfterFall, selectionChanges, SITUATIONS, statsAfterOffload, takenAway, tapsOn, twoEqualDefenders, underTheBall } from './drive';
 
 test.each(SITUATIONS)('$name shows the right buttons', ({ make, buttons }) => expect(make().buttons()).toEqual(buttons));
 test('a button held since before the conversion does not take it', () => { const m = heldKickThroughTry(); play(m, 2, { main: true }); expect(m.state.phase).toBe('conversion'); });
 test('Pass tapped as the tackle completes does nothing', () => { const m = passAtTackleEnd(); expect(m.state.ball.state).toBe('held'); expect(m.state.pass).toBeNull(); });
 test('a fallen or offside defender hands over control within 0.2 s', () => { for (const how of ['down', 'offside', 'missed'] as const) expect(selectionAfterFall(how), how).toMatchObject({ mode: 'free', onside: true, team: 0 }); });
 test('control does not flicker between two equal defenders', () => expect(selectionChanges(twoEqualDefenders(3))).toBeLessThan(2));
+test('nobody is taken off the user every other moment while they steer, wherever they push the stick', { timeout: 60_000 }, () => {
+  for (const [name, x, y, most] of [['back', 0, -1, 15], ['across', 1, 0, 28], ['up', 0, 1, 28]] as const) { const t = takenAway(x, y); expect(t.aMinute, name).toBeLessThan(most); expect(t.backAndForth, name).toBeLessThan(3); expect(t.spell, name).toBeGreaterThan(1); }
+});
 test('a defender who can get there much sooner takes over', () => expect(selectedDuring('farDefender')).toBe('nearest'));
 test('control goes with the ball: to the receiver as it leaves the hands, to whoever steps in, to the scrum-half in a ruck', () => {
   expect(selectedDuring('pass')).toBe('receiver'); expect(selectedDuring('interception')).toBe('interceptor'); expect(selectedDuring('ruck')).toBe('digger');
