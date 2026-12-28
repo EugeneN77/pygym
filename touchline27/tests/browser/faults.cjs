@@ -48,7 +48,7 @@ async function refusedShader() {
   await page.click('text=Run test');
   await page.waitForSelector('textarea', { timeout: 120_000 });
   const text = await page.inputValue('textarea');
-  check('a refused shader passes nothing', !/PASS/.test(text) && (text.match(/NOT VALID/g) ?? []).length === 7 && (await page.locator('.verdict.pass').count()) === 0);
+  check('a refused shader passes nothing', !/PASS/.test(text) && (text.match(/NOT VALID/g) ?? []).length === 8 && (await page.locator('.verdict.pass').count()) === 0);
   check('the report holds the message of the driver', /shader/i.test(text) && /ERROR/.test(text));
   await close();
 }

@@ -22,11 +22,11 @@ export interface FrameCost { animMs: number; drawMs: number; gpuMs?: number | nu
 export type Facts = Pick<CaseResult, 'calls' | 'triangles' | 'width' | 'height' | 'textureMB' | 'scale'>;
 const NOTHING: Facts = { calls: 0, triangles: 0, width: 0, height: 0, textureMB: 0, scale: 1 };
 
-const one = (preset: QualityName, players: 14 | 30, weather: Weather): BenchCase => ({ label: '', preset, players, weather }), match = (label: string): BenchCase => ({ label, preset: 'high', players: 14, weather: 'rain', match: true });
+const one = (preset: QualityName, players: 14 | 30, weather: Weather): BenchCase => ({ label: '', preset, players, weather }), match = (label: string, players: 14 | 30 = 14): BenchCase => ({ label, preset: 'high', players, weather: 'rain', match: true });
 
 export const CASES: readonly BenchCase[] = [
   one('performance', 30, 'floodlit'), one('balanced', 14, 'floodlit'), one('balanced', 30, 'floodlit'),
-  one('high', 14, 'rain'), one('high', 30, 'rain'), match('Match'), one('max', 30, 'rain'),
+  one('high', 14, 'rain'), one('high', 30, 'rain'), match('Match'), match('Match', 30), one('max', 30, 'rain'),
 ];
 export const STANDARD: Timing = { warmUpMs: 2000, measureMs: 15000, matchMs: 60000 };
 

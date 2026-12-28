@@ -42,11 +42,11 @@ export function createMatchView(renderer: THREE.WebGLRenderer, assets: Assets, {
 
   const distance = new Float32Array(count), priority = new Uint8Array(count), levels = new Uint8Array(count).fill(1), next = new Uint8Array(count);
   const focus = new THREE.Vector3(), target = new THREE.Vector3();
-  let time = 0, used = count;
+  let time = 0, used = count, theirs = levels;
   const pick = (agents: readonly AgentState[]): Uint8Array => {
     for (let i = used; i < count; i++) distance[i] = Infinity;
     for (let i = 0; i < used; i++) distance[i] = hypot(agents[i].x - camera.position.x, camera.position.y - 1, agents[i].z - camera.position.z);
-    pickLevels(distance, priority, quality.nearPlayers, levels, next); levels.set(next); return levels;
+    pickLevels(distance, priority, quality.nearPlayers, levels, next); levels.set(next); return theirs;
   };
   const present = (dt: number, from: Animator): void => {
     time += dt;
@@ -57,7 +57,7 @@ export function createMatchView(renderer: THREE.WebGLRenderer, assets: Assets, {
   return {
     scene, camera, animator, players, pitch, plan, crowd,
     /** Who plays. There may be fewer of them than there is room for. */
-    setLooks(looks: readonly PlayerLook[]) { used = Math.min(count, looks.length); players.setLooks(looks); },
+    setLooks(looks: readonly PlayerLook[]) { used = Math.min(count, looks.length); theirs = levels.subarray(0, used); players.setLooks(looks); },
     /** Players who must stay sharp, such as the ball carrier. */
     setPriority(player: number, value: number) { priority[player] = value; },
     setSize(width: number, height: number) { camera.aspect = width / height; camera.updateProjectionMatrix(); post.setSize(width, height); },

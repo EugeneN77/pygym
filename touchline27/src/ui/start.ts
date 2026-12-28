@@ -1,19 +1,24 @@
 /** The start screen and the settings, over the stadium in which the next match waits. */
 import { PRESET_NAMES } from '../bench/report';
-import { CHOICES, type Settings } from '../save/store';
+import { CHOICES, lengthOf, type Settings } from '../save/store';
 import { ball, choice, flag, onOff } from './parts';
 import { button, el, type Child } from './theme';
-import { LEVELS, NATIONS, WEATHERS } from './words';
+import { FORMATS, LEVELS, NATIONS, WEATHERS } from './words';
 
 export interface StartHandlers { change(to: Partial<Settings>): void; play(): void; settings(): void; credits(): void; phoneTest(): void; home(): void }
 
 export function startScreen(now: Settings, warning: string, on: StartHandlers): Child[] {
+  const chosen = { ...now };
+  // Each format has its own lengths, so this line changes with it.
+  const length = (): HTMLElement => { const key = lengthOf(chosen.format); return choice('Minutes', CHOICES[key], String, chosen[key], minutes => { chosen[key] = minutes; on.change({ [key]: minutes }); }); };
+  let minutes = length();
   return [
     el('div', 'side',
       el('h1', 'name', 'Touchline Rugby 27'),
       el('div', 'menu',
+        choice('Match', CHOICES.format, f => FORMATS[f], now.format, format => { chosen.format = format; on.change({ format }); const fresh = length(); minutes.replaceWith(fresh); minutes = fresh; }),
         choice('Play as', CHOICES.nation, code => el('span', 'nation', flag(code), NATIONS[code]), now.nation, nation => on.change({ nation }), 'choice sides'),
-        choice('Minutes', CHOICES.minutes, String, now.minutes, minutes => on.change({ minutes })),
+        minutes,
         choice('Level', CHOICES.difficulty, d => LEVELS[d], now.difficulty, difficulty => on.change({ difficulty })),
         choice('Kick-off', CHOICES.userKicks, mine => (mine ? 'You' : 'They'), now.userKicks, userKicks => on.change({ userKicks })),
         choice('Weather', CHOICES.weather, w => WEATHERS[w], now.weather, weather => on.change({ weather })))),

@@ -44,7 +44,7 @@ It is under Settings.
 
 | Button | What it does |
 | --- | --- |
-| **Run test** | Seven scenes, about 3 minutes, one of them a minute of a real match. Unplug the phone, lay it down and leave it alone |
+| **Run test** | Eight scenes, about 4 minutes, two of them a minute of a real match, one with 14 players and one with 30. Unplug the phone, lay it down and leave it alone |
 | **Long test** | A whole match of 14 minutes between two computer teams, to see whether the phone slows down as it warms up |
 | **Look around** | Pick the camera, weather and quality, and slow the players down |
 | **Last results** | Opens the last report again, also after a restart |

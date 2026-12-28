@@ -34,6 +34,46 @@ async function callWhileKicking() {
   check('no errors in the page', errors.length === 0, errors.join('\n')); await close();
 }
 
+/** Runs in the page: puts the match into a moment of the full game, as if play had come to it by itself. */
+const moments = page => page.addInitScript(() => {
+  const lineUp = (kind, x, z) => { const s = window.__tl27.play.session.match.state; s.pass = s.kick = s.take = s.hold = s.ruck = s.landing = s.aiming = s.meter = null; if (kind === 'penalty') s.penalty = { team: 0, x, z, left: 30 }; s.next = { kind, team: 0, x, z, in: 0 }; for (let n = 0; n < 60 && s.next; n++) window.__tl27.advance(1); return s; };
+  window.moment = { scrum: () => lineUp('scrum', 0, 0), lineout: () => lineUp('lineout', -34, 0), penalty: () => lineUp('penalty', 6, -20), drop() { const s = lineUp('freeKick', 0, -25); for (let n = 0; n < 300 && !(s.phase === 'open' && s.ball.state === 'held'); n++) window.__tl27.advance(1); s.heldFor = s.turnedFor = 5; } };
+});
+const FIFTEENS = { format: 'fifteens', minutesXV: 5 };
+
+/** Two thumbs that come down on two of the three choices of a penalty at the same moment. */
+async function oneChoice() {
+  const { page, errors, go, close } = await open(saved(FIFTEENS)); await moments(page);
+  for (const [first, second] of [['left', 'main'], ['main', 'left'], ['right', 'main']]) {
+    await go('?still=1&seed=2&pixels=20000'); const { at } = await glass(page), cdp = await page.context().newCDPSession(page); await page.click('.ball');
+    const state = await page.evaluate(() => { const s = window.moment.penalty(); window.__tl27.advance(40); window.chosen = []; const was = window.__tl27.play.session.match.step; window.__tl27.play.session.match.step = i => { was(i); for (const e of s.events) if (e.type === 'setPiece') window.chosen.push(e.kind); }; return { phase: s.phase, labels: [...document.querySelectorAll('.buttons > *')].filter(e => !e.hidden).map(e => e.textContent).join() }; });
+    check('a penalty offers its three choices', state.phase === 'penalty' && state.labels.split(',').sort().join() === 'Posts,Tap,Touch', JSON.stringify(state));
+    const a = await at(`.buttons .${first}`), b = await at(`.buttons .${second}`), point = (id, [x, y]) => ({ id, x, y });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point(1, a), point(2, b)] }); await page.waitForTimeout(150); const chosen = await page.evaluate(() => { window.__tl27.advance(90); return window.chosen; });
+    check(`${first} and ${second} at once make one choice`, chosen.length === 1, chosen.join()); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }
+  check('no errors in the page', errors.length === 0, errors.join('\n')); await close();
+}
+
+/** The page is hidden while a pointer runs. It stops there, and nothing is pressed on the way back, although the thumb was down. */
+async function hiddenPointers() {
+  const { page, errors, go, close } = await open(saved(FIFTEENS)); await moments(page); await page.addInitScript(() => { window.hiddenNow = false; Object.defineProperty(document, 'hidden', { get: () => window.hiddenNow }); window.setHidden = v => { window.hiddenNow = v; document.dispatchEvent(new Event('visibilitychange')); }; });
+  const now = () => page.evaluate(() => { const s = window.__tl27.play.session.match.state, p = document.querySelector('.pointer'); return { time: s.time, phase: s.phase, kick: s.kick?.kind ?? null, tapped: s.setPiece?.contest?.at ?? null, left: s.meter?.secondsLeft ?? null, aims: !!s.aiming, shown: !document.querySelector('.meter').hidden, at: p.style.transform }; });
+  for (const [name, get, button, on] of [
+    ['a scrum', () => page.evaluate(() => { window.moment.scrum(); window.__tl27.advance(20); }), '.main', s => s.phase === 'scrum' && s.tapped === -1],
+    ['a lineout', () => page.evaluate(() => { window.moment.lineout(); window.__tl27.advance(20); }), '.main', s => s.phase === 'lineout' && s.tapped === -1],
+    ['a kick at goal', async () => { await page.evaluate(() => { window.moment.penalty(); window.__tl27.advance(40); }); await page.keyboard.press('Space'); await page.evaluate(() => window.__tl27.advance(60)); }, '.main', s => s.phase === 'shot' && s.kick === null && s.left > 50],
+    ['a drop goal', async () => { await page.evaluate(() => { window.moment.drop(); window.__tl27.advance(1); }); await page.keyboard.press('KeyG'); await page.evaluate(() => window.__tl27.advance(20)); }, '.read', s => s.aims && s.kick === null && s.left > 2],
+  ]) {
+    await go('?still=1&seed=2&pixels=20000'); const { put, cancel, at } = await glass(page); await page.click('.ball'); await get(); const was = await now(); check(`the pointer of ${name} runs`, was.shown && on(was), JSON.stringify(was));
+    // The thumb lands, but the page is gone before the game has looked at it.
+    await put(1, ...await at(`.buttons ${button}`)); const away = await page.evaluate(() => { window.setHidden(true); window.__tl27.advance(600); window.setHidden(false); window.__tl27.advance(600); return window.__tl27.screen; }); const then = await now();
+    check('it stops while the page is hidden', away === 'paused' && then.time === was.time && then.left === was.left && then.at === was.at, JSON.stringify({ was, then })); await cancel(); await page.click('.ball'); await page.evaluate(() => window.__tl27.advance(6));
+    const after = await now(); check('and goes on after Resume without a tap that nobody made', after.time > was.time && on(after) && after.at !== was.at, JSON.stringify(after));
+  }
+  check('no errors in the page', errors.length === 0, errors.join('\n')); await close();
+}
+
 async function fastScreen() {
   const { page, errors, go, close } = await open(saved({}));
   // A screen of 120 pictures a second, however fast this computer is.
@@ -43,4 +83,4 @@ async function fastScreen() {
   check('a screen of 120 Hz gets 60 pictures a second', Math.abs(drawn / shown - 0.5) < 0.03, `${drawn} of ${shown}`); check('and the match keeps its speed', Math.abs(passed - shown / 120) < 0.06, `${passed.toFixed(2)} s in ${(shown / 120).toFixed(2)} s`);
   check('no errors in the page', errors.length === 0, errors.join('\n')); await close();
 }
-(async () => { await Promise.all([twoThumbs(), callWhileKicking()]); await fastScreen(); finish(); })().catch(e => { console.error(e); process.exit(1); });
+(async () => { await Promise.all([twoThumbs(), callWhileKicking()]); await Promise.all([oneChoice(), hiddenPointers()]); await fastScreen(); finish(); })().catch(e => { console.error(e); process.exit(1); });

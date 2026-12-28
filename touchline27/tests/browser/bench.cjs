@@ -36,7 +36,7 @@ async function testFlow() {
   await page.click('text=Run test');
   await page.waitForFunction(() => window.__tl27.runner?.results.length === 1, null, { timeout: 30_000 });
   await wellPlaced(page, 'test');
-  await page.waitForFunction(() => /^2 of 7: Balanced, 14 players, night$/.test(document.querySelector('.status').textContent) && document.querySelector('.bar i').style.transform !== '', null, { timeout: 20_000 });
+  await page.waitForFunction(() => /^2 of 8: Balanced, 14 players, night$/.test(document.querySelector('.status').textContent) && document.querySelector('.bar i').style.transform !== '', null, { timeout: 20_000 });
   check('the test says what it is doing', true);
   check('Back during a test returns to the menu', (await back(page)) === true && (await screenOf(page)) === 'menu');
 
@@ -49,13 +49,13 @@ async function testFlow() {
     const later = r.progress; window.setHidden(false);
     return { at, later, results: r.results.length };
   });
-  check('hiding the page sends the case back to its start and pauses it', away.results === 1 && Math.abs(away.at - 1 / 7) < 1e-6 && away.later === away.at, JSON.stringify(away));
+  check('hiding the page sends the case back to its start and pauses it', away.results === 1 && Math.abs(away.at - 1 / 8) < 1e-6 && away.later === away.at, JSON.stringify(away));
   await page.waitForSelector('textarea', { timeout: 60_000 });
   const results = await page.evaluate(() => window.__tl27.runner.results);
-  check('all seven results appear', results.length === 7 && (await page.locator('tbody tr').count()) === 7);
-  check('only the hidden case was restarted', results.map(r => r.restarts).join() === '0,1,0,0,0,0,0', results.map(r => r.restarts).join());
+  check('all eight results appear', results.length === 8 && (await page.locator('tbody tr').count()) === 8);
+  check('only the hidden case was restarted', results.map(r => r.restarts).join() === '0,1,0,0,0,0,0,0', results.map(r => r.restarts).join());
   check('time in the background is not reported as slow frames', results[1].low1Fps > 1, results[1].low1Fps.toFixed(1));
-  const match = results[5]; check('the match says what its rules, players and falls cost', match.label === 'Match' && match.animMs > 0 && match.physicsMs >= 0 && match.simMs >= 0 && match.worstMs >= match.animMs, JSON.stringify(match));
+  for (const [at, players] of [[5, 14], [6, 30]]) { const match = results[at]; check(`the match of ${players} says what its rules, players and falls cost`, match.label === 'Match' && match.players === players && match.animMs > 0 && match.physicsMs >= 0 && match.simMs >= 0 && match.worstMs >= match.animMs, JSON.stringify(match)); }
   await wellPlaced(page, 'results');
   await page.screenshot({ path: `${out}/results.png` });
 

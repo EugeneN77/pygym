@@ -47,12 +47,12 @@ test('loading a case is not reported as a restart', () => {
   const r = startedRunner(); r.interrupt(); feed(r, 17.1);
   expect(r.results[0].restarts).toBe(0);
 });
-test('runs all seven cases, then stops', () => {
-  const r = startedRunner(); feed(r, 5 * 17.2); expect(r.current?.match).toBe(true); feed(r, 61); expect(r.current?.match).toBe(true); feed(r, 1.4 + 17.2);
+test('runs all eight cases, then stops', () => {
+  const r = startedRunner(); feed(r, 5 * 17.2); expect(r.current?.match).toBe(true); feed(r, 61); expect(r.current?.match).toBe(true); feed(r, 62); expect(r.current?.match).toBe(true); feed(r, 1.4 + 17.2);
   expect(r.done).toBe(true); expect(r.current).toBeNull(); expect(r.progress).toBe(1);
   expect(r.results.map(c => `${c.preset} ${c.players} ${c.weather}`)).toEqual([
-    'performance 30 floodlit', 'balanced 14 floodlit', 'balanced 30 floodlit', 'high 14 rain', 'high 30 rain', 'high 14 rain', 'max 30 rain']);
-  expect(r.results.map(c => c.label)).toEqual(['', '', '', '', '', 'Match', '']); expect(r.results[5].frames).toBeCloseTo(3600, -2);
+    'performance 30 floodlit', 'balanced 14 floodlit', 'balanced 30 floodlit', 'high 14 rain', 'high 30 rain', 'high 14 rain', 'high 30 rain', 'max 30 rain']);
+  expect(r.results.map(c => c.label)).toEqual(['', '', '', '', '', 'Match', 'Match', '']); expect(r.results[5].frames).toBeCloseTo(3600, -2);
   r.frame(clock.now + 16, cost);
   expect(r.results).toHaveLength(CASES.length);
 });

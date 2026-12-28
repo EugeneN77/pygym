@@ -8,14 +8,14 @@ import { loadAssets, type Assets } from '../assets';
 import { formatReport } from '../bench/report';
 import { checkSupport, CLOSED, describePhone, describeShaderError, gpuName, MESSAGES } from '../bench/support';
 import { hooks } from '../debug';
-import { feel } from '../haptics';
+import { feel, tapFor } from '../haptics';
 import { bot } from '../dev/bot';
 import { createGround, type Ground } from '../game/ground';
 import { createPlay, type Play } from '../game/play';
 import { createPacer } from '../render/pace';
 import { ResolutionScaler } from '../render/resolution';
 import { createStats } from '../render/stats';
-import { loadSettings, saveSettings, type Settings } from '../save/store';
+import { loadSettings, saveSettings, setupFrom, type Settings } from '../save/store';
 import { digest, IDLE } from '../sim/match';
 import type { Match, MatchSetup, SimEvent } from '../sim/types';
 import { fullTimeScreen } from './fullTime';
@@ -32,6 +32,8 @@ const AFTER = 3.5, STILL = 0.1;
 /** Longest step for one picture, seconds. */
 const MOST = 0.25;
 const NOTE = 'Building the stadium…';
+/** Choices that make another match, in the same stadium. */
+const MATCH: readonly string[] = ['format', 'minutes', 'minutesXV', 'nation', 'userKicks', 'difficulty'] satisfies (keyof Settings)[];
 
 /**
  * Opens the game. For the checks: `&seed=` for every match, `&auto=1` for an average person at the controls, `&pixels=` for a smaller picture,
@@ -90,11 +92,11 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
   for (const type of ['pointerup', 'keydown']) addEventListener(type, tapped, { capture: true });
   const hear = (match: Match, events: readonly SimEvent[], camera: THREE.Camera): void => {
     mixer?.hear(match, events, camera); if (!settings.vibration) return; const { selected } = match.state;
-    for (let i = 0; i < events.length; i++) { const e = events[i]; if (e.type === 'hit' && (e.carrier === selected || e.tackler === selected)) feel('tackle'); else if (e.type === 'launch' && e.player === selected) feel('kick'); }
+    for (let i = 0; i < events.length; i++) { const tap = tapFor(events[i], selected); if (tap) feel(tap); }
   };
 
   // --- One match after another
-  const setup = (): MatchSetup => ({ seed: Number(query.get('seed')) || 1 + Math.floor(Math.random() * 0x7ffffffe), minutes: settings.minutes, difficulty: settings.difficulty, nation: settings.nation, userKicks: settings.userKicks, autoplay: false });
+  const setup = (): MatchSetup => setupFrom(settings, Number(query.get('seed')) || 1 + Math.floor(Math.random() * 0x7ffffffe));
   /** Puts the next match in the stadium. It waits there until it begins. */
   const prepare = (): void => { play?.dispose(); mixer?.clear(); play = createPlay(ground, assets, falls, root, setup(), { input: query.has('auto') ? m => ({ ...IDLE, ...bot(m) }) : undefined, hear }); root.append(pause); hooks.play = play; };
   const begin = (): void => {
@@ -109,7 +111,7 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
   const change = (to: Partial<Settings>): void => {
     settings = { ...settings, ...to }; saveSettings(settings); if ('sound' in to) mixer?.setOn(settings.sound); if (screen === 'paused') return;
     if (settings.weather !== ground.weather || settings.quality !== ground.quality) { stale = true; waits = 0; note(NOTE); }
-    else { stale = false; note(''); if ('nation' in to || 'userKicks' in to || 'minutes' in to || 'difficulty' in to) prepare(); }
+    else { stale = false; note(''); if (Object.keys(to).some(key => MATCH.includes(key))) prepare(); }
   };
   const on: StartHandlers = {
     change, play: begin, home: () => home(), settings() { go('settings'); screens.show('settings', ...settingsScreen(settings, on)); }, phoneTest() { location.replace(`${location.pathname}?test=1${query.has('closed') ? `&closed=${query.get('closed')}` : ''}`); },

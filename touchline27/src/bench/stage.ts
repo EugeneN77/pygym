@@ -35,7 +35,7 @@ export function createStage(renderer: THREE.WebGLRenderer, assets: Assets, falls
     build(s: Scene) {
       show?.dispose(); show = null; agents = null; view?.dispose();
       view = createMatchView(renderer, assets, { weather: s.weather, quality: QUALITY[s.preset], players: s.players, seed: match.seed });
-      if (s.match && falls) show = createMatchShow(view, assets, falls[0], falls[1], s.weather); else crowded(view, s);
+      if (s.match && falls) show = createMatchShow(view, assets, falls[0], falls[1], s.weather, s.players === 30 ? 'fifteens' : 'sevens'); else crowded(view, s);
       shown = key(s); fit(s.preset);
     },
     get show() { return show; },

@@ -1,4 +1,5 @@
 /** What the player chose, kept on the phone. Nothing that comes from there is trusted. */
+import { LAWS, type Format } from '../config/laws';
 import { LIGHT } from '../config/light';
 import type { Weather } from '../config/match';
 import type { QualityName } from '../config/quality';
@@ -7,20 +8,25 @@ import type { MatchSetup, Nation } from '../sim/types';
 
 export type Quality = Exclude<QualityName, 'max'>;
 export interface Settings {
-  nation: Nation; minutes: MatchSetup['minutes']; difficulty: Difficulty; userKicks: boolean; weather: Weather;
+  format: Format; nation: Nation; /** How long a match of Sevens takes, and one of Fifteens. */ minutes: number; minutesXV: number; difficulty: Difficulty; userKicks: boolean; weather: Weather;
   quality: Quality; sound: boolean; vibration: boolean;
 }
 
 const KEY = 'tl27';
 /** Everything that can be chosen, in the order in which it is offered. */
 export const CHOICES: { readonly [K in keyof Settings]: readonly Settings[K][] } = {
-  nation: ['RSA', 'NZL'], minutes: [1, 2, 3, 5, 14], difficulty: Object.keys(SKILL) as Difficulty[], userKicks: [true, false], weather: Object.keys(LIGHT) as Weather[],
+  format: ['sevens', 'fifteens'], nation: ['RSA', 'NZL'], minutes: LAWS.sevens.minutes, minutesXV: LAWS.fifteens.minutes, difficulty: Object.keys(SKILL) as Difficulty[], userKicks: [true, false], weather: Object.keys(LIGHT) as Weather[],
   quality: ['performance', 'balanced', 'high'], sound: [true, false], vibration: [true, false],
 };
-export const DEFAULTS: Readonly<Settings> = Object.freeze({ nation: 'RSA', minutes: 2, difficulty: 'medium', userKicks: true, weather: 'floodlit', quality: 'balanced', sound: true, vibration: true });
+export const DEFAULTS: Readonly<Settings> = Object.freeze({ format: 'sevens', nation: 'RSA', minutes: LAWS.sevens.usual, minutesXV: LAWS.fifteens.usual, difficulty: 'medium', userKicks: true, weather: 'floodlit', quality: 'balanced', sound: true, vibration: true });
 
 const allows = (key: keyof Settings, value: unknown): boolean => (CHOICES[key] as readonly unknown[]).includes(value);
 export const isValid = (s: Settings): boolean => (Object.keys(CHOICES) as (keyof Settings)[]).every(key => allows(key, s[key]));
+
+/** The setting in which the length of such a match is kept. */
+export const lengthOf = (format: Format): 'minutes' | 'minutesXV' => (format === 'fifteens' ? 'minutesXV' : 'minutes');
+/** The match that these choices make. */
+export const setupFrom = (s: Settings, seed: number): MatchSetup => ({ seed, format: s.format, minutes: s[lengthOf(s.format)], difficulty: s.difficulty, nation: s.nation, userKicks: s.userKicks, autoplay: false });
 
 /** The graphics chips of the last fast phones. */
 const isFast = (gpu: string): boolean => Number(/Adreno \(TM\) (\d{3})/.exec(gpu)?.[1]) >= 730 || /Immortalis|Xclipse 9[2-9]\d/.test(gpu);

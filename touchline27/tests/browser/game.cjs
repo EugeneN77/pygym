@@ -22,12 +22,17 @@ async function screens() {
   const { page, errors, go, close } = await open({ ...SIZE, before: canHide }); await go('?still=1&auto=1&seed=3&pixels=60000');
   // --- Start screen
   check('it opens on the start screen', (await screenOf(page)) === 'start'); check('Back closes the app there', (await back(page)) === false && (await screenOf(page)) === 'start');
-  const small = await page.evaluate(() => [...document.querySelectorAll('.ui button')].filter(b => { const r = b.getBoundingClientRect(); return r.width < 48 || r.height < 48 || r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight; }).map(b => b.textContent)); check('every button is big enough for a thumb and on the screen', small.length === 0, small.join());
+  for (const format of ['Fifteens', 'Sevens']) {
+    await page.locator('.options button', { hasText: new RegExp(`^${format}$`) }).click();
+    const small = await page.evaluate(() => [...document.querySelectorAll('.ui button')].filter(b => { const r = b.getBoundingClientRect(), m = b.closest('.menu')?.getBoundingClientRect() ?? { left: 0, top: 0, right: innerWidth, bottom: innerHeight }; return r.width < 48 || r.height < 48 || r.left < Math.max(0, m.left) || r.top < Math.max(0, m.top) || r.right > Math.min(innerWidth, m.right) + 0.5 || r.bottom > Math.min(innerHeight, m.bottom) + 0.5; }).map(b => b.textContent));
+    check(`${format}: every button is big enough for a thumb, on the board and on the screen`, small.length === 0, small.join());
+    const lengths = await page.locator('.choice', { hasText: 'Minutes' }).locator('button').allTextContents(); check(`${format} has its own lengths`, lengths.join() === (format === 'Sevens' ? '1,2,3,5,14' : '1,2,3,5,10,20,40,80'), lengths.join());
+  }
   const alone = await things(page); for (const label of ['3', 'Easy', 'New Zealand', 'South Africa']) await page.locator('.options button', { hasText: new RegExp(`^${label}$`) }).click(); check('choosing leaves nothing behind in the stadium', (await things(page)) === alone, `${alone}, then ${await things(page)}`);
   for (const label of ['New Zealand', '5', 'Hard', 'They', 'Rain']) await page.locator('.options button', { hasText: new RegExp(`^${label}$`) }).click();
   await page.click('text=Settings'); await page.click('text=Performance'); await page.locator('.choice', { hasText: 'Sound' }).getByText('Off').click(); await page.click('text=Done');
   const WANTED = { nation: 'NZL', minutes: 5, difficulty: 'hard', userKicks: false, weather: 'rain', quality: 'performance' }, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  await go('?still=1&auto=1&seed=3&pixels=60000'); const kept = await page.evaluate(() => [...document.querySelectorAll('[aria-checked=true]')].map(b => b.textContent).join()); check('choices survive a reload', kept === 'New Zealand,5,Hard,They,Rain', kept);
+  await go('?still=1&auto=1&seed=3&pixels=60000'); const kept = await page.evaluate(() => [...document.querySelectorAll('[aria-checked=true]')].map(b => b.textContent).join()); check('choices survive a reload', kept === 'Sevens,New Zealand,5,Hard,They,Rain', kept);
   await page.click('text=Settings'); check('settings too', (await page.evaluate(() => [...document.querySelectorAll('[aria-checked=true]')].map(b => b.textContent).join())) === 'Performance,Off,On'); check('Back leaves the settings', (await back(page)) && (await screenOf(page)) === 'start');
   await page.click('text=Credits'); await page.waitForFunction(() => /NSF EIA-0196217/.test(document.querySelector('.text')?.textContent), null, { timeout: 5000 }); const credits = await page.textContent('.text');
   check('credits carry the licences that must travel with the app', ['three.js authors', 'Permission is hereby granted', 'The Barlow Project Authors', 'SIL OPEN FONT LICENSE', 'Ian Mason, Sebastian Starke and Taku Komura', 'https://doi.org/10.1145/3522618', 'CC BY 4.0', 'cut into loops and retargeted', 'Dimforge', 'Apache License', 'TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION', 'flag-icons'].every(t => credits.toLowerCase().includes(t.toLowerCase()))); check('Credits open, and Back leaves them', (await back(page)) && (await screenOf(page)) === 'start');
@@ -75,26 +80,40 @@ async function byItself() {
   check('the phone test opens from the settings', true); await page.click('text=Back to the game'); await page.waitForFunction(() => window.__tl27?.screen === 'start', null, { timeout: 60_000 }); check('and leads back to the game', true); check('no errors in the page', errors.length === 0, errors.join('\n')); await close();
 }
 
-async function display() {
-  const { page, errors, go, close } = await open(SIZE);
-  // Runs in the page: what the display says, next to what the rules say.
-  await page.addInitScript(() => {
-    window.look = () => {
-      const { play } = window.__tl27, m = play.session.match, s = m.state, { picture } = play, { camera } = picture.view, $ = q => document.querySelector(`.hud ${q}`), all = q => [...document.querySelectorAll(q)];
-      const seen = e => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none', box = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
-      const over = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 0.5 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 0.5;
-      const parts = all('.hud > *:not(.thumb)').flatMap(e => (e.classList.contains('plate') ? [...e.children] : [e])).filter(seen), buttons = all('.buttons > *').filter(seen);
-      const overlaps = []; for (const p of parts) { for (const b of buttons) if (over(box(p), box(b))) overlaps.push(`${p.className || p.parentElement.className} on ${b.className}`); const [l, t, r, d] = box(p); if (!p.closest('.plate') && (l < 0 || t < 0 || r > innerWidth || d > innerHeight)) overlaps.push(`${p.className} off the screen`); }
-      for (const p of parts) for (const q of parts) if (p !== q && !p.closest('.plate') && !q.closest('.plate') && over(box(p), box(q))) overlaps.push(`${p.className} on ${q.className}`);
-      const { x, z } = picture.director.agents[s.selected], at = camera.position.clone().set(x, 2.05, z).project(camera), plate = $('.plate span'), pb = seen(plate) ? box(plate) : null, { shirt, name } = m.squads[0][s.selected];
-      const { players } = picture.view, { animator } = picture, coarse = [...animator.detail].some((d, i) => d > players.shown[i] || (players.fade[i] < 0.25 && d > players.from[i]));
-      return {
-        phase: s.phase, flags: all('.flag').map(f => f.complete && f.naturalWidth > 0), codes: all('.score b').map(e => e.textContent).join(), score: all('.score strong').map(e => e.textContent).join(), real: s.score.join(), clock: $('time').textContent, status: $('.now').textContent,
-        marks: picture.markers.shown.slice(), holder: s.ball.holder, landing: !!s.landing, power: s.power, bar: seen($('.power')), meter: s.meter && { ...s.meter }, aims: !!s.meter && s.shot?.team === 0 && !s.kick, meterShown: seen($('.meter')), green: seen($('.meter')) ? $('.green').getBoundingClientRect().width / $('.track').clientWidth : 0,
-        plate: pb && { text: plate.textContent, want: `${shirt} ${name}`, dx: (pb[0] + pb[2]) / 2 - (at.x + 1) / 2 * innerWidth, dy: pb[3] - (1 - at.y) / 2 * innerHeight }, overlaps, coarse,
-      };
+/** A match of Fifteens and then one of Sevens, in the same stadium and without a reload. */
+async function bothFormats() {
+  const { page, errors, go, close } = await open(SIZE); await go('?still=1&auto=1&seed=6&pixels=60000'); await page.evaluate(() => { localStorage.tl27 = JSON.stringify({ minutes: 1, quality: 'performance' }); }); await go('?still=1&auto=1&seed=6&pixels=60000');
+  const pick = label => page.locator('.options button', { hasText: new RegExp(`^${label}$`) }).click(), stands = () => page.evaluate(() => { window.stadium0 ??= window.__tl27.play.ground.view; return window.stadium0 === window.__tl27.play.ground.view; });
+  const format = () => page.evaluate(() => { const m = window.__tl27.play.session.match; window.__tl27.draw(); return `${m.setup.format} ${m.setup.minutes} ${m.state.players.length} ${window.__tl27.play.picture.director.agents.length}`; }), alone = await things(page); await stands();
+  await pick('Fifteens'); check('80 minutes are the usual length of Fifteens', (await format()) === 'fifteens 80 30 30', await format()); await pick('1'); check('the match behind the menu is one of Fifteens', (await format()) === 'fifteens 1 30 30', await format());
+  await page.click('.ball'); check('a match of Fifteens is played to the end', await until(page, "window.__tl27.screen === 'fullTime'")); const rows = await page.evaluate(() => [...document.querySelectorAll('.stat')].map(r => [r.dataset.stat, r.getBoundingClientRect().bottom <= innerHeight]));
+  check('and its table has all nine lines, on the screen', rows.length === 9 && rows.every(([, on]) => on), JSON.stringify(rows)); await page.screenshot({ path: join(out, 'game-fulltime-fifteens.png') });
+  await page.click('text=Home'); check('the choice is still there', (await page.evaluate(() => [...document.querySelectorAll('[aria-checked=true]')].map(b => b.textContent).join())) === 'Fifteens,South Africa,1,Medium,You,Night'); await pick('Sevens'); check('back to Sevens, with its own length', (await format()) === 'sevens 1 14 14', await format());
+  await page.click('.ball'); check('and a match of Sevens is played to the end', await until(page, "window.__tl27.screen === 'fullTime'")); check('in the same stadium', await stands()); await page.click('text=Home'); check('with nothing left behind', (await things(page)) === alone, `${alone}, then ${await things(page)}`);
+  check('no errors in the page', errors.length === 0, errors.join('\n')); await close();
+}
+
+/** What the display says, next to what the rules say. `look` runs in the page. */
+const looking = page => page.addInitScript(() => {
+  window.look = () => {
+    const { play } = window.__tl27, m = play.session.match, s = m.state, { picture } = play, { camera } = picture.view, $ = q => document.querySelector(`.hud ${q}`), all = q => [...document.querySelectorAll(q)];
+    const seen = e => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none', box = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+    const over = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 0.5 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 0.5;
+    const parts = all('.hud > *:not(.thumb)').flatMap(e => (e.classList.contains('plate') ? [...e.children] : [e])).filter(seen), buttons = all('.buttons > *').filter(seen);
+    const overlaps = []; for (const p of parts) { for (const b of buttons) if (over(box(p), box(b))) overlaps.push(`${p.className || p.parentElement.className} on ${b.className}`); const [l, t, r, d] = box(p); if (!p.closest('.plate') && (l < 0 || t < 0 || r > innerWidth || d > innerHeight)) overlaps.push(`${p.className} off the screen`); }
+    for (const p of parts) for (const q of parts) if (p !== q && !p.closest('.plate') && !q.closest('.plate') && over(box(p), box(q))) overlaps.push(`${p.className} on ${q.className}`);
+    const { x, z } = picture.director.agents[s.selected], at = camera.position.clone().set(x, 2.05, z).project(camera), plate = $('.plate span'), pb = seen(plate) ? box(plate) : null, { shirt, name } = m.squads[0][s.selected];
+    const { players } = picture.view, { animator } = picture, coarse = [...animator.detail].some((d, i) => d > players.shown[i] || (players.fade[i] < 0.25 && d > players.from[i]));
+    return {
+      phase: s.phase, flags: all('.flag').map(f => f.complete && f.naturalWidth > 0), codes: all('.score b').map(e => e.textContent).join(), score: all('.score strong').map(e => e.textContent).join(), real: s.score.join(), clock: $('time').textContent, status: $('.now').textContent,
+      marks: picture.markers.shown.slice(), holder: s.ball.holder, landing: !!s.landing, power: s.power, bar: seen($('.power')), meter: s.meter && { ...s.meter }, aims: !!s.meter && s.shot?.team === 0 && !s.kick, meterShown: seen($('.meter')), green: seen($('.meter')) ? $('.green').getBoundingClientRect().width / $('.track').clientWidth : 0,
+      plate: pb && { text: plate.textContent, want: `${shirt} ${name}`, dx: (pb[0] + pb[2]) / 2 - (at.x + 1) / 2 * innerWidth, dy: pb[3] - (1 - at.y) / 2 * innerHeight }, overlaps, coarse,
     };
-  });
+  };
+});
+
+async function display() {
+  const { page, errors, go, close } = await open(SIZE); await looking(page);
   await page.addInitScript(() => { localStorage.tl27 = JSON.stringify({ minutes: 2, quality: 'high', userKicks: !location.search.includes('receive') }); });
   // A match with line-outs, and with tries and conversions by the user's side. Scrums are too rare to wait for.
   await go('?still=1&auto=1&seed=7'); await page.click('.ball');
@@ -138,4 +157,16 @@ async function display() {
   const away = await page.evaluate(() => { window.__tl27.advance(40); return window.look(); }); check('let go, it flies', !away.bar && away.holder < 0, JSON.stringify({ bar: away.bar, holder: away.holder, phase: away.phase }));
   check('no errors in the page', errors.length === 0, errors.join('\n')); await close();
 }
-(async () => { await screens(); await byItself(); await display(); finish(); })().catch(e => { console.error(e); process.exit(1); });
+/** The same for the full game: every phase of it, and the pointers of its set pieces and drop goals. */
+async function displayFifteens() {
+  const { page, errors, go, close } = await open(SIZE); await looking(page); await page.addInitScript(() => { localStorage.tl27 = JSON.stringify({ format: 'fifteens', minutesXV: 5, quality: 'performance' }); });
+  const looks = []; for (const seed of [4, 12]) { await go(`?still=1&auto=1&seed=${seed}&pixels=60000`); await page.click('.ball'); await page.waitForFunction(() => [...document.querySelectorAll('.flag')].every(f => f.complete));
+    looks.push(...await page.evaluate(() => { const list = [], { play, advance } = window.__tl27, s = play.session.match.state; let after = 0; while (after < 2 && list.length < 4000) { advance(15); list.push({ ...window.look(), contest: !!s.setPiece?.contest && !s.setPiece.contest.decided && !s.next, aiming: !!s.aiming && s.players[s.aiming.player].team === 0, call: play.hud.call }); if (s.phase === 'fullTime') after += 0.25; } return list; })); }
+  const all = (name, pass, from = looks) => { const bad = from.filter(l => !pass(l)); check(`${name} (${from.length} looks)`, from.length > 0 && bad.length === 0, bad.length ? `${bad.length} wrong, first ${JSON.stringify(bad[0])}` : ''); };
+  const missing = [...PHASES, 'penalty', 'shot'].filter(p => p !== 'try' && p !== 'conversion' && !looks.some(l => l.phase === p)); check('the full game goes through its phases', missing.length === 0, missing.join());
+  all('the scoreboard says what the rules say', l => l.score === l.real && l.status.length > 0 && !l.status.includes('undefined')); all('nothing on the buttons, on each other or off the screen', l => l.overlaps.length === 0);
+  all('the pointer is there for whatever the user has to time, and for nothing else', l => l.meterShown === (l.contest || l.aims || l.aiming)); all('a contest has its pointer and no name over the crowd', l => l.meterShown && !l.plate, looks.filter(l => l.contest)); all('nobody is drawn with bones that were not moved', l => !l.coarse);
+  const calls = [...new Set(looks.map(l => l.call.split('|')[0]).filter(Boolean))]; check('penalties, set pieces and what was dropped are called out', ['Penalty', 'Lineout', 'Scrum'].every(c => calls.includes(c)), calls.join());
+  check('no errors in the page', errors.length === 0, errors.join('\n')); await close();
+}
+(async () => { await Promise.all([screens(), bothFormats()]); await byItself(); await Promise.all([display(), displayFifteens()]); finish(); })().catch(e => { console.error(e); process.exit(1); });
