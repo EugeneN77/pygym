@@ -211,6 +211,8 @@ export interface MatchState {
   /** Metres that an opponent still has to run with a kick until everybody is onside. */
   onsideIn: number;
   hold: Hold | null;
+  /** The user has pressed Tackle, and the carrier is almost there: who waits for them, and for how many seconds yet. */
+  lunge: { player: number; left: number } | null;
   ruck: Ruck | null;
   /** Seconds since the ball last came into somebody's hands. */
   heldFor: number;

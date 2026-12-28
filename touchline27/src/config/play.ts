@@ -85,6 +85,8 @@ export const tackles = defineConfig('tackles', {
   base: 0.97, byRating: 0.005, bySpeed: 0.022,
   /** What it is worth to meet the carrier instead of reaching for them as they go past, and what the last of the reach costs. */
   square: 0.16, stretch: 0.12,
+  /** Tackle may be pressed this long before the carrier is in reach, seconds. What good timing is worth to the user, and what it costs them to just run into somebody. */
+  early: 0.25, timed: 0.14, passive: 0.18,
   /** Nobody is certain, and nobody is without hope. */
   least: 0.35, most: 0.95,
   /** Seconds that somebody lies still before they begin to rise. */
@@ -94,7 +96,7 @@ export const tackles = defineConfig('tackles', {
   /** How far a carrier who beats a tackler gets to the side, in how long, and the share of speed they keep. */
   sidestep: 1.15, cut: 0.9, spin: 0.6, dodgeTime: 0.36, keepsStep: 0.92, keepsSpin: 0.8, keepsFend: 0.86,
 }, {
-  reach: [0.7, 2], reachMore: [0, 1.5], base: [0.3, 1], byRating: [0, 0.02], bySpeed: [0, 0.1], square: [0, 0.5], stretch: [0, 0.5], least: [0, 0.6], most: [0.6, 1],
+  reach: [0.7, 2], reachMore: [0, 1.5], base: [0.3, 1], byRating: [0, 0.02], bySpeed: [0, 0.1], square: [0, 0.5], stretch: [0, 0.5], early: [0, 0.6], timed: [0, 0.4], passive: [0, 0.5], least: [0, 0.6], most: [0.6, 1],
   lies: [0, 2], lunge: [8, 18], sidestep: [0, 2], cut: [0, 2], spin: [0, 2], dodgeTime: [0.2, 1], keepsStep: [0.4, 1], keepsSpin: [0.4, 1], keepsFend: [0.4, 1],
 });
 

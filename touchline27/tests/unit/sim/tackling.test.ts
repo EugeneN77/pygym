@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { HITS } from '../../../src/core/hits';
 import { timing } from '../../../src/config/timing';
 import { createMatch, digest, IDLE } from '../../../src/sim/match';
-import { actionTime, beaten, broughtDown, doubleTackle, evasionsIn, held, hitAgainst, largestStep, lateTackle, lockAfter, longestStep, offloadAfterTackle, offloaded, offloadWindow, phasesSeen, placesAfterHit, play, SETUP, tackled, tackledTwice, tackleRate, tackleReach, tap } from './drive';
+import { actionTime, beaten, broughtDown, doubleTackle, evasionsIn, held, hitAgainst, largestStep, lateTackle, lockAfter, longestSpell, longestStep, offloadAfterTackle, offloaded, offloadWindow, phasesSeen, placesAfterHit, play, pressedEarly, SETUP, tackled, tackledTwice, tacklesBy, tackleRate, tackleReach, tap } from './drive';
 
 test('a good tackle brings the carrier down and starts a ruck', () => { const m = tackled(); expect(phasesSeen(m, 3)).toEqual(['tackle', 'ruck']); expect(m.state.players[m.carrier].mode).toBe('down'); });
 test.each([['easy', 630], ['medium', 589], ['hard', 548], ['expert', 507]] as const)('on %s the offload window is %i ms', (difficulty, ms) => expect(offloadWindow({ difficulty })).toBeCloseTo(ms / 1000, 1.5));
@@ -27,7 +27,11 @@ test('both get up again, and the move begins as long before as it takes', () => 
   expect(rises[0]).toMatchObject({ player: 0, in: timing.getUpBack }); expect(rises.find(r => r.player === 7)).toMatchObject({ in: timing.getUpFront });
   for (const r of rises) expect(r.took).toBeCloseTo(r.in, 1);
 });
-test('whoever is offside, down or without a ball to go for does not tackle', () => { expect(hitAgainst({ onside: false })).toBe('locked'); expect(hitAgainst({ mode: 'down' })).toBe('locked'); expect(hitAgainst({ lock: 0.5 })).toBe('locked'); expect(lateTackle()).toBe('miss'); });
+test('whoever is offside, down or without a ball to go for does not tackle', () => { expect(hitAgainst({ onside: false })).toBe('locked'); expect(hitAgainst({ mode: 'down' })).toBe('locked'); expect(hitAgainst({ lock: 0.5 })).toBe('locked'); });
+test('somebody who is hit while they pass goes down, and the ball still gets away', () => expect(lateTackle()).toEqual({ result: 'hit', carrier: 'down', holder: 1, phase: 'open' }));
+test('passing to and fro does not keep defenders off for ever', { timeout: 60_000 }, () => { for (const seed of [1004, 1005, 1006, 1007, 1008, 1012]) expect(longestSpell(seed), `seed ${seed}`).toBeLessThan(45); });
+test('Tackle pressed up to a quarter of a second early still works, earlier than that it does not', () => { expect(pressedEarly(0.05)).toBe('hit'); expect(pressedEarly(0.2)).toBe('hit'); expect(pressedEarly(0.5)).toBe('miss'); });
+test('pressing Tackle in time is worth a lot more than running into somebody', { timeout: 60_000 }, () => { const never = tacklesBy('never'), timed = tacklesBy('timed'), early = tacklesBy('early'); expect(timed - never).toBeGreaterThan(0.12); expect(never - early).toBeGreaterThan(0.1); });
 test('tackles are counted for those who make them', () => expect(tackled().state.stats.tackles).toEqual([0, 1]));
 test('a match put away in the middle of a tackle goes on just the same', () => {
   const m = tackled(), n = createMatch(SETUP); Object.assign(n.state, JSON.parse(JSON.stringify(m.state)));

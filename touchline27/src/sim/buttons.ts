@@ -9,7 +9,7 @@ import { pass, receiverOn, tryIntercept } from './passing';
 import { canStart } from './restarts';
 import { canCommit, commit } from './ruck';
 import { canConvert, convert } from './scoring';
-import { attemptTackle } from './tackling';
+import { lunge } from './tackling';
 import type { ButtonId, Buttons, Input, MatchState, PlayerState, Press, Slot } from './types';
 
 const PRESSES: readonly Press[] = ['main', 'left', 'right', 'read'];
@@ -47,7 +47,7 @@ function press(state: MatchState, id: ButtonId): void {
     case 'convert': convert(state); return;
     case 'catch': callCatch(state); return;
     case 'secure': case 'steal': commit(state, 0); return;
-    case 'tackle': attemptTackle(state, state.players[state.selected], true); return;
+    case 'tackle': lunge(state, state.players[state.selected]); return;
     case 'intercept': tryIntercept(state, state.players[state.selected]); return;
   }
 }

@@ -364,7 +364,38 @@ export function broughtDown(speed: number, side: keyof typeof FROM = 'front', { 
 }
 export function hitAgainst(tackler: Partial<PlayerState>): string { const { state } = meeting({ tackle: 99 }), p = Object.assign(state.players[7], tackler); return attemptTackle(state, p, true); }
 /** Going for somebody whose arms have begun to pass. */
-export function lateTackle(): string { const { state } = meeting({ tackle: 99, mates: [[-5, 1]] }); pass(state, 'L', false); return attemptTackle(state, state.players[7], true); }
+export function lateTackle() {
+  const m = meeting({ tackle: 99, mates: [[-5, 1]] }), { state } = m; pass(state, 'L', false); fate(state, 'tackle', true); const result = attemptTackle(state, state.players[7], true);
+  playUntil(m, s => s.ball.holder === 1, 2); return { result, carrier: state.players[0].mode, holder: state.ball.holder, phase: state.phase };
+}
+/** The longest that somebody who hits both Pass buttons all the time, and runs straight on, keeps the ball in open play, seconds. */
+export function longestSpell(seed: number): number {
+  const m = createMatch({ ...SETUP, seed, difficulty: (['easy', 'medium', 'hard', 'expert'] as const)[seed % 4], userKicks: seed % 4 < 2 }), { state } = m; let most = 0, now = 0;
+  for (let n = 0; state.phase !== 'fullTime' && n < 60 * 600; n++) { const main = m.buttons().main?.id; m.step({ ...IDLE, ...(main === 'kickOff' || main === 'convert' ? bot(m) : { y: 1, left: n % 8 < 3, right: n % 8 > 4 }) }); now = state.phase === 'open' && state.attacking === 0 ? now + STEP : 0; most = Math.max(most, now); }
+  return most;
+}
+/** An opponent runs straight at the user's player, who presses Tackle so many seconds before they are in reach. */
+export function pressedEarly(seconds: number): string {
+  const m = match({ team: 1, carrier: [0, -8], foes: [[0, 6]] }), { state } = m, c = state.players[7], reach = 1.6; state.selected = 0; Object.assign(c, { vz: 8, wishZ: 8 }); for (const p of state.players) if (p.team === 0 && p.id) p.onside = false;
+  for (let t = 0; t < 4; t += STEP) {
+    const p = state.players[0], gap = hypot(c.x - p.x, c.z - p.z), pace = hypot(c.vx - p.vx, c.vz - p.vz); c.wishZ = 8; fate(state, 'tackle', true);
+    m.step({ ...IDLE, main: gap - reach <= pace * seconds }); for (const e of m.events) if (e.type === 'hit' || e.type === 'miss') return e.type;
+  }
+  return 'nothing';
+}
+/** The share of tackles by the user's own player that come off: when they never press, press as the carrier comes into reach, or press from too far away. */
+export function tacklesBy(when: 'never' | 'timed' | 'early'): number {
+  let hits = 0, all = 0; const at = { never: 0, timed: 1.8, early: 4.5 }[when];
+  for (let seed = 1; seed <= 24; seed++) {
+    const m = createMatch({ ...SETUP, seed, userKicks: seed % 4 < 2 }), { state } = m;
+    while (state.phase !== 'fullTime') {
+      const main = m.buttons().main?.id, p = state.players[state.selected], c = state.ball.holder >= 7 ? state.players[state.ball.holder] : null, near = c !== null && state.phase === 'open' && hypot(c.x - p.x, c.z - p.z) < at, id = p.id;
+      m.step({ ...IDLE, ...(main === 'kickOff' || main === 'convert' ? bot(m) : { y: state.attacking === 0 ? 1 : 0, main: near }) });
+      for (const e of m.events) if (e.type === 'hit' && e.tackler === id) { hits++; all++; } else if (e.type === 'miss' && e.player === id) all++;
+    }
+  }
+  return hits / all;
+}
 
 // Rucks
 
