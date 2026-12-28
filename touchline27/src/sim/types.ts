@@ -218,6 +218,8 @@ export interface MatchState {
   ruck: Ruck | null;
   /** Seconds since the ball last came into somebody's hands. */
   heldFor: number;
+  /** Whether that was a pass from their own side. */
+  caught: boolean;
   /** Seconds since a ruck was over, or since the user's side took the ball from hands or off the ground. */
   turnedFor: number;
   /** The pass that follows the one in the air. */

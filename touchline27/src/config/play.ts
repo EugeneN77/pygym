@@ -69,12 +69,14 @@ export const passes = defineConfig('passes', {
   catchReach: 1.3, bends: 5,
   /** How far the user can change the run of a receiver while the ball is on its way, m/s. */
   strays: 2.5,
+  /** Without the stick they run on for so long after they have caught it, seconds. */
+  runsOn: 0.4,
   /** They are helped towards a ball on the ground that they can get to within this time, seconds. */
   helps: 1,
   /** How high it rises above a straight line for every second in the air. */
   arc: 0.55,
 }, {
-  flight: [0.05, 1], perMetre: [0.02, 0.2], long: [5, 15], openFrom: [0, 0.5], openTo: [0.5, 1], interceptReach: [0.3, 3], catchReach: [0.5, 3], bends: [0, 12], strays: [0, 10], helps: [0, 3], arc: [0, 2],
+  flight: [0.05, 1], perMetre: [0.02, 0.2], long: [5, 15], openFrom: [0, 0.5], openTo: [0.5, 1], interceptReach: [0.3, 3], catchReach: [0.5, 3], bends: [0, 12], strays: [0, 10], runsOn: [0, 1.5], helps: [0, 3], arc: [0, 2],
 });
 
 /** Tackling. Metres, seconds, shares. */
@@ -82,7 +84,7 @@ export const tackles = defineConfig('tackles', {
   /** How near a carrier has to come to somebody who just stands there, and how much further a tap of Tackle reaches. */
   reach: 1.1, reachMore: 0.5,
   /** Chance of a tackle by somebody rated 70 at 5 m/s, and what each point of rating and each m/s of the carrier changes. */
-  base: 0.97, byRating: 0.005, bySpeed: 0.022,
+  base: 0.97, byRating: 0.007, bySpeed: 0.022,
   /** What it is worth to meet the carrier instead of reaching for them as they go past, and what the last of the reach costs. */
   square: 0.16, stretch: 0.12,
   /** Tackle may be pressed this long before the carrier is in reach, seconds. What good timing is worth to the user, and what it costs them to just run into somebody. */
@@ -215,7 +217,7 @@ export const minds = defineConfig('minds', {
   /** What a pass costs in their eyes, metres. */
   risk: 2.5,
   /** Chances: to kick when stuck deep, and to chip when stuck anywhere, at every decision. */
-  kicksDeep: 0.45, chips: 0.012,
+  kicksDeep: 0.55, chips: 0.012,
   /** So far from the middle somebody can kick the ball into touch when time is up. */
   outFrom: 10,
   /** Before half-time they do so up to this far into the other side's half. */

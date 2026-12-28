@@ -77,6 +77,8 @@ export function useStick(state: MatchState, input: Input): void {
   const p = state.players[state.selected], pushed = hypot(input.x, input.y), share = pushed < running.deadZone ? 0 : Math.min(1, pushed) / pushed, pace = canRun(p) * share;
   p.wishX = input.x * pace; p.wishZ = -input.y * pace; p.look = null;
   const { pass: thrown, kick, landing, ball } = state;
+  // A thumb that is between two things does not make a receiver stop: they run onto the ball, and on for a moment.
+  if (share === 0 && state.phase === 'open' && (thrown?.to === p.id || ball.holder === p.id && state.caught && state.heldFor < passes.runsOn)) { p.wishX = p.vx; p.wishZ = p.vz; }
   if (thrown?.to === p.id && thrown.wait === 0) keepNear(p, thrown.toX, thrown.toZ, thrown.flight - thrown.time);
   else if (share > 0 && landing && kick && state.players[kick.by].team !== p.team) { const { x, z } = markBall(state); keepNear(p, x, z, landing.in); }
   else if (share > 0 && !landing && state.phase === 'open' && ball.holder < 0 && !thrown && p.onside) {

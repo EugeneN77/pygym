@@ -219,6 +219,11 @@ export function caughtAt(speed: number): { holder: number; jump: number; speed: 
   return { holder: ball.holder, jump: hypot(ball.x - was.x, ball.z - was.z), speed: hypot(b.vx, b.vz) };
 }
 /** A long pass by the user to the left, just thrown, with somebody on either side of who gets it. */
+/** How fast a receiver runs who ran like this at the pass when nobody touches the stick: as they catch it, a third of a second after that, and two seconds after that. */
+export function atSpeed(speed: number): { atCatch: number; after: number; later: number } {
+  const m = match({ carrier: [0, 0], mates: [[-6, 2]] }), { state } = m, q = state.players[1], pace = (): number => hypot(q.vx, q.vz); q.vz = state.players[0].vz = -speed; q.wishZ = -speed;
+  m.step({ ...IDLE, y: 1, left: true }); playUntil(m, s => s.ball.holder === 1, 2); const atCatch = pace(); play(m, 1 / 3); const after = pace(); play(m, 2); return { atCatch, after, later: pace() };
+}
 export function passing(): Match { const m = match({ carrier: [0, 0], mates: [[-9, 1], [4, 3], [-14, 3]] }); pass(m.state, 'L', false); return inTheAir(m); }
 /** Who has the ball, one after the other, if a pass to the right is asked for while one to the left is in the air. */
 export function queuedPass(): number[] {
@@ -470,8 +475,8 @@ export function bindings(): { joins: number; wrong: string[] } {
   }
   return { joins, wrong: wrong.slice(0, 5) };
 }
-/** The phase after a ball has been lost in a ruck when time is already up. */
-export function lostAfterTime(): Phase { const m = rucking(), { state } = m; Object.assign(state, { lastPlay: true, clock: 0 }); fate(state, 'ruck', false); return playUntil(m, s => s.phase !== 'ruck', 8).state.phase; }
+/** The phase after a ball has been lost in a ruck when time has been up for so long, to a side that is so many points ahead. */
+export function lostAfterTime(ahead: number, late: number): Phase { const m = rucking(), { state } = m; Object.assign(state, { lastPlay: true, clock: 0, late, score: [10 - ahead, 10] }); fate(state, 'ruck', false); return playUntil(m, s => s.phase !== 'ruck', 8).state.phase; }
 /** The same with everybody who is free standing shoulder to shoulder round the ruck. */
 export function outOfCrowd(how: 'kept' | 'lost'): number {
   const m = rucking(), { state } = m; fate(state, 'ruck', how === 'kept'); playUntil(m, s => s.ruck!.winner !== null, 5);
@@ -836,7 +841,7 @@ export function defence({ state: { players, ball, attacking } }: Match) {
 /** The shortest time for which an opponent under pressure holds the ball before they begin to pass. */
 export function earliestPass({ difficulty }: { difficulty: Difficulty }): number {
   let least = Infinity;
-  for (let seed = 1; seed <= 60; seed++) { const m = twoOnOne(seed, { autoplay: false, difficulty }); for (let t = STEP; t < 2; t += STEP) { m.step(IDLE); if (events(m, 'pass').length) { least = Math.min(least, t); break; } } }
+  for (let seed = 1; seed <= 60; seed++) { const m = twoOnOne(seed, { autoplay: false, difficulty }); for (const p of m.state.players) p.swift = 1; for (let t = STEP; t < 2; t += STEP) { m.step(IDLE); if (events(m, 'pass').length) { least = Math.min(least, t); break; } } }
   expect(least).toBeLessThan(2); return least;
 }
 type Scene = (seed: number, wits?: Wits) => Match;

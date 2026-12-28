@@ -27,8 +27,10 @@ function room(seen: Seen, x: number, z: number): number {
   return least;
 }
 
-/** What the thumbs do in this step. */
-export function bot(match: Match): Partial<Input> {
+/** Somebody who only holds the stick up while their side has the ball, lets go of it in defence, taps in rucks and kicks at goal. They never pass, and never press Tackle. */
+export const simple = (match: Match): Partial<Input> => bot(match, true);
+/** What the thumbs do in this step. The stick is pushed all the time. */
+export function bot(match: Match, plain = false): Partial<Input> {
   const { state } = match;
   let mind = minds.get(state);
   if (!mind) minds.set(state, mind = { dice: stream(match.setup.seed, 'bot'), seen: Array.from({ length: LATE }, blank), step: 0, phase: 'restart', since: 0, tap: null, at: 0, holds: 0, x: 0, y: 0, decided: false, got: 0, had: -1, looks: 0, way: 0 });
@@ -45,9 +47,9 @@ export function bot(match: Match): Partial<Input> {
       const { speed } = meterOf(state.scored!.x, me.goal, 0); let at = Math.PI / 2 / speed; while (at < 1.4) at += Math.PI / speed;
       mind.decided = true; plan('main', at - state.phaseTime + off());
     } else if ((buttons.main?.id === 'secure' || buttons.main?.id === 'steal') && buttons.main.enabled && !mind.decided && waited > 0.3) { mind.decided = true; if (roll(dice) < 0.7) plan('main', Math.abs(off())); }
-    else if (buttons.left?.id === 'offloadL' && !mind.decided && waited > 0.25) { mind.decided = true; const side = buttons.left.enabled ? 'left' : 'right'; if (roll(dice) < 0.25 && buttons[side]?.enabled) plan(side, Math.abs(off())); }
+    else if (!plain && buttons.left?.id === 'offloadL' && !mind.decided && waited > 0.25) { mind.decided = true; const side = buttons.left.enabled ? 'left' : 'right'; if (roll(dice) < 0.25 && buttons[side]?.enabled) plan(side, Math.abs(off())); }
     else if (buttons.read?.id === 'catch' && state.landing && !mind.decided && state.landing.in < 0.8) { mind.decided = true; plan('read', state.landing.in - 0.3 + off()); }
-    else if (then.phase === 'open' && then.holder === me.id && state.ball.holder === me.id) {
+    else if (!plain && then.phase === 'open' && then.holder === me.id && state.ball.holder === me.id) {
       const mine = room(then, then.x[me.id], then.z[me.id]);
       if (mine < 5 && now - mind.got > 0.45) {
         // Under pressure: to whoever has clearly more room, less the ground it costs.
@@ -60,10 +62,10 @@ export function bot(match: Match): Partial<Input> {
         if (to) plan(to, Math.abs(off()));
         else if (me.z > PITCH.halfLength - 20 && mine < 4 && buttons.main?.enabled && roll(dice) < 0.02) { mind.x = me.x < 0 ? 0.6 : -0.6; plan('main', 0, 0.75); }
       }
-    } else if (buttons.main?.id === 'tackle' && buttons.main.enabled && then.holder >= rules.perSide) {
+    } else if (!plain && buttons.main?.id === 'tackle' && buttons.main.enabled && then.holder >= rules.perSide) {
       // Where the two of them should be by now.
       const c = then.holder, late = 0.3 + off(), gap = hypot(then.x[c] + then.vx[c] * late - me.x, then.z[c] + then.vz[c] * late - me.z);
-      if (gap < 1.2) plan('main', 0);
+      if (gap < 2) plan('main', 0);
     }
   }
   if (mind.tap) {
@@ -71,6 +73,9 @@ export function bot(match: Match): Partial<Input> {
     if (now >= mind.at + mind.holds) { out[mind.tap] = false; mind.tap = null; }
   }
   if (state.phase === 'restart' || mind.tap === 'main' && mind.holds > 0.5) { out.x = mind.x; out.y = state.phase === 'restart' ? mind.y : 0.6; }
+  else if (plain) { if (state.attacking === 0) out.y = 1; }
+  else if (state.lastPlay && state.score[0] > state.score[1] && state.ball.holder === me.id && Math.abs(me.x) > 10 && buttons.main?.enabled) { mind.x = Math.sign(me.x); plan('main', 0, 0.75); }
+  else if (state.lastPlay && state.score[0] > state.score[1] && state.ball.holder === me.id) { out.x = Math.sign(me.x || 1); out.y = 0.3; }
   else if (then.holder === me.id && state.ball.holder === me.id) {
     // Where there is most room a few strides ahead, and rather forwards. They look again as fast as they react.
     if (now >= mind.looks) {
@@ -82,6 +87,11 @@ export function bot(match: Match): Partial<Input> {
       }
     }
     out.x = Math.sin(mind.way); out.y = Math.cos(mind.way);
+  } else if (state.attacking === 0) { out.x = 0; out.y = 1; }
+  else if (then.holder >= rules.perSide) {
+    // Towards where the carrier will be, as far as they can tell.
+    const c = then.holder, soon = 0.3 + hypot(then.x[c] - me.x, then.z[c] - me.z) / 9, x = then.x[c] + then.vx[c] * soon - me.x, z = then.z[c] + then.vz[c] * soon - me.z, far = hypot(x, z) || 1;
+    out.x = x / far; out.y = -z / far;
   }
   look(match, then);
   return out;

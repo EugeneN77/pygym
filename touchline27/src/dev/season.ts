@@ -75,5 +75,9 @@ export function shapeOf(all: Tally[]): Line[] {
     line('offloads a match', mean(t => t.offloads), 0, 99), line('interceptions a match', mean(t => t.interceptions), 0, 99),
   ];
 }
+/** What share of games somebody at the controls may win: the bot, who plays like an average person, and somebody who only holds the stick up. */
+export const FAIR = {
+  easy: { bot: [0.75, 0.97], simple: [0.5, 0.9] }, medium: { bot: [0.55, 0.85], simple: [0.3, 0.6] }, hard: { bot: [0.4, 0.7], simple: [0.15, 0.45] }, expert: { bot: [0.2, 0.5], simple: [0.03, 0.25] },
+} as const;
 /** Share of games the user wins; a draw is half a win. */
 export const winShare = (all: Tally[]): number => all.reduce((s, t) => s + (t.points[0] > t.points[1] ? 1 : t.points[0] === t.points[1] ? 0.5 : 0), 0) / all.length;

@@ -6,7 +6,7 @@ import { timing } from '../config/timing';
 import { HOLDS, type Slot } from '../core/holds';
 import { clamp, hypot, wrapAngle } from '../core/math';
 import { gather } from './ball';
-import { across, chance, emit, enter, other, STEP } from './flow';
+import { across, chance, emit, endPlay, enter, other, STEP } from './flow';
 import { canRun, runTo } from './movement';
 import { flightTime, receiverOn } from './passing';
 import type { Hold, MatchState, PlayerState, Ruck, Side, Team } from './types';
@@ -180,9 +180,13 @@ function fetch(state: MatchState, r: Ruck): void {
     return;
   }
   r.digs += STEP; p.wishX = p.wishZ = 0;
-  if (p.act === 'gather' && r.digs >= timing.pickUp - STEP / 2) { won(state, r); gather(state, p); p.mode = 'free'; p.act = null; p.busy = 0; breakUp(state, r); return; }
+  if (p.act === 'gather' && r.digs >= timing.pickUp - STEP / 2) { won(state, r); gather(state, p); p.mode = 'free'; p.act = null; p.busy = 0; breakUp(state, r); enough(state, r); return; }
   if (p.act === 'dig' && ball.holder === r.tackled && r.digs >= timing.digGather - STEP / 2) ball.holder = ball.last = p.id;
   if (ball.holder < 0) { won(state, r); breakUp(state, r); }
+}
+/** Long after time nobody needs to see how a side that leads keeps the ball. */
+function enough(state: MatchState, r: Ruck): void {
+  const { score, late } = state; if (late > rules.longEnough && r.winner !== r.team && score[r.winner!] > score[r.team]) endPlay(state);
 }
 /** One more phase for those who kept the ball. */
 function won(state: MatchState, r: Ruck): void { if (r.winner === r.team) state.phaseCount++; }

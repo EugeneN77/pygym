@@ -62,7 +62,7 @@ export function stepPass(state: MatchState): void {
   if (stepIn(state, u) || u < 1) return;
   state.pass = null;
   if (q.mode === 'free' && hypot(ball.x - q.x, ball.z - q.z) <= passes.catchReach) {
-    gather(state, q);
+    gather(state, q); state.caught = true;
     if (next) pass(state, next, false);
   } else { ball.state = 'loose'; state.queued = null; }
 }
