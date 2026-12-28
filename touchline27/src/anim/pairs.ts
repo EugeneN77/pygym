@@ -80,6 +80,8 @@ export class Pairs {
   readonly whose: Int16Array;
   /** For each hand, the last six numbers of `HOLD_SIZE`. Binding hands find them for themselves. */
   private readonly grips: Float64Array;
+  /** 1 for hands that hold nobody although the player is bound. `whose` then says who is closest, for the arm to keep clear of. */
+  private readonly empty: Uint8Array;
   /** 1 for binding hands that hold on where the move has them, so that the elbow belongs where the move has it too. */
   private readonly asMoved: Uint8Array;
   /** When binding hands start to take hold, seconds into the move, and how far each has come, 0–1. */
@@ -136,7 +138,7 @@ export class Pairs {
     this.partner = new Int16Array(count).fill(-1); this.holder = new Int16Array(count).fill(-1); this.swung = new Float64Array(count * 12); this.move = Array<Move | null>(count).fill(null); this.place = Array<Hit | null>(count).fill(null);
     this.line = new Int16Array(count); this.shift = new Float64Array(count * 3); this.push = new Float64Array(count * 3); this.lift = new Float64Array(count);
     this.elbow = new Float64Array(count * 6); this.fresh = new Uint8Array(count * 2); this.undo = new Float64Array(count * 24); this.last = new Float64Array(count * 24); this.wrist = new Float64Array(count * 2); this.since = new Float64Array(count).fill(BACK); this.aside = new Float64Array(count * 6);
-    this.whose = new Int16Array(count * 2).fill(-1); this.grips = new Float64Array(count * 12); this.asMoved = new Uint8Array(count * 2); this.from = new Float64Array(count); this.taken = new Float64Array(count * 2); this.pull = new Float64Array(count * 2); this.short = new Float64Array(count * 4); this.bound = new Uint8Array(count); this.late = new Float64Array(count);
+    this.whose = new Int16Array(count * 2).fill(-1); this.grips = new Float64Array(count * 12); this.asMoved = new Uint8Array(count * 2); this.empty = new Uint8Array(count * 2); this.from = new Float64Array(count); this.taken = new Float64Array(count * 2); this.pull = new Float64Array(count * 2); this.short = new Float64Array(count * 4); this.bound = new Uint8Array(count); this.late = new Float64Array(count);
   }
 
   /** `late` is how much of the hit was over by the time this player came in. They are brought to their place from then on. */
@@ -145,27 +147,33 @@ export class Pairs {
     this.fresh.fill(1, i * 2, i * 2 + 2); this.aside.fill(0, i * 6, i * 6 + 6);
     if (this.holder[partner] < 0 || this.partner[this.holder[partner]] !== partner) this.holder[partner] = i;
     this.partner[i] = partner; this.move[i] = move; this.place[i] = place; this.line[i] = PAIRED.indexOf(move.id as (typeof PAIRED)[number]);
-    this.whose.fill(partner, i * 2, i * 2 + 2); this.bound[i] = 0;
+    this.whose.fill(partner, i * 2, i * 2 + 2); this.empty.fill(0, i * 2, i * 2 + 2); this.bound[i] = 0;
     for (let c = 0; c < 12; c++) this.grips[i * 12 + c] = this.moves.holds[this.line[i] * HOLD_SIZE + 2 + c];
   }
 
   /**
-   * Has a player bind: the left hand on one body, the right hand on another or the same. They stay where the game has them. `grips`
-   * says where on those bodies the hands go. Without it that is whatever is closest to where the move puts them. Someone who holds
-   * the same two already keeps hold of them.
+   * Has a player bind: the left hand on one body, the right hand on another or the same, or −1 for a hand that holds nobody. They
+   * stay where the game has them. `grips` says where on those bodies the hands go. Without it that is whatever is closest to where
+   * the move puts them. A hand that holds the same body already keeps hold of it.
    */
   bind(i: number, left: number, right: number, move: Move, grips?: Grips): void {
-    const held = this.bound[i] === 1 && this.partner[i] >= 0 && this.whose[i * 2] === left && this.whose[i * 2 + 1] === right, g = i * 12, until = move.marks.letGo ?? Infinity;
-    this.partner[i] = left; this.whose[i * 2] = left; this.whose[i * 2 + 1] = right; this.move[i] = move; this.place[i] = null; this.bound[i] = 1; this.line[i] = -1;
+    const was = this.bound[i] === 1 && this.partner[i] >= 0, g = i * 12, until = move.marks.letGo ?? Infinity, some = left >= 0 ? left : right;
+    this.partner[i] = some; this.move[i] = move; this.place[i] = null; this.bound[i] = 1; this.line[i] = -1;
     this.from[i] = move.marks.bind - TAKE_HOLD;
     this.grips[g + 5] = this.grips[g + 11] = until;
-    if (held) return;
+    if (some < 0) return;
+    let held = false;
     for (const h of HANDS) {
-      const o = g + h * 6, grip = grips?.[h];
-      this.grips[o] = grip ? PART[grip.part] : -1; this.asMoved[i * 2 + h] = grip ? 0 : 1;
+      const k = i * 2 + h, o = g + h * 6, grip = grips?.[h], other = h ? right : left;
+      // A hand that lets go stays near whoever it held until it has.
+      if (was && (other < 0 ? this.taken[k] > 0 : this.whose[k] === other && !this.empty[k])) { this.empty[k] = Number(other < 0); held = true; continue; }
+      this.whose[k] = other < 0 ? some : other; this.empty[k] = Number(other < 0);
+      this.grips[o] = grip ? PART[grip.part] : -1; this.asMoved[k] = grip ? 0 : 1;
       if (grip) { this.grips[o + 1] = grip.along; for (let c = 0; c < 3; c++) this.grips[o + 2 + c] = grip.out[c]; }
+      this.taken[k] = 0; this.short.fill(0, k * 2, k * 2 + 2);
+      if (!was) { this.fresh[k] = 1; this.aside.fill(0, k * 3, k * 3 + 3); }
     }
-    this.fresh.fill(1, i * 2, i * 2 + 2); this.aside.fill(0, i * 6, i * 6 + 6); this.taken.fill(0, i * 2, i * 2 + 2); this.pull.fill(0, i * 2, i * 2 + 2); this.short.fill(0, i * 4, i * 4 + 4);
+    if (!held) this.pull.fill(0, i * 2, i * 2 + 2);
   }
 
   /** Everybody lets go of this player and stays where they are. */
@@ -324,7 +332,7 @@ export class Pairs {
   }
 
   /** The part of somebody else that a hand has hold of, −1 for none. */
-  held(i: number, hand: 0 | 1): number { return this.partner[i] < 0 ? -1 : this.grips[i * 12 + hand * 6]; }
+  held(i: number, hand: 0 | 1): number { return this.partner[i] < 0 || this.empty[i * 2 + hand] ? -1 : this.grips[i * 12 + hand * 6]; }
   /** Which arms `giveWay` may move: both of someone who is held, and those that have let go of whoever holds on. */
   loose(i: number, time: number): number {
     if (this.partner[i] < 0) return ARMS_GIVE;
@@ -362,7 +370,8 @@ export class Pairs {
         if (dx !== 0 || dz !== 0) for (let c = 0; c < COUNT * 6; c += 3) { theirs[c] += dx; theirs[c + 2] += dz; }
       }
       const o = i * 12 + h * 6;
-      if (this.bound[i]) this.reachFor(i * 2 + h, o, arms[h], h, palm, other, radius, time >= from[i] ? dt : 0, q, p, bind, turns);
+      if (this.empty[i * 2 + h]) this.drops(i * 2 + h, dt);
+      else if (this.bound[i]) this.reachFor(i * 2 + h, o, arms[h], h, palm, other, radius, time >= from[i] ? dt : 0, q, p, bind, turns);
       const share = (this.bound[i] ? smooth(taken[i * 2 + h]) : smooth((time - this.late[i]) / (timing.align * 0.9))) * (1 - smooth((time - grips[o + 5]) / LET_GO));
       const part = grips[o], e = part * 6, k = (i * 2 + h) * 3;
       const limb = arms[h], { upper, lower, end } = limb, w = end * 3, u4 = i * 24 + h * 12;
@@ -418,6 +427,12 @@ export class Pairs {
     this.since[i] = 0;
   }
 
+  /** A hand with nobody left to hold. */
+  private drops(k: number, dt: number): void {
+    const was = this.taken[k];
+    this.taken[k] = Math.max(0, was - dt / TAKE_HOLD); this.short[k * 2] = this.short[k * 2 + 1] = 0;
+    if (was > 0 && this.taken[k] === 0) this.whose[k] = this.partner[k >> 1];
+  }
   /** Lets a binding hand take hold as soon as its place on the other body is within reach, and notes what it still lacks. */
   private reachFor(k: number, o: number, { upper, lower, end }: Limb, h: 0 | 1, palm: Float64Array, other: number, radius: Float64Array, dt: number, q: Floats, p: Floats, bind: Floats, turns: Floats): void {
     const { t, spot, taken, theirs, grips } = this, u = upper * 3, long = this.span(bind, u, lower * 3) + this.span(bind, lower * 3, end * 3);

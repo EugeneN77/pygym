@@ -62,6 +62,8 @@ export class Inertia {
     return s * (tmp[4] * this.data[axis] + tmp[5] * this.data[axis + 1] + tmp[6] * this.data[axis + 2]) / dt;
   }
 
+  stop(agent: number): void { this.time[agent] = this.length[agent] = 0; }
+
   /** Seconds that the last fade takes from its start. */
   lasts(agent: number): number { return this.length[agent]; }
 

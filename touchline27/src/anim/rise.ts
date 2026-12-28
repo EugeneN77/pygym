@@ -56,6 +56,8 @@ export class Rise {
   /** For when something else sees to the hips from here on. */
   letGo(i: number): void { this.from[i * STRIDE + 5] = 0; }
 
+  stop(i: number): void { this.until[i] = 0; this.letGo(i); }
+
   /** Keeps the body on the turf. */
   ground(i: number, build: number, q: Floats, p: Floats): void {
     const { time, until, from } = this;

@@ -127,6 +127,8 @@ const UPRIGHT = 0.6;
 /** Share of a move after which someone who gets up goes to their place, and the least time they take for it, seconds. */
 const STRAY = { from: 0.4, least: 0.6 };
 const BACK = [BONE.spine1, BONE.spine2, BONE.spine3, BONE.spine4, BONE.neck1];
+/** Where in the moves that bind on, seconds, both feet are down and nobody has let go yet. */
+const KEEPS_FROM = 1.2;
 /** Seconds that crouching, tiring and turning the hips take. */
 const SETTLE = 0.12;
 
@@ -237,7 +239,7 @@ export class Animator {
   private readonly seen: AgentState = newAgent();
   private readonly wish: FootWish = { contact: false, x: 0, y: 0, z: 0, heading: 0, ground: 0, standing: false, flat: false };
 
-  constructor(private readonly clips: ClipSet, private readonly moves: MoveSet, pack: PlayerPack, private readonly count: number, seed: number) {
+  constructor(private readonly clips: ClipSet, readonly moves: MoveSet, pack: PlayerPack, readonly count: number, seed: number) {
     this.bodies = pack.builds.map((_, b) => measure(pack, b));
     const ref = this.bodies[REFERENCE_BUILD], full = ref.thigh + ref.calf;
     for (const b of this.bodies) b.legs = (b.thigh + b.calf) / full;
@@ -295,18 +297,29 @@ export class Animator {
   private goingDown(agent: number): boolean { const { down, move } = this.actions; return down[agent] === 1 || isPaired(move[agent]?.id ?? ''); }
 
   /**
-   * Has a player bind on to others in a ruck, a scrum or a lineout. The left hand goes to `partner`, the right one to `also`.
-   * Which half of the move they do follows from where those are: a hooker has one on either side, props and others a team-mate
-   * on the left or on the right. `grips` says where on those bodies the hands go, as the places in `HOLDS` do.
+   * Has a player bind on to others in a ruck, a scrum or a lineout. The left hand goes to `partner`, the right one to `also`, and −1
+   * is nobody. Which half of the move they do follows from where those are: a hooker has one on either side, props and others a
+   * team-mate on the left or on the right. `mirror` says so for somebody who has nobody there yet. `grips` says where on those
+   * bodies the hands go, as the places in `HOLDS` do.
    */
-  bind(agent: number, id: MoveId, partner: number, at = 0, also = partner, grips?: Grips): void {
+  bind(agent: number, id: MoveId, partner: number, at = 0, also = partner, grips?: Grips, mirror?: boolean): void {
     const { moves, last, drawn } = this, right = (other: number) => (last[other * 4] - last[agent * 4]) * Math.cos(drawn[agent * 3 + 2]) + (last[other * 4 + 1] - last[agent * 4 + 1]) * Math.sin(drawn[agent * 3 + 2]);
     const ahead = (other: number) => Math.abs((last[other * 4] - last[agent * 4]) * Math.sin(drawn[agent * 3 + 2]) - (last[other * 4 + 1] - last[agent * 4 + 1]) * Math.cos(drawn[agent * 3 + 2]));
-    const mate = ahead(also) < ahead(partner) ? also : partner, middle = also === partner || ahead(also) < ABREAST && ahead(partner) < ABREAST;
-    const track = middle && moves.has(id, 'partner') ? 'partner' : moves.has(id, 'mirror') && right(mate) < 0 ? 'mirror' : 'self', move = moves.get(id, track);
-    this.actions.play(agent, move, at, 1);
+    let track: 'self' | 'partner' | 'mirror' = mirror && moves.has(id, 'mirror') ? 'mirror' : 'self';
+    if (mirror === undefined && partner >= 0 && also >= 0) {
+      const mate = ahead(also) < ahead(partner) ? also : partner, middle = also === partner || ahead(also) < ABREAST && ahead(partner) < ABREAST;
+      track = middle && moves.has(id, 'partner') ? 'partner' : moves.has(id, 'mirror') && right(mate) < 0 ? 'mirror' : 'self';
+    }
+    const move = moves.get(id, track);
+    this.overlays.drop(agent); this.actions.play(agent, move, at, 1);
     this.pairs.bind(agent, partner, also, move, grips);
   }
+  /** Changes whom a player holds who is bound already. The move goes on. */
+  rebind(agent: number, partner: number, also: number, grips?: Grips): void {
+    const move = this.actions.move[agent]; if (move && this.pairs.bound[agent]) this.pairs.bind(agent, partner, also, move, grips);
+  }
+  /** Has a player who is bound hold on until another move begins or this one is stopped. */
+  keep(agent: number): void { if (this.actions.move[agent]) this.actions.wait(agent, KEEPS_FROM); }
 
   /** Of a move and its mirror image, the one whose legs are closer to where the player's are now. */
   private nearer(agent: number, a: Move, b: Move, at: number): Move {
@@ -355,14 +368,24 @@ export class Animator {
     const { actions, falls } = this, move = actions.move[agent], state = falls?.state(agent);
     return actions.down[agent] === 1 && (state ? state === 'resting' : !move || actions.time[agent] >= move.seconds);
   }
-  /** Gets a player up the way that suits how they lie, and says which way that is. */
-  getUp(agent: number): MoveId {
+  /** Gets a player up the way that suits how they lie, in so many seconds if that matters, and says which way that is. */
+  getUp(agent: number, seconds?: number): MoveId {
     const { t, turns } = this, k = (agent * N + BONE.spine4) * 4;
     qApply(t, 0, turns, k, 0, 0, -1); qApply(t, 3, turns, k, 1, 0, 0);
     // Which way the chest looks, and whether the left or the right side is down.
     const id = Math.abs(t[1]) >= Math.abs(t[4]) ? (t[1] > 0 ? 'getUpBack' : 'getUpFront') : t[4] > 0 ? 'getUpLeft' : 'getUpRight';
-    this.play(agent, id);
+    this.play(agent, id, seconds ? { rate: this.moves.get(id).seconds / seconds } : {});
     return id;
+  }
+
+  /** Forgets all that a player was doing, for when the game puts them somewhere else. They stand or run there from the next frame on. */
+  reset(agent: number): void {
+    const { pairs } = this, one = (list: { fill(value: number, from: number, to: number): unknown }, size: number, value = 0) => list.fill(value, agent * size, (agent + 1) * size);
+    this.actions.clear(agent); this.overlays.clear(agent); this.carrying.clear(agent); this.watch.clear(agent); this.inertia.stop(agent); this.rise.stop(agent); this.falls?.release(agent); this.feet.reset(agent);
+    pairs.leave(agent); pairs.release(agent); pairs.bound[agent] = 0;
+    one(this.last, 4, NaN); one(this.fallTo, 4, NaN); one(this.astray, 5); one(this.rootLeft, 4, 9); one(this.hands, 8); one(this.toBall, 4); one(this.fade, 1); one(this.fadeEnd, 1);
+    one(this.tilt, 2); one(this.drop, 1); one(this.heel, 2); one(this.toes, 2); one(this.cloth, KIT.length * 2); one(this.life, 1); one(this.behind, 1); one(this.palms, 2 * PALM_SIZE);
+    for (const h of SIDES) this.palms[(agent * 2 + h) * PALM_SIZE + 6] = 1;
   }
 
   /** Goes back to standing or running. */

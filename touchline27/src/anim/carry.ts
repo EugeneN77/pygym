@@ -63,6 +63,12 @@ export class Carrying {
     if (!held) { this.main[i] = side; this.grip[i] = 0; }
   }
 
+  /** Empties the hands and forgets what they did. */
+  clear(i: number): void {
+    this.holds.fill(0, i * 2, i * 2 + 2); this.arm.fill(0, i * 2, i * 2 + 2); this.main[i] = 1; this.grip[i] = 1;
+    this.tucked[i] = this.next[i] = this.second[i] = this.slow[i] = this.lifted[i] = this.on[i] = this.coming[i] = 0;
+  }
+
   hold(i: number, hand: 0 | 1, on: boolean): void {
     const held = this.holds[i * 2] + this.holds[i * 2 + 1];
     if (on && !held) { this.main[i] = hand; this.tucked[i] = 0; this.grip[i] = 1; }

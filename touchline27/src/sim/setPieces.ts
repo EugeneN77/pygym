@@ -26,9 +26,10 @@ function placeOf({ team, side, x, z }: SetPiece, right: number, back: number, tu
 function put(piece: SetPiece, p: PlayerState, right: number, back: number, turn: number): void { const { x, z, facing } = placeOf(piece, right, back, turn); stand(p, clamp(x, 1 - PITCH.halfWidth, PITCH.halfWidth - 1), z, facing); }
 
 function form(state: MatchState, piece: SetPiece, slots: readonly Slot[], shirts: number[]): void {
-  const { team } = piece;
+  // Packs hold on to each other with the left arm here and the right one there, so a scrum is never turned into its mirror image.
+  const { team } = piece, seen = piece.kind === 'scrum' ? { ...piece, side: -dir(team) as SetPiece['side'] } : piece;
   slots.forEach((s, n) => {
-    const p = shirt(state, n < 3 ? team : other(team), shirts[n % 3]), { x, z, facing } = placeOf(piece, s.x, s.z, s.turn);
+    const p = shirt(state, n < 3 ? team : other(team), shirts[n % 3]), { x, z, facing } = placeOf(seen, s.x, s.z, s.turn);
     stand(p, x, z, facing); p.mode = 'bound'; piece.who.push(p.id);
   });
   state.setPiece = piece; state.ball.state = 'held';

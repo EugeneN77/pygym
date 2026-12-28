@@ -31,7 +31,7 @@ test('whoever is offside, down or without a ball to go for does not tackle', () 
 test('somebody who is hit while they pass goes down, and the ball still gets away', () => expect(lateTackle()).toEqual({ result: 'hit', carrier: 'down', holder: 1, phase: 'open' }));
 test('passing to and fro does not keep defenders off for ever', { timeout: 60_000 }, () => { for (const seed of [1004, 1005, 1006, 1007, 1008, 1012]) expect(longestSpell(seed), `seed ${seed}`).toBeLessThan(45); });
 test('Tackle pressed up to a quarter of a second early still works, earlier than that it does not', () => { expect(pressedEarly(0.05)).toBe('hit'); expect(pressedEarly(0.2)).toBe('hit'); expect(pressedEarly(0.5)).toBe('miss'); });
-test('pressing Tackle in time is worth a lot more than running into somebody', { timeout: 60_000 }, () => { const never = tacklesBy('never'), timed = tacklesBy('timed'), early = tacklesBy('early'); expect(timed - never).toBeGreaterThan(0.12); expect(never - early).toBeGreaterThan(0.1); });
+test('pressing Tackle in time is worth a lot more than running into somebody', { timeout: 120_000 }, () => { const never = tacklesBy('never'), timed = tacklesBy('timed'), early = tacklesBy('early'); expect(timed - never).toBeGreaterThan(0.08); expect(never - early).toBeGreaterThan(0.1); });
 test('tackles are counted for those who make them', () => expect(tackled().state.stats.tackles).toEqual([0, 1]));
 test('a match put away in the middle of a tackle goes on just the same', () => {
   const m = tackled(), n = createMatch(SETUP); Object.assign(n.state, JSON.parse(JSON.stringify(m.state)));

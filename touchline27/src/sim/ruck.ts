@@ -14,8 +14,8 @@ import type { Hold, MatchState, PlayerState, Ruck, Side, Team } from './types';
 const PLACES: readonly Slot[] = [...HOLDS.ruck, HOLDS.steal[1]], STEAL = HOLDS.ruck.length, HALF = STEAL - 1;
 /** The places of the side with the ball and of the other one, in the order in which they are taken. */
 const OURS = [1, 2, 3], THEIRS = [4, 5, 6], IN = [...OURS, ...THEIRS, STEAL];
-/** Where the ball lies: behind the middle. */
-const BALL = 0.54;
+/** Where the ball lies: beside and behind the middle, straight in front of whoever fetches it. */
+const BALL = { x: PLACES[HALF].x, z: 0.54 };
 
 /** Chance that the side with the ball keeps it. */
 export const keepChance = (attack: number, defence: number, tackleQuality: number): number =>
@@ -80,7 +80,7 @@ export function enterRuck(state: MatchState, hold: Hold): void {
     team: c.team, tackled: c.id, x: c.x + c.vx * c.slide / 2 - lies.x * s, z: c.z + c.vz * c.slide / 2 - lies.z * s, ballX: 0, ballZ: 0, time: 0, quality: hold.quality,
     who: PLACES.map(() => -1), since: PLACES.map(() => -1), strength: [0, 0], committed: [false, false], winner: null, digger: -1, won: 0, digs: -1,
   };
-  spot(r, 0, BALL, 0, at); r.ballX = at.x; r.ballZ = at.z;
+  spot(r, BALL.x, BALL.z, 0, at); r.ballX = at.x; r.ballZ = at.z;
   state.ruck = r; r.who[0] = c.id; r.since[0] = 0; r.digger = digger(state, r);
   for (let n = 0; n < rucks.attackers; n++) call(state, r, r.team);
   for (let n = 0; n < rucks.defenders; n++) call(state, r, other(r.team));

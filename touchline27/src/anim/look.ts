@@ -23,6 +23,8 @@ export class Look {
     target[k] = x; target[k + 1] = y; target[k + 2] = z; target[k + 3] = weight;
   }
 
+  clear(agent: number): void { this.target.fill(0, agent * 4, agent * 4 + 4); this.now.fill(0, agent * 3, agent * 3 + 3); }
+
   /** Works out this frame's turn from the chest, before the neck is placed. False when the head follows the animation. */
   aim(agent: number, dt: number, q: Floats, p: Floats, local: Floats): boolean {
     const k = agent * 4, n = agent * 3, { target, now, t } = this, follow = 1 - Math.exp(-dt / FOLLOW);

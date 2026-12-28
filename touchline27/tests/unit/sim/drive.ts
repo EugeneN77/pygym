@@ -391,7 +391,7 @@ export function pressedEarly(seconds: number): string {
 /** The share of tackles by the user's own player that come off: when they never press, press as the carrier comes into reach, or press from too far away. */
 export function tacklesBy(when: 'never' | 'timed' | 'early'): number {
   let hits = 0, all = 0; const at = { never: 0, timed: 1.8, early: 4.5 }[when];
-  for (let seed = 1; seed <= 24; seed++) {
+  for (let seed = 1; seed <= 60; seed++) {
     const m = createMatch({ ...SETUP, seed, userKicks: seed % 4 < 2 }), { state } = m;
     while (state.phase !== 'fullTime') {
       const main = m.buttons().main?.id, p = state.players[state.selected], c = state.ball.holder >= 7 ? state.players[state.ball.holder] : null, near = c !== null && state.phase === 'open' && hypot(c.x - p.x, c.z - p.z) < at, id = p.id;
@@ -509,6 +509,8 @@ export function ruckPlaces({ commit = false } = {}) {
   HOLDS.ruck.forEach(({ x, z, turn }, n) => { if (r.who[n] < 0 || r.since[n] < 0 || r.time - r.since[n] < 0.2) return; const p = players[r.who[n]]; off = Math.max(off, hypot(p.x - r.x - x, p.z - r.z - z)); if (n) turned = Math.max(turned, Math.abs(wrapAngle(p.facing - turn))); });
   return { roles, joined, largest, off, turned };
 }
+/** Where the ball of a ruck lies as the side that brought it in sees it from the middle, metres to the right and back. */
+export function ballInRuck(team: Team): [number, number] { const { ruck: r } = play(rucking({ team }), 0.6).state, s = team === 0 ? 1 : -1; return [(r!.ballX - r!.x) * s, (r!.ballZ - r!.z) * s]; }
 /** Somebody goes to ground just inside a touchline, and their side keeps the ball. What comes after the ruck. */
 export function ruckOnTheLine(side: -1 | 1, team: Team): Phase {
   const m = rucking({ team }), { state } = m, r = state.ruck!, by = side * 33.7 - state.players[r.tackled].x; fate(state, 'ruck', true);
@@ -650,7 +652,7 @@ function setPiece(kind: 'lineout' | 'scrum', team: Team, side: -1 | 1, seed = 1)
 }
 export function setPieceRun(kind: 'lineout' | 'scrum', team: Team, side: -1 | 1) {
   const m = setPiece(kind, team, side), { state } = m, { players, ball } = state, piece = state.setPiece!, { winner } = piece, bound = players.filter(p => p.mode === 'bound').length, inside = players.every(p => Math.abs(p.x) <= 34); let ballJump = 0, seconds = 0;
-  HOLDS[kind].forEach((slot, n) => { const p = players[piece.who[n]], d = team === 0 ? 1 : -1; expect(p.team).toBe(n < 3 ? team : 1 - team); expect((p.x - piece.x) * side).toBeCloseTo(slot.x, 5); expect((p.z - piece.z) * d).toBeCloseTo(slot.z, 5); expect(p.build).toBeLessThan(3); });
+  HOLDS[kind].forEach((slot, n) => { const p = players[piece.who[n]], d = team === 0 ? 1 : -1; expect(p.team).toBe(n < 3 ? team : 1 - team); expect((p.x - piece.x) * (kind === 'scrum' ? d : side)).toBeCloseTo(slot.x, 5); if (kind === 'scrum') expect(wrapAngle(p.facing - slot.turn - (d > 0 ? 0 : Math.PI))).toBeCloseTo(0, 5); expect((p.z - piece.z) * d).toBeCloseTo(slot.z, 5); expect(p.build).toBeLessThan(3); });
   while (state.phase === kind && seconds < 5) { const { x, y, z } = ball; m.step(IDLE); seconds += STEP; ballJump = Math.max(ballJump, hypot(ball.x - x, ball.y - y, ball.z - z)); }
   const h = players[ball.holder]; return { seconds, bound, ballJump, inside, after: { phase: state.phase, shirt: h.shirt, winner: h.team === winner, bound: players.filter(p => p.mode === 'bound').length } };
 }
