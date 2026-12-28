@@ -292,7 +292,7 @@ Added 2026-12-28, after the owner said to go on with the next steps. Everything 
 | **Bad restart** | Scrum on the middle of the line it was taken from, never nearer than 5 m to the goal line |
 | **Try-line drop-out** | Taken from the goal line. It has to go 5 m |
 | **Held up** | A carrier who is wrapped up on their feet over the line is held up 25% of the time: try-line drop-out |
-| **Knock-on** | Somebody who takes a pass or a high ball with an opponent within 1.5 m drops it 6% of the time. Scrum to the other side. In the in-goal that they attack: try-line drop-out |
+| **Knock-on** | Somebody who takes a pass or a high ball with an opponent within 3 m drops it 6% of the time. Scrum to the other side. In the in-goal that they attack: try-line drop-out |
 | **Holding on** | When the first defender has hands on the ball before any support is there, the tackled side is penalised 45% of the time instead of just losing the ball |
 | **Penalty** | **Tap** from the mark. **Touch**: the kicker finds the touchline 20 to 40 m further on, by their Punt, never nearer than 5 m to the goal line, and keeps the throw. **Posts** within 55 m: a place kick worth 3. After 30 s the game chooses: Posts within 40 m, else Touch |
 | **Conversion and penalty goal** | Place kicks from a tee, within 60 s. A conversion that is late is lost. A penalty that is late gives a scrum to the other side |
