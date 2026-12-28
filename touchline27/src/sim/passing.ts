@@ -1,0 +1,88 @@
+/** Passes from hand to hand, and those who step in between. */
+import { handling, passes } from '../config/play';
+import { rules } from '../config/rules';
+import { SKILL } from '../config/skill';
+import { timing } from '../config/timing';
+import { hypot } from '../core/math';
+import { gather } from './ball';
+import { across, dir, emit, STEP } from './flow';
+import type { MatchState, Pass, PlayerState, Side } from './types';
+
+export const flightTime = (metres: number): number => passes.flight + passes.perMetre * metres;
+
+/** Who would get a pass to that side: the nearest runner there who is level or behind. −1 for nobody. */
+export function receiverOn(state: MatchState, side: Side): number {
+  const { players, ball } = state, from = players[ball.holder >= 0 ? ball.holder : state.pass ? state.pass.to : ball.last]; let best = -1, least = rules.passReach as number;
+  if (!from) return -1;
+  for (const p of players) {
+    if (p.team !== from.team || p === from || p.mode !== 'free' || !p.onside) continue;
+    const dx = (p.x - from.x) * across(from.team, side), dz = (p.z - from.z) * dir(from.team), far = hypot(dx, dz);
+    if (dx > rules.passAcross && dz <= 0.05 && far < least) { best = p.id; least = far; }
+  }
+  return best;
+}
+
+/** The carrier begins to pass. False if there is nobody to pass to. */
+export function pass(state: MatchState, side: Side, offload: boolean): boolean {
+  const { ball, players } = state, to = ball.holder < 0 || state.pass ? -1 : receiverOn(state, side);
+  if (to < 0) return false;
+  const p = players[ball.holder], q = players[to], far = hypot(q.x - p.x, q.z - p.z), long = far >= passes.long, wait = long && !offload ? timing.passLong : timing.passShort;
+  state.pass = { by: p.id, to, side, offload, wait, time: 0, flight: flightTime(far), fromX: p.x, fromY: handling.holdHeight, fromZ: p.z, toX: q.x, toZ: q.z };
+  state.queued = null; state.power = 0;
+  emit(state, { type: 'pass', player: p.id, to, side, long, offload, releaseIn: wait, flight: state.pass.flight });
+  return true;
+}
+
+/** Where the receiver will be when the ball gets there. */
+function aim(state: MatchState, pass: Pass, most: number): void {
+  const q = state.players[pass.to], left = pass.flight - pass.time, x = q.x + q.vx * left - pass.toX, z = q.z + q.vz * left - pass.toZ, off = hypot(x, z), k = off > most ? most / off : 1;
+  pass.toX += x * k; pass.toZ += z * k;
+}
+
+function release(state: MatchState, pass: Pass): void {
+  const { ball, players } = state, p = players[pass.by], q = players[pass.to], s = state.stats;
+  pass.fromX = ball.x; pass.fromY = ball.y; pass.fromZ = ball.z; pass.toX = q.x; pass.toZ = q.z;
+  // The further they run meanwhile, the longer it takes.
+  for (let i = 0; i < 3; i++) { aim(state, pass, Infinity); pass.flight = flightTime(hypot(pass.toX - pass.fromX, pass.toZ - pass.fromZ)); }
+  ball.holder = -1; ball.state = 'pass'; ball.last = p.id; ball.bounces = 0;
+  s.passes[p.team]++; if (pass.offload) s.offloads[p.team]++;
+  emit(state, { type: 'catch', player: q.id, how: 'chest', in: pass.flight });
+}
+
+/** One step of a pass: the wind-up, the flight, and hands that are there or not. */
+export function stepPass(state: MatchState): void {
+  const { pass: thrown, ball, players } = state;
+  if (!thrown) return;
+  if (thrown.wait > 0) { thrown.wait -= STEP; if (thrown.wait <= STEP / 2) { thrown.wait = 0; release(state, thrown); } return; }
+  const { x, y, z } = ball, q = players[thrown.to], next = state.queued;
+  thrown.time += STEP; aim(state, thrown, passes.bends * STEP);
+  const u = Math.min(1, thrown.time / thrown.flight), rise = passes.arc * thrown.flight * 4 * u * (1 - u);
+  ball.x = thrown.fromX + (thrown.toX - thrown.fromX) * u; ball.z = thrown.fromZ + (thrown.toZ - thrown.fromZ) * u; ball.y = thrown.fromY + (handling.holdHeight + 0.1 - thrown.fromY) * u + rise;
+  ball.vx = (ball.x - x) / STEP; ball.vy = (ball.y - y) / STEP; ball.vz = (ball.z - z) / STEP;
+  if (stepIn(state, u) || u < 1) return;
+  state.pass = null;
+  if (q.mode === 'free' && hypot(ball.x - q.x, ball.z - q.z) <= passes.catchReach) {
+    gather(state, q, 'catch');
+    if (next) pass(state, next, false);
+  } else { ball.state = 'loose'; state.queued = null; }
+}
+
+/** Goes for a pass in the air. It takes a while, and longer until they can try again. */
+export function tryIntercept(state: MatchState, p: PlayerState): void {
+  if (p.mode !== 'free' || p.lock > 0) return;
+  p.mode = 'busy'; p.act = 'intercept'; p.busy = timing.intercept; p.lock = timing.interceptLock;
+}
+/** Whether a hand gets to the ball in this step. */
+function stepIn(state: MatchState, share: number): boolean {
+  if (share < passes.openFrom || share > passes.openTo) return false;
+  const { ball, players, setup } = state; let best: PlayerState | null = null, least = Infinity;
+  for (const p of players) {
+    if (p.act !== 'intercept' || p.team === state.attacking) continue;
+    const far = hypot(ball.x - p.x, ball.z - p.z), reach = p.team === 0 && !setup.autoplay ? passes.interceptReach : SKILL[setup.difficulty].interceptReach;
+    if (far <= reach && far < least) { best = p; least = far; }
+  }
+  if (!best) return false;
+  state.pass = null; best.mode = 'free'; best.act = null; best.busy = 0;
+  state.stats.interceptions[best.team]++; gather(state, best, 'intercept');
+  return true;
+}

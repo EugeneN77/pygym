@@ -80,6 +80,15 @@ export interface BallState {
   odd: Stream;
 }
 
+/** A pass from the moment the arms begin to swing. */
+export interface Pass {
+  by: number; to: number; side: Side; offload: boolean;
+  /** Seconds until it leaves the hands, and then seconds in the air so far and in all. */
+  wait: number; time: number; flight: number;
+  fromX: number; fromY: number; fromZ: number;
+  toX: number; toZ: number;
+}
+
 export interface Restart { kind: 'kickOff' | 'dropOut' | 'freeKick'; team: Team; x: number; z: number }
 
 export type StatName = 'passes' | 'offloads' | 'tackles' | 'kicks' | 'interceptions' | 'tries' | 'conversions';
@@ -108,12 +117,15 @@ export interface MatchState {
   power: number;
   /** Where a kick comes down, and in how many seconds. */
   landing: { x: number; z: number; in: number } | null;
+  pass: Pass | null;
   /** The pass that follows the one in the air. */
   queued: Side | null;
   /** The pointer of a kick at goal, metres from the middle of the posts. */
   meter: { x: number; error: number; spread: number; secondsLeft: number } | null;
   restart: Restart | null;
   stats: Record<StatName, [number, number]>;
+  /** The buttons that were down in the last step. */
+  pressed: Record<Press, boolean>;
   /** What happened in this step. */
   events: SimEvent[];
   /** Every kind of chance has its own sequence. */

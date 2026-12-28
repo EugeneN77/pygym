@@ -2,11 +2,12 @@
 import { rules } from '../config/rules';
 import { stream } from '../core/rng';
 import { moveBall } from './ball';
-import { useStick } from './buttons';
+import { buttonsOf, useButtons, useStick } from './buttons';
 import { enter, onward, STEP } from './flow';
 import { move, separate } from './movement';
+import { stepPass } from './passing';
 import { squadOf } from './squads';
-import type { Buttons, Input, Match, MatchSetup, MatchState, Phase, PlayerState, SquadPlayer, StreamName, Team } from './types';
+import type { Input, Match, MatchSetup, MatchState, Phase, PlayerState, SquadPlayer, StreamName, Team } from './types';
 
 export { endPlay, enter, STEP } from './flow';
 
@@ -29,7 +30,7 @@ function newState(setup: MatchSetup, squads: [SquadPlayer[], SquadPlayer[]]): Ma
     setup, time: 0, half: 1, clock: setup.minutes * 30, phase: 'restart', phaseTime: 0, phaseCount: 1, lastPlay: false, attacking: first, score: [0, 0],
     players: squads.flatMap((squad, team) => squad.map((p, i) => playerOf(p, team * rules.perSide + i, team as Team))),
     ball: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, holder: -1, state: 'dead', last: -1, bounces: 0, odd: stream(setup.seed, 'bounce') },
-    selected: 1, power: 0, landing: null, queued: null, meter: null, restart: { kind: 'kickOff', team: first, x: 0, z: 0 },
+    selected: 1, power: 0, landing: null, pass: null, queued: null, meter: null, pressed: { main: false, left: false, right: false, read: false }, restart: { kind: 'kickOff', team: first, x: 0, z: 0 },
     stats: { passes: [0, 0], offloads: [0, 0], tackles: [0, 0], kicks: [0, 0], interceptions: [0, 0], tries: [0, 0], conversions: [0, 0] },
     events: [], dice: Object.fromEntries(STREAMS.map(name => [name, stream(setup.seed, name)])) as MatchState['dice'],
   };
@@ -58,11 +59,11 @@ export function createMatch(setup: MatchSetup): Match {
       if (state.phase === 'fullTime') return;
       state.time += STEP; state.phaseTime += STEP;
       if (state.phase === 'halfTime' && state.phaseTime >= rules.halfTimePause) startSecondHalf(state);
-      if (!setup.autoplay) useStick(state, input);
-      move(state); separate(state.players, STEP); moveBall(state, STEP);
+      if (!setup.autoplay) { useButtons(state, input); useStick(state, input); }
+      move(state); separate(state.players, STEP); moveBall(state, STEP); stepPass(state);
       tick(state);
     },
-    buttons(): Buttons { return { main: null, left: null, right: null, read: null }; },
+    buttons: () => buttonsOf(state),
   };
 }
 

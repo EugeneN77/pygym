@@ -7,7 +7,8 @@ import { stream } from '../../../src/core/rng';
 import { gather, launch, reachable, stepBall } from '../../../src/sim/ball';
 import { createMatch, endPlay, enter, IDLE, STEP } from '../../../src/sim/match';
 import { move, separate, steer, topSpeed } from '../../../src/sim/movement';
-import type { BallState, Input, Match, MatchSetup, MatchState, Phase, PlayerState, SimEvent } from '../../../src/sim/types';
+import { pass, tryIntercept } from '../../../src/sim/passing';
+import type { BallState, Input, Match, MatchSetup, MatchState, Phase, PlayerState, Press, Side, SimEvent, Team } from '../../../src/sim/types';
 
 declare module 'vitest' {
   interface Matchers<R extends void | Promise<void> = void | Promise<void>, T = unknown> { toBeWithin(min: number, max: number): R }
@@ -135,6 +136,69 @@ export function pickedUpBy({ away, height = 0.095, ...player }: { away: number; 
 /** The user's shirt 10 runs up the screen with the ball. */
 export function running(seconds: number): Match { const m = openPlayWith({}); Object.assign(m.state.ball, { holder: 1, state: 'held' }); return play(m, seconds, { y: 1, x: 0.3 }); }
 export function gapToHolder({ state: { ball, players } }: Match): number { const p = players[ball.holder]; return hypot(ball.x - p.x, ball.z - p.z); }
+
+// Passing
+
+type Place = readonly [x: number, z: number, mode?: PlayerState['mode']];
+/** The user's player 0 has the ball, the others are where they are put, and everybody else is far away. */
+export function match({ carrier, mates = [], foes = [], team = 0 }: { carrier: Place; mates?: readonly Place[]; foes?: readonly Place[]; team?: Team }): Match {
+  const m = openPlayWith({ attacking: team }), own = team * 7, away = 7 - own, all = m.state.players;
+  all.forEach((p, i) => Object.assign(p, { x: (i % 7) * 1.5 - 4, z: p.team === 0 ? 56 : -56, mode: 'free', vx: 0, vz: 0 }));
+  const put = (i: number, [x, z, mode = 'free']: Place) => Object.assign(all[i], { x, z, mode, busy: mode === 'down' ? 9 : 0 });
+  put(own, carrier); mates.forEach((p, i) => put(own + 1 + i, p)); foes.forEach((p, i) => put(away + i, p));
+  Object.assign(m.state.ball, { holder: own, state: 'held', last: own, x: carrier[0], y: 1, z: carrier[1] });
+  if (team === 0) m.state.selected = 0;
+  return m;
+}
+export const line = (setup: Parameters<typeof match>[0]): MatchState => match(setup).state;
+/** Presses a button for a moment. Whether anything came of it. */
+export function tap(m: Match, button: Press): boolean {
+  const told = () => JSON.stringify([m.state.queued, m.state.pass, m.state.stats]), before = told();
+  m.step({ ...IDLE, [button]: true }); const did = m.events.length > 0 || told() !== before;
+  m.step(IDLE); return did;
+}
+const upTo = (m: Match, done: (s: MatchState) => boolean, seconds = 3) => playUntil(m, done, seconds);
+const inTheAir = (m: Match) => upTo(m, s => s.ball.state === 'pass');
+/** Across the pitch to somebody on that side. */
+export function wayOf(team: Team, side: Side): number {
+  const back = team === 0 ? 1 : -1, m = match({ team, carrier: [0, 0], mates: [[-5, back], [5, back]] });
+  pass(m.state, side, false); return m.state.players[m.state.pass!.to].x;
+}
+export function startPass(far: number): { long: boolean; releaseIn: number; leavesAfter: number } {
+  const m = match({ carrier: [0, 0], mates: [[-far, 0.5]] }); m.state.events.length = 0; pass(m.state, 'L', false);
+  const e = m.state.events.find(e => e.type === 'pass')!, { time } = m.state; inTheAir(m);
+  return { long: e.long, releaseIn: e.releaseIn, leavesAfter: m.state.time - time };
+}
+export function caughtAt(speed: number): { holder: number; jump: number; speed: number } {
+  const m = match({ carrier: [0, 0], mates: [[-7, 2]] }), { state } = m, { ball, players: [a, b] } = state;
+  a.vz = b.vz = -speed; pass(state, 'L', false); let was = { ...ball };
+  upTo(m, s => { if (s.ball.state === 'pass') { b.wishZ = -speed; was = { ...ball }; } return s.ball.holder === 1; }, 3);
+  return { holder: ball.holder, jump: hypot(ball.x - was.x, ball.z - was.z), speed: hypot(b.vx, b.vz) };
+}
+/** A long pass by the user to the left, just thrown, with somebody on either side of who gets it. */
+export function passing(): Match { const m = match({ carrier: [0, 0], mates: [[-9, 1], [4, 3], [-14, 3]] }); pass(m.state, 'L', false); return inTheAir(m); }
+/** Who has the ball, one after the other, if a pass to the right is asked for while one to the left is in the air. */
+export function queuedPass(): number[] {
+  const m = passing(), had: number[] = []; m.state.players[2].x = -4; tap(m, 'right');
+  for (let i = 0; i < 180; i++) { m.step(IDLE); const { holder } = m.state.ball; if (holder >= 0 && holder !== had.at(-1)) had.push(holder); }
+  return had;
+}
+/** Whether a defender right beside the ball gets it when they go for it at this share of its flight. */
+export function interceptAt(share: number): boolean {
+  const m = passing(), { state } = m; upTo(m, s => s.pass!.time / s.pass!.flight >= share);
+  const foe = Object.assign(state.players[7], { x: state.ball.x, z: state.ball.z - 0.5, vx: state.ball.vx }); tryIntercept(state, foe); m.step(IDLE);
+  return state.ball.holder === 7;
+}
+export function intercepted(): Match { const m = match({ carrier: [0, 0], mates: [[-9, 1]], foes: [[-5, -0.3]] }); pass(m.state, 'L', false); inTheAir(m); tryIntercept(m.state, m.state.players[7]); return upTo(m, s => s.ball.holder === 7, 1); }
+/** Seconds until the user's defender can try again after a tackle or an interception that came to nothing. */
+export function lockAfter(button: 'main' | 'read'): number {
+  const m = match({ team: 1, carrier: [0, 0], foes: [[0, 6]] }); m.state.selected = 0; tap(m, button);
+  const { lock } = m.state.players[0]; return lock > 0 ? 2 * STEP + lock : 0;
+}
+export function passToFallenReceiver(): Match {
+  const m = match({ carrier: [0, 0], mates: [[-7, 1]] }); pass(m.state, 'L', false); inTheAir(m); Object.assign(m.state.players[1], { mode: 'down', busy: 3 });
+  return upTo(m, s => s.ball.state !== 'pass');
+}
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 export function sources(folder: string): [file: string, text: string][] {

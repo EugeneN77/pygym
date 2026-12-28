@@ -43,6 +43,7 @@ export const canRun = (p: PlayerState, factor = 1): number => topSpeed(p.pace, f
 export function move(state: MatchState): void {
   for (const p of state.players) {
     if (p.lock > 0) p.lock = Math.max(0, p.lock - STEP);
+    if (p.mode === 'busy' && (p.busy -= STEP) <= 0) { p.busy = 0; p.act = null; p.mode = 'free'; }
     const pace = hypot(p.vx, p.vz) / topSpeed(p.pace);
     p.tired = clamp(p.tired + (pace > 0.45 ? pace * pace * pace / running.tires : -(1 - pace) / running.rests) * STEP, 0, 1);
     if (p.mode !== 'free' && p.mode !== 'busy') continue;
