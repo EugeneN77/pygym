@@ -1,15 +1,21 @@
 /** Getting to somebody or something that moves. */
+import { minds } from '../config/play';
 import { hypot } from '../core/math';
 import { holderOf } from './flow';
 import { canRun, runTo } from './movement';
 import type { MatchState, PlayerState } from './types';
 
+/** Looks no further ahead than this, seconds. */
+const LATEST = 6;
 /** Seconds a player needs to get to something that moves on as it does now. */
 export function timeTo(p: PlayerState, x: number, z: number, vx: number, vz: number): number {
-  const pace = canRun(p); let t = hypot(x - p.x, z - p.z) / pace;
-  for (let i = 0; i < 3; i++) t = Math.min(6, hypot(x + vx * t - p.x, z + vz * t - p.z) / pace);
+  // The first moment at which the distance to it is what the player can run by then.
+  const dx = x - p.x, dz = z - p.z, pace = canRun(p), a = vx * vx + vz * vz - pace * pace, b = dx * vx + dz * vz, c = dx * dx + dz * dz, root = b * b - a * c;
+  let t = LATEST;
+  if (Math.abs(a) < 1e-3) { if (b < 0) t = -c / (2 * b); } else if (root >= 0 && (a < 0 || b < 0)) t = (-b - Math.sqrt(root)) / a;
+  t = Math.min(LATEST, Math.max(0, t));
   // Whoever runs the wrong way has to turn round first.
-  const far = hypot(x - p.x, z - p.z) || 1, away = -(p.vx * (x - p.x) + p.vz * (z - p.z)) / far;
+  const away = -(p.vx * dx + p.vz * dz) / (Math.sqrt(c) || 1);
   return t + Math.max(0, away) * 0.15;
 }
 
@@ -28,8 +34,21 @@ export function markBall(state: MatchState): typeof mark {
   return mark;
 }
 
-/** Runs to where the two of them meet. */
+/**
+ * Runs to where the two of them meet. In front of somebody who comes at speed that means getting into their way and staying square,
+ * not charging: nobody can turn at full speed when the other one veers off.
+ */
 export function chase(p: PlayerState, { x, z, vx, vz }: typeof mark): void {
+  const speed = hypot(vx, vz), ahead = speed > 3 ? ((p.x - x) * vx + (p.z - z) * vz) / speed : 0;
+  if (ahead > 1 && ahead < minds.square) {
+    // How far their way passes from here, and how fast to go there to be in time.
+    const wayX = x + vx / speed * ahead - p.x, wayZ = z + vz / speed * ahead - p.z, aside = hypot(wayX, wayZ), need = aside / ahead * speed * 1.25;
+    if (need < canRun(p) * 0.85) {
+      const k = aside > 0.05 ? need / aside : 0, on = aside < 1.5 ? minds.comesUp / speed : 0;
+      p.wishX = wayX * k - vx * on; p.wishZ = wayZ * k - vz * on; p.look = Math.atan2(x - p.x, p.z - z);
+      return;
+    }
+  }
   const t = timeTo(p, x, z, vx, vz), toX = x + vx * t, toZ = z + vz * t, still = vx === 0 && vz === 0;
   runTo(p, toX, toZ, Math.atan2(x - p.x, p.z - z));
   if (!still) { const far = hypot(toX - p.x, toZ - p.z) || 1, pace = canRun(p); p.wishX = (toX - p.x) / far * pace; p.wishZ = (toZ - p.z) / far * pace; }

@@ -78,7 +78,7 @@ export function reachable(state: MatchState, p: PlayerState): boolean {
 export function gather(state: MatchState, p: PlayerState): void {
   const { ball } = state;
   const { kick } = state, theirs = kick !== null && kick.launched && state.players[kick.by].team !== p.team;
-  ball.holder = p.id; ball.last = p.id; ball.state = 'held'; ball.bounces = 0; state.landing = null; state.queued = null; state.kick = null; state.take = null;
+  ball.holder = p.id; ball.last = p.id; ball.state = 'held'; ball.bounces = 0; state.heldFor = 0; state.landing = null; state.queued = null; state.kick = null; state.take = null;
   if (kick?.launched || state.attacking !== p.team) state.brought = !inOwn22(p.team, p.z);
   if (state.attacking !== p.team) { state.attacking = p.team; state.phaseCount = 1; emit(state, { type: 'turnover', team: p.team }); }
   // Whoever was ahead of the kicker stays out of it until somebody has run with the ball.

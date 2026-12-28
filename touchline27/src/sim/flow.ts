@@ -6,6 +6,9 @@ import type { MatchState, Phase, PlayerState, SimEvent, Side, StreamName, Team }
 /** Seconds that one step takes. */
 export const STEP = 1 / 60;
 
+/** Seconds until somebody thinks again who is to leave things as they are. */
+export const NEVER = 1e6;
+
 /** The way a team attacks: −1 is up the screen. */
 export const dir = (team: Team): -1 | 1 => (team === 0 ? -1 : 1);
 export const other = (team: Team): Team => (team === 0 ? 1 : 0);

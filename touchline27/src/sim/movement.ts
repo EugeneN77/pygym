@@ -24,7 +24,7 @@ export function steer(p: PlayerState, wishX: number, wishZ: number, face: number
     if (p.plant <= 0 && wide > CUT && speed > running.cutSpeed) p.plant = running.cutTime;
     const planted = p.plant > 0, turned = Math.min(wide, running.grip * (planted ? running.cutGrip : 1) / speed * dt) * Math.sign(turn);
     // A foot that pushes sideways cannot push ahead, and whoever wants to go back has to brake first.
-    const ahead = 1 - smooth((wide - 0.6) / 1.2), want = wish * ahead, top = topSpeed(p.pace);
+    const ahead = 1 - smooth((wide - 0.6) / 1.2), want = wish * ahead, top = topSpeed(p.pace, p.swift);
     let now = speed;
     if (planted) now = Math.max(0, now - speed * (running.cutCost + running.cutCostMore * clamp((wide - CUT) / (Math.PI - CUT), 0, 1)) / running.cutTime * dt);
     else if (want > now) now = Math.min(want, now + running.speedUp * Math.max(0, 1 - (now / top) ** 2) * (1 - Math.min(1, wide / 1.2)) * dt);
@@ -37,7 +37,7 @@ export function steer(p: PlayerState, wishX: number, wishZ: number, face: number
 }
 
 /** How fast somebody can go now, m/s, given how spent they are. */
-export const canRun = (p: PlayerState, factor = 1): number => topSpeed(p.pace, factor) * (1 - running.tiredCost * p.tired);
+export const canRun = (p: PlayerState, factor = 1): number => topSpeed(p.pace, p.swift * factor) * (1 - running.tiredCost * p.tired);
 
 /** Runs to a place, slowing down in time, and turns to a heading there. Returns how far away it is. */
 export function runTo(p: PlayerState, x: number, z: number, facing: number | null): number {
@@ -75,6 +75,7 @@ export function move(state: MatchState): void {
     if (p.mode !== 'free' && p.mode !== 'busy' || p.act === 'kick') continue;
     // Somebody who throws themselves at a carrier cannot run on.
     if (p.act === 'tackle') p.wishX = p.wishZ = 0;
+    if (p.id === state.ball.holder) { const want = hypot(p.wishX, p.wishZ), most = canRun(p, running.carrying), k = want > most ? most / want : 1; p.wishX *= k; p.wishZ *= k; }
     const before = p.plant;
     const turn = Math.atan2(p.wishX, -p.wishZ) - Math.atan2(p.vx, -p.vz);
     steer(p, p.wishX, p.wishZ, p.look, STEP);
@@ -95,7 +96,7 @@ export function separate(players: PlayerState[], dt: number): void {
     for (let j = i + 1; j < players.length; j++) {
       const b = players[j], movesB = b.mode === 'free' || b.mode === 'busy';
       // Somebody who has just been beaten is no longer in the way.
-      if (!movesA && !movesB || a.dodge > 0 && b.act === 'tackle' || b.dodge > 0 && a.act === 'tackle') continue;
+      if (!movesA && !movesB || a.act === 'over' && b.mode === 'down' || b.act === 'over' && a.mode === 'down' || a.dodge > 0 && b.act === 'tackle' || b.dodge > 0 && a.act === 'tackle') continue;
       const dx = b.x - a.x, dz = b.z - a.z, room = a.mode === 'down' || b.mode === 'down' ? running.roomDown : running.room, d2 = dx * dx + dz * dz;
       if (d2 >= room * room) continue;
       const far = Math.sqrt(d2), nx = far > 1e-6 ? dx / far : 1, nz = far > 1e-6 ? dz / far : 0, closing = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;

@@ -34,7 +34,7 @@ export type Phase = 'restart' | 'open' | 'tackle' | 'ruck' | 'lineout' | 'scrum'
 export interface SquadPlayer { shirt: number; name: string; build: number; pace: number; tackle: number; punt: number; goal: number }
 
 /** What a busy player is doing. */
-export type Act = 'pass' | 'kick' | 'tackle' | 'intercept' | 'gather' | 'catch' | 'dig' | 'ground' | 'stagger';
+export type Act = 'pass' | 'kick' | 'tackle' | 'intercept' | 'gather' | 'catch' | 'dig' | 'ground' | 'stagger' | 'over';
 export interface PlayerState {
   /** 0 to 6 for the user's team, 7 to 13 for the opponents. */
   id: number;
@@ -67,9 +67,15 @@ export interface PlayerState {
   /** Velocity they want, m/s, and the heading they want to face when they are slow, or null for the way they go. */
   wishX: number; wishZ: number;
   look: number | null;
-  /** Seconds until they think again. */
+  /** Factor on their top speed, from the difficulty. */
+  swift: number;
+  /** Seconds until they think again. `NEVER` for somebody who leaves things as they are. */
   thinks: number;
+  /** What they last made up their mind to: a place that moves on by itself, how fast to go there as a share of top speed, and whether to cut it off. */
+  go: Go;
 }
+
+export interface Go { x: number; z: number; vx: number; vz: number; pace: number; chase: boolean }
 
 export interface BallState {
   x: number; y: number; z: number;
@@ -204,6 +210,8 @@ export interface MatchState {
   onsideIn: number;
   hold: Hold | null;
   ruck: Ruck | null;
+  /** Seconds since the ball last came into somebody's hands. */
+  heldFor: number;
   /** The pass that follows the one in the air. */
   queued: Side | null;
   scored: Scored | null;

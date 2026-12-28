@@ -15,7 +15,10 @@ const DEG = Math.PI / 180;
 
 /** Chance from 0 to 1 that somebody at this distance brings the carrier down. */
 function chanceOf(p: PlayerState, carrier: PlayerState, gap: number, reach: number): number {
-  const square = Math.cos(wrapAngle(towards(p, carrier) - (hypot(p.vx, p.vz) > 1.5 ? Math.atan2(p.vx, -p.vz) : p.facing))), far = clamp((gap - 0.6) / (reach - 0.6), 0, 1);
+  // 1 when the two of them close in on each other, 0 when the carrier goes past. Side by side at the same speed is as good as usual.
+  const x = p.vx - carrier.vx, z = p.vz - carrier.vz, closing = hypot(x, z);
+  const square = closing > 1 ? (x * (carrier.x - p.x) + z * (carrier.z - p.z)) / (closing * (gap || 1)) : hypot(p.vx, p.vz) > 1.5 ? 0.8 : Math.cos(wrapAngle(towards(p, carrier) - p.facing));
+  const far = clamp((gap - 0.6) / (reach - 0.6), 0, 1);
   const c = tackles.base + tackles.byRating * (p.tackle - 70) - tackles.bySpeed * (hypot(carrier.vx, carrier.vz) - 5) + tackles.square * (square - 0.8) - tackles.stretch * far;
   return clamp(c, tackles.least, tackles.most);
 }

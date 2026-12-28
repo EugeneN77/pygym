@@ -1,0 +1,95 @@
+/** The side with the ball: where the carrier runs, when they pass or kick, and the line that supports them. */
+import { minds, running } from '../../config/play';
+import { PITCH } from '../../config/rules';
+import type { Skill } from '../../config/skill';
+import { clamp, hypot, wrapAngle } from '../../core/math';
+import { roll, type Stream } from '../../core/rng';
+import { timeTo } from '../chase';
+import { dir, holderOf } from '../flow';
+import { canRun } from '../movement';
+import { flightTime, pass, receiverOn } from '../passing';
+import type { MatchState, PlayerState, Side } from '../types';
+import { kickAway } from './kicker';
+
+const DEG = Math.PI / 180, WAYS = [0, -22, 22, -45, 45, -66, 66].map(a => a * DEG), LINE = PITCH.halfWidth - 1.2;
+/** The best way ahead from somewhere: heading, metres gained until somebody is there, and in how many seconds that is. */
+const best = { way: 0, gain: 0, time: 0 };
+
+/** Looks at a few ways ahead. Whoever starts later loses that time. */
+export function outlook(state: MatchState, p: PlayerState, x: number, z: number, wait: number): typeof best {
+  const d = dir(p.team), pace = canRun(p, running.carrying), quick = hypot(p.vx, p.vz) > 3, now = Math.atan2(p.vx, p.vz * d); best.gain = -Infinity;
+  for (const way of WAYS) {
+    const vx = Math.sin(way) * pace, vz = Math.cos(way) * d * pace, turn = quick ? Math.abs(wrapAngle(way - now)) : 0; let time = minds.looks as number;
+    for (const q of state.players) {
+      if (q.team === p.team || q.mode !== 'free' && q.mode !== 'busy' || !q.onside) continue;
+      time = Math.min(time, Math.max(0, timeTo(q, x, z, vx, vz) - wait - 0.15 - turn * minds.turnTime));
+    }
+    const side = vx === 0 ? Infinity : (LINE - Math.sign(vx) * x) / Math.abs(vx), toLine = (PITCH.halfLength - z * d) / (Math.cos(way) * pace);
+    let gain = Math.min(time, Math.max(0, side)) * pace * Math.cos(way) - (side < time ? 3 : 0);
+    if (toLine < Math.min(time, side)) gain = toLine * pace * Math.cos(way) + 25;
+    gain -= turn * minds.turnCost;
+    if (gain > best.gain + 0.4) { best.gain = gain; best.way = way; best.time = time; }
+  }
+  return best;
+}
+
+/** Whether a defender stands where a pass would go. */
+function blocked(state: MatchState, p: PlayerState, q: PlayerState): boolean {
+  const dx = q.x - p.x, dz = q.z - p.z, far = hypot(dx, dz);
+  for (const o of state.players) {
+    if (o.team === p.team || o.mode !== 'free') continue;
+    const u = ((o.x - p.x) * dx + (o.z - p.z) * dz) / (far * far);
+    if (u > 0.1 && u < 0.95 && hypot(p.x + dx * u - o.x, p.z + dz * u - o.z) < 1.1) return true;
+  }
+  return false;
+}
+
+/** Metres that a pass to that side would gain against this one keeping it, or −Infinity if there is no such pass. */
+function worth(state: MatchState, p: PlayerState, side: Side): number {
+  const to = receiverOn(state, side);
+  if (to < 0) return -Infinity;
+  const q = state.players[to], wait = 0.12 + flightTime(hypot(q.x - p.x, q.z - p.z));
+  if (blocked(state, p, q)) return -Infinity;
+  const { gain } = outlook(state, q, q.x + q.vx * wait, q.z + q.vz * wait, wait), back = (p.z - q.z) * dir(p.team);
+  return gain - Math.max(0, back) - minds.risk;
+}
+
+/** What the carrier does next. */
+export function carry(state: MatchState, p: PlayerState, skill: Skill, rng: Stream): void {
+  const d = dir(p.team), { way, gain, time } = outlook(state, p, p.x, p.z, 0), pace = canRun(p);
+  Object.assign(p.go, { x: p.x, z: p.z, vx: Math.sin(way) * pace, vz: Math.cos(way) * d * pace, pace: 1, chase: false });
+  if (state.pass || state.kick) return;
+  if (state.heldFor < skill.firstPass) { p.thinks = Math.min(p.thinks, skill.firstPass - state.heldFor + 0.001); return; }
+  const left = worth(state, p, 'L'), right = worth(state, p, 'R'), other = Math.max(left, right), need = time < minds.caughtIn ? minds.gain : minds.gainAlways;
+  if (other > gain + need) { pass(state, left > right ? 'L' : 'R', false); return; }
+  kickAway(state, p, time, rng);
+}
+
+/** Gives it on in the tackle, if there is somebody. */
+export function offload(state: MatchState, p: PlayerState, rng: Stream): void {
+  if (roll(rng) >= minds.offloads) return;
+  const left = worth(state, p, 'L'), right = worth(state, p, 'R');
+  if (Math.max(left, right) > -Infinity && pass(state, left > right ? 'L' : 'R', true)) state.hold!.offloaded = true;
+}
+
+/** Whether somebody runs in the line: not with the ball, nor in or around a ruck. */
+function inLine(state: MatchState, q: PlayerState): boolean {
+  const { ruck, ball, pass: thrown } = state;
+  return q.mode !== 'down' && q.mode !== 'bound' && q.mode !== 'held' && q.id !== ball.holder && q.id !== thrown?.to && !(ruck && (ruck.digger === q.id || ruck.who.includes(q.id)));
+}
+
+/** Runs in a line that is flat near the ball and deeper further out, on both sides of it as far as there is room. */
+export function support(state: MatchState, p: PlayerState): void {
+  const { ball, players, pass: thrown, ruck, landing } = state, d = dir(p.team), c = thrown ? players[thrown.to] : holderOf(state);
+  if (p.id === thrown?.to) { Object.assign(p.go, { x: p.x, z: p.z, vx: p.vx, vz: Math.abs(p.vz) > 2 ? p.vz : d * 5, pace: 1, chase: false }); return; }
+  const x = ruck ? ruck.x : c ? c.x : landing ? landing.x : ball.x, z = ruck ? ruck.z : c ? c.z : landing ? landing.z : ball.z;
+  // How many run further left and further right than this one.
+  let left = 0, all = 0;
+  for (const q of players) if (q.team === p.team && inLine(state, q)) { all++; if (q.x < p.x || q.x === p.x && q.id < p.id) left++; }
+  // Places to the left of the ball: half of them, or as many as fit in.
+  const room = (side: number) => Math.max(0, Math.floor((LINE - 1 + side * x) / minds.apart)), fits = room(1), fitsRight = room(-1);
+  let lefts = clamp(Math.round(all / 2), all - fitsRight, fits); lefts = clamp(lefts, 0, all);
+  const n = left < lefts ? left - lefts : left - lefts + 1, aside = n * minds.apart, wide = Math.abs(aside), still = ruck || !c;
+  const back = still ? minds.behindRuck + minds.deeperRuck * wide : minds.behind + minds.deeper * wide, vz = c && !ruck ? c.vz * 0.95 : 0;
+  Object.assign(p.go, { x: clamp(x + aside, -LINE, LINE), z: z - d * back, vx: 0, vz, pace: ruck ? 0.75 : 1, chase: false });
+}

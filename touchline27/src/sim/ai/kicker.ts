@@ -1,0 +1,17 @@
+/** When the computer kicks out of the hand, and where to. */
+import { minds } from '../../config/play';
+import { PITCH } from '../../config/rules';
+import { roll, type Stream } from '../../core/rng';
+import { dir, inOwn22 } from '../flow';
+import { startKick } from '../kicking';
+import type { MatchState, PlayerState } from '../types';
+
+/** Kicks if they are stuck: long out of the own 22, and now and then a chip over the line in front of them. `time` is how soon somebody will have them. */
+export function kickAway(state: MatchState, p: PlayerState, time: number, rng: Stream): void {
+  const d = dir(p.team), deep = inOwn22(p.team, p.z);
+  if (time > minds.caughtIn * 1.4 || time < 0.35 || PITCH.halfLength - p.z * d < minds.noKick) return;
+  if (roll(rng) >= (deep ? minds.kicksDeep : minds.chips)) return;
+  // Long ones go towards the nearer touchline, to come down in the field.
+  if (deep) startKick(state, 'punt', Math.sign(p.x || 1) * (0.2 + 0.4 * roll(rng)) * (Math.abs(p.x) > 22 ? 0.2 : 1), 0.7 + 0.3 * roll(rng));
+  else startKick(state, 'chip', (roll(rng) - 0.5) * 0.8, 0.05 + 0.15 * roll(rng));
+}

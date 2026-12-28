@@ -9,6 +9,8 @@ import { hypot, wrapAngle } from '../../../src/core/math';
 import { roll, stream } from '../../../src/core/rng';
 import { gather, launch, reachable, stepBall } from '../../../src/sim/ball';
 import { startKick } from '../../../src/sim/kicking';
+import { timeTo as timeToMeet } from '../../../src/sim/chase';
+import { NEVER } from '../../../src/sim/flow';
 import { createMatch, endPlay, enter, IDLE, STEP } from '../../../src/sim/match';
 import { canRun, move, runTo, separate, steer, topSpeed } from '../../../src/sim/movement';
 import { pass, tryIntercept } from '../../../src/sim/passing';
@@ -46,7 +48,8 @@ export function runs(m: Match, vx: number, vz: number): Match {
 
 export function inPhase(phase: Phase): Match { const m = createMatch(SETUP); m.state.next = null; enter(m.state, phase); return m; }
 export function clockRuns(m: Match): boolean { const before = m.state.clock; m.step(IDLE); return m.state.clock < before; }
-export function openPlayWith(values: Partial<MatchState>): Match { const m = inPhase('open'); Object.assign(m.state, { restart: null }, values); return m; }
+/** In open play, where everybody does only what they are told: nobody makes up their own mind. */
+export function openPlayWith(values: Partial<MatchState>): Match { const m = inPhase('open'); for (const p of m.state.players) p.thinks = NEVER; Object.assign(m.state, { restart: null }, values); return m; }
 /** The match as its second half begins. */
 export function secondHalf(setup: MatchSetup): Match {
   const m = createMatch(setup); Object.assign(m.state, { clock: 0, lastPlay: true });
@@ -362,6 +365,13 @@ export function afterRuck(how: 'kept' | 'lost', setup: RuckSetup = {}): Match {
   const m = rucking(setup); fate(m.state, 'ruck', how === 'kept'); m.state.ruck!.quality = 0;
   return playUntil(m, s => s.phase === 'open' && s.ruck === null, 8);
 }
+/** Seconds until the ball is out of a full ruck, for whoever wins it and from wherever the one who fetches it starts, as the side with the ball sees it from the middle. */
+export function outOfRuck(how: 'kept' | 'lost', x: number, z: number): number {
+  const m = rucking(), { state } = m; fate(state, 'ruck', how === 'kept'); state.players[5].x = state.players[12].x = 33;
+  playUntil(m, s => s.ruck!.winner !== null, 5); const r = state.ruck!, p = state.players.find(q => q.team === r.winner && q.mode === 'free')!, from = r.time;
+  Object.assign(p, { x: r.x + x, z: r.z + z, vx: 0, vz: 0 }); r.digger = p.id; r.digs = -1;
+  for (let t = 0; t < 10; t += STEP) { m.step(IDLE); if (!state.ruck) return t; } void from; return Infinity;
+}
 export function keptRucks(n: number): Match {
   const m = openPlayWith({});
   for (let i = 0; i < n; i++) { lineUp(m); fate(m.state, 'ruck', true); playUntil(m, s => s.phase === 'open' && s.ruck === null, 8); }
@@ -645,6 +655,110 @@ export function underTheBall(): { far: number; holder: number } {
   const m = match({ team: 1, carrier: [0, -10], foes: [[6, 22]] }), { state } = m, [p] = state.players; state.selected = 0; startKick(state, 'punt', 0, 0.5); launched(m); const far = hypot(p.x - state.landing!.x, p.z - state.landing!.z); playUntil(m, s => s.ball.holder >= 0 || s.landing === null, 4); return { far, holder: state.ball.holder };
 }
 export function statsAfterOffload() { const m = held(); tap(m, 'left'); playUntil(m, s => s.ball.state === 'pass', 1); return m.state.stats; }
+
+/** How far from somebody at rest a runner is at the moment said to be when they meet, and how far that player gets by then. */
+export function meets(x: number, z: number, vx: number, vz: number): { far: number; reaches: number; time: number } {
+  const p = Object.assign(openPlayWith({}).state.players[2], { x: 0, z: 0, vx: 0, vz: 0, tired: 0 }), time = timeToMeet(p, x, z, vx, vz);
+  return { far: hypot(x + vx * time, z + vz * time), reaches: canRun(p) * time, time };
+}
+
+// Opponents and team-mates
+
+interface Wits { autoplay?: boolean; difficulty?: Difficulty; seed?: number }
+/** A match in which everybody makes up their own mind, in open play. */
+function awake({ autoplay = true, difficulty = 'medium', seed = 1 }: Wits = {}): Match { const m = createMatch({ ...SETUP, seed, difficulty, autoplay }); m.state.next = null; m.state.restart = null; enter(m.state, 'open'); return m; }
+/** Puts a team in places from its own player 0 on, as it sees them: metres to the right and forwards from a point. */
+function set(m: Match, team: Team, x: number, z: number, places: readonly Place[]): void {
+  const d = team === 0 ? -1 : 1;
+  places.forEach(([a, f], i) => Object.assign(m.state.players[team * 7 + i], { x: x - a * d, z: z + f * d, vx: 0, vz: 0, facing: team === 0 ? 0 : Math.PI }));
+}
+const give = (m: Match, id: number): Match => { Object.assign(m.state.ball, { holder: id, last: id, state: 'held' }); Object.assign(m.state, { attacking: id < 7 ? 0 : 1, heldFor: 0, selected: Math.min(id, 6) }); return m; };
+const LINE_BEHIND: readonly Place[] = [[0, 0], [8, -4], [-8, -4], [16, -7], [-16, -7], [24, -10], [-22, -10]], WALL: readonly Place[] = [[0, 0], [-10, 0], [10, 0], [-20, 0], [20, 0], [28, 0], [0, -14]];
+/** Some seconds into an attack by the user's team against a line that is still far away. */
+export function open(seconds: number, wits: Wits = {}): Match { const m = awake(wits); set(m, 0, 0, 20, LINE_BEHIND); set(m, 1, 0, -14, WALL); give(m, 0); return play(m, seconds); }
+/** Defenders in disorder in front of a carrier who stands and waits, just before the first of them is there. */
+export function scrambled(seed: number): Match {
+  const m = awake({ seed }), dice = stream(seed, 'places'), { players } = m.state; give(m, 1);
+  for (const p of players) Object.assign(p, p.team === 0 ? { x: p.id * 9 - 30, z: 48 } : { x: roll(dice) * 60 - 30, z: roll(dice) * 15 }); Object.assign(players[1], { x: 0, z: 45, thinks: NEVER });
+  playUntil(m, () => players.some(p => p.team === 1 && hypot(p.x, p.z - 45) < 4), 6); return m;
+}
+export function support({ state: { players, ball } }: Match) {
+  const c = players[ball.holder], own = players.filter(p => p.team === c.team && p !== c && p.mode === 'free'), d = c.team === 0 ? -1 : 1;
+  return { ahead: own.filter(p => (p.z - c.z) * d > 0.5).length, left: own.filter(p => p.x < c.x - 0.85 && hypot(p.x - c.x, p.z - c.z) < 15).length, right: own.filter(p => p.x > c.x + 0.85 && hypot(p.x - c.x, p.z - c.z) < 15).length };
+}
+export function defence({ state: { players, ball, attacking } }: Match) {
+  const foes = players.filter(p => p.team !== attacking && p.mode === 'free'), d = attacking === 0 ? -1 : 1, depth = (p: PlayerState) => (p.z - ball.z) * d, line = foes.filter(p => p.id % 7 !== 6 && !p.go.chase), wide = foes.filter(p => p.id % 7 !== 6).map(p => p.x).sort((a, b) => a - b), front = Math.max(...line.map(depth));
+  return { lineDepth: front - Math.min(...line.map(depth)), sweepers: foes.filter(p => depth(p) > front + 5).length, widestGap: Math.max(...wide.slice(1).map((x, i) => x - wide[i])) };
+}
+/** The shortest time for which an opponent under pressure holds the ball before they begin to pass. */
+export function earliestPass({ difficulty }: { difficulty: Difficulty }): number {
+  let least = Infinity;
+  for (let seed = 1; seed <= 60; seed++) { const m = twoOnOne(seed, { autoplay: false, difficulty }); for (let t = STEP; t < 2; t += STEP) { m.step(IDLE); if (events(m, 'pass').length) { least = Math.min(least, t); break; } } }
+  expect(least).toBeLessThan(2); return least;
+}
+type Scene = (seed: number, wits?: Wits) => Match;
+/** What an opponent does with the ball before anybody has them, or within three seconds. */
+function choice(m: Match): 'run' | 'pass' | 'kick' { for (let t = 0; t < 3 && m.state.phase === 'open'; t += STEP) { m.step(IDLE); if (events(m, 'pass').length) return 'pass'; if (events(m, 'windUp').length) return 'kick'; } return 'run'; }
+export function decision(make: Scene): string { const all = Array.from({ length: 40 }, (_, seed) => choice(make(seed + 1))), of = (what: string) => all.filter(a => a === what).length; return ['run', 'pass', 'kick'].sort((a, b) => of(b) - of(a))[0]; }
+export const kickShare = (make: Scene): number => Array.from({ length: 200 }, (_, seed) => choice(make(seed + 1))).filter(a => a === 'kick').length / 200;
+const attackBy1 = (seed: number, wits: Wits, x: number, z: number, wall: readonly Place[], from: number): Match => { const m = awake({ seed, ...wits }); set(m, 1, x, z, LINE_BEHIND); set(m, 0, x, z + from, wall); return give(m, 7); };
+export const openGrass: Scene = (seed, wits = {}) => attackBy1(seed, wits, 0, -10, WALL, 32);
+/** One defender right ahead, a team-mate free on the left, and all the others out of the way. */
+export const twoOnOne: Scene = (seed, wits = {}) => { const m = attackBy1(seed, wits, 0, 0, [[0, 0], [40, -40], [-40, -40], [40, -45], [-40, -45], [30, -45], [-30, -40]], 9); for (const p of m.state.players) p.x = Math.max(-33, Math.min(33, p.x)); return m; };
+export const pinnedInOwn22: Scene = (seed, wits = {}) => attackBy1(seed, wits, 0, -40, WALL, 8);
+export const fiveMetresOut: Scene = (seed, wits = {}) => attackBy1(seed, wits, 0, 45, WALL.map(([a]) => [a, 0] as const), 4);
+export function offloadShare(): number { let some = 0; for (let seed = 1; seed <= 300; seed++) { const m = attackBy1(seed, {}, 0, 0, WALL, 1); fate(m.state, 'tackle', true); attemptTackle(m.state, m.state.players[0], true); expect(m.state.phase).toBe('tackle'); play(m, 0.5); some += m.state.stats.offloads[1]; } return some / 300; }
+export function underAKick() {
+  let caught = 0, chasers = 0; const n = 40;
+  for (let seed = 1; seed <= n; seed++) {
+    const m = open(0, { seed }), { state } = m; startKick(state, 'punt', (seed % 5 - 2) / 3, 0.3 + seed % 7 / 10); launched(m); playUntil(m, s => s.landing === null || s.ball.holder >= 0 || s.landing.in < 0.35, 5);
+    chasers += state.players.filter(p => p.team === 0 && p.go.chase).length / n; playUntil(m, s => s.ball.holder >= 0 || s.ball.bounces > 0 || s.phase !== 'open', 2); if (state.ball.holder >= 0) caught++;
+  }
+  return { caught: caught / n, chasers };
+}
+/** Share of conversions that opponents get, by difficulty. */
+export function rates(_: 'conversion'): number[] {
+  return (['easy', 'medium', 'hard', 'expert'] as const).map(difficulty => {
+    let good = 0; const n = 250;
+    for (let seed = 1; seed <= n; seed++) {
+      const m = awake({ autoplay: false, difficulty, seed }), { state } = m, p = Object.assign(state.players[7], { x: seed * 17 % 60 - 30, z: 51 }); give(m, 7); m.step(IDLE); expect(state.phase).toBe('try'); void p; state.phaseTime = 2.5;
+      let done = false; for (let t = 0; t < 10 && !done; t += STEP) { m.step(IDLE); for (const e of events(m, 'conversion')) { done = true; if (e.good) good++; } } expect(done).toBe(true);
+    }
+    return good / n;
+  });
+}
+/** How often a lone defender gets close enough to a carrier who runs for the line to go for them. One who veers turns aside by 45° when they are 7 m apart. */
+export function reached(x: number, z: number, veers: boolean): number {
+  let got = 0; const n = 40;
+  for (let seed = 1; seed <= n; seed++) {
+    const m = awake({ seed }), { players } = m.state; for (const p of players) Object.assign(p, { x: 30, z: 45, thinks: NEVER });
+    const c = Object.assign(players[1], { x: 0, z: 10, vz: -8, facing: 0, wishZ: -20 }); Object.assign(players[13], { x, z: 10 - z, vx: 0, vz: 0, facing: Math.PI, thinks: seed / n * 0.35 }); give(m, 1);
+    for (let t = 0; t < 4 && c.z > -30; t += STEP) { if (veers && c.wishX === 0 && hypot(players[13].x - c.x, players[13].z - c.z) < 7) { c.wishX = seed % 2 ? 8 : -8; c.wishZ = -8; } m.step(IDLE); if (events(m, 'hit').length || events(m, 'miss').length) { got++; break; } }
+  }
+  return got / n;
+}
+/** How often somebody of the same pace gets a carrier down within 30 m who runs for the line, starting beside or behind them at the same speed. */
+export function runDown(x: number, z: number): number {
+  let down = 0; const n = 60;
+  for (let seed = 1; seed <= n; seed++) {
+    const m = awake({ seed }), { players } = m.state; for (const p of players) Object.assign(p, { x: 30, z: 45, thinks: NEVER });
+    const c = Object.assign(players[1], { x: 0, z: 10, vz: -8, facing: 0, wishZ: -20 }); Object.assign(players[8], { x, z: 10 + z, vz: -8, facing: 0, thinks: 0, pace: c.pace }); give(m, 1);
+    playUntil(m, s => s.phase !== 'open' || c.z < -20, 6); if (m.state.phase === 'tackle') down++;
+  }
+  return down / n;
+}
+export interface Watched extends Match { near: number }
+/** A whole match, played by the computer on both sides, or by somebody whose thumbs are given. */
+export function fullMatch(seed: number, thumbs?: (m: Match) => Partial<Input>, each?: (m: Match) => void, setup: Partial<MatchSetup> = {}): Watched {
+  const m = createMatch({ ...SETUP, seed, autoplay: !thumbs, ...setup }), { state } = m; let near = 0, open = 0;
+  for (let n = 0; state.phase !== 'fullTime'; n++) {
+    if (n * STEP > m.setup.minutes * 60 * 4) throw new Error(`Seed ${seed} is still in phase ${state.phase} after ${(n * STEP).toFixed(0)} s, clock ${state.clock.toFixed(1)}, half ${state.half}`);
+    m.step({ ...IDLE, ...thumbs?.(m) }); each?.(m);
+    if (state.phase === 'open') { open++; for (const p of state.players) if (hypot(p.x - state.ball.x, p.z - state.ball.z) < 5) near++; }
+  }
+  return Object.assign(m, { near: near / open });
+}
+export const playersNearBall = ({ near }: Watched): number => near;
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 export function sources(folder: string): [file: string, text: string][] {

@@ -20,11 +20,13 @@ export const running = defineConfig('running', {
   room: 0.62, roomDown: 0.5,
   /** What being spent costs at top speed, and seconds of sprinting until it is so, and of rest until it is over. */
   tiredCost: 0.08, tires: 90, rests: 70,
+  /** Factor on the speed of whoever has the ball. Without it nobody would ever be caught from behind. */
+  carrying: 0.95,
   /** A stick pushed less than this does nothing. */
   deadZone: 0.12,
 }, {
   fastest: [7, 11], slow: [0.4, 1], byPace: [0, 0.01], speedUp: [2, 12], brake: [3, 15], grip: [3, 20], cutAngle: [20, 90], cutSpeed: [2, 9], cutTime: [0.1, 0.5],
-  cutCost: [0, 0.6], cutCostMore: [0, 0.8], cutGrip: [1, 10], shuffle: [0, 5], turning: [2, 20], room: [0.4, 1.2], roomDown: [0.2, 1], tiredCost: [0, 0.4], tires: [10, 600], rests: [10, 600], deadZone: [0, 0.4],
+  cutCost: [0, 0.6], cutCostMore: [0, 0.8], cutGrip: [1, 10], shuffle: [0, 5], turning: [2, 20], room: [0.4, 1.2], roomDown: [0.2, 1], tiredCost: [0, 0.4], tires: [10, 600], rests: [10, 600], carrying: [0.8, 1], deadZone: [0, 0.4],
 });
 
 /** The ball in the air, on the turf and in the hands. Metres and seconds. */
@@ -74,8 +76,8 @@ export const tackles = defineConfig('tackles', {
   /** How near a carrier has to come to somebody who just stands there, and how much further a tap of Tackle reaches. */
   reach: 1.1, reachMore: 0.5,
   /** Chance of a tackle by somebody rated 70 at 5 m/s, and what each point of rating and each m/s of the carrier changes. */
-  base: 0.80, byRating: 0.005, bySpeed: 0.022,
-  /** What it is worth to go straight at the carrier instead of across, and what the last of the reach costs. */
+  base: 0.95, byRating: 0.005, bySpeed: 0.022,
+  /** What it is worth to meet the carrier instead of reaching for them as they go past, and what the last of the reach costs. */
   square: 0.16, stretch: 0.12,
   /** Nobody is certain, and nobody is without hope. */
   least: 0.35, most: 0.95,
@@ -91,7 +93,7 @@ export const tackles = defineConfig('tackles', {
 /** Rucks. Metres, seconds, shares. */
 export const rucks = defineConfig('rucks', {
   /** Chance to keep the ball when nothing speaks for either side, and what strength and a dominant tackle change. */
-  keep: 0.80, byStrength: 0.22, byTackle: 0.10, least: 0.10, most: 0.97,
+  keep: 0.9, byStrength: 0.22, byTackle: 0.10, least: 0.10, most: 0.97,
   /** Somebody who arrives at once is worth this much, and less by one for every second. And what a tap is worth. */
   arrival: 1.6, tap: 0.35,
   /** How many of each side come without being called, and from how far. */
@@ -100,10 +102,12 @@ export const rucks = defineConfig('rucks', {
   halfLater: 12,
   /** Somebody this close to their place takes it. */
   takes: 0.6,
+  /** Whoever fetches the ball from the front runs past this far beside the middle. */
+  round: 1.6,
   /** Support that gets there within this many seconds is waited for. */
   waits: 0.6,
 }, {
-  keep: [0.3, 1], byStrength: [0, 1], byTackle: [0, 0.5], least: [0, 0.4], most: [0.6, 1], arrival: [0.5, 3], tap: [0, 1.5], attackers: [0, 3], defenders: [0, 3], from: [4, 40], halfLater: [0, 40], takes: [0.2, 1.2], waits: [0, 1.5],
+  keep: [0.3, 1], byStrength: [0, 1], byTackle: [0, 0.5], least: [0, 0.4], most: [0.6, 1], arrival: [0.5, 3], tap: [0, 1.5], attackers: [0, 3], defenders: [0, 3], from: [4, 40], halfLater: [0, 40], takes: [0.2, 1.2], round: [1, 3], waits: [0, 1.5],
 });
 
 /** Kicks from the hand. Metres, seconds, degrees, shares. */
@@ -168,3 +172,41 @@ export const control = defineConfig('control', {
   /** Another defender takes over when they can be there this many seconds sooner. */
   gain: 0.8,
 }, { gain: [0.1, 3] });
+
+/** How the computer plays. Metres, seconds, shares of top speed or of all cases. */
+export const minds = defineConfig('minds', {
+  /** Between two runners in attack, how far the nearest runs behind the ball, and how much further back each metre to the side is. */
+  apart: 8, behind: 1.6, deeper: 0.28,
+  /** The same behind a ruck, where there is time for a deeper line. */
+  behindRuck: 3.5, deeperRuck: 0.4,
+  /** Within this distance in front of a carrier a defender squares up instead of charging, and comes up at this speed, m/s. Near the ball they look again after this share of their usual time. */
+  square: 14, comesUp: 2, near: 10, alert: 0.4,
+  /** Between two defenders, how far from the ball their line wants to be in open play and at a ruck, and how fast it moves up:
+   * as a share of top speed, more of it for each metre somebody is behind the others. */
+  lineApart: 9, lineGap: 1.5, lineGapRuck: 4, lineUp: 0.72, together: 0.06,
+  /** How far behind the ball the sweeper stays. */
+  sweeps: 14,
+  /** With nobody left in front, they go for a carrier whom they can meet within this time. */
+  sweeperGoes: 1.8,
+  /** A second defender goes for the carrier when they can be there this soon. */
+  second: 1.4,
+  /** A carrier looks this far ahead in time, passes when somebody will have them this soon, for a gain of so many metres, and for one of so many at any time. */
+  looks: 3.2, caughtIn: 1.0, gain: 1, gainAlways: 11,
+  /** What a turn by one radian costs a runner in their eyes, seconds and metres. */
+  turnTime: 0.5, turnCost: 5,
+  /** What a pass costs in their eyes, metres. */
+  risk: 2.5,
+  /** Chances: to kick when stuck deep, and to chip when stuck anywhere, at every decision. */
+  kicksDeep: 0.3, chips: 0.012,
+  /** Nobody kicks this close to the other side's line. */
+  noKick: 25,
+  /** Chance of an offload in a tackle, and how long after the hit. */
+  offloads: 0.2, offloadAt: 0.18,
+  /** Chance to add one more to a ruck, and when. */
+  commits: 0.45, commitAt: 0.4,
+  /** Chance that a defender steps into a pass that comes by. */
+  stepsIn: 0.16,
+}, {
+  apart: [4, 14], behind: [0.5, 6], deeper: [0, 1], square: [3, 30], comesUp: [0, 6], near: [2, 30], alert: [0.1, 1], behindRuck: [0.5, 10], deeperRuck: [0, 1], lineApart: [5, 14], lineGap: [0, 6], lineGapRuck: [1, 10], lineUp: [0.3, 1], together: [0, 0.3], sweeps: [6, 25], sweeperGoes: [0.5, 4], second: [0, 4],
+  looks: [1, 6], caughtIn: [0.3, 2.5], gain: [-5, 10], gainAlways: [0, 40], turnTime: [0, 1.5], turnCost: [0, 15], risk: [0, 10], kicksDeep: [0, 1], chips: [0, 0.3], noKick: [5, 50], offloads: [0, 1], offloadAt: [0.05, 0.4], commits: [0, 1], commitAt: [0.1, 1.4], stepsIn: [0, 1],
+});

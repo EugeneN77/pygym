@@ -112,10 +112,23 @@ function sideFor(state: MatchState, p: PlayerState): Side | null {
 /** Everybody lets go, and the ruck is over. */
 function letGo(state: MatchState, r: Ruck): void {
   for (let n = 1; n < HALF; n++) if (r.who[n] >= 0 && r.since[n] >= 0) state.players[r.who[n]].mode = 'free';
-  for (const p of state.players) p.look = null;
+  for (const p of state.players) { p.look = null; if (p.act === 'over') p.act = null; }
   state.ruck = null;
 }
 function breakUp(state: MatchState, r: Ruck): void { letGo(state, r); enter(state, 'open'); }
+
+/** Runs to the ball, and round the others for whoever comes from the front. Says how far it still is. */
+function goRound(r: Ruck, p: PlayerState): number {
+  const s = r.team === 0 ? 1 : -1, x = (p.x - r.x) * s, z = (p.z - r.z) * s;
+  // Somebody who got up in the middle of it steps over whoever lies there.
+  const inside = Math.abs(x) < 0.95 && z > -1.25 && z < 0.9;
+  p.act = inside ? 'over' : null;
+  if (inside || z > 0.15) { const { x: toX, z: toZ, facing } = placeOf(r, HALF); return runTo(p, toX, toZ, facing); }
+  const side = x < 0 ? -1 : 1, out = Math.abs(x) > rucks.round - 0.4;
+  // Sideways first, then past them.
+  spot(r, side * (rucks.round + 0.3), out ? 0.8 : Math.min(z, -1.2), 0, at); runTo(p, at.x, at.z, null);
+  return Infinity;
+}
 
 /** The ball is won. Whoever fetches it bends down for it, and passes or runs. */
 function fetch(state: MatchState, r: Ruck): void {
@@ -123,9 +136,9 @@ function fetch(state: MatchState, r: Ruck): void {
   // The digger may have been knocked over meanwhile.
   if (r.digger < 0 || r.digs < 0 && !free(players[r.digger])) r.digger = r.winner === null || kept ? digger(state, r) : thief(state, r);
   if (r.digger < 0) return;
-  const p = players[r.digger], place = placeOf(r, HALF);
+  const p = players[r.digger];
   if (r.digs < 0) {
-    const near = runTo(p, place.x, place.z, place.facing) < 0.35;
+    const near = goRound(r, p) < 0.35;
     if (r.winner === null || !near) return;
     r.digs = 0; p.mode = 'busy'; p.vx = p.vz = p.wishX = p.wishZ = 0;
     const side = kept ? sideFor(state, p) : null, to = side ? receiverOn(state, side, p) : -1;
