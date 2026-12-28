@@ -10,7 +10,7 @@ import { roll, stream } from '../../../src/core/rng';
 import { gather, launch, reachable, stepBall } from '../../../src/sim/ball';
 import { startKick } from '../../../src/sim/kicking';
 import { createMatch, endPlay, enter, IDLE, STEP } from '../../../src/sim/match';
-import { canRun, move, separate, steer, topSpeed } from '../../../src/sim/movement';
+import { canRun, move, runTo, separate, steer, topSpeed } from '../../../src/sim/movement';
 import { pass, tryIntercept } from '../../../src/sim/passing';
 import { goOnWith } from '../../../src/sim/restarts';
 import { attemptTackle } from '../../../src/sim/tackling';
@@ -91,6 +91,12 @@ export function reversed(speed: number, seconds: number): { vz: number; mostChan
   return { vz: p.vz, mostChange };
 }
 export function facingAfter({ speed, look }: { speed: number; look: number }): number { const p = runner(speed); for (let i = 0; i < 90; i++) steer(p, 0, -speed, look, STEP); return p.facing; }
+/** Running to a place so far ahead from standing: how far past it they get, how far off they stop, and how long it takes to be there. */
+export function runningTo(far: number): { past: number; off: number; seconds: number } {
+  const m = openPlayWith({}), p = Object.assign(m.state.players[1], { x: 0, z: 0, vx: 0, vz: 0 }); let past = 0, seconds = 0;
+  for (let i = 0; i < 360; i++) { runTo(p, 0, -far, null); steer(p, p.wishX, p.wishZ, null, STEP); p.x += p.vx * STEP; p.z += p.vz * STEP; past = Math.max(past, -p.z - far); if (!seconds && -p.z > far - 0.3) seconds = i * STEP; }
+  return { past, off: hypot(p.x, p.z + far), seconds };
+}
 function crowd(n: number, seconds: number, each: (players: PlayerState[]) => void): PlayerState[] {
   const { state } = openPlayWith({}), players = state.players.slice(0, n);
   players.forEach((p, i) => Object.assign(p, { x: Math.cos(i * 2.4) * (3 + i), z: Math.sin(i * 2.4) * (3 + i) }));

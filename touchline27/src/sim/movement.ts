@@ -41,7 +41,7 @@ export const canRun = (p: PlayerState, factor = 1): number => topSpeed(p.pace, f
 
 /** Runs to a place, slowing down in time, and turns to a heading there. Returns how far away it is. */
 export function runTo(p: PlayerState, x: number, z: number, facing: number | null): number {
-  const dx = x - p.x, dz = z - p.z, far = hypot(dx, dz), pace = Math.min(canRun(p), 1 + far * 3.2);
+  const dx = x - p.x, dz = z - p.z, far = hypot(dx, dz), pace = Math.min(canRun(p), 0.25 + Math.sqrt(2 * 0.8 * running.brake * far));
   p.wishX = dx / (far || 1) * pace; p.wishZ = dz / (far || 1) * pace; p.look = facing;
   return far;
 }
