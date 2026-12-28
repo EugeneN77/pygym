@@ -39,6 +39,19 @@ export function steer(p: PlayerState, wishX: number, wishZ: number, face: number
 /** How fast somebody can go now, m/s, given how spent they are. */
 export const canRun = (p: PlayerState, factor = 1): number => topSpeed(p.pace, factor) * (1 - running.tiredCost * p.tired);
 
+/** Somebody on the ground slides to a halt, lies there and gets up again. Whoever still has the ball in a ruck stays down. */
+function lie(state: MatchState, p: PlayerState): void {
+  if (p.slide > 0) {
+    // Slower by the same amount in every step.
+    const left = Math.max(0, p.slide - STEP), k = left / p.slide;
+    p.x += p.vx * (1 + k) / 2 * STEP; p.z += p.vz * (1 + k) / 2 * STEP; p.vx *= k; p.vz *= k; p.slide = left;
+  }
+  if (state.ball.holder === p.id && p.busy <= p.rise + STEP) return;
+  const before = p.busy; p.busy = Math.max(0, p.busy - STEP);
+  if (before > p.rise && p.busy <= p.rise) { p.busy = p.rise; emit(state, { type: 'getUp', player: p.id, in: p.rise }); }
+  if (p.busy <= STEP / 2) { p.busy = p.rise = 0; p.mode = 'free'; }
+}
+
 /** Moves everybody who is on their own feet by one step, and lets time pass for all. */
 export function move(state: MatchState): void {
   for (const p of state.players) {
@@ -46,12 +59,19 @@ export function move(state: MatchState): void {
     if (p.mode === 'busy' && (p.busy -= STEP) <= 0) { p.busy = 0; p.act = null; p.mode = 'free'; }
     const pace = hypot(p.vx, p.vz) / topSpeed(p.pace);
     p.tired = clamp(p.tired + (pace > 0.45 ? pace * pace * pace / running.tires : -(1 - pace) / running.rests) * STEP, 0, 1);
+    if (p.mode === 'down') { lie(state, p); continue; }
     if (p.mode !== 'free' && p.mode !== 'busy') continue;
+    // Somebody who throws themselves at a carrier cannot run on.
+    if (p.act === 'tackle') p.wishX = p.wishZ = 0;
     const before = p.plant;
     const turn = Math.atan2(p.wishX, -p.wishZ) - Math.atan2(p.vx, -p.vz);
     steer(p, p.wishX, p.wishZ, p.look, STEP);
     if (p.plant > before) emit(state, { type: 'evade', player: p.id, how: 'cut', side: Math.sin(turn) > 0 ? 'R' : 'L' });
     p.x += p.vx * STEP; p.z += p.vz * STEP;
+    if (p.dodge > 0) {
+      const share = Math.min(1, p.dodge / STEP); p.dodge = Math.max(0, p.dodge - STEP);
+      p.x += p.dodgeX * share * STEP; p.z += p.dodgeZ * share * STEP; p.vx *= p.keeps; p.vz *= p.keeps;
+    }
   }
 }
 
@@ -62,7 +82,8 @@ export function separate(players: PlayerState[], dt: number): void {
     const a = players[i], movesA = a.mode === 'free' || a.mode === 'busy';
     for (let j = i + 1; j < players.length; j++) {
       const b = players[j], movesB = b.mode === 'free' || b.mode === 'busy';
-      if (!movesA && !movesB) continue;
+      // Somebody who has just been beaten is no longer in the way.
+      if (!movesA && !movesB || a.dodge > 0 && b.act === 'tackle' || b.dodge > 0 && a.act === 'tackle') continue;
       const dx = b.x - a.x, dz = b.z - a.z, room = a.mode === 'down' || b.mode === 'down' ? running.roomDown : running.room, d2 = dx * dx + dz * dz;
       if (d2 >= room * room) continue;
       const far = Math.sqrt(d2), nx = far > 1e-6 ? dx / far : 1, nz = far > 1e-6 ? dz / far : 0, closing = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;

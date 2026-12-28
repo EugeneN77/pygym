@@ -60,6 +60,10 @@ export interface PlayerState {
   lock: number;
   /** Seconds left of a foot planted for a sharp cut. */
   plant: number;
+  /** On the ground: seconds until they no longer slide, and how long getting up takes. */
+  slide: number; rise: number;
+  /** Seconds left of a step to the side past a tackler, how fast it takes them there, and the share of speed it leaves. */
+  dodge: number; dodgeX: number; dodgeZ: number; keeps: number;
   /** Velocity they want, m/s, and the heading they want to face when they are slow, or null for the way they go. */
   wishX: number; wishZ: number;
   look: number | null;
@@ -87,6 +91,21 @@ export interface Pass {
   wait: number; time: number; flight: number;
   fromX: number; fromY: number; fromZ: number;
   toX: number; toZ: number;
+}
+
+/** A carrier and whoever has hold of them, from the hit until they are on the ground and the ruck begins or the ball is away. */
+export interface Hold {
+  carrier: number; tackler: number;
+  /** A second tackler, −1 without one. */
+  second: number;
+  hit: HitId; secondHit: HitId | null;
+  /** Seconds since the hit, and at the arrival of the second tackler. */
+  time: number; joined: number;
+  /** Speed of the carrier at the hit, and the way they went. */
+  speed: number; wayX: number; wayZ: number;
+  /** Where the tacklers came from, as the carrier sees it: metres to the right and backwards, and radians turned to the right. */
+  from: [number, number, number]; secondFrom: [number, number, number];
+  offloaded: boolean;
 }
 
 export interface Restart { kind: 'kickOff' | 'dropOut' | 'freeKick'; team: Team; x: number; z: number }
@@ -118,6 +137,7 @@ export interface MatchState {
   /** Where a kick comes down, and in how many seconds. */
   landing: { x: number; z: number; in: number } | null;
   pass: Pass | null;
+  hold: Hold | null;
   /** The pass that follows the one in the air. */
   queued: Side | null;
   /** The pointer of a kick at goal, metres from the middle of the posts. */

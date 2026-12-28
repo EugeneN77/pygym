@@ -2,12 +2,15 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { expect } from 'vitest';
-import { hypot } from '../../../src/core/math';
+import type { Difficulty } from '../../../src/config/skill';
+import { HITS } from '../../../src/core/hits';
+import { hypot, wrapAngle } from '../../../src/core/math';
 import { stream } from '../../../src/core/rng';
 import { gather, launch, reachable, stepBall } from '../../../src/sim/ball';
 import { createMatch, endPlay, enter, IDLE, STEP } from '../../../src/sim/match';
 import { move, separate, steer, topSpeed } from '../../../src/sim/movement';
 import { pass, tryIntercept } from '../../../src/sim/passing';
+import { attemptTackle } from '../../../src/sim/tackling';
 import type { BallState, Input, Match, MatchSetup, MatchState, Phase, PlayerState, Press, Side, SimEvent, Team } from '../../../src/sim/types';
 
 declare module 'vitest' {
@@ -153,7 +156,7 @@ export function match({ carrier, mates = [], foes = [], team = 0 }: { carrier: P
 export const line = (setup: Parameters<typeof match>[0]): MatchState => match(setup).state;
 /** Presses a button for a moment. Whether anything came of it. */
 export function tap(m: Match, button: Press): boolean {
-  const told = () => JSON.stringify([m.state.queued, m.state.pass, m.state.stats]), before = told();
+  const told = () => { const { queued, pass: p, stats } = m.state; return JSON.stringify([queued, p && [p.by, p.to, p.side], stats]); }, before = told();
   m.step({ ...IDLE, [button]: true }); const did = m.events.length > 0 || told() !== before;
   m.step(IDLE); return did;
 }
@@ -199,6 +202,119 @@ export function passToFallenReceiver(): Match {
   const m = match({ carrier: [0, 0], mates: [[-7, 1]] }); pass(m.state, 'L', false); inTheAir(m); Object.assign(m.state.players[1], { mode: 'down', busy: 3 });
   return upTo(m, s => s.ball.state !== 'pass');
 }
+
+// Tackling
+
+const DEG = Math.PI / 180;
+interface Meeting { /** Carrier's speed, m/s. */ speed?: number; /** Where the tackler is as the carrier sees them, degrees to the right, and how far. */ from?: number; gap?: number; /** Which way they look, degrees off the carrier. */ faces?: number; tackle?: number; seed?: number; difficulty?: Difficulty; mates?: readonly Place[] }
+/** The user's player 0 runs up the screen with the ball, and opponent 7 is close by. */
+function meeting({ speed = 5, from = 0, gap = 1, faces = 0, tackle = 70, seed = 1, difficulty = 'medium', mates = [] }: Meeting = {}): Match {
+  const x = Math.sin(from * DEG) * gap, z = -Math.cos(from * DEG) * gap, m = match({ carrier: [0, 0], mates, foes: [[x, z]] }), { state } = m, [c] = state.players, foe = state.players[7];
+  Object.assign(state, { setup: { ...SETUP, seed, difficulty } }); state.dice.tackle = stream(seed, 'tackle'); state.events.length = 0;
+  Object.assign(c, { vz: -speed, wishZ: -speed, facing: 0 }); Object.assign(foe, { tackle, facing: Math.atan2(-x, z) + faces * DEG });
+  for (const p of state.players) if (p.id > 7) p.onside = false;
+  return m;
+}
+/** A meeting in which the tackle comes off, right after it. */
+function caught(setup: Meeting = {}): Match {
+  for (let seed = 1; ; seed++) { const m = meeting({ tackle: 99, seed, ...setup }); if (attemptTackle(m.state, m.state.players[7], true) === 'hit') return m; }
+}
+const events = <T extends SimEvent['type']>(m: Match, type: T) => m.events.filter(e => e.type === type) as Extract<SimEvent, { type: T }>[];
+
+export const tackled = (): Match & { carrier: number } => Object.assign(caught(), { carrier: 0 });
+export const held = (): Match => caught({ mates: [[-5, 2], [5, 2]] });
+/** All phases that the next seconds go through. */
+export function phasesSeen(m: Match, seconds: number): Phase[] {
+  const seen = [m.state.phase];
+  for (let t = 0; t < seconds; t += STEP) { m.step(IDLE); if (m.state.phase !== seen.at(-1)) seen.push(m.state.phase); }
+  return seen;
+}
+/** Seconds during which the carrier can offload. */
+export function offloadWindow({ difficulty }: { difficulty: Difficulty }): number {
+  const m = caught({ difficulty, mates: [[-5, 4]] }); let n = 0;
+  while (m.buttons().left?.id === 'offloadL' && m.buttons().left!.enabled) { m.step(IDLE); n++; }
+  return n * STEP;
+}
+export function offloadAfterTackle(): boolean { const m = held(); playUntil(m, s => s.phase === 'ruck', 2); return tap(m, 'left'); }
+export function offloaded() {
+  const m = caught({ mates: [[-5, 3], [5, 3]] }), phases = [m.state.phase]; let leftAfter = 0;
+  m.state.players[1].wishZ = -5;
+  for (let t = 0; m.state.ball.holder !== 1 && t < 3; t += STEP) { m.step({ ...IDLE, left: t === 0 }); if (m.state.ball.holder === 0) leftAfter = t + STEP; if (m.state.phase !== phases.at(-1)) phases.push(m.state.phase); }
+  const { players: p, ball, stats } = m.state; return { phases, holder: ball.holder, carrier: p[0].mode, tackler: p[7].mode, offloads: stats.offloads[0], leftAfter };
+}
+/** How far away a carrier who stands still can be and yet have to deal with the user's defender. */
+export function tackleReach({ manual }: { manual: boolean }): number {
+  for (let gap = 3; gap > 0.7; gap -= 0.02) {
+    const m = match({ team: 1, carrier: [0, 0], foes: [[0, gap]] }), { state } = m; state.selected = 0; for (const p of state.players) if (p.id > 0 && p.id < 7) p.onside = false;
+    state.players[0].facing = 0; m.step({ ...IDLE, main: manual });
+    if (state.phase === 'tackle' || events(m, 'evade').length) return gap;
+  }
+  return 0;
+}
+/** How long somebody is busy with a tackle that came to nothing. */
+export function actionTime(_: 'miss'): number {
+  const m = match({ team: 1, carrier: [0, 0], foes: [[0, 6]] }); m.state.selected = 0; m.step({ ...IDLE, main: true }); let n = 1;
+  while (m.state.players[0].mode === 'busy') { m.step(IDLE); n++; }
+  return n * STEP;
+}
+/** Share of tackles that come off. */
+export function tackleRate(setup: Meeting): number {
+  let hits = 0;
+  for (let seed = 1; seed <= 600; seed++) { const { state } = meeting({ seed, ...setup }); if (attemptTackle(state, state.players[7], true) === 'hit') hits++; }
+  return hits / 600;
+}
+/** All the ways in which so many carriers beat a tackler who comes from anywhere. */
+export function evasionsIn(n: number): Set<string> {
+  const seen = new Set<string>();
+  for (let seed = 1; seed <= n; seed++) { const m = meeting({ seed, tackle: 30, speed: 7, from: seed * 137.5 % 360 }); attemptTackle(m.state, m.state.players[7], true); for (const e of m.state.events) if (e.type === 'evade') seen.add(e.how); }
+  return seen;
+}
+/** A carrier who beats somebody right ahead of them, for 0.6 s. */
+export function beaten() {
+  for (let seed = 1; ; seed++) {
+    const m = meeting({ seed, tackle: 30, speed: 7, gap: 1.4 }), [c] = m.state.players, was = c.x; m.state.selected = 3;
+    if (attemptTackle(m.state, m.state.players[7], true) !== 'miss') continue;
+    const how = m.state.events.flatMap(e => (e.type === 'evade' ? [e.how] : []))[0]; let largest = 0, slowest = 9;
+    for (let t = 0; t < 0.6; t += STEP) { const { x, z } = c; m.step(IDLE); largest = Math.max(largest, hypot(c.x - x, c.z - z)); slowest = Math.min(slowest, hypot(c.vx, c.vz) / 7); }
+    return { how, aside: Math.abs(c.x - was), largest, slowest };
+  }
+}
+/** One tackler from ahead, and a second from the side a moment later. */
+export function doubleTackle() {
+  const m = caught({ speed: 8, gap: 1.5 }), { players } = m.state, late = players[8], steps: number[] = [], hits = [7], down = new Set<number>(); let was = players.map(p => [p.x, p.z]);
+  for (let t = 0; t < 1.5; t += STEP) {
+    if (Math.abs(t - 0.1) < STEP / 2) Object.assign(late, { x: players[0].x + 1.05, z: players[0].z, facing: -Math.PI / 2, onside: true, mode: 'free', vx: -5, vz: -4 });
+    was = players.map(p => [p.x, p.z]); m.step(IDLE);
+    for (const i of [0, 7, 8]) { steps.push(hypot(players[i].x - was[i][0], players[i].z - was[i][1])); if (players[i].mode === 'down') down.add(i); }
+    hits.push(...events(m, 'hit').map(e => e.tackler));
+  }
+  return { steps, hits, down: [...down].sort() };
+}
+export const largestStep = ({ steps }: { steps: number[] }): number => Math.max(...steps);
+const FROM = { front: 0, right: 90, behind: 180, left: -90 };
+/** Where the tackler is once they have hold of the carrier, against where the move wants them. */
+export function placesAfterHit(side: keyof typeof FROM) {
+  const m = caught({ from: FROM[side], gap: 1.05 }), hit = m.state.hold!.hit, h = HITS[hit]; play(m, 0.2);
+  const [c] = m.state.players, p = m.state.players[7], s = Math.sin(c.facing), k = Math.cos(c.facing);
+  return { hit, off: hypot(p.x - (c.x + h.x * k - h.z * s), p.z - (c.z + h.x * s + h.z * k)), turned: Math.abs(wrapAngle(p.facing - c.facing - h.turn)) };
+}
+/** A tackle to its end. `frees` lets the ball go, so that nobody has to stay down for it. */
+export function broughtDown(speed: number, side: keyof typeof FROM = 'front', { frees = false } = {}) {
+  const m = caught({ speed, from: FROM[side] }), [c] = m.state.players, start = { x: c.x, z: c.z }; let ground = { x: 0, z: 0 }, target = { x: 0, z: 0 };
+  const rises: { player: number; in: number; at: number; took: number }[] = [];
+  for (let t = 0; t < 4; t += STEP) {
+    m.step(IDLE);
+    for (const e of events(m, 'grounded')) if (e.player === 0) { ground = { x: c.x, z: c.z }; target = { x: e.x, z: e.z }; if (frees) Object.assign(m.state.ball, { holder: -1, state: 'dead' }); }
+    for (const e of events(m, 'getUp')) rises.push({ player: e.player, in: e.in, at: t, took: 0 });
+    for (const r of rises) if (!r.took && m.state.players[r.player].mode === 'free') r.took = t - r.at;
+    if (t < 1) for (const p of m.state.players) if (p.id && p.id !== 7) p.x = 30;
+  }
+  const end = frees ? target : { x: c.x, z: c.z };
+  return { on: start.z - end.z, aside: Math.abs(end.x - start.x), afterGround: hypot(end.x - ground.x, end.z - ground.z), missesTarget: hypot(end.x - target.x, end.z - target.z), rises: rises.sort((a, b) => a.player - b.player) };
+}
+export function hitAgainst(tackler: Partial<PlayerState>): string { const { state } = meeting({ tackle: 99 }), p = Object.assign(state.players[7], tackler); return attemptTackle(state, p, true); }
+/** Going for somebody whose arms have begun to pass. */
+export function lateTackle(): string { const { state } = meeting({ tackle: 99, mates: [[-5, 1]] }); pass(state, 'L', false); return attemptTackle(state, state.players[7], true); }
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 export function sources(folder: string): [file: string, text: string][] {

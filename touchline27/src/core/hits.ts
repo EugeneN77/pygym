@@ -45,7 +45,8 @@ export function chooseHit(bearing: number, closing: number, reachHeight: number,
 }
 
 /** Share of their speed that the pair keeps when they go to ground, and seconds until they lie still after that. */
-const KEEP = 0.42, SLIDE = 0.6;
+const KEEP = 0.42;
+export const SLIDE = 0.6;
 /** Speed of the pair `t` seconds after the hit, for a carrier who came in at `speed` m/s. */
 export function paceAfterHit(speed: number, t: number): number {
   if (t <= 0) return speed;

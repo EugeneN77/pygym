@@ -3,6 +3,7 @@ import { running } from '../config/play';
 import { hypot } from '../core/math';
 import { canRun } from './movement';
 import { pass, receiverOn, tryIntercept } from './passing';
+import { attemptTackle } from './tackling';
 import type { ButtonId, Buttons, Input, MatchState, Press, Slot } from './types';
 
 const PRESSES: readonly Press[] = ['main', 'left', 'right', 'read'];
@@ -11,10 +12,14 @@ const slot = (id: ButtonId, enabled = true): Slot => ({ id, enabled });
 /** The buttons as they are now. Null where there is none. */
 export function buttonsOf(state: MatchState): Buttons {
   const none: Buttons = { main: null, left: null, right: null, read: null }, ours = state.attacking === 0, { ball } = state;
+  if (state.phase === 'tackle' && ours && state.hold) {
+    const can = !state.hold.offloaded && !state.pass;
+    return { ...none, left: slot('offloadL', can && receiverOn(state, 'L') >= 0), right: slot('offloadR', can && receiverOn(state, 'R') >= 0) };
+  }
   if (state.phase !== 'open') return none;
   if (state.pass && ours) return { ...none, left: slot('passL', receiverOn(state, 'L') >= 0), right: slot('passR', receiverOn(state, 'R') >= 0) };
   if (ball.holder >= 0 && ours) return { ...none, left: slot('passL', receiverOn(state, 'L') >= 0), right: slot('passR', receiverOn(state, 'R') >= 0) };
-  if (!ours) return { ...none, read: slot('intercept') };
+  if (!ours) return { ...none, main: slot('tackle'), read: slot('intercept') };
   return none;
 }
 
@@ -25,6 +30,8 @@ function press(state: MatchState, id: ButtonId): void {
       if (state.pass) state.queued ??= side; else pass(state, side, false);
       return;
     }
+    case 'offloadL': case 'offloadR': if (pass(state, id === 'offloadL' ? 'L' : 'R', true)) state.hold!.offloaded = true; return;
+    case 'tackle': attemptTackle(state, state.players[state.selected], true); return;
     case 'intercept': tryIntercept(state, state.players[state.selected]); return;
   }
 }

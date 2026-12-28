@@ -62,3 +62,22 @@ export const passes = defineConfig('passes', {
 }, {
   flight: [0.05, 1], perMetre: [0.02, 0.2], long: [5, 15], openFrom: [0, 0.5], openTo: [0.5, 1], interceptReach: [0.3, 3], catchReach: [0.5, 3], bends: [0, 12], arc: [0, 2],
 });
+
+/** Tackling. Metres, seconds, shares. */
+export const tackles = defineConfig('tackles', {
+  /** How near a carrier has to come to somebody who just stands there, and how much further a tap of Tackle reaches. */
+  reach: 1.1, reachMore: 0.5,
+  /** Chance of a tackle by somebody rated 70 at 5 m/s, and what each point of rating and each m/s of the carrier changes. */
+  base: 0.80, byRating: 0.005, bySpeed: 0.022,
+  /** What it is worth to go straight at the carrier instead of across, and what the last of the reach costs. */
+  square: 0.16, stretch: 0.12,
+  /** Nobody is certain, and nobody is without hope. */
+  least: 0.35, most: 0.95,
+  /** Seconds that somebody lies still before they begin to rise. */
+  lies: 0.3,
+  /** How far a carrier who beats a tackler gets to the side, in how long, and the share of speed they keep. */
+  sidestep: 1.15, cut: 0.9, spin: 0.6, dodgeTime: 0.36, keepsStep: 0.92, keepsSpin: 0.8, keepsFend: 0.86,
+}, {
+  reach: [0.7, 2], reachMore: [0, 1.5], base: [0.3, 1], byRating: [0, 0.02], bySpeed: [0, 0.1], square: [0, 0.5], stretch: [0, 0.5], least: [0, 0.6], most: [0.6, 1],
+  lies: [0, 2], sidestep: [0, 2], cut: [0, 2], spin: [0, 2], dodgeTime: [0.2, 1], keepsStep: [0.4, 1], keepsSpin: [0.4, 1], keepsFend: [0.4, 1],
+});

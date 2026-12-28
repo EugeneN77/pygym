@@ -1,0 +1,36 @@
+import { expect, test } from 'vitest';
+import { HITS } from '../../../src/core/hits';
+import { timing } from '../../../src/config/timing';
+import { createMatch, digest, IDLE } from '../../../src/sim/match';
+import { actionTime, beaten, broughtDown, doubleTackle, evasionsIn, held, hitAgainst, lateTackle, largestStep, lockAfter, offloaded, offloadAfterTackle, offloadWindow, phasesSeen, placesAfterHit, play, SETUP, tackled, tackleRate, tackleReach, tap } from './drive';
+
+test('a good tackle brings the carrier down and starts a ruck', () => { const m = tackled(); expect(phasesSeen(m, 3)).toEqual(['tackle', 'ruck']); expect(m.state.players[m.carrier].mode).toBe('down'); });
+test.each([['easy', 630], ['medium', 589], ['hard', 548], ['expert', 507]] as const)('on %s the offload window is %i ms', (difficulty, ms) => expect(offloadWindow({ difficulty })).toBeCloseTo(ms / 1000, 1.5));
+test('one offload per tackle, none after it', () => { const m = held(); expect(tap(m, 'left')).toBe(true); expect(tap(m, 'right')).toBe(false); expect(offloadAfterTackle()).toBe(false); });
+test('an offload keeps play going while the two of them fall', () => {
+  const o = offloaded(); expect(o).toMatchObject({ phases: ['tackle', 'open'], holder: 1, carrier: 'down', tackler: 'down', offloads: 1 }); expect(o.leftAfter).toBeCloseTo(timing.passShort, 1);
+});
+test('a tap of Tackle reaches further than just standing there', () => expect(tackleReach({ manual: true }) - tackleReach({ manual: false })).toBeCloseTo(0.5, 1));
+test('a mistimed tackle takes 0.49 s and locks the player out for 1.04 s', () => { expect(actionTime('miss')).toBeCloseTo(0.49, 1.5); expect(lockAfter('main')).toBeCloseTo(1.04, 2); });
+test('better tacklers tackle better', () => expect(tackleRate({ tackle: 90 }) - tackleRate({ tackle: 50 })).toBeGreaterThan(0.1));
+test('a fast carrier and a tackler at their back make it harder', () => {
+  expect(tackleRate({ speed: 3 }) - tackleRate({ speed: 9 })).toBeGreaterThan(0.05); expect(tackleRate({ from: 0 }) - tackleRate({ from: 180, faces: 90 })).toBeGreaterThan(0.05);
+});
+test.each([[{ tackle: 99, speed: 0 }, 0.95], [{ tackle: 30, speed: 9.5, from: 180, faces: 120 }, 0.35]])('nobody is certain and nobody without hope: %o', (setup, rate) => expect(tackleRate(setup)).toBeCloseTo(rate, 1));
+test('a broken tackle is shown as what it was', () => expect(evasionsIn(200)).toEqual(new Set(['sidestep', 'spin', 'fend', 'cut'])));
+test('a side-step takes the carrier past, and the feet do not jump', () => { const b = beaten(); expect(b.how).toBe('sidestep'); expect(b.aside).toBeWithin(0.7, 1.6); expect(b.largest).toBeLessThan(0.2); expect(b.slowest).toBeGreaterThan(0.75); });
+test('a second tackler joins without teleporting anyone', () => { const d = doubleTackle(); expect(largestStep(d)).toBeLessThan(0.25); expect(d.hits).toEqual([7, 8]); expect(d.down).toEqual([0, 7, 8]); });
+test.each(['front', 'left', 'right', 'behind'] as const)('a tackler from the %s ends up where the move has them', side => { const p = placesAfterHit(side); expect(HITS[p.hit].side).toBe(side); expect(p.off).toBeLessThan(0.02); expect(p.turned).toBeLessThan(0.02); });
+test('they go down up to 2 m on, the way both were going', () => { const d = broughtDown(8); expect(d.on).toBeWithin(1, 3.8); expect(d.afterGround).toBeWithin(0.3, 2); expect(d.aside).toBeLessThan(0.05); expect(d.missesTarget).toBeLessThan(0.05); });
+test('both get up again, and the move begins as long before as it takes', () => {
+  const { rises } = broughtDown(5, 'front', { frees: true });
+  expect(rises[0]).toMatchObject({ player: 0, in: timing.getUpBack }); expect(rises.find(r => r.player === 7)).toMatchObject({ in: timing.getUpFront });
+  for (const r of rises) expect(r.took).toBeCloseTo(r.in, 1);
+});
+test('whoever is offside, down or without a ball to go for does not tackle', () => { expect(hitAgainst({ onside: false })).toBe('locked'); expect(hitAgainst({ mode: 'down' })).toBe('locked'); expect(hitAgainst({ lock: 0.5 })).toBe('locked'); expect(lateTackle()).toBe('miss'); });
+test('tackles are counted for those who make them', () => expect(tackled().state.stats.tackles).toEqual([0, 1]));
+test('a match put away in the middle of a tackle goes on just the same', () => {
+  const m = tackled(), n = createMatch(SETUP); Object.assign(n.state, JSON.parse(JSON.stringify(m.state)));
+  play(m, 2); for (let i = 0; i < 120; i++) n.step(IDLE);
+  expect(digest(n.state)).toBe(digest(m.state));
+});
