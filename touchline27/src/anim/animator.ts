@@ -15,6 +15,7 @@ import { FootLock, type FootWish } from './footlock';
 import { fadeSeconds, Inertia } from './inertia';
 import { gaitFor, newGait, type Gait } from './locomotion';
 import { Look } from './look';
+import { Rise } from './rise';
 import { MOVE_IDS, sampleMove, type Move, type MoveId, type MoveSet } from './moves';
 import { isPaired, LEG_GIVES, Pairs, placeOf } from './pairs';
 import type { PlayerPack } from './playerPack';
@@ -152,6 +153,7 @@ export class Animator {
   private readonly actions: Actions;
   private readonly watch: Look;
   private readonly carrying: Carrying;
+  private readonly rise: Rise;
   private readonly pairs: Pairs;
   /** Standing to fastest, for each way of moving. The first is swapped for how the player stands. */
   private readonly ways: Clip[][];
@@ -239,7 +241,8 @@ export class Animator {
     this.tilt = new Float32Array(count * 2); this.drop = new Float32Array(count); this.heel = new Float32Array(count * 2); this.toes = new Float32Array(count * 2);
     this.cloth = new Float32Array(count * KIT.length * 2); this.palms = new Float32Array(count * 2 * PALM_SIZE); for (let k = PALM_SIZE - 1; k < this.palms.length; k += PALM_SIZE) this.palms[k] = 1; this.twisted = new Float32Array(count * TWISTS.length * 2);
     this.builds = new Uint8Array(count); this.drawn = new Float64Array(count * 3); this.turn = new Uint8Array(count);
-    this.pairs = new Pairs(count, createShapes(pack), moves);
+    const shapes = createShapes(pack);
+    this.pairs = new Pairs(count, shapes, moves); this.rise = new Rise(count, shapes);
     this.detail = new Uint8Array(count); this.detailTime = new Float32Array(count);
     this.last = new Float64Array(count * 4).fill(NaN);
     this.shown = new Float32Array(count * N * 4); this.before = new Float32Array(count * N * 4);
@@ -460,7 +463,7 @@ export class Animator {
       if (changed) this.startFade(i, set.clip, blend[move ? move.blend : actions.previous[i]?.blend === 'getUp' ? 'getUp' : 'run'], move && isPaired(move.id) ? HARD_TURN : undefined, local, this.then);
       this.crossFade(i, whole, set.clip, local, root, this.then, this.mixRoot);
     } else if (!up) this.compose(i, bind, clip, loops, phase, idle, move, actions.time[i], local, root);
-    this.inertia.apply(i, dt, set.clip, local);
+    this.inertia.apply(i, dt, set.clip, local); this.rise.turn(i, dt, local, BONE.pelvis * 4);
     const left = 1 - smooth((this.rootLeft[l + 3] += dt) / this.rootTime[i]);
     if (left > 0) for (let k = 0; k < 3; k++) root[k] += this.rootLeft[l + k] * left;
     this.remember(i, set.clip);
@@ -485,7 +488,9 @@ export class Animator {
     this.pairs.press(i, a.build, other < 0 ? 0 : this.builds[other], time, dt, this.q, this.p, this.turns, this.joints);
     this.pairs.apart(i, this.builds, this.count, this.turn, this.came[0], this.came[1], dt, this.q, this.p, this.turns, this.joints);
     this.pairs.rest(i, a.build, paired, dt, this.q, this.p);
+    this.rise.ground(i, a.build, this.q, this.p);
     if (this.detail[i] < 2 && anim.footLock) this.plant(i, a, body, gait, dt); else this.feet.reset(i);
+    for (const f of SIDES) this.clearFoot(f, this.rise.dig(i, a.build, f, this.q, this.p), bind);
     if (move && move.id in KICKS) this.strike(i, a, body, move);
     this.grasp(i, a, body, move);
     this.pairs.hands(i, this.builds, time, dt, this.q, this.p, body.bind, body.arms, this.turns, this.joints, this.late, this.hangHand);
@@ -555,7 +560,10 @@ export class Animator {
       t[4] = -t[4]; t[5] = -t[5]; t[6] = -t[6]; qMul(shown, from * 4 + b * 4, t, 4, turns, (from + b) * 4);
       for (let n = 0; n < 4; n++) before[(from + b) * 4 + n] = shown[(from + b) * 4 + n];
     }
+    // Limbs fade, the hips roll over.
+    const hips = BONE.pelvis * 4; for (let n = 0; n < 4; n++) { t[n] = shown[from * 4 + hips + n]; shown[from * 4 + hips + n] = before[from * 4 + hips + n] = local[hips + n]; }
     this.inertia.start(i, blend.getUp, bones, shown, from * 4, before, from * 4, local, local, this.lastDt);
+    this.rise.begin(i, a.build, this.inertia.lasts(i), turns, joints, t, 0, local, hips, blend.getUp);
     this.rootLeft[l] = this.rootLeft[l + 2] = 0; this.rootLeft[l + 1] = joints[hip + 1] / body.legs - root[1]; this.rootLeft[l + 3] = 0; this.rootTime[i] = blend.getUp;
     this.fade[i] = this.fadeEnd[i];
     this.feet.reset(i); this.drop[i] = 0; this.heel.fill(0, i * 2, i * 2 + 2); this.toes.fill(0, i * 2, i * 2 + 2); this.tilt.fill(0, i * 2, i * 2 + 2);
@@ -818,6 +826,16 @@ export class Animator {
     for (let c = 0; c < 3; c++) then[f * 3 + c] = to[c] - t[12 + c];
     const flat = hypot(then[f * 3] - p[thigh * 3], then[f * 3 + 2] - p[thigh * 3 + 2]);
     return flat < reachable ? p[thigh * 3 + 1] - then[f * 3 + 1] - Math.sqrt(reachable * reachable - flat * flat) : 9;
+  }
+
+  /** Pulls a foot up out of the turf by bending the knee. */
+  private clearFoot(f: 0 | 1, up: number, bind: Float64Array): void {
+    if (up <= 0) return;
+    const { q, p, t, local } = this, { foot, toe } = LEGS[f];
+    for (let c = 0; c < 4; c++) t[8 + c] = q[foot * 4 + c];
+    bendLimb(q, p, bind, LEG_LIMBS[f], p[foot * 3], p[foot * 3 + 1] + up, p[foot * 3 + 2]);
+    for (let c = 0; c < 4; c++) q[foot * 4 + c] = t[8 + c];
+    this.hang(toe, local, bind);
   }
 
   /** Brings the boot onto the ball, whatever the length of the leg, and lets it swing on. */

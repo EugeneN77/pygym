@@ -24,9 +24,9 @@ test.each([['getUpFront', 'chestUp', -1], ['getUpBack', 'chestUp', 1], ['getUpLe
     expectHuman(m);
   });
 
-test.each(['getUpFront', 'getUpBack', 'getUpLeft', 'getUpRight'] as const)('%s keeps some part of the body on the ground', id => {
+test.each(['getUpFront', 'getUpBack', 'getUpLeft', 'getUpRight'] as const)('%s keeps the body or a foot on the ground, not just the arms', id => {
   const m = get(id);
-  for (let t = 0; t <= m.seconds; t += 0.05) expect(lowestSkin(m, t), `at ${t.toFixed(2)} s`).toBeLessThan(0.03);
+  for (let t = 0; t <= m.seconds; t += 0.05) expect(lowestSkin(m, t, ['support']), `at ${t.toFixed(2)} s`).toBeLessThan(0.03);
 });
 
 test('get-ups take as long as the simulation expects', () => {

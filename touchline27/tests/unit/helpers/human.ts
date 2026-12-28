@@ -1,7 +1,7 @@
 /** Measures moves the way a movement coach would: joint angles, heights, speeds and feet. */
 import { readFileSync } from 'node:fs';
 import { expect } from 'vitest';
-import { RigBody } from '../../../pipeline/moves/body';
+import { RigBody, type Part } from '../../../pipeline/moves/body';
 import { loadMoves, sampleMove, type Move, type MoveId, type MoveSet, type Track } from '../../../src/anim/moves';
 import { loadPlayers } from '../../../src/anim/playerPack';
 import { BONE, BONES } from '../../../src/anim/skeleton';
@@ -95,10 +95,10 @@ export function footDrift(m: Move): number {
   }
   return worst;
 }
-/** Height of the lowest bit of skin, anywhere on the body. */
-export function lowestSkin(m: Move, t: number): number {
+/** Height of the lowest bit of skin, on these parts of the body. */
+export function lowestSkin(m: Move, t: number, parts: readonly Part[] = ['rest', 'hands', 'feet']): number {
   const s = shape(m, t);
-  return Math.min(...(['rest', 'hands', 'feet'] as const).map(part => body.lowest(s, part)));
+  return Math.min(...parts.map(part => body.lowest(s, part)));
 }
 export function deepest(m: Move): { depth: number; at: number; part: string } {
   let worst = { depth: 9, at: 0, part: '' };

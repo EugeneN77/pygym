@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import { BONE, BONES } from '../src/anim/skeleton';
 import { writePack, type TypedArray } from '../src/core/pack';
-import { parseBvh, qaxis, qinv, qmul, qrotate, qslerp, type Quat, type Vec3 } from './bvh';
+import { parseBvh, qaxis, qbetween, qinv, qmul, qrotate, qslerp, type Quat, type Vec3 } from './bvh';
 import { curlFingers, placeBone, retarget, type Motion, type Rig } from './retarget';
 import type { RigBody } from './moves/body';
 import { handsOnHips } from './moves/mood';
@@ -21,19 +21,21 @@ const STANCE_AHEAD = 0.05;
  * Source frames. For moving loops: a left landing, the right landing after it, the next left landing.
  * `way` is the direction of travel seen by the player: forwards unless stated.
  */
-interface Cut { name: string; source: MotionId; speed: number; from: number; middle?: number; to: number; curl: number; way?: Way; leanDeg?: number }
+interface Cut { name: string; source: MotionId; speed: number; from: number; middle?: number; to: number; curl: number; way?: Way; leanDeg?: number; gaze?: Gaze }
+/** Where a player looks on average, and how much of the captured looking around stays. */
+interface Gaze { upDeg: number; keep: number }
 interface MovingCut extends Cut { middle: number }
 type Way = 'forward' | 'right' | 'back';
 const AHEAD: Record<Way, [number, number]> = { forward: [0, -1], right: [1, 0], back: [0, 1] };
 
 const CUTS: Cut[] = [
-  { name: 'idle', source: 'cmu/111_28', speed: 0, from: 780, to: 1060, curl: 0.45 },
+  { name: 'idle', source: 'cmu/111_28', speed: 0, from: 780, to: 1060, curl: 0.45, gaze: { upDeg: -2, keep: 0.8 } },
   { name: 'walk', source: 'cmu/07_01', speed: 1.5, from: 68, middle: 133, to: 199, curl: 0.45 },
   { name: 'jog', source: 'cmu/35_17', speed: 3.5, from: 34, middle: 79, to: 124, curl: 0.75, leanDeg: 10 },
   { name: 'run', source: 'cmu/102_10', speed: 5.5, from: 16, middle: 54, to: 93, curl: 0.8, leanDeg: 13 },
-  { name: 'idleReady', source: 'cmu/77_03', speed: 0, from: READY, to: READY + 240, curl: 0.3 },
-  { name: 'shuffleR', source: 'style/Neutral_SR', speed: 1.65, from: 2722, middle: 2734, to: 2760, curl: 0.3, way: 'right' },
-  { name: 'backpedal', source: 'style/Neutral_BR', speed: 1.45, from: 510, middle: 530, to: 549, curl: 0.3, way: 'back' },
+  { name: 'idleReady', source: 'cmu/77_03', speed: 0, from: READY, to: READY + 240, curl: 0.3, gaze: { upDeg: -6, keep: 0.35 } },
+  { name: 'shuffleR', source: 'style/Neutral_SR', speed: 1.65, from: 2722, middle: 2734, to: 2760, curl: 0.3, way: 'right', gaze: { upDeg: -4, keep: 1 } },
+  { name: 'backpedal', source: 'style/Neutral_BR', speed: 1.45, from: 510, middle: 530, to: 549, curl: 0.3, way: 'back', gaze: { upDeg: -4, keep: 1 } },
 ];
 
 /** Beyond the captured run. */
@@ -134,6 +136,29 @@ function standingLoop(m: Motion, seconds: number, rig: Rig): Loop & { contact: U
   };
 }
 
+const NECK = [BONE.neck1, BONE.neck2, BONE.head];
+
+/** The people who were captured watched their feet or the room. Neck and head share what it takes to look ahead instead. */
+function setGaze(loop: Loop, { upDeg, keep }: Gaze): void {
+  const above = BONES[NECK[0]].parent, n = loop.rot.length;
+  const spine = loop.rot.map(frame => { let q: Quat = [0, 0, 0, 1]; for (let b = above; b > 0; b = BONES[b].parent) q = qmul(frame[b], q); return q; });
+  const ways = loop.rot.map((frame, f) => {
+    const d = qrotate(NECK.reduce((q, b) => qmul(q, frame[b]), spine[f]), [0, 0, -1]);
+    return { d, up: Math.asin(d[1]), right: Math.atan2(d[0], -d[2]) };
+  });
+  const up = ways.reduce((s, w) => s + w.up, 0) / n, right = ways.reduce((s, w) => s + w.right, 0) / n;
+  loop.rot.forEach((frame, f) => {
+    const u = upDeg * Math.PI / 180 + (ways[f].up - up) * keep, r = (ways[f].right - right) * keep;
+    const turn = qbetween(ways[f].d, [Math.sin(r) * Math.cos(u), Math.sin(u), -Math.cos(r) * Math.cos(u)]);
+    let was = spine[f], is = spine[f];
+    NECK.forEach((b, k) => {
+      was = qmul(was, frame[b]);
+      const next = qmul(qslerp([0, 0, 0, 1], turn, (k + 1) / NECK.length), was);
+      frame[b] = qmul(qinv(is), next); is = next;
+    });
+  });
+}
+
 const mirrorLoop = (loop: Loop & { contact: Uint8Array }): Loop & { contact: Uint8Array } => ({
   rot: loop.rot.map(frame => frame.map((_, i) => { const o = frame[MIRROR[i]]; return [o[0], -o[1], -o[2], o[3]] as Quat; })),
   root: loop.root.map(r => [-r[0], r[1], r[2]]),
@@ -162,6 +187,7 @@ export async function packClips(body: RigBody): Promise<Uint8Array> {
     curlFingers(motion, rig, cut.curl);
     const loop = moves ? movingLoop(motion, cut as MovingCut, rig) : standingLoop(motion, IDLE_SECONDS, rig);
     if (cut.leanDeg !== undefined) setLean(loop, body, cut.leanDeg);
+    if (cut.gaze) setGaze(loop, cut.gaze);
     add(cut.name, cut.speed, loop);
     if (cut.name === 'run') for (const [name, target] of Object.entries(FASTER)) add(name, target.speed, makeFaster(loop, target, body), 2 / target.stepsPerSecond);
     if (cut.name === 'idle') { const { rot, root } = handsOnHips(body, loop); add('idleHands', 0, { rot, root, contact: loop.contact }); }

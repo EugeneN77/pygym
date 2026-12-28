@@ -89,6 +89,18 @@ test('there is a loop for standing, walking, jogging and running', () => {
 test.each(clips)('$name joins its own start without a visible seam', c =>
   expect(maxJointStepDeg(c, c.frames - 1, 0)).toBeLessThan(maxInnerStepDeg(c) * 1.25));
 
+// Hands on hips is for tired players, who may hang their heads.
+test.each(clips.filter(c => c.name !== 'idleHands'))('$name looks ahead, not at the ground or away', c => {
+  const looks = Array.from({ length: c.frames }, (_, f) => {
+    let d: V = [0, 0, -1];
+    for (let b = BONE.head; b > 0; b = BONES[b].parent) d = rotate(quat(c, f, b), d);
+    return { up: Math.asin(d[1]) * DEG, right: Math.atan2(d[0], -d[2]) * DEG };
+  }), mean = (get: (l: typeof looks[0]) => number) => looks.reduce((s, l) => s + get(l), 0) / c.frames;
+  expect(mean(l => l.up)).toBeGreaterThan(-12);
+  expect(Math.abs(mean(l => l.right))).toBeLessThan(8);
+  for (const l of looks) { expect(l.up).toBeGreaterThan(-25); expect(Math.abs(l.right)).toBeLessThan(30); }
+});
+
 test('step rates are human', () => {
   expect(stepsPerSecond('walk')).toBeCloseTo(1.9, 0);
   expect(Math.abs(stepsPerSecond('jog') - 2.7)).toBeLessThan(0.35);

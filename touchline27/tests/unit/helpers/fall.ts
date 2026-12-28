@@ -7,7 +7,9 @@ import { timing } from '../../../src/config/timing';
 import { HITS, paceAfterHit, type HitId } from '../../../src/core/hits';
 import { qApply, qMul, wrapAngle } from '../../../src/core/math';
 import { HIT_IDS, PairRun, shapes } from './pair';
+import { body } from './human';
 import { clips, DEG, moves, players } from './run';
+import type { Shape } from '../../../pipeline/moves/body';
 
 export const falls = await loadFalls(players);
 const at = (r: PairRun, i: number, bone: string) => { const o = new Float64Array(7); r.animator.bone(i, BONE[bone], o); return o; };
@@ -201,6 +203,24 @@ export function frameCost(playing: number, fallers: number): number {
     for (let k = 0; k < 40; k++) { const t = performance.now(); heap.step(); if (n > 1) costs.push(performance.now() - t); }
   }
   return costs.sort((a, b) => a - b)[costs.length >> 1];
+}
+
+export interface Rising { /** Furthest that anybody is off the turf or in it while they get up, metres, beyond what they lay on. */ floats: number; sinks: number; floatsAt: string; sinksAt: string }
+/** Both get up after a tackle. Whoever lies on somebody or on the ball may take a moment to come down. */
+export function rising(id: HitId, speed: number, physics: Falls | null = falls): Rising {
+  const out: Rising = { floats: 0, sinks: 0, floatsAt: '', sinksAt: '' }, began = [-1, -1], lay = [0, 0];
+  falling(id, speed, { physics, each: r => {
+    for (const i of [0, 1]) {
+      if (!r.animator.current(i)?.startsWith('getUp')) continue;
+      const { joints, turns } = r.animator as unknown as { joints: Float32Array; turns: Float32Array }, n = BONES.length, q = turns.slice(i * n * 4, (i + 1) * n * 4), p = joints.slice(i * n * 3, (i + 1) * n * 3);
+      const y = body.lowest({ q, p } as unknown as Shape, 'support');
+      if (began[i] < 0) { began[i] = r.time; lay[i] = y; }
+      const t = r.time - began[i], over = y - Math.max(0, lay[i]) * Math.max(0, 1 - t / 0.25), told = `${i ? 'tackler' : 'carrier'} at ${t.toFixed(2)}`;
+      if (over > out.floats) { out.floats = over; out.floatsAt = told; }
+      if (-y > out.sinks) { out.sinks = -y; out.sinksAt = told; }
+    }
+  } });
+  return out;
 }
 
 export interface LaidBack { /** Metres behind the hips, on the own team's side, and above the turf. */ behind: number; high: number; /** Highest that hips came. */ hips: number; /** Fastest that somebody who lies flat turned round on the turf, degrees a second, and most that any bone turned in a frame. */ spin: number; jump: number; jumpAt: string; /** Seconds until on both feet after `getUp`. */ stands: number }

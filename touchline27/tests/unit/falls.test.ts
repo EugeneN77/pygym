@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { falling, fallingAt, fallingWithout, frameCost, Heap, kitGap, layingBack, poseGap, standing, standsAgain } from './helpers/fall';
+import { falling, fallingAt, fallingWithout, frameCost, Heap, kitGap, layingBack, poseGap, rising, standing, standsAgain } from './helpers/fall';
 import { gridOf, HIT_IDS } from './helpers/pair';
 import type { HitId } from '../../src/core/hits';
 
@@ -18,6 +18,12 @@ test.each<[HitId, number]>(gridOf(HIT_IDS, [2, 6, 9]))('%s at %s m/s settles lik
   expect(f.restToTarget, told).toBeLessThan(0.5);
   expect(f.largestJump, told).toBeLessThan(JUMP_LIMIT);
   expect(f.standingAfter, told).toBeLessThan(3);
+});
+test.each(gridOf(HIT_IDS, [true, false]) as [HitId, boolean][])('after %s, with physics: %s, both push themselves up off the turf without floating', (id, physics) => {
+  for (const speed of [3, 7]) {
+    const r = rising(id, speed, physics ? undefined : null), told = `${speed} m/s: ${JSON.stringify(r)}`;
+    expect(r.floats, told).toBeLessThan(0.04); expect(r.sinks, told).toBeLessThan(0.05);
+  }
 });
 test('a braced fall differs from a limp one', () =>
   expect(poseGap(falling('hitFrontWaist', 5, { fallStiffness: 0 }), falling('hitFrontWaist', 5, { fallStiffness: 1 }))).toBeGreaterThan(0.15));

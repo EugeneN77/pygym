@@ -1,6 +1,6 @@
 /** One performance at 60 fps, and the clean-up that every move goes through: planted feet, nothing under the turf, travel. */
 import { MOVE_FPS } from '../../src/anim/moves';
-import { bendLimb } from '../../src/anim/reach';
+import { bendLimb, swingLimb, type Limb } from '../../src/anim/reach';
 import { BONE, BONES } from '../../src/anim/skeleton';
 import { qaxis, qinv, qmul, qrotate, qslerp, type Quat, type Vec3 } from '../bvh';
 import type { Motion } from '../retarget';
@@ -26,6 +26,10 @@ export interface Take {
 
 export const ease = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const mix = (a: Vec3, b: Vec3, t: number): Vec3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = (a: Vec3): Vec3 => { const n = Math.hypot(...a) || 1; return [a[0] / n, a[1] / n, a[2] / n]; };
 
 /** Bell-shaped average over time. Beyond the ends, values hold, or carry on at the same speed with `onward`. */
 export function soften(values: readonly number[], frames: number, onward = false): number[] {
@@ -151,16 +155,22 @@ export interface Clean {
   plants?: [[number, number][], [number, number][]];
   /** Whether hands that rest on the ground are held still too. */
   hands?: boolean;
-  /** Pull a body that lies near the ground down onto it. */
+  /** Keep the body or a foot on the ground all the way, so that nobody hangs in the air on their hands. */
   lies?: boolean;
 }
 
+/** Most that an elbow swings about the line from shoulder to hand in a frame, radians. */
+const SWING = 14 * Math.PI / 180;
+/** Furthest that knees and elbows fold here, radians. */
+const MOST_FOLD = 154 * Math.PI / 180;
 interface Span { from: number; to: number; at: Vec3 }
 
 /** Plants feet, keeps skin above the turf and lets the hips sink where a leg would not reach. */
 export function clean(t: Take, body: RigBody, { footHeight = 0.045, footSpeed = 0.45, plants, hands = false, lies = false }: Clean = {}): Take {
   const frames = t.rot.length, ends = ['L', 'R'] as const;
   settle(t, body, lies);
+  // An arm that went through the ground had also propped up its shoulder.
+  if (lies) for (const deep of [0.02, 0.006]) { ends.forEach((_, k) => armsOver(t, body, k as 0 | 1, deep)); settle(t, body, lies); }
 
   // Where each planted foot stays.
   const spans: Span[][] = ends.map((s, k) => {
@@ -183,6 +193,12 @@ export function clean(t: Take, body: RigBody, { footHeight = 0.045, footSpeed = 
   });
   const sink = envelope(short, 5);
   t.root = t.root.map((r, f) => [r[0], r[1] - sink[f], r[2]]);
+  // And lift them where one would have to fold further than a knee goes.
+  const rise = envelope(t.rot.map((_, f) => {
+    const shape = shapeAt(body, t, f);
+    return Math.max(...ends.map((s, k) => cramped(shape, body, k, ankleFor(shape, body, s, pull[k][f]))));
+  }), 5);
+  t.root = t.root.map((r, f) => [r[0], r[1] + rise[f], r[2]]);
 
   const rests = hands ? ends.map(s => {
     const bone = BONE[`hand${s}`], shapes = t.rot.map((_, f) => shapeAt(body, t, f));
@@ -221,6 +237,50 @@ export function clean(t: Take, body: RigBody, { footHeight = 0.045, footSpeed = 
     keep(t, f, shape);
   }
   return t;
+}
+
+const between = ({ p }: Shape, from: number, to: number): Vec3 => [0, 1, 2].map(c => p[to * 3 + c] - p[from * 3 + c]) as Vec3;
+/** Two directions square to the line from shoulder to hand: the one nearest to straight up, and the one a quarter turn on. */
+function around(shape: Shape, limb: Limb): [Vec3, Vec3] {
+  const line = unit(between(shape, limb.upper, limb.end)), up = unit(line.map((x, c) => (c === 1 ? 1 : 0) - line[1] * x) as Vec3);
+  return [up, cross(line, up)];
+}
+/**
+ * An arm that a blend of angles would send `deeper` than this into the ground goes over it. The hand moves straight from where it goes in to
+ * where it comes out, and the elbow swings from one side to the other by way of up.
+ */
+function armsOver(t: Take, body: RigBody, k: 0 | 1, deeper: number): void {
+  const limb = body.arms[k], s = k ? 'R' : 'L', { bind } = body.rig, shapes = t.rot.map((_, f) => shapeAt(body, t, f)), before = 3, after = 8;
+  const [upper, lower] = [[limb.upper, limb.lower], [limb.lower, limb.end]].map(([from, to]) => Math.hypot(...between(shapes[0], from, to)));
+  const least = Math.sqrt(upper ** 2 + lower ** 2 + 2 * upper * lower * Math.cos(MOST_FOLD));
+  const side = (shape: Shape) => { const [up, on] = around(shape, limb), elbow = between(shape, limb.upper, limb.lower); return Math.atan2(dot(elbow, on), dot(elbow, up)); };
+  for (const [from, end] of runs(shapes.map(shape => body.lowest(shape, 'arms', s) < -deeper), 1)) {
+    const a = Math.max(0, from - before), b = Math.min(shapes.length - 1, end + after), sides = [side(shapes[a]), side(shapes[b])];
+    /** The arm at frame `f`, with the elbow this much nearer to straight up than halfway across would have it, radians. */
+    const over = (f: number, nearer: number): Shape => {
+      const u = ease((f - a) / (b - a)), shape = shapeAt(body, t, f), { q, p } = shape, high = p[limb.upper * 3 + 1], hand = q.slice(limb.end * 4, limb.end * 4 + 4);
+      const w = mix(between(shapes[a], limb.upper, limb.end), between(shapes[b], limb.upper, limb.end), u); w[1] = Math.max(w[1], 0.05 - high);
+      // Away from the shoulder over the ground, not down into it.
+      const flat = Math.max(1e-3, Math.hypot(w[0], w[2])), far = Math.max(1, Math.sqrt(Math.max(0, least * least - w[1] * w[1])) / flat), angle = sides[0] + (sides[1] - sides[0]) * u, turn = Math.sign(angle) * Math.max(0, Math.abs(angle) - nearer);
+      bendLimb(q, p, bind, limb, p[limb.upper * 3] + w[0] * far, high + w[1], p[limb.upper * 3 + 2] + w[2] * far);
+      const [up, on] = around(shape, limb), [x, y, z] = up.map((v, c) => v * Math.cos(turn) + on[c] * Math.sin(turn));
+      swingLimb(q, p, bind, limb, x, y, z);
+      q.set(hand, limb.end * 4); fingers(shape, body, s);
+      for (const [twist, bone] of [[BONE[`upperArmTwist${s}`], limb.upper], [BONE[`foreArmTwist${s}`], limb.lower]]) { q.copyWithin(twist * 4, bone * 4, bone * 4 + 4); body.hang(q, p, twist); }
+      return shape;
+    };
+    // With something to spare, because the body still comes down a little afterwards.
+    const deep = (f: number, nearer: number) => body.lowest(over(f, nearer), 'arms', s) < 0.03;
+    const needs = Array.from({ length: b - a + 1 }, (_, n) => {
+      if (n === 0 || n === b - a || !deep(a + n, 0)) return 0;
+      let low = 0, high = Math.PI;
+      for (let k = 0; k < 8; k++) { const half = (low + high) / 2; if (deep(a + n, half)) low = half; else high = half; }
+      return high;
+    });
+    // Begun early enough, and over in time, to need no more than this turn per frame.
+    const nearer = soften(needs.map((_, n) => Math.min(n * SWING, (b - a - n) * SWING, Math.max(...needs.map((x, m) => x - Math.abs(m - n) * SWING)))), 1);
+    nearer.map((x, n) => over(a + n, Math.max(0, x))).forEach((shape, n) => { if (n > 0 && n < b - a) keep(t, a + n, shape); });
+  }
 }
 
 function fingers({ q, p }: Shape, body: RigBody, s: 'L' | 'R'): void {
@@ -268,12 +328,11 @@ function flatToe({ q }: Shape, foot: number, toe: number, share: number): void {
   q.set(qmul(read(foot), qaxis([1, 0, 0], Math.min(TOE_BEND, pitch) * share)), toe * 4);
 }
 
-/** Lifts a body out of the ground, or lays it down on it. */
+/** Lifts a body out of the ground. One that `lies` is also laid down on it: arms that would go through bend on their own later. */
 export function settle(t: Take, body: RigBody, lies: boolean): void {
   const lift = t.rot.map((_, f) => {
-    const low = body.lowest(shapeAt(body, t, f), 'rest');
-    if (low < 0) return -low;
-    return lies ? -low * (1 - ease((low - 0.06) / 0.06)) : 0;
+    const low = body.lowest(shapeAt(body, t, f), lies ? 'support' : 'rest');
+    return low < 0 || lies ? -low : 0;
   });
   const smooth = soften(lift, 1.5);
   // Never leave skin under the turf because of the smoothing.
@@ -331,6 +390,14 @@ function ankleFor({ p }: Shape, _body: RigBody, s: 'L' | 'R', by: Vec3): Vec3 {
 function shortBy({ p }: Shape, body: RigBody, k: number, to: Vec3): number {
   const h = body.legs[k].upper * 3, long = body.legLength * 0.998, flat = Math.hypot(to[0] - p[h], to[2] - p[h + 2]);
   return flat < long ? Math.max(0, p[h + 1] - to[1] - Math.sqrt(long * long - flat * flat)) : 0;
+}
+
+/** How far the hips must come up for the knee not to fold too far, if the leg is under them. */
+function cramped({ p }: Shape, body: RigBody, k: number, to: Vec3): number {
+  const { upper, lower, end } = body.legs[k], { bind } = body.rig, h = upper * 3, long = (a: number, b: number) => Math.hypot(...[0, 1, 2].map(c => bind[a * 3 + c] - bind[b * 3 + c]));
+  const thigh = long(upper, lower), calf = long(lower, end), least = Math.sqrt(thigh * thigh + calf * calf + 2 * thigh * calf * Math.cos(MOST_FOLD));
+  const flat = Math.hypot(to[0] - p[h], to[2] - p[h + 2]), high = p[h + 1] - to[1];
+  return flat < least && high > 0 ? Math.max(0, Math.sqrt(least * least - flat * flat) - high) : 0;
 }
 
 /**

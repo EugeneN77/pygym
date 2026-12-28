@@ -11,8 +11,8 @@ const N = BONES.length;
 
 /** World rotations (71 × 4) and positions (71 × 3). */
 export interface Shape { q: Float64Array; p: Float64Array }
-/** `trunk` is the part of `rest` that is neither head nor limbs. */
-export type Part = 'hands' | 'feet' | 'rest' | 'trunk';
+/** `trunk` is the part of `rest` that is neither head nor limbs. `support` is all that a body can lie, kneel or stand on: everything but `arms`, which begin halfway down the upper arm, and hands. */
+export type Part = 'hands' | 'arms' | 'feet' | 'rest' | 'trunk' | 'support';
 
 interface Skin { bone: Uint8Array; at: Float32Array; weight: Float32Array; count: number }
 
@@ -38,8 +38,10 @@ export class RigBody {
     this.ground = bind[BONE.toeL * 3 + 1];
     this.skin = {
       hands: skinOf(pack, build, bind, 0, n => /^(hand|thumb|index|middle|ring|little)/.test(n)),
+      arms: skinOf(pack, build, bind, 1, (n, at) => /^foreArm/.test(n) || (/^upperArm/.test(n) && !shoulder(bind, n, at))),
       feet: skinOf(pack, build, bind, 1, n => /^(foot|toe)/.test(n)),
       trunk: skinOf(pack, build, bind, 1, n => /^(pelvis|spine|clavicle)/.test(n)),
+      support: skinOf(pack, build, bind, 1, (n, at) => /^(pelvis|spine|clavicle|neck|head|jaw|thigh|calf|foot|toe)/.test(n) || (/^upperArm/.test(n) && shoulder(bind, n, at))),
       rest: skinOf(pack, build, bind, 1, n => !/^(hand|foot|toe|hem|shorts|ballSocket)/.test(n)),
     };
   }
@@ -74,7 +76,7 @@ export class RigBody {
     return out;
   }
 
-  /** Height of the lowest bit of skin. With `side`, only that hand or foot. */
+  /** Height of the lowest bit of skin. With `side`, only that arm, hand or foot. */
   lowest({ q, p }: Shape, part: Part, side?: 'L' | 'R'): number {
     const { bone, at, weight, count } = this.skin[part];
     let low = Infinity;
@@ -94,10 +96,17 @@ export class RigBody {
   }
 }
 
+/** Whether a spot on the upper arm is on its shoulder half. */
+function shoulder(bind: Float32Array, bone: string, at: ArrayLike<number>): boolean {
+  const s = bone.endsWith('L') ? 'L' : 'R', top = BONE[`upperArm${s}`] * 3, elbow = BONE[`foreArm${s}`] * 3, from = [0, 1, 2].map(c => bind[top + c]), arm = [0, 1, 2].map(c => bind[elbow + c] - from[c]);
+  return arm.reduce((sum, x, c) => sum + x * (at[c] - from[c]), 0) < 0.5 * arm.reduce((sum, x) => sum + x * x, 0);
+}
+
 /** Vertices whose strongest bone passes the test, each kept relative to the bones that move it. */
-function skinOf(pack: PlayerPack, build: number, bind: Float32Array, level: 0 | 1, wanted: (bone: string) => boolean): Skin {
+function skinOf(pack: PlayerPack, build: number, bind: Float32Array, level: 0 | 1, wanted: (bone: string, at: ArrayLike<number>) => boolean): Skin {
   const l = pack.levels[level], keep: number[] = [];
-  for (let v = 0; v < l.vertices; v++) if (wanted(BONES[strongest(l.skinIndex, l.skinWeight, v)].name)) keep.push(v);
+  const at = (v: number) => [0, 1, 2].map(c => l.position[v * 3 + c] + l.delta[(build * l.vertices + v) * 4 + c]);
+  for (let v = 0; v < l.vertices; v++) if (wanted(BONES[strongest(l.skinIndex, l.skinWeight, v)].name, at(v))) keep.push(v);
   const n = keep.length, skin: Skin = { bone: new Uint8Array(n * 4), at: new Float32Array(n * 12), weight: new Float32Array(n * 4), count: n };
   keep.forEach((v, i) => {
     const order = [0, 1, 2, 3].sort((a, b) => l.skinWeight[v * 4 + b] - l.skinWeight[v * 4 + a]);

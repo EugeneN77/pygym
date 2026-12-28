@@ -62,6 +62,9 @@ export class Inertia {
     return s * (tmp[4] * this.data[axis] + tmp[5] * this.data[axis + 1] + tmp[6] * this.data[axis + 2]) / dt;
   }
 
+  /** Seconds that the last fade takes from its start. */
+  lasts(agent: number): number { return this.length[agent]; }
+
   /** Adds what is left of the old movement onto `pose`. */
   apply(agent: number, dt: number, bones: readonly number[], pose: Floats): void {
     if (this.time[agent] >= this.length[agent]) return;
