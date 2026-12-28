@@ -189,9 +189,9 @@ class Directing implements Director {
       case 'getUp': this.free(e.player); animator.getUp(e.player, e.in + this.lag); return;
       case 'join': this.join(state, e.player, HOLDS[e.hold][e.slot], e.hold === 'steal' ? Bound.Steal : Bound.Ruck, e.slot, e.on, e.also); return;
       case 'bind': if (this.bound[e.player] === Bound.Ruck) { const s: Slot = HOLDS.ruck[this.slot[e.player]]; animator.rebind(e.player, e.on, s.also === undefined ? e.on : e.also, s.grips); } return;
-      case 'conversion': this.cheer(state, players[e.player].team, e.good, e.player); return;
+      case 'conversion': case 'shot': this.cheer(state, players[e.player].team, e.good, e.player); return;
       case 'whistle': if (e.why === 'fullTime' && state.score[0] !== state.score[1]) this.cheer(state, state.score[0] > state.score[1] ? 0 : 1, true, -1); return;
-      case 'launch': case 'turnover': case 'setPiece': case 'contest': case 'fiftyTwentyTwo': return;
+      case 'launch': case 'turnover': case 'setPiece': case 'contest': case 'penalty': case 'fiftyTwentyTwo': return;
     }
     const i = e.player, a = agents[i], to = e.type === 'pass' || e.type === 'dig' ? players[e.to] : null, right = to !== null && this.rightOf(i, to.x, to.z), c = commandFor(e, right, a.speed < SLOW);
     if (!c) { if (e.type === 'try') this.scored(state, i); return; }

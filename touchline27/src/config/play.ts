@@ -179,6 +179,27 @@ export const errors = defineConfig('errors', {
   heldUp: 0.25,
 }, { near: [0.5, 4], drops: [0, 0.5], up: [0, 4], ahead: [0.5, 5], falls: [0.2, 2], heldUp: [0, 1] });
 
+/** Penalties in Fifteens. Seconds, metres, shares. */
+export const penalties = defineConfig('penalties', {
+  /** Share of balls lost in a ruck to somebody who had their hands on it before any support came, that are penalties for holding on. */
+  holdingOn: 0.45,
+  /** From the whistle until everybody is in place, and from then until a button counts. Then so long to choose. */
+  pause: 1.6, settles: 0.45, time: 30,
+  /** Posts is on offer within this distance of them. When nobody chooses, the game does so up to this distance. */
+  posts: 55, postsAlone: 40,
+  /** Nobody kicks at goal from closer to the goal line than this. They go back in line with the mark. */
+  nearest: 20,
+  /** What a kick to touch wins at Punt 55, and how much more at 99. It comes down so far beyond the line. */
+  gain: 20, gainMore: 20, beyond: 5,
+  /** How long whoever kicks to touch looks where to, and how long the computer thinks. */
+  steadies: 0.7, waits: 1.4,
+  /** The computer kicks at goal this often from within reach, and taps this often within so many metres of the line. So many seconds before the end the score decides. */
+  likes: 0.6, reach: 42, taps: 0.35, tapsFrom: 10, late: 150,
+}, {
+  holdingOn: [0, 1], pause: [0, 5], settles: [0, 2], time: [5, 60], posts: [30, 70], postsAlone: [20, 60], nearest: [5, 30], gain: [5, 40], gainMore: [0, 40], beyond: [1, 10], steadies: [0.2, 3], waits: [0.3, 10],
+  likes: [0, 1], reach: [10, 55], taps: [0, 1], tapsFrom: [0, 30], late: [0, 600],
+});
+
 /** Scrums of eight and lineouts of seven, and the tap that can win them. Seconds from when everybody is in place, metres, shares. */
 export const fullPieces = defineConfig('fullPieces', {
   /** The middle of the green band, how far from it a tap is still well timed, when the first one can come, and when the ball is won. */
@@ -204,6 +225,8 @@ export const scoring = defineConfig('scoring', {
   dives: 4.5, near: 3,
   /** A meter's swing: this, and more for every metre from the middle, times this less a share of the kicker's rating. */
   spread: 4.12, byWidth: 0.154, wild: 2.14, byGoal: 0.013,
+  /** For a kick worth three, more for every metre that it is less than so far beyond halfway. */
+  byDepth: 0.085, nearBy: 30,
   /** How fast its pointer goes, and what a point of rating takes from that. */
   pointer: 3.94, pointerByGoal: 0.021,
   /** Ground speed of a kick at goal, and its height between the posts. */
@@ -211,7 +234,7 @@ export const scoring = defineConfig('scoring', {
   /** Seconds from the ball's passing the posts until play goes on, and the least that opponents take before they kick. */
   watch: 1.2, steadies: 1.5,
 }, {
-  dives: [1, 9], near: [0, 10], spread: [1, 10], byWidth: [0, 1], wild: [1, 4], byGoal: [0, 0.02], pointer: [1, 8], pointerByGoal: [0, 0.03], speed: [10, 30], height: [3.5, 15], watch: [0, 5], steadies: [0.5, 10],
+  dives: [1, 9], near: [0, 10], spread: [1, 10], byWidth: [0, 1], wild: [1, 4], byGoal: [0, 0.02], byDepth: [0, 0.5], nearBy: [0, 45], pointer: [1, 8], pointerByGoal: [0, 0.03], speed: [10, 30], height: [3.5, 15], watch: [0, 5], steadies: [0.5, 10],
 });
 
 /** How fifteen people spread out. Metres, shares of top speed or of all cases. */

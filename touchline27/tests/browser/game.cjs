@@ -49,7 +49,7 @@ async function screens() {
 
   // --- A conversion in the background, and full time
   await page.evaluate(() => { localStorage.tl27 = JSON.stringify({ minutes: 1, quality: 'performance' }); }); let found = false;
-  for (let seed = 1; seed < 9 && !found; seed++) { await go(`?still=1&auto=1&seed=${seed}&pixels=60000`); await page.click('.ball'); await until(page, "(s.meter && s.scored?.team === 0 && s.phaseTime > 1) || s.phase === 'fullTime'"); found = await page.evaluate(() => !!window.__tl27.play.session.match.state.meter); }
+  for (let seed = 1; seed < 9 && !found; seed++) { await go(`?still=1&auto=1&seed=${seed}&pixels=60000`); await page.click('.ball'); await until(page, "(s.meter && s.shot?.team === 0 && s.phaseTime > 1) || s.phase === 'fullTime'"); found = await page.evaluate(() => !!window.__tl27.play.session.match.state.meter); }
   if (found) { const kick = await page.evaluate(() => { const t = window.__tl27, m = () => t.play.session.match.state.meter.secondsLeft, was = m(); window.setHidden(true); t.advance(600); window.setHidden(false); t.advance(600); return { was, now: m() }; }); check('a kick at goal keeps its seconds while the page is hidden', kick.was === kick.now, JSON.stringify(kick)); await page.click('.ball'); }
   else check('there was a kick at goal to hide', false);
   await until(page, "window.__tl27.screen === 'fullTime'"); const end = await page.evaluate(() => { const { state } = window.__tl27.play.session.match; return { stats: state.stats, score: state.score.join(), shown: Object.fromEntries([...document.querySelectorAll('.stat')].map(r => [r.dataset.stat, [...r.querySelectorAll('b')].map(b => Number(b.textContent))])), says: [...document.querySelectorAll('.result strong')].map(e => e.textContent).join(), title: document.querySelector('.name').textContent }; });
@@ -90,7 +90,7 @@ async function display() {
       const { players } = picture.view, { animator } = picture, coarse = [...animator.detail].some((d, i) => d > players.shown[i] || (players.fade[i] < 0.25 && d > players.from[i]));
       return {
         phase: s.phase, flags: all('.flag').map(f => f.complete && f.naturalWidth > 0), codes: all('.score b').map(e => e.textContent).join(), score: all('.score strong').map(e => e.textContent).join(), real: s.score.join(), clock: $('time').textContent, status: $('.now').textContent,
-        marks: picture.markers.shown.slice(), holder: s.ball.holder, landing: !!s.landing, power: s.power, bar: seen($('.power')), meter: s.meter && { ...s.meter }, aims: !!s.meter && s.scored?.team === 0 && !s.kick, meterShown: seen($('.meter')), green: seen($('.meter')) ? $('.green').getBoundingClientRect().width / $('.track').clientWidth : 0,
+        marks: picture.markers.shown.slice(), holder: s.ball.holder, landing: !!s.landing, power: s.power, bar: seen($('.power')), meter: s.meter && { ...s.meter }, aims: !!s.meter && s.shot?.team === 0 && !s.kick, meterShown: seen($('.meter')), green: seen($('.meter')) ? $('.green').getBoundingClientRect().width / $('.track').clientWidth : 0,
         plate: pb && { text: plate.textContent, want: `${shirt} ${name}`, dx: (pb[0] + pb[2]) / 2 - (at.x + 1) / 2 * innerWidth, dy: pb[3] - (1 - at.y) / 2 * innerHeight }, overlaps, coarse,
       };
     };

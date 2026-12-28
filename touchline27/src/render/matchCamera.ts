@@ -1,7 +1,7 @@
 /** The television camera of a match: behind the user's side, on a cable above the pitch, so that they always attack up the screen. */
 import { Vector3 } from 'three';
 import { cameras as c } from '../config/camera';
-import { PITCH, rules } from '../config/rules';
+import { PITCH } from '../config/rules';
 import { clamp, hypot, smooth } from '../core/math';
 import type { MatchState, PlayerState, SimEvent } from '../sim/types';
 import type { StadiumPlan } from '../world/stadiumPlan';
@@ -61,9 +61,9 @@ class Following implements MatchCamera {
     this.time += dt; this.show(state);
   }
 
-  private choose({ phase, scored, kick, ball, restart }: MatchState): CameraMode {
+  private choose({ phase, scored, shot, kick, ball, restart }: MatchState): CameraMode {
     if (phase === 'try' && scored && this.tryFor <= c.tryTime) return 'try';
-    if (phase === 'conversion' && scored) return scored.team === 0 ? 'kick' : 'goal';
+    if ((phase === 'conversion' || phase === 'shot') && shot) return shot.team === 0 ? 'kick' : 'goal';
     if (phase === 'halfTime' || phase === 'fullTime') return 'end';
     if (phase === 'restart' && restart && restart.team === 0 && !kick?.launched) return 'kick';
     return ball.state === 'kick' ? 'high' : 'play';
@@ -98,7 +98,7 @@ class Following implements MatchCamera {
     if (mode === 'try') { const p = players[scored!.player]; want.set(p.x + this.side * c.trySide, c.tryUp, p.z + c.tryBack); return; }
     if (mode === 'kick' || mode === 'goal') {
       if (!kick?.launched) { this.markX = ball.x; this.markZ = ball.z; }
-      const goal = state.phase === 'conversion', far = goal ? rules.conversionFrom : PITCH.halfLength, away = hypot(goal ? this.markX : 0, far), dx = goal ? -this.markX / away : 0, dz = -far / away;
+      const goal = state.shot !== null, far = goal ? PITCH.halfLength - state.shot!.z * (state.shot!.team === 0 ? -1 : 1) : PITCH.halfLength, away = hypot(goal ? this.markX : 0, far), dx = goal ? -this.markX / away : 0, dz = -far / away;
       if (mode === 'kick') { want.set(this.markX - dx * c.kickBack - dz * c.kickRight, c.kickUp, this.markZ - dz * c.kickBack + dx * c.kickRight); return; }
       // Behind the posts, so that the ball comes towards the camera.
       const behind = plan.inner.z - FROM_SEATS; want.set(dx * (behind - this.markZ) / -dz + this.markX, c.goalUp, behind); return;
@@ -148,7 +148,7 @@ class Following implements MatchCamera {
     const high = this.toFov / 2 * RAD, wide = Math.atan(Math.tan(high) * WIDE);
     if (mode === 'try') { const p: PlayerState = players[scored!.player]; this.toYaw = yawTo(p.x, p.z); this.toPitch = pitchTo(p.x, 0.8, p.z); return; }
     if (mode === 'end') { this.toYaw = yawTo(this.restX, this.restZ - c.ahead); this.toPitch = pitchTo(this.restX, 0.9, this.restZ - c.ahead); return; }
-    if (mode === 'kick') { this.toYaw = yawTo(state.phase === 'conversion' ? 0 : this.markX, -PITCH.halfLength); this.toPitch = -2.5 * RAD; } else if (mode === 'goal') { this.toYaw = yawTo(this.markX * 0.5, this.markZ); this.toPitch = -5.5 * RAD; }
+    if (mode === 'kick') { this.toYaw = yawTo(state.shot ? 0 : this.markX, -PITCH.halfLength); this.toPitch = -2.5 * RAD; } else if (mode === 'goal') { this.toYaw = yawTo(this.markX * 0.5, this.markZ); this.toPitch = -5.5 * RAD; }
     else { this.toYaw = yawTo(ball.x, ball.z - c.ahead); this.toPitch = pitchTo(ball.x, 0.9, ball.z - c.ahead); }
     // Whatever there is to see pulls the picture over until it is inside, and what matters most comes last.
     const see = (x: number, y: number, z: number, edge: number): void => {

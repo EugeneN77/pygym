@@ -3,7 +3,7 @@ import { PITCH } from '../config/rules';
 import { hypot } from '../core/math';
 import { roll, stream, type Stream } from '../core/rng';
 import { STEP } from '../sim/match';
-import { meterOf } from '../sim/scoring';
+import { meterAt } from '../sim/scoring';
 import type { Input, Match, Phase, Press } from '../sim/types';
 
 const LATE = Math.round(0.3 / STEP), SLOPPY = 0.1;
@@ -42,11 +42,12 @@ export function bot(match: Match, plain = false): Partial<Input> {
   const buttons = match.buttons(), waited = now - mind.since, me = state.players[state.selected];
   if (!mind.tap) {
     if (buttons.main?.id === 'kickOff' && !mind.decided) { mind.decided = true; mind.x = roll(dice) * 1.2 - 0.6; mind.y = roll(dice) < 0.2 ? -1 : 0; plan('main', 0.8); }
-    else if (buttons.main?.id === 'convert' && !mind.decided) {
+    else if ((buttons.main?.id === 'convert' || buttons.main?.id === 'shoot') && !mind.decided) {
       // The pointer is in the middle once in half a swing.
-      const { speed } = meterOf(state.scored!.x, me.goal, 0); let at = Math.PI / 2 / speed; while (at < 1.4) at += Math.PI / speed;
+      const { speed } = meterAt(state, 0); let at = Math.PI / 2 / speed; while (at < 1.4) at += Math.PI / speed;
       mind.decided = true; plan('main', at - state.phaseTime + off());
-    } else if ((buttons.main?.id === 'secure' || buttons.main?.id === 'steal') && buttons.main.enabled && !mind.decided && waited > 0.3) { mind.decided = true; if (roll(dice) < 0.7) plan('main', Math.abs(off())); }
+    } else if (buttons.left?.id === 'penaltyTap' && !mind.decided && waited > 0.5) { mind.decided = true; plan(buttons.main?.enabled && roll(dice) < 0.6 ? 'main' : roll(dice) < 0.2 ? 'left' : 'right', 0.6 + Math.abs(off())); }
+    else if ((buttons.main?.id === 'secure' || buttons.main?.id === 'steal') && buttons.main.enabled && !mind.decided && waited > 0.3) { mind.decided = true; if (roll(dice) < 0.7) plan('main', Math.abs(off())); }
     else if (!plain && buttons.left?.id === 'offloadL' && !mind.decided && waited > 0.25) { mind.decided = true; const side = buttons.left.enabled ? 'left' : 'right'; if (roll(dice) < 0.25 && buttons[side]?.enabled) plan(side, Math.abs(off())); }
     else if (buttons.read?.id === 'catch' && state.landing && !mind.decided && state.landing.in < 0.8) { mind.decided = true; plan('read', state.landing.in - 0.3 + off()); }
     else if (!plain && then.phase === 'open' && then.holder === me.id && state.ball.holder === me.id) {

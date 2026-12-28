@@ -35,9 +35,9 @@ export const holderOf = (state: MatchState): PlayerState | null => (state.ball.h
 /** The only way from one phase to the next. */
 export function enter(state: MatchState, phase: Phase): void { state.phase = phase; state.phaseTime = 0; }
 
-/** Play has come to a stop. Ends the half if time is up, and nothing else does. */
+/** Play has come to a stop. Ends the half if time is up, and nothing else does. A penalty is always taken, with the lineout or the kick at goal that comes of it. */
 export function endPlay(state: MatchState): void {
-  if (!state.lastPlay) return;
+  if (!state.lastPlay || state.penalty) return;
   state.restart = state.next = state.setPiece = null; state.meter = null; state.landing = null; state.queued = null; state.power = 0;
   const done = state.half === 2;
   enter(state, done ? 'fullTime' : 'halfTime'); emit(state, { type: 'whistle', why: done ? 'fullTime' : 'halfTime' });

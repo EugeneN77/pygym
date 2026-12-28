@@ -1,5 +1,5 @@
 /** Rucks: who comes, who wins the ball, and how it gets out. */
-import { rucks } from '../config/play';
+import { penalties, rucks } from '../config/play';
 import { PITCH, rules } from '../config/rules';
 import { SKILL } from '../config/skill';
 import { timing } from '../config/timing';
@@ -9,6 +9,7 @@ import { gather } from './ball';
 import { across, chance, emit, endPlay, enter, lawsOf, other, STEP } from './flow';
 import { canRun, runTo } from './movement';
 import { flightTime, receiverOn } from './passing';
+import { award } from './penalty';
 import type { Hold, MatchState, PlayerState, Ruck, Side, Team } from './types';
 
 const PLACES: readonly Slot[] = [...HOLDS.ruck, HOLDS.steal[1]], STEAL = HOLDS.ruck.length, HALF = STEAL - 1;
@@ -212,6 +213,8 @@ export function stepRuck(state: MatchState): void {
   if (r.winner === null && r.time >= ruckFrom && (waits === 0 || waits > rucks.waits || r.time > ruckLimit - 0.1)) {
     const keeps = keepChance(r.strength[r.team], r.strength[other(r.team)], r.quality);
     r.winner = chance(state, 'ruck') < keeps ? r.team : other(r.team);
+    // Somebody had their hands on it before any help came: the one on the ground should have let go.
+    if (r.winner !== r.team && lawsOf(state).full && r.since[STEAL] >= 0 && OURS.every(n => r.since[n] < 0 || r.since[n] > r.since[STEAL]) && chance(state, 'ruck') < penalties.holdingOn) { award(state, r.winner, r.x, r.z, r.tackled, 'holdingOn'); return; }
     // Those who have lost let go: they are driven off the ball, or have had to let the others have it.
     if (r.winner !== r.team) { r.digger = -1; release(state, r, OURS); } else release(state, r, [STEAL]);
   }

@@ -6,17 +6,24 @@ import { between, chance, dir, emit, endPlay, enter, holderOf, inOwn22, inOwnGoa
 import { startKick } from './kicking';
 import { stand } from './movement';
 import { AWAITS, KICKS, RECEIVES, TAPS, type Places } from './places';
-import { scoreTry } from './scoring';
+import { lineUpShot, scoreTry } from './scoring';
 import { formLineout, formScrum } from './setPieces';
 import type { MatchState, Next, Phase, PieceKind, PlayerState, Stoppage, Team } from './types';
 
-const PHASE: Readonly<Record<PieceKind, Phase>> = { kickOff: 'restart', dropOut: 'restart', goalDropOut: 'restart', freeKick: 'tap', lineout: 'lineout', scrum: 'scrum' };
+const PHASE: Readonly<Record<PieceKind, Phase>> = { kickOff: 'restart', dropOut: 'restart', goalDropOut: 'restart', freeKick: 'tap', lineout: 'lineout', scrum: 'scrum', penalty: 'penalty', penaltyTap: 'tap', penaltyTouch: 'restart', shot: 'shot' };
 
 /** Where a restart is taken from. */
 const lineOf = (kind: NonNullable<MatchState['restart']>['kind'], team: Team): number => (kind === 'kickOff' ? 0 : -dir(team) * (kind === 'goalDropOut' ? PITCH.halfLength : PITCH.twentyTwo));
 /** A scrum there, or as near as it may be to the lines. */
-function scrumAt(team: Team, x: number, z: number): Next {
+export function scrumAt(team: Team, x: number, z: number): Next {
   const wide = PITCH.halfWidth - rules.fiveMetres, long = PITCH.halfLength - rules.fiveMetres; return { kind: 'scrum', team, x: clamp(x, -wide, wide), z: clamp(z, -long, long), in: pieces.pause };
+}
+
+/** Play is dead, wherever the ball is. */
+export function halt(state: MatchState): void {
+  state.ball.state = state.ball.holder >= 0 ? 'held' : 'dead';
+  state.dropped = null; state.pass = null; state.kick = null; state.landing = null; state.queued = null; state.power = 0; state.phaseCount = 1;
+  emit(state, { type: 'whistle', why: 'stoppage' });
 }
 
 /** Play has stopped. Chooses what comes next, from where the ball is and who had it last. */
@@ -25,11 +32,11 @@ export function stoppage(state: MatchState, why: Stoppage): void {
   let next: Next;
   if (why === 'touch') {
     // Straight out from outside the own 22, a kick gains nothing.
-    const straight = !holder && kick?.launched && !kick.home && ball.bounces === 0 && ball.last === kick.by, d = dir(from), z = straight ? Math.min(at.z * d, kick.fromZ * d) * d : at.z, most = PITCH.halfLength - rules.fiveMetres;
+    const straight = !holder && kick?.launched && !kick.home && kick.restart !== 'penaltyTouch' && ball.bounces === 0 && ball.last === kick.by, d = dir(from), z = straight ? Math.min(at.z * d, kick.fromZ * d) * d : at.z, most = PITCH.halfLength - rules.fiveMetres;
     // From the own half, by a side that won it there, and out after a bounce in the other side's 22: they throw in themselves.
-    const far = full && !holder && !!kick?.half && ball.bounces > 0 && ball.last === kick.by && at.z * d > PITCH.twentyTwo;
+    const again = kick?.restart === 'penaltyTouch', far = full && !holder && !!kick?.half && ball.bounces > 0 && ball.last === kick.by && at.z * d > PITCH.twentyTwo;
     if (far) emit(state, { type: 'fiftyTwentyTwo', team: from });
-    next = { kind: 'lineout', team: far ? from : other(from), x: Math.sign(at.x) * PITCH.halfWidth, z: clamp(z, -most, most), in: pieces.pause };
+    next = { kind: 'lineout', team: far || again ? from : other(from), x: Math.sign(at.x) * PITCH.halfWidth, z: clamp(z, -most, most), in: pieces.pause };
   } else if (why === 'badRestart' && full) { const { team } = players[kick!.by]; next = scrumAt(other(team), 0, lineOf(kick!.restart!, team)); }
   else if (why === 'knockOn' && at.z * dir(from) <= PITCH.halfLength) next = scrumAt(other(from), dropped!.x, dropped!.z);
   else if (why === 'badRestart') next = { kind: 'freeKick', team: other(players[kick!.by].team), x: 0, z: kick!.restart === 'dropOut' ? -dir(players[kick!.by].team) * PITCH.twentyTwo : 0, in: pieces.pause };
@@ -39,10 +46,7 @@ export function stoppage(state: MatchState, why: Stoppage): void {
       ? scrumAt(other(defends), at.x, line * PITCH.halfLength)
       : { kind: short ? 'goalDropOut' : 'dropOut', team: defends, x: 0, z: line * (short ? PITCH.halfLength : PITCH.twentyTwo), in: pieces.pause };
   }
-  ball.state = holder ? 'held' : 'dead';
-  state.dropped = null; state.pass = null; state.kick = null; state.landing = null; state.queued = null; state.power = 0; state.phaseCount = 1;
-  emit(state, { type: 'whistle', why: 'stoppage' });
-  goOnWith(state, next);
+  halt(state); goOnWith(state, next);
 }
 /** What play goes on with, if there is time for it. */
 export function goOnWith(state: MatchState, next: Next): void {
@@ -55,21 +59,32 @@ export function goOnWith(state: MatchState, next: Next): void {
 
 /** Nobody stands further back than this. */
 const DEEP = PITCH.halfLength + PITCH.inGoal - 1;
-function form(state: MatchState, team: Team, places: Places, x: number, z: number): void {
-  const d = dir(team), at = places[state.setup.format ?? 'sevens'], from = team * at.length;
-  for (const p of state.players) if (p.team === team) { const [a, f] = at[p.id - from]; stand(p, clamp(x - a * d, 1 - PITCH.halfWidth, PITCH.halfWidth - 1), clamp(z + f * d, -DEEP, DEEP), onward(team)); }
+export function form(state: MatchState, team: Team, places: Places, x: number, z: number): void {
+  const d = dir(team), at = places[state.setup.format ?? 'sevens'], from = team * at.length, room = DEEP + z * d, line = room - DEEP + PITCH.halfLength; let least = Infinity, most = 0;
+  // Near a touchline all but the one at the mark move over, so that the last of them is still on the pitch.
+  const wide = PITCH.halfWidth - 1; let left = -wide, right = wide;
+  for (const [a, f] of at) { least = Math.min(least, -f); most = Math.max(most, -f); left = Math.min(left, x - a * d); right = Math.max(right, x - a * d); }
+  // Near their own line there is less room behind them, and nobody has to go further back than that line for the first of them.
+  const { full } = lawsOf(state), moves = full ? wide - right - (left + wide) : 0, tight = full && most > room, first = Math.min(least, Math.max(0, line + 0.2));
+  for (const p of state.players) if (p.team === team) {
+    const [a, f] = at[p.id - from], back = tight ? first + (-f - least) * (room - first) / (most - least) : -f;
+    stand(p, clamp(x - a * d + (a || f ? moves : 0), -wide, wide), clamp(z - back * d, -DEEP, DEEP), onward(team));
+  }
 }
 
 /** Puts everybody in their places, all in one step. */
 export function lineUp(state: MatchState, next: Next): void {
   const { kind, team, x, z } = next, { ball } = state;
   state.next = null; state.hold = null; state.ruck = null; state.take = null; state.attacking = team; state.brought = state.broughtHalf = false; state.dropped = null; state.onsideIn = 0; ball.bounces = 0;
-  state.restart = null; state.setPiece = null;
+  state.restart = null; state.setPiece = null; if (kind !== 'penalty' && kind !== 'penaltyTouch') state.penalty = null;
+  if (kind === 'shot') { lineUpShot(state, team, x, z, 3); return; }
   if (kind === 'lineout') formLineout(state, next); else if (kind === 'scrum') formScrum(state, next);
   else {
-    const tap = kind === 'freeKick', taker = shirt(state, team, tap ? 9 : 10).id;
+    const tap = PHASE[kind] !== 'restart' || kind === 'penaltyTouch', taker = shirt(state, team, tap && kind !== 'penaltyTouch' ? 9 : 10).id;
     state.restart = { kind, team, x, z };
     form(state, team, tap ? TAPS : KICKS, x, z); form(state, other(team), tap ? AWAITS : RECEIVES, x, z);
+    // The kicker changes places with whoever stands at the mark.
+    if (kind === 'penaltyTouch') { const p = state.players[taker], q = shirt(state, team, 9), { x: px, z: pz } = p; stand(p, q.x, q.z, p.facing); stand(q, px, pz, q.facing); }
     ball.holder = ball.last = taker; ball.state = 'held';
     if (team === 0) state.selected = taker;
   }
@@ -79,7 +94,7 @@ export function lineUp(state: MatchState, next: Next): void {
 }
 
 /** Whether the user can take their kick now. */
-export const canStart = (state: MatchState, team: Team): boolean => state.phase === 'restart' && state.restart?.team === team && !state.next && !state.kick;
+export const canStart = (state: MatchState, team: Team): boolean => state.phase === 'restart' && state.restart?.team === team && state.restart.kind !== 'penaltyTouch' && !state.next && !state.kick;
 
 /** One step of a pause, and of whoever has to start play again. */
 export function stepRestart(state: MatchState): void {
@@ -106,7 +121,7 @@ export function stepLines(state: MatchState): void {
   const holder = holderOf(state), at = holder ?? ball, wide = Math.abs(at.x) >= PITCH.halfWidth, long = Math.abs(at.z), inGoal = long > PITCH.halfLength;
   if (holder && !inOwn22(holder.team, holder.z)) state.brought = true;
   if (holder && holder.z * dir(holder.team) > 0) state.broughtHalf = true;
-  if (kick?.launched && kick.restart && !holder) {
+  if (kick?.launched && kick.restart && kick.restart !== 'penaltyTouch' && !holder) {
     const { team } = state.players[kick.by], gone = (ball.z - lineOf(kick.restart, team)) * dir(team), least = kick.restart === 'kickOff' ? rules.tenMetres : kick.restart === 'goalDropOut' ? rules.fiveMetres : 0;
     if (ball.bounces === 0 ? wide && !inGoal : ball.bounces === 1 && gone < least) { stoppage(state, 'badRestart'); return; }
   }

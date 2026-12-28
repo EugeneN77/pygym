@@ -1,4 +1,6 @@
 /** Situations in Fifteens for the tests of the rules. */
+import { expect } from 'vitest';
+import { HOLDS } from '../../../src/core/holds';
 import { hypot } from '../../../src/core/math';
 import { backThree } from '../../../src/sim/ai/defence';
 import { enter, other, shirt } from '../../../src/sim/flow';
@@ -6,12 +8,14 @@ import { createMatch, IDLE } from '../../../src/sim/match';
 import { receiverOn } from '../../../src/sim/passing';
 import { startKick } from '../../../src/sim/kicking';
 import { goOnWith, stepLines } from '../../../src/sim/restarts';
-import { enterRuck } from '../../../src/sim/ruck';
-import { scoreTry } from '../../../src/sim/scoring';
+import { choiceOf } from '../../../src/sim/ai/kicker';
+import { award, choose, type Choice } from '../../../src/sim/penalty';
+import { enterRuck, stepRuck } from '../../../src/sim/ruck';
+import { scoreTry, shoot } from '../../../src/sim/scoring';
 import { PITCH } from '../../../src/config/rules';
 import type { Format } from '../../../src/config/laws';
-import type { Hold, Match, MatchSetup, MatchState, Next, PlayerState } from '../../../src/sim/types';
-import { openPlayWith, playUntil } from './drive';
+import type { Hold, Match, MatchSetup, MatchState, Next, PlayerState, Press } from '../../../src/sim/types';
+import { openPlayWith, play, playUntil } from './drive';
 
 export const XV: MatchSetup = { format: 'fifteens', seed: 27, minutes: 5, difficulty: 'medium', nation: 'RSA', userKicks: true };
 export const AUTO_XV = (seed: number, minutes = 2): MatchSetup => ({ ...XV, seed, minutes, autoplay: true, userKicks: seed % 2 === 0 });
@@ -81,7 +85,7 @@ export const median = (all: number[]): number => all.slice().sort((a, b) => a - 
 /** Computer matches: kicks from the own half that are not from the own 22, and how many of them go straight out. */
 export function kicksForGround(): { all: number; out: number } {
   let all = 0, out = 0;
-  for (let seed = 1; seed <= 3; seed++) {
+  for (let seed = 1; seed <= 6; seed++) {
     const m = createMatch(AUTO_XV(seed, 10)), { state } = m;
     for (let from = 0, bounced = true, flying = false; state.phase !== 'fullTime';) {
       m.step(IDLE); const { kick, ball } = state;
@@ -175,4 +179,51 @@ export function knockOn(x = 0, z = 0): { forwards: boolean; seconds: number; kin
 export function badRestart(kind: 'kickOff' | 'dropOut' | 'goalDropOut', format: Format = 'fifteens'): { kind: string; team: number; x: number; z: number } {
   const from = { kickOff: 0, dropOut: 28, goalDropOut: 50 }[kind], m = pieceAt(kind, 0, from, 0, format), { state } = m; startKick(state, 'dropKick', 0, 0); playUntil(m, s => !!s.kick?.launched, 3);
   Object.assign(state.ball, { x: 0, y: 0.05, z: from + (kind === 'dropOut' ? 1 : -1), vx: 0, vy: -1, vz: 0 }); state.landing = null; for (const p of state.players) p.x = 30; playUntil(m, s => s.next !== null, 2); const { next } = state; return { kind: next!.kind, team: next!.team, x: next!.x, z: next!.z };
+}
+
+/** How often a side that loses the ball in a ruck is penalised for it, with a defender on the ball and their own support there or not. */
+export function holdingOn({ support }: { support: boolean }, n = 500): number {
+  let lost = 0, given = 0; const m = openIn('fifteens'), { state } = m, [c, t, s, o] = [shirt(state, 0, 12), shirt(state, 1, 12), shirt(state, 0, 7), shirt(state, 1, 7)];
+  for (let i = 0; i < n; i++) {
+    state.next = state.penalty = state.restart = null; for (const p of state.players) Object.assign(p, { mode: 'free', x: p.id - 15, z: p.team ? -40 : 40 });
+    Object.assign(c, { x: 0, z: 0, mode: 'down', busy: 5, rise: 1 }); Object.assign(state.ball, { holder: c.id, last: c.id, state: 'held' }); state.attacking = 0; enterRuck(state, holdOf(c, t, 1));
+    const r = state.ruck!; r.who = r.who.map((w, k) => (k ? -1 : w)); r.since = r.since.map((w, k) => (k ? -1 : w)); r.who[HOLDS.ruck.length] = o.id; r.since[HOLDS.ruck.length] = 0.5; o.mode = 'bound'; if (support) { r.who[1] = s.id; r.since[1] = 0.3; s.mode = 'bound'; }
+    r.strength = [0, 9]; r.time = 2.6; stepRuck(state); if (state.penalty) { given++; lost++; } else if (state.ruck?.winner === 1) lost++;
+  }
+  return given / lost;
+}
+/** A penalty for the user's side, or for the other one, so far from the posts. */
+export function penaltyAt(x: number, z: number, team: 0 | 1 = 0, more: Partial<MatchSetup> = {}): Match {
+  const m = openPlayWith({}, { ...XV, ...more }), { state } = m; state.lastPlay = false; award(state, team, x, z, shirt(state, other(team), 5).id, 'holdingOn'); playUntil(m, s => s.phase === 'penalty' && !s.next, 3); return m;
+}
+export function penaltyButtons({ far, after = 0.5 }: { far: number; after?: number }): string[] {
+  const m = penaltyAt(0, -50 + far); play(m, after); const { left, right, main } = m.buttons(); return [left, right, main].filter(b => b?.enabled).map(b => b!.id);
+}
+/** The set pieces that follow from presses of two buttons in one step. */
+export function pressBoth(...names: Press[]): string[] { const m = penaltyAt(0, 0), all: string[] = []; play(m, 0.5); for (let i = 0; i < 9; i++) { m.step({ ...IDLE, ...Object.fromEntries(names.map(n => [n, true])) }); all.push(...m.state.events.filter(e => e.type === 'setPiece').map(e => (e as { kind: string }).kind)); } return all; }
+export function leftAlone(far: number): string { const m = penaltyAt(0, -50 + far); let t = 0; while (m.state.phase === 'penalty') { m.step(IDLE); t += 1 / 60; } expect(t).toBeCloseTo(30, 0); return m.state.phase === 'shot' ? 'shot' : m.state.restart!.kind; }
+/** A penalty kicked to touch: metres won, who throws in, and where. */
+export function toTouch({ x = 0, z = 0, punt = 70 }: { x?: number; z?: number; punt?: number }): { gain: number; throws: number; z: number; x: number } {
+  const m = penaltyAt(x, z); shirt(m.state, 0, 10).punt = punt; choose(m.state, 'touch'); playUntil(m, s => s.phase === 'lineout' && !s.next, 12); const piece = m.state.setPiece!; return { gain: z - piece.z, throws: piece.team, z: piece.z, x: piece.x };
+}
+export function tapped(): { phase: string; shirt: number } { const m = penaltyAt(5, 5); choose(m.state, 'tap'); playUntil(m, s => s.phase === 'open', 2); return { phase: m.state.phase, shirt: m.state.players[m.state.ball.holder].shirt }; }
+/** What comes of a kick at goal from a penalty. */
+export function shotAtGoal(how: 'good' | 'wide' | 'late', x = 8, z = -20): { score: number[]; next: string; by: number; seconds: number } {
+  const m = penaltyAt(x, z); choose(m.state, 'posts'); const { state } = m, from = state.time;
+  if (how !== 'late') { playUntil(m, s => s.phase === 'shot' && s.phaseTime > 0.4 && (how === 'good' ? Math.abs(s.meter!.error) < 0.6 : Math.abs(s.meter!.error) > 4), 9); m.step({ ...IDLE, main: true }); }
+  playUntil(m, s => s.next !== null, 70); const { next } = state; return { score: [...state.score], next: next!.kind, by: next!.team, seconds: state.time - from };
+}
+/** Where the boot meets the ball, how far that is from the tee, and whether the ball lay still on it before. */
+export function offTheTee(x: number, team: 0 | 1 = 0): { off: number; lay: number; tee: [number, number] } {
+  const m = conversionFrom(x, team), { state } = m, { x: bx, y, z } = state.ball; expect(y).toBeLessThan(0.25); play(m, 0.5); const lay = hypot(state.ball.x - bx, state.ball.z - z); shoot(state); playUntil(m, s => !!s.kick?.launched, 3); return { off: hypot(state.kick!.fromX - bx, state.kick!.fromZ - z), lay, tee: [bx, z] };
+}
+/** Time is up before this happens. What comes after it. */
+export function timeIsUpAt(what: string): string {
+  if (what === 'knock-on') { const m = openIn('fifteens'), { state } = m; Object.assign(state, { clock: 0, lastPlay: true }); state.dropped = { player: 3, left: 0.02, x: 0, z: 0 }; m.step(IDLE); m.step(IDLE); return state.phase; }
+  const m = openIn('fifteens'), { state } = m; Object.assign(state, { clock: 0, lastPlay: true }); award(state, 0, 0, 0, 20, 'holdingOn'); playUntil(m, s => s.phase !== 'penalty' || !s.next, 3); if (what === 'penalty') return state.phase;
+  choose(state, 'touch'); playUntil(m, s => s.phase !== 'open' && s.phase !== 'restart', 9); play(m, 1.5); return state.phase;
+}
+/** What the computer makes of a penalty, near the end of the match. */
+export function chosenBy1({ far, behind, left, x = 0 }: { far: number; behind: number; left: number; x?: number }): Choice {
+  const m = penaltyAt(x, 50 - far, 1), { state } = m; Object.assign(state, { half: 2, clock: left, lastPlay: left <= 0 }); state.score = [behind, 0]; if (behind < 0) state.score = [0, -behind]; return choiceOf(state, 1);
 }

@@ -83,7 +83,7 @@ export function createMarkers(scene: THREE.Scene): Markers {
     shown,
     update({ state }, places = state.players) {
       used = 0; shown.length = 0;
-      const { phase, ball, landing, selected } = state, over = phase === 'fullTime' || phase === 'halfTime', near = phase === 'conversion' || phase === 'try';
+      const { phase, ball, landing, selected } = state, over = phase === 'fullTime' || phase === 'halfTime', near = phase === 'conversion' || phase === 'shot' || phase === 'try';
       if (!over && !near) {
         ring('you', places[selected].x, places[selected].z, 0.62);
         if (ball.holder >= 0 && state.players[ball.holder].team === 1) ring('carrier', places[ball.holder].x, places[ball.holder].z, 0.62);

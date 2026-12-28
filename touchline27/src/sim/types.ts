@@ -29,11 +29,11 @@ export interface MatchSetup {
 export interface Input { x: number; y: number; main: boolean; left: boolean; right: boolean; read: boolean }
 export type Press = 'main' | 'left' | 'right' | 'read';
 
-export type ButtonId = 'kickOff' | 'passL' | 'passR' | 'kick' | 'offloadL' | 'offloadR' | 'tackle' | 'intercept' | 'catch' | 'secure' | 'steal' | 'convert' | 'drive' | 'jump';
+export type ButtonId = 'kickOff' | 'passL' | 'passR' | 'kick' | 'offloadL' | 'offloadR' | 'tackle' | 'intercept' | 'catch' | 'secure' | 'steal' | 'convert' | 'drive' | 'jump' | 'penaltyTap' | 'penaltyTouch' | 'penaltyPosts' | 'shoot';
 export interface Slot { id: ButtonId; enabled: boolean }
 export type Buttons = Record<Press, Slot | null>;
 
-export type Phase = 'restart' | 'open' | 'tackle' | 'ruck' | 'lineout' | 'scrum' | 'tap' | 'try' | 'conversion' | 'halfTime' | 'fullTime';
+export type Phase = 'restart' | 'open' | 'tackle' | 'ruck' | 'lineout' | 'scrum' | 'tap' | 'penalty' | 'try' | 'conversion' | 'shot' | 'halfTime' | 'fullTime';
 
 export interface SquadPlayer { shirt: number; name: string; build: number; pace: number; tackle: number; punt: number; goal: number }
 
@@ -86,7 +86,7 @@ export interface BallState {
   vx: number; vy: number; vz: number;
   /** −1 when nobody has it. */
   holder: number;
-  state: 'held' | 'pass' | 'kick' | 'loose' | 'dead';
+  state: 'held' | 'pass' | 'kick' | 'loose' | 'dead' | 'tee';
   /** The last player to touch it. */
   last: number;
   bounces: number;
@@ -176,18 +176,23 @@ export interface SetPiece {
   /** Seconds since everybody was in place, and who has each place. */
   time: number; who: number[];
 }
-/** `dropOut` is from the 22, `goalDropOut` from the goal line. */
-export type PieceKind = 'kickOff' | 'dropOut' | 'goalDropOut' | 'freeKick' | 'lineout' | 'scrum';
+/** `dropOut` is from the 22, `goalDropOut` from the goal line. A `penalty` is the wait for a choice, and the three after it are what can be chosen. */
+export type PieceKind = 'kickOff' | 'dropOut' | 'goalDropOut' | 'freeKick' | 'lineout' | 'scrum' | 'penalty' | 'penaltyTap' | 'penaltyTouch' | 'shot';
 export type Stoppage = 'touch' | 'dead' | 'madeDead' | 'groundedInGoal' | 'badRestart' | 'heldUp' | 'knockOn';
 /** What play goes on with, and in how many seconds everybody is in place for it. */
 export interface Next { kind: PieceKind; team: Team; x: number; z: number; in: number }
 
-/** A try on its way to the turf, and then the place the conversion is in line with. */
+/** A try on its way to the turf. */
 export interface Scored { player: number; team: Team; x: number; z: number; in: number }
 
-export interface Restart { kind: 'kickOff' | 'dropOut' | 'goalDropOut' | 'freeKick'; team: Team; x: number; z: number }
+export interface Restart { kind: Exclude<PieceKind, 'lineout' | 'scrum'>; team: Team; x: number; z: number }
 
-export type StatName = 'passes' | 'offloads' | 'tackles' | 'kicks' | 'interceptions' | 'tries' | 'conversions';
+/** A penalty until it is used up: where the mark is, and seconds left to choose. */
+export interface Penalty { team: Team; x: number; z: number; left: number }
+/** A kick at goal, from the moment everybody is in place until it is over or past the posts: where the ball is struck, and what it is worth. */
+export interface Shot { team: Team; kicker: number; x: number; z: number; points: 2 | 3 }
+
+export type StatName = 'passes' | 'offloads' | 'tackles' | 'kicks' | 'interceptions' | 'tries' | 'conversions' | 'penalties' | 'conceded';
 export type StreamName = 'pass' | 'tackle' | 'ruck' | 'kick' | 'setPiece' | 'attack' | 'defence';
 
 export interface MatchState {
@@ -243,6 +248,8 @@ export interface MatchState {
   /** The pass that follows the one in the air. */
   queued: Side | null;
   scored: Scored | null;
+  shot: Shot | null;
+  penalty: Penalty | null;
   /** The pointer of a kick at goal from −1 to 1, how far from the middle of the posts that is at the moment and at most, metres, and the time left. */
   meter: { x: number; error: number; spread: number; secondsLeft: number } | null;
   /** Seconds after which an opponent kicks at goal. */
@@ -285,14 +292,16 @@ export type SimEvent =
   | { type: 'bind'; player: number; on: number; also: number }
   | { type: 'dig'; player: number; to: number; releaseIn: number }
   | { type: 'turnover'; team: Team }
-  /** Everybody has been moved to their places in this step. */
   | { type: 'knockOn'; player: number }
   | { type: 'heldUp'; player: number }
   | { type: 'fiftyTwentyTwo'; team: Team }
   | { type: 'contest'; team: Team; well: boolean }
+  | { type: 'penalty'; team: Team; why: 'holdingOn'; player: number }
+  /** Everybody has been moved to their places in this step. */
   | { type: 'setPiece'; kind: PieceKind | 'conversion'; team: Team; x: number; z: number }
   | { type: 'try'; player: number; x: number; z: number; how: 'dive' | 'touchDown' | 'tackled'; in: number }
-  | { type: 'conversion'; player: number; good: boolean };
+  | { type: 'conversion'; player: number; good: boolean }
+  | { type: 'shot'; player: number; good: boolean; points: 3 };
 
 export interface Match {
   readonly setup: MatchSetup;

@@ -1,5 +1,5 @@
 /** What the user's thumbs do: which button means what right now, and what happens when it is pressed. */
-import { control, kicks, passes, running } from '../config/play';
+import { control, kicks, passes, penalties, running } from '../config/play';
 import { hypot } from '../core/math';
 import { chase, markBall, timeTo } from './chase';
 import { STEP } from './flow';
@@ -7,9 +7,10 @@ import { canTap, tapContest } from './contest';
 import { callCatch, canKick, charge, startKick } from './kicking';
 import { canRun } from './movement';
 import { pass, receiverOn, tryIntercept } from './passing';
+import { canChoose, choose } from './penalty';
 import { canStart } from './restarts';
 import { canCommit, commit } from './ruck';
-import { canConvert, convert } from './scoring';
+import { canShoot, shoot } from './scoring';
 import { lunge } from './tackling';
 import type { ButtonId, Buttons, Input, MatchState, PlayerState, Press, Slot } from './types';
 
@@ -27,8 +28,10 @@ export function buttonsOf(state: MatchState): Buttons {
   if (state.phase === 'ruck' && state.ruck) return { ...none, main: slot(state.ruck.team === 0 ? 'secure' : 'steal', canCommit(state.ruck, 0)) };
   if (state.setPiece?.contest && !state.next) return { ...none, main: slot(state.setPiece.kind === 'scrum' ? 'drive' : 'jump', canTap(state)) };
   if (canStart(state, 0)) return { ...none, main: slot('kickOff') };
-  if (canConvert(state, 0)) return { ...none, main: slot('convert') };
+  if (canShoot(state, 0)) return { ...none, main: slot(state.phase === 'conversion' ? 'convert' : 'shoot') };
+  if (canChoose(state, 0, 'tap')) { const can = state.phaseTime >= penalties.settles; return { ...none, main: slot('penaltyPosts', can && canChoose(state, 0, 'posts')), left: slot('penaltyTap', can), right: slot('penaltyTouch', can) }; }
   if (state.phase !== 'open') return none;
+  if (state.kick?.restart === 'penaltyTouch') return none;
   if (ball.holder < 0 && ball.state === 'kick') return { ...none, read: slot('catch') };
   if (state.pass && ours) return { ...none, main: slot('kick', false), left: slot('passL', receiverOn(state, 'L') >= 0), right: slot('passR', receiverOn(state, 'R') >= 0) };
   if (ball.holder >= 0 && ours) return { ...none, main: slot('kick', rested && canKick(state, 0)), left: slot('passL', !state.kick && receiverOn(state, 'L') >= 0), right: slot('passR', !state.kick && receiverOn(state, 'R') >= 0) };
@@ -46,7 +49,10 @@ function press(state: MatchState, id: ButtonId): void {
     case 'offloadL': case 'offloadR': if (pass(state, id === 'offloadL' ? 'L' : 'R', true)) state.hold!.offloaded = true; return;
     case 'kickOff': startKick(state, 'dropKick', state.stickX, state.stickY < -kicks.pullBack ? 0 : 1); return;
     case 'kick': state.power = kicks.charge * STEP; return;
-    case 'convert': convert(state); return;
+    case 'convert': case 'shoot': shoot(state); return;
+    case 'penaltyTap': choose(state, 'tap'); return;
+    case 'penaltyTouch': choose(state, 'touch'); return;
+    case 'penaltyPosts': choose(state, 'posts'); return;
     case 'drive': case 'jump': tapContest(state); return;
     case 'catch': callCatch(state); return;
     case 'secure': case 'steal': commit(state, 0); return;

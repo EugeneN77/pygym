@@ -1,20 +1,21 @@
 /** Tries, and the kick at goal that follows. */
-import { handling, kicks, scoring } from '../config/play';
+import { handling, kicks, penalties, scoring } from '../config/play';
 import { PITCH, rules } from '../config/rules';
 import { SKILL } from '../config/skill';
 import { timing } from '../config/timing';
-import { kickerAt, kickTimes, launchPoint } from '../core/kickPath';
+import { kickerAt, kickTimes, launchPoint, type KickKind } from '../core/kickPath';
 import { clamp, hypot } from '../core/math';
-import { chance, dir, emit, enter, lawsOf, onward, other, shirt, STEP } from './flow';
+import { chance, dir, emit, enter, lawsOf, onward, other, STEP } from './flow';
 import { startGoalKick } from './kicking';
 import { stand } from './movement';
-import { WATCH } from './places';
-import { goOnWith } from './restarts';
-import type { MatchState, PlayerState, Team } from './types';
+import { kickerOf } from './penalty';
+import { AWAITS, WATCH } from './places';
+import { form, goOnWith, scrumAt } from './restarts';
+import type { MatchState, PlayerState, Shot, Team } from './types';
 
-/** The kick at goal of somebody rated `goal` from `x` metres beside the middle, `t` seconds after they got ready. */
-export function meterOf(x: number, goal: number, t: number): { spread: number; speed: number; error: number; green: number } {
-  const spread = (scoring.spread + scoring.byWidth * Math.abs(x)) * (scoring.wild - scoring.byGoal * goal), speed = scoring.pointer - scoring.pointerByGoal * goal;
+/** The kick at goal of somebody rated `goal` from `x` metres beside the middle, `t` seconds after they got ready. For kicks worth three, `ahead` says how far beyond halfway it is: from further out it swings more. */
+export function meterOf(x: number, goal: number, t: number, ahead = scoring.nearBy): { spread: number; speed: number; error: number; green: number } {
+  const spread = (scoring.spread + scoring.byWidth * Math.abs(x) + scoring.byDepth * Math.max(0, scoring.nearBy - ahead)) * (scoring.wild - scoring.byGoal * goal), speed = scoring.pointer - scoring.pointerByGoal * goal;
   return { spread, speed, error: spread * Math.cos(t * speed), green: Math.min(1, rules.goalWidth / spread) };
 }
 export const isGood = (error: number): boolean => Math.abs(error) <= rules.goalWidth;
@@ -41,72 +42,80 @@ function slow(p: PlayerState): void {
 }
 
 const MARK = new Float64Array(2), LOST = new Float64Array(2);
-/** Heading from the mark of a conversion to the middle of the posts. */
-const wayTo = (team: Team, x: number): number => Math.atan2(-x, -dir(team) * rules.conversionFrom);
-function lineUpConversion(state: MatchState, team: Team, x: number): void {
-  const d = dir(team), mark = clamp(x, 1 - PITCH.halfWidth, PITCH.halfWidth - 1), z = d * (PITCH.halfLength - rules.conversionFrom), way = wayTo(team, mark), { players, ball } = state;
-  const { perSide } = lawsOf(state), watch = WATCH[state.setup.format ?? 'sevens'], apart = perSide === 7 ? 5 : 4;
+/** Heading from a place to the middle of the posts. */
+const wayTo = (team: Team, x: number, z: number): number => Math.atan2(-x, z - dir(team) * PITCH.halfLength);
+/** The ground that a kicker who stands still covers until the boot is at the ball: they set off from standing, which costs them the ground of half the time it takes to be up to speed. */
+function runUp(kind: KickKind): void { kickerAt(kind, kickTimes(kind).contact, MARK); kickerAt(kind, kicks.settles / 2, LOST); MARK[0] -= LOST[0]; MARK[1] -= LOST[1]; }
+
+/** Everybody in place for a kick at goal: a conversion in line with the try, or a penalty at the mark. */
+export function lineUpShot(state: MatchState, team: Team, x: number, z: number, points: Shot['points']): void {
+  const d = dir(team), mark = clamp(x, 1 - PITCH.halfWidth, PITCH.halfWidth - 1), from = points === 2 ? d * (PITCH.halfLength - rules.conversionFrom) : d * Math.min(z * d, PITCH.halfLength - penalties.nearest), way = wayTo(team, mark, from), { players, ball } = state;
+  const { perSide, tee } = lawsOf(state), watch = WATCH[state.setup.format ?? 'sevens'], apart = perSide === 7 ? 5 : 4, kind = tee ? 'placeKick' : 'dropKick';
+  if (points === 3) form(state, other(team), AWAITS, mark, from);
   for (const p of players) {
     const n = p.id % perSide;
-    if (p.team !== team) stand(p, (n - (perSide - 1) / 2) * apart * d, d * (PITCH.halfLength + 1.5), onward(other(team)));
+    if (p.team !== team) { if (points === 2) stand(p, (n - (perSide - 1) / 2) * apart * d, d * (PITCH.halfLength + 1.5), onward(other(team))); }
     // Whoever would be off the pitch stands on the other side of the kicker.
-    else { const at = mark - watch[n][0] * d; stand(p, Math.abs(at) < PITCH.halfWidth - 1 ? at : mark + watch[n][0] * d, z + watch[n][1] * d, onward(team)); }
+    else { const at = mark - watch[n][0] * d; stand(p, Math.abs(at) < PITCH.halfWidth - 1 ? at : mark + watch[n][0] * d, from + watch[n][1] * d, onward(team)); }
   }
   // So far back that the run brings the boot to the ball on the mark.
-  const p = shirt(state, team, 10), [right, , back] = launchPoint('dropKick'), s = Math.sin(way), c = Math.cos(way);
-  // They set off from standing, which costs them the ground of half the time it takes to be up to speed.
-  kickerAt('dropKick', kickTimes('dropKick').contact, MARK); kickerAt('dropKick', kicks.settles / 2, LOST);
-  const a = MARK[0] - LOST[0] + right, b = MARK[1] - LOST[1] + back;
-  stand(p, mark - (c * a - s * b), z - (s * a + c * b), way);
-  Object.assign(ball, { holder: p.id, last: p.id, state: 'held', bounces: 0 }); state.hold = null; state.ruck = null;
+  const p = kickerOf(state, team), [right, up, back] = launchPoint(kind), s = Math.sin(way), c = Math.cos(way); runUp(kind);
+  const a = MARK[0] + right, b = MARK[1] + back;
+  stand(p, mark - (c * a - s * b), from - (s * a + c * b), way);
+  Object.assign(ball, tee ? { holder: -1, last: p.id, state: 'tee', bounces: 0, x: mark, y: up, z: from, vx: 0, vy: 0, vz: 0 } : { holder: p.id, last: p.id, state: 'held', bounces: 0 }); state.hold = null; state.ruck = null;
   if (team === 0) state.selected = p.id;
-  const { speed } = meterOf(mark, p.goal, 0), off = Math.sqrt(-2 * Math.log(1 - chance(state, 'kick') * 0.999)) * Math.cos(2 * Math.PI * chance(state, 'kick'));
+  state.shot = { team, kicker: p.id, x: mark, z: from, points }; state.scored = null;
+  const { speed } = meterAt(state, 0), off = Math.sqrt(-2 * Math.log(1 - chance(state, 'kick') * 0.999)) * Math.cos(2 * Math.PI * chance(state, 'kick'));
   // The first time after they have steadied themselves at which the pointer is in the middle, give or take.
   let best = Math.PI / 2 / speed; while (best < scoring.steadies) best += Math.PI / speed;
   state.kicksAt = Math.max(0.5, best + off * SKILL[state.setup.autoplay && team === 0 ? 'medium' : state.setup.difficulty].goalKickError);
-  state.scored!.x = mark; state.scored!.in = 0;
-  enter(state, 'conversion'); emit(state, { type: 'setPiece', kind: 'conversion', team, x: mark, z }); aim(state, p);
+  enter(state, points === 2 ? 'conversion' : 'shot'); emit(state, { type: 'setPiece', kind: points === 2 ? 'conversion' : 'shot', team, x: mark, z: from }); aim(state);
 }
-function aim(state: MatchState, p: PlayerState): void {
-  const { spread, error } = meterOf(state.scored!.x, p.goal, state.phaseTime);
+/** The meter of the kick at goal that is on, so many seconds after everybody was in place. */
+export function meterAt({ shot, players }: MatchState, t: number): ReturnType<typeof meterOf> { const { kicker, x, z, team, points } = shot!; return meterOf(x, players[kicker].goal, t, points === 3 ? z * dir(team) : undefined); }
+function aim(state: MatchState): void {
+  const { spread, error } = meterAt(state, state.phaseTime);
   state.meter = { x: error / spread, error, spread, secondsLeft: Math.max(0, lawsOf(state).shotTime - state.phaseTime) };
 }
 
-export const canConvert = (state: MatchState, team: Team): boolean => state.phase === 'conversion' && state.meter !== null && state.scored?.team === team && !state.kick;
+export const canShoot = (state: MatchState, team: Team): boolean => (state.phase === 'conversion' || state.phase === 'shot') && state.meter !== null && state.shot?.team === team && !state.kick;
 /** Kicks at goal with the pointer where it is now. */
-export function convert(state: MatchState): void {
-  const { scored, meter } = state, p = shirt(state, scored!.team, 10);
-  startGoalKick(state, p, meter!.error, wayTo(p.team, scored!.x));
+export function shoot(state: MatchState): void {
+  const { meter } = state, { team, kicker, x, z } = state.shot!;
+  startGoalKick(state, state.players[kicker], lawsOf(state).tee ? 'placeKick' : 'dropKick', meter!.error, wayTo(team, x, z));
 }
-/** After points one side or the other kicks off. */
-function over(state: MatchState, team: Team): void { state.scored = null; state.kick = null; state.meter = null; goOnWith(state, { kind: 'kickOff', team: lawsOf(state).scorersKickOff ? team : other(team), x: 0, z: 0, in: scoring.watch }); }
+/** The kick at goal is over, one way or another. */
+function over(state: MatchState, { team, x, z, points }: Shot, how: 'good' | 'wide' | 'late'): void {
+  const { scorersKickOff } = lawsOf(state), theirs = other(team); state.shot = null; state.kick = null; state.meter = null;
+  if (points === 2 || how === 'good') goOnWith(state, { kind: 'kickOff', team: scorersKickOff ? team : theirs, x: 0, z: 0, in: scoring.watch });
+  else if (how === 'wide') goOnWith(state, { kind: 'dropOut', team: theirs, x: 0, z: dir(team) * PITCH.twentyTwo, in: scoring.watch });
+  else goOnWith(state, scrumAt(theirs, x, z));
+}
 
-/** One step of a try or a conversion. */
+/** One step of a try or a kick at goal. */
 export function stepScoring(state: MatchState): void {
-  const { scored, players, ball, phase } = state;
-  if (!scored) return;
-  const { team } = scored, scorer = players[scored.player];
-  if (phase === 'try') {
-    slow(scorer);
+  const { scored, shot, ball, phase, kick } = state;
+  if (phase === 'try' && scored) {
+    const scorer = state.players[scored.player]; slow(scorer);
     if (scored.in > 0 && (scored.in -= STEP) <= STEP / 2) {
       scored.in = 0; scored.x = scorer.x; scored.z = scorer.z;
       Object.assign(ball, { holder: -1, last: scorer.id, state: 'dead', x: scorer.x + Math.sin(scorer.facing) * 0.45, y: handling.lies, z: scorer.z - Math.cos(scorer.facing) * 0.45, vx: 0, vy: 0, vz: 0 });
     }
-    if (state.phaseTime >= rules.tryPause) lineUpConversion(state, team, scored.x);
+    if (state.phaseTime >= rules.tryPause) lineUpShot(state, scored.team, scored.x, 0, 2);
     return;
   }
-  if (phase !== 'conversion') return;
-  const { kick, meter } = state;
+  if (phase !== 'conversion' && phase !== 'shot' || !shot) return;
+  const { team, kicker, points } = shot, tell = (good: boolean): void => emit(state, points === 2 ? { type: 'conversion', player: kicker, good } : { type: 'shot', player: kicker, good, points });
   if (!kick) {
-    if (!meter) return;
-    aim(state, shirt(state, team, 10));
-    if (state.phaseTime >= lawsOf(state).shotTime) { emit(state, { type: 'conversion', player: shirt(state, team, 10).id, good: false }); over(state, team); return; }
-    if ((team === 1 || state.setup.autoplay) && state.phaseTime >= state.kicksAt) convert(state);
+    if (!state.meter) return;
+    aim(state);
+    if (state.phaseTime >= lawsOf(state).shotTime) { tell(false); over(state, shot, 'late'); return; }
+    if ((team === 1 || state.setup.autoplay) && state.phaseTime >= state.kicksAt) shoot(state);
     return;
   }
   // It counts as it passes the posts, and they watch it down.
   if (!kick.launched || ball.z * dir(team) < PITCH.halfLength) return;
   const good = isGood(kick.goal!);
-  if (good) { state.score[team] += rules.conversionPoints; state.stats.conversions[team]++; }
-  emit(state, { type: 'conversion', player: kick.by, good }); over(state, team);
+  if (good) { state.score[team] += points === 2 ? rules.conversionPoints : rules.penaltyPoints; state.stats[points === 2 ? 'conversions' : 'penalties'][team]++; }
+  tell(good); over(state, shot, good ? 'good' : 'wide');
 }

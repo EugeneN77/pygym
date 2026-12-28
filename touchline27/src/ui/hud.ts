@@ -8,8 +8,8 @@ import type { Match, MatchState, Phase, PieceKind, SimEvent, SquadPlayer, Team }
 import { other } from '../game/nations';
 import { el } from './theme';
 
-const PIECES: Record<PieceKind, string> = { kickOff: 'Kick-off', dropOut: '22 drop-out', goalDropOut: 'Goal line drop-out', freeKick: 'Free kick', lineout: 'Lineout', scrum: 'Scrum' };
-const PHASES: Partial<Record<Phase, string>> = { lineout: 'Lineout', scrum: 'Scrum', tap: 'Tap and go', try: 'Try', conversion: 'Conversion' };
+const PIECES: Record<PieceKind, string> = { kickOff: 'Kick-off', dropOut: '22 drop-out', goalDropOut: 'Goal line drop-out', freeKick: 'Free kick', lineout: 'Lineout', scrum: 'Scrum', penalty: 'Penalty', penaltyTap: 'Tap', penaltyTouch: 'Kick to touch', shot: 'Kick at goal' };
+const PHASES: Partial<Record<Phase, string>> = { lineout: 'Lineout', scrum: 'Scrum', tap: 'Tap and go', try: 'Try', conversion: 'Conversion', penalty: 'Penalty', shot: 'Kick at goal' };
 
 /** The line under the score. The distance is what the side with the ball still has to go. */
 export function statusLine(state: MatchState): string {
@@ -28,6 +28,7 @@ export function promptFor(state: MatchState): string {
   if (main?.enabled) switch (main.id) {
     case 'kickOff': return 'Aim, then tap Kick off. Pull back for a short one';
     case 'convert': return 'Tap Convert in the green';
+    case 'shoot': return 'Tap Shoot in the green';
     case 'secure': return 'Tap Secure';
     case 'steal': return 'Tap Steal';
   }
@@ -45,6 +46,7 @@ function callOf(e: SimEvent, match: Match, codes: readonly string[]): Call | nul
   switch (e.type) {
     case 'try': return { title: 'Try', more: nameOf(e.player), for: rules.tryPause };
     case 'conversion': return { title: e.good ? 'Conversion good' : 'Conversion missed', more: '', for: 1.8 };
+    case 'shot': return { title: e.good ? 'Penalty good' : 'Penalty missed', more: '', for: 1.8 };
     case 'turnover': return { title: 'Turnover', more: codes[e.team], for: 1.4 };
     case 'setPiece': return e.kind === 'conversion' || e.kind === 'kickOff' ? null : { title: PIECES[e.kind], more: codes[e.team], for: 1.8 };
     case 'whistle': return e.why === 'halfTime' ? { title: 'Half-time', more: '', for: 2.5 } : null;
@@ -102,12 +104,12 @@ export function createHud(root: HTMLElement): Hud {
       set.spot(`translateX(${fine(clamp(0.5 - state.ball.z / PITCH.halfLength / 2, 0, 1) * 110)}px)`);
 
       const { x, z } = places[state.selected], { squads } = match; at.set(x, HEAD, z).project(camera);
-      const px = fine((at.x + 1) / 2 * wide), py = fine((1 - at.y) / 2 * high) - 6, clear = !(px > thumbX - 60 && py > thumbY), { phase } = state, inPlay = phase !== 'fullTime' && phase !== 'halfTime' && phase !== 'try' && phase !== 'conversion';
+      const px = fine((at.x + 1) / 2 * wide), py = fine((1 - at.y) / 2 * high) - 6, clear = !(px > thumbX - 60 && py > thumbY), { phase } = state, inPlay = phase !== 'fullTime' && phase !== 'halfTime' && phase !== 'try' && phase !== 'conversion' && phase !== 'shot';
       set.plate(inPlay && clear && at.z < 1 && Math.abs(at.x) < 0.97 && Math.abs(at.y) < 0.97);
       set.name(plateOf(squads[0][state.selected])); set.plateAt(`translate(${px}px, ${py}px)`);
       set.bar(state.power > 0); if (state.power > 0) set.power(`scaleX(${state.power.toFixed(2)})`);
 
-      const aims = state.meter && state.scored?.team === 0 && !state.kick ? state.meter : null; set.prompt(promptFor(state)); set.meter(aims !== null);
+      const aims = state.meter && state.shot?.team === 0 && !state.kick ? state.meter : null; set.prompt(promptFor(state)); set.meter(aims !== null);
       if (aims) { set.green(`${(Math.min(1, rules.goalWidth / aims.spread) * 100).toFixed(1)}%`); set.pointer(`translateX(${fine(aims.x * 150)}px)`); set.left(String(Math.ceil(aims.secondsLeft))); }
 
       for (const e of events) { const c = callOf(e, match, teams); if (c) { said = c; until = state.time + c.for; call.toggleAttribute('data-big', c.title === 'Try'); } }

@@ -19,7 +19,7 @@ export function watch(match: Match): () => void {
   const { state, setup } = match, { perSide } = LAWS[setup.format ?? 'sevens'], before = state.players.map(p => ({ x: p.x, z: p.z })); let score = 0, phase = state.phase, holder = -1, since = 0;
   const wrong = (what: string): never => { throw new Error(`Seed ${setup.seed}, ${state.time.toFixed(2)} s, ${state.phase}: ${what}`); };
   return () => {
-    const { players, ball, events } = state, moved = events.some(e => e.type === 'setPiece'), scores = events.some(e => e.type === 'try' || e.type === 'conversion');
+    const { players, ball, events } = state, moved = events.some(e => e.type === 'setPiece'), scores = events.some(e => e.type === 'try' || e.type === 'conversion' || e.type === 'shot');
     if (players.length !== perSide * 2 || players.filter(p => p.team === 0).length !== perSide) wrong(`not ${perSide} a side`);
     for (const p of players) {
       const was = before[p.id], step = hypot(p.x - was.x, p.z - was.z);

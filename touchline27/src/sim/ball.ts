@@ -71,7 +71,7 @@ export function carryBall(state: MatchState): void {
 /** Whether somebody could take hold of a free ball right now. */
 export function reachable(state: MatchState, p: PlayerState): boolean {
   const { ball } = state;
-  return ball.holder < 0 && ball.state !== 'dead' && p.mode === 'free' && p.onside && ball.y <= handling.high && hypot(ball.x - p.x, ball.z - p.z) <= handling.reach;
+  return ball.holder < 0 && ball.state !== 'dead' && ball.state !== 'tee' && p.mode === 'free' && p.onside && ball.y <= handling.high && hypot(ball.x - p.x, ball.z - p.z) <= handling.reach;
 }
 
 /** The ball is theirs from now on. If it was the other side's, they are the attack. */
@@ -92,5 +92,5 @@ export function moveBall(state: MatchState, dt: number): void {
   const { ball } = state;
   if (state.setPiece && !state.next) return;
   if (ball.holder >= 0) carryBall(state);
-  else if (ball.state !== 'pass' && ball.state !== 'held') stepBall(ball, dt);
+  else if (ball.state !== 'pass' && ball.state !== 'held' && ball.state !== 'tee') stepBall(ball, dt);
 }

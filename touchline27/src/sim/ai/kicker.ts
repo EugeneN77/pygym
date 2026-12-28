@@ -1,11 +1,12 @@
 /** When the computer kicks out of the hand, and where to. */
-import { minds, shapes } from '../../config/play';
-import { PITCH } from '../../config/rules';
+import { minds, penalties, shapes } from '../../config/play';
+import { PITCH, rules } from '../../config/rules';
 import { roll, type Stream } from '../../core/rng';
-import { dir, inOwn22, lawsOf, other } from '../flow';
+import { chance, dir, inOwn22, lawsOf, other } from '../flow';
 import { ready, startKick } from '../kicking';
 import { canRun } from '../movement';
-import type { MatchState, PlayerState } from '../types';
+import { canChoose, toPosts, type Choice } from '../penalty';
+import type { MatchState, PlayerState, Team } from '../types';
 
 /** With time up, somebody kicks the ball into touch, from near enough to it: when their side leads, before half-time when they are far from a try, and in the end when it is a draw. */
 export function endIt(state: MatchState, p: PlayerState): boolean {
@@ -27,4 +28,14 @@ export function kickAway(state: MatchState, p: PlayerState, time: number, rng: S
   // Long ones go towards the nearer touchline, to come down in the field.
   if (deep || ground) startKick(state, 'punt', Math.sign(p.x || 1) * (0.2 + 0.4 * roll(rng)) * (Math.abs(p.x) > 22 ? 0.2 : 1), 0.7 + 0.3 * roll(rng));
   else startKick(state, 'chip', (roll(rng) - 0.5) * 0.8, 0.05 + 0.15 * roll(rng));
+}
+
+/** What a side makes of its penalty. Late in the match the score decides, before that how near the posts and the line are. */
+export function choiceOf(state: MatchState, team: Team): Choice {
+  const ahead = state.score[team] - state.score[other(team)], posts = canChoose(state, team, 'posts'), left = PITCH.halfLength - state.penalty!.z * dir(team), last = state.half === 2 && state.clock < penalties.late;
+  // With a lead and no time left they only have to put it out.
+  if (last && state.lastPlay && ahead > 0) return 'tap';
+  if (last && ahead <= 0) return posts && ahead >= -rules.penaltyPoints ? 'posts' : 'touch';
+  if (posts && toPosts(state) <= penalties.reach && chance(state, 'kick') < penalties.likes) return 'posts';
+  return left <= penalties.tapsFrom && chance(state, 'kick') < penalties.taps ? 'tap' : 'touch';
 }

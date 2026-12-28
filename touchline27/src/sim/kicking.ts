@@ -20,7 +20,7 @@ const wayOf = (team: Team, aimX: number, most: number): number => wrapAngle(onwa
 /** What a kick by the user would be if it began now: its heading and range. Null when there is none to aim. For the guide on the turf. */
 export function aimOf(state: MatchState): { kind: KickKind; way: number; range: number } | null {
   const { restart, power, ball, players } = state;
-  if (state.phase === 'restart' && restart?.team === 0 && ball.holder >= 0 && !state.kick) {
+  if (state.phase === 'restart' && restart?.team === 0 && restart.kind !== 'penaltyTouch' && ball.holder >= 0 && !state.kick) {
     const short = state.stickY < -kicks.pullBack; return { kind: 'dropKick', way: wayOf(0, state.stickX, kicks.asideRestart), range: short ? (kicks.shortFrom + kicks.shortTo) / 2 : (kicks.deepFrom + kicks.deepTo) / 2 };
   }
   if (power <= 0 || !canKick(state, 0)) return null;
@@ -43,13 +43,17 @@ export function startKick(state: MatchState, kind: KickKind, aimX: number, power
   emit(state, { type: 'windUp', player: p.id, kick: kind, launchIn: contact });
 }
 
-/** A kick at goal that is to pass so far beside the middle of the posts, metres to the right of the screen. The boot meets the ball where the kicker's `mark` is. */
-export function startGoalKick(state: MatchState, p: PlayerState, error: number, way: number): void {
-  const { contact } = kickTimes('dropKick');
-  state.kick = { by: p.id, kind: 'dropKick', restart: null, time: 0, launched: false, way, range: 0, vx: 0, vz: 0, fromX: p.x, fromZ: p.z, home: false, half: false, goal: error };
+/** Somebody who stands still begins a kick that way. */
+function begin(state: MatchState, p: PlayerState, kind: KickKind, way: number, range: number, restart: Kick['restart'], goal: number | null): void {
+  const { contact } = kickTimes(kind);
+  state.kick = { by: p.id, kind, restart, time: 0, launched: false, way, range, vx: 0, vz: 0, fromX: p.x, fromZ: p.z, home: false, half: false, goal };
   p.mode = 'busy'; p.act = 'kick'; p.busy = contact + timing.followThrough;
-  emit(state, { type: 'windUp', player: p.id, kick: 'dropKick', launchIn: contact });
+  emit(state, { type: 'windUp', player: p.id, kick: kind, launchIn: contact });
 }
+/** A kick at goal that is to pass so far beside the middle of the posts, metres to the right of the screen. The boot meets the ball where the kicker's `mark` is. */
+export const startGoalKick = (state: MatchState, p: PlayerState, kind: KickKind, error: number, way: number): void => begin(state, p, kind, way, 0, null, error);
+/** A punt that way and so far, whatever the stick says. */
+export const kickOut = (state: MatchState, p: PlayerState, way: number, range: number, restart: Kick['restart']): void => begin(state, p, 'punt', way, range, restart, null);
 
 /** The ball has left the hands of the kicker, so that a tackle comes too late. */
 export const ballGone = (kick: Kick): boolean => kick.launched || kick.time > (kickTimes(kick.kind).drop ?? 0);
@@ -79,7 +83,7 @@ function strike(state: MatchState, p: PlayerState, kick: Kick): void {
   launch(ball, [fromX, y, fromZ], toX, toZ, heightFor(hangTime(kick.range), y));
   ball.state = 'kick'; ball.last = p.id; state.landing = { x: toX, z: toZ, in: hangTime(kick.range) }; state.called = 9;
   kick.home = !state.brought; kick.half = !kick.restart && !state.broughtHalf && fromZ * dir(p.team) < 0;
-  if (kick.restart) { state.restart = null; state.attacking = other(p.team); state.phaseCount = 1; enter(state, 'open'); }
+  if (kick.restart) { state.restart = null; if (kick.restart !== 'penaltyTouch') state.attacking = other(p.team); state.phaseCount = 1; enter(state, 'open'); }
   else { state.stats.kicks[p.team]++; for (const q of players) if (q.team === p.team && (q.z - p.z) * dir(p.team) > 0.3) q.onside = false; }
 }
 

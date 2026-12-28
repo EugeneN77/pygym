@@ -8,6 +8,7 @@ export const POSTS = Object.freeze({ gap: 5.6, crossbar: 3.0, height: 16 });
 export const rules = defineConfig('rules', {
   tryPoints: 5,
   conversionPoints: 2,
+  penaltyPoints: 3,
   /** How far in front of the goal line a conversion is taken. */
   conversionFrom: 25,
   /** Play stands still this long after a try, and between the halves. */
@@ -30,7 +31,7 @@ export const rules = defineConfig('rules', {
   /** So long after time, seconds, a half also ends when the side in front wins the ball in a ruck. They would only have to kick it out. */
   longEnough: 60,
 }, {
-  tryPoints: [1, 10], conversionPoints: [1, 5], conversionFrom: [10, 45], tryPause: [1, 10], halfTimePause: [1, 30],
+  tryPoints: [1, 10], conversionPoints: [1, 5], penaltyPoints: [1, 5], conversionFrom: [10, 45], tryPause: [1, 10], halfTimePause: [1, 30],
   tenMetres: [5, 20], fiveMetres: [3, 10], passReach: [5, 30], passAcross: [0, 3], ruckCommit: [0.2, 5],
   goalHeight: [3, 5], goalWidth: [1, 2.8], tackledShort: [0, 2], onsideRun: [1, 20], longEnough: [0, 600],
 });
