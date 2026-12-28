@@ -236,6 +236,17 @@ After a change to movement alone, this takes a few seconds:
 npm run motion
 ```
 
+## Names
+
+The players have made-up surnames. A build of your own can show real starters instead. Give it a markdown file with a table for each team, headed `### South Africa (RSA)`, with the columns Shirt, Starter and Position and one row for each of fifteen shirts:
+
+```bash
+npm run names -- path/to/sheets.md
+npm run build
+```
+
+The names go to `names.local.json`, which stays out of the repository. Delete that file to go back to the made-up names.
+
 ## Numbers to change
 
 All but `shots.ts` and `match.ts` check their numbers at start-up, so a typo fails at once instead of looking odd.

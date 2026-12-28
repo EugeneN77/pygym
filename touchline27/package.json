@@ -1,6 +1,6 @@
 {
   "name": "touchline27",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,6 +10,7 @@
     "serve": "node scripts/serve.mjs",
     "assets": "tsx pipeline/run.ts",
     "motion": "tsx pipeline/motion.ts",
+    "names": "tsx pipeline/names.ts",
     "season": "tsx scripts/season.ts",
     "judge": "tsx scripts/judge.ts"
   },

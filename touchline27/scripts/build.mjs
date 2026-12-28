@@ -8,9 +8,12 @@ import sharp from 'sharp';
 const root = fileURLToPath(new URL('..', import.meta.url));
 await rm(`${root}dist`, { recursive: true, force: true });
 await mkdir(`${root}dist`, { recursive: true });
+// Real starters, if `npm run names` was given team sheets.
+const names = existsSync(`${root}names.local.json`) ? await readFile(`${root}names.local.json`, 'utf8') : 'null';
 await build({
   entryPoints: [`${root}src/main.ts`],
   // Whatever is imported later, such as the physics, becomes a file of its own.
+  define: { __NAMES__: names },
   outdir: `${root}dist`, chunkNames: '[name]', splitting: true,
   bundle: true, format: 'esm', target: 'chrome100', minify: true, legalComments: 'none', logLevel: 'warning',
 });

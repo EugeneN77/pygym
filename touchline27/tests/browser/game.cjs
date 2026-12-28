@@ -1,4 +1,5 @@
 // The game as somebody plays it: start screen, match, pause, full time, and what may come between. Usage: node tests/browser/game.cjs
+const { existsSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { open, check, finish, out } = require('./helpers.cjs');
 
@@ -98,6 +99,8 @@ async function display() {
   // A match with line-outs, and with tries and conversions by the user's side. Scrums are too rare to wait for.
   await go('?still=1&auto=1&seed=7'); await page.click('.ball');
   await page.waitForFunction(() => [...document.querySelectorAll('.flag')].every(f => f.complete));
+  const sheets = existsSync(join(__dirname, '../../names.local.json')) ? JSON.parse(readFileSync(join(__dirname, '../../names.local.json'), 'utf8')) : null;
+  if (sheets) { const squads = await page.evaluate(() => window.__tl27.play.session.match.squads.map(s => s.map(({ shirt, name }) => [shirt, name]))); check('the names are those of the team sheets', ['RSA', 'NZL'].every((code, i) => squads[i].length === 7 && squads[i].every(([shirt, name]) => sheets[code][shirt - 1] === name)), JSON.stringify(squads)); }
   // One look every quarter of a second, all through the match.
   const looks = await page.evaluate(() => { const list = [], { play, advance } = window.__tl27, s = play.session.match.state; let after = 0; while (after < 3 && list.length < 4000) { advance(15); list.push(window.look()); if (s.phase === 'fullTime') after += 0.25; } return list; });
   const all = (name, pass, from = looks) => { const bad = from.filter(l => !pass(l)); check(`${name} (${from.length} looks)`, from.length > 0 && bad.length === 0, bad.length ? `${bad.length} wrong, first ${JSON.stringify(bad[0])}` : ''); };
@@ -109,7 +112,7 @@ async function display() {
   all('and none when nobody of theirs has it', l => !l.marks.includes('carrier'), looks.filter(l => l.holder < 7));
   all('the ring where the ball comes down', l => l.marks.includes('landing') === l.landing);
   all('the guide of a kick only for somebody who may kick', l => !l.marks.includes('guide') || l.phase === 'restart' || l.phase === 'open' || l.phase === 'tap');
-  const named = looks.filter(l => l.plate); all('the name is that of the player under the thumb', l => l.plate.text === l.plate.want && /^\d+ [A-Z' -]+$/.test(l.plate.text), named);
+  const named = looks.filter(l => l.plate); all('the name is that of the player under the thumb', l => l.plate.text === l.plate.want && /^\d+ (Mc)?[A-Z' -]+$/.test(l.plate.text), named);
   all('and stands over their head', l => Math.abs(l.plate.dx) < 2 && l.plate.dy < 0 && l.plate.dy > -14, named);
   all('the meter only for the own kick at goal', l => l.meterShown === l.aims); all('its green part is as wide as the goal', l => Math.abs(l.green - Math.min(1, 2.72 / l.meter.spread)) < 0.01, looks.filter(l => l.meterShown));
   all('no power without a kick', l => l.bar === l.power > 0); all('nothing on the buttons, on each other or off the screen', l => l.overlaps.length === 0); all('nobody is drawn with bones that were not moved', l => !l.coarse);
