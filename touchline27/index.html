@@ -79,6 +79,34 @@
   .stick::before { content: ''; position: absolute; width: 112px; height: 112px; left: -56px; top: -56px; border-radius: 50%; border: 2.5px solid var(--chalk); background: rgba(9, 24, 17, .34); }
   .stick i { position: absolute; width: 50px; height: 50px; left: -25px; top: -25px; border-radius: 50%; border: 5px solid var(--you); background: rgba(9, 24, 17, .55); }
   .stick[data-held] i { background: var(--you); }
+
+  /* The match display. Nothing on it can be touched. */
+  .hud { position: fixed; inset: 0; pointer-events: none; user-select: none; overflow: hidden; }
+  .hud b, .hud strong, .hud time { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .board { position: absolute; left: max(16px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); background: var(--glass); border-radius: 4px; overflow: hidden; }
+  .score { display: flex; align-items: center; height: 36px; padding-left: 8px; } .score b { font-size: 18px; padding: 0 9px; }
+  .score strong { min-width: 38px; height: 100%; padding: 0 7px; display: grid; place-items: center; font-size: 25px; line-height: 1; background: var(--chalk); color: var(--turf); } .score strong + strong { border-left: 2px solid var(--turf); }
+  .flag { width: 28px; height: 21px; border-radius: 2px; }
+  .score time { flex: 1; text-align: right; min-width: 66px; padding-right: 12px; font-size: 20px; } .board[data-last] time { color: var(--ball); }
+  .where { display: flex; align-items: center; gap: 14px; height: 25px; padding: 0 10px 0 12px; }
+  /* The pitch from the user's own line to the other one, with the ball on it. */
+  .way { position: relative; flex: none; height: 12px; width: 110px; background: linear-gradient(var(--chalk), var(--chalk)) 0 50% / 100% 2px no-repeat, linear-gradient(90deg, var(--chalk) 2px, transparent 2px 23px, var(--chalk) 23px 25px, transparent 25px 54px, var(--chalk) 54px 56px, transparent 56px 85px, var(--chalk) 85px 87px, transparent 87px 108px, var(--chalk) 108px); }
+  .way i { position: absolute; left: -7px; top: 1px; width: 14px; height: 10px; border-radius: 50%; background: var(--ball); box-shadow: 0 0 0 2px var(--turf); }
+  .now { font-size: 15px; line-height: 1; white-space: nowrap; min-width: 11.6em; font-variant-numeric: tabular-nums; }
+  /* It has no size of its own: name and power bar stand on the point above the head. */
+  .plate { position: absolute; left: 0; top: 0; width: 0; height: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; } .plate > * { flex: none; }
+  .plate span { display: block; padding: 2px 7px 3px; font: 700 14px/1 Barlow, sans-serif; white-space: nowrap; background: var(--glass); border-bottom: 2px solid var(--you); }
+  .power { width: 92px; height: 9px; background: var(--glass); border: 1px solid var(--chalk); overflow: hidden; } .power i { display: block; height: 100%; background: var(--ball); transform-origin: 0 50%; }
+  /* Advice stands at the top, where no player is. */
+  .prompt { position: absolute; left: 50%; top: max(14px, env(safe-area-inset-top)); transform: translateX(-12%); padding: 6px 12px 7px; font-weight: 700; font-size: 17px; line-height: 1.15; background: var(--glass); border-radius: 4px; max-width: 270px; text-align: center; } .prompt:empty { display: none; }
+  .meter { position: absolute; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); transform: translateX(-54%); display: flex; align-items: center; gap: 12px; } .meter b { font-size: 20px; min-width: 26px; }
+  .track { position: relative; width: 300px; height: 22px; background: var(--glass); border: 2px solid var(--chalk); border-radius: 4px; box-sizing: content-box; }
+  .green { position: absolute; left: 50%; top: 0; bottom: 0; transform: translateX(-50%); background: #37b26a; }
+  .pointer { position: absolute; left: calc(50% - 3px); top: -7px; bottom: -7px; width: 6px; border-radius: 3px; background: var(--ball); box-shadow: 0 0 0 2px var(--turf); }
+  .call { position: absolute; left: 50%; top: 78px; transform: translateX(-50%); display: flex; height: 34px; font-weight: 700; border-radius: 4px; overflow: hidden; }
+  .call > * { display: grid; place-items: center; padding: 0 12px; white-space: nowrap; } .call b { background: var(--chalk); color: var(--turf); font-size: 21px; } .call span { background: var(--glass); font-size: 18px; } .call span:empty { display: none; }
+  .call[data-big] { height: 58px; } .call[data-big] b { font-size: 42px; padding: 0 18px; } .call[data-big] span { font-size: 26px; padding: 0 18px; }
+  .thumb { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); width: 254px; height: 178px; visibility: hidden; }
 </style>
 </head>
 <body>

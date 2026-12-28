@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { averageVisible, cameraOver, conversionCamera, fullMatch, highBalls, inPicture, shareInside } from './helpers/camera';
+import { averageVisible, cameraOver, conversionCamera, fullMatch, highBalls, inPicture, shareInside, cameraAt } from './helpers/camera';
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -15,3 +15,8 @@ describe('the match camera', () => {
   });
   test('comes down low for a try', () => { const tries = first.filter(f => f.mode === 'try'); expect(tries.length).toBeGreaterThan(0); expect(Math.min(...tries.map(f => f.eye.y))).toBeLessThan(1.5); });
 });
+
+test('it looks up the pitch from every place in it, the corners of the own in-goal too', () => {
+  for (const x of [-36, -30, -15, 0, 15, 30, 36]) for (const z of [-56, -20, 30, 45, 52, 56]) { const c = cameraAt(x, z); expect(Math.abs(c.yaw), `${x} ${z}`).toBeLessThan(55); expect(c.inPicture, `${x} ${z}`).toBe(true); }
+});
+test('at the end of a half it shows the pitch, wherever the ball has gone', () => { for (const [x, z] of [[-34, 60], [34, -60], [30, 66], [0, 0]]) expect(Math.abs(cameraAt(x, z, 'fullTime').yaw)).toBeLessThan(35); });

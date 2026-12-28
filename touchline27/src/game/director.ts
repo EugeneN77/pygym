@@ -21,6 +21,8 @@ import type { Snapshot } from './session';
 export interface Director {
   /** Where everybody is drawn and how they move, for the animator. */
   readonly agents: AgentState[];
+  /** The level at which the picture draws each player. Nobody is worked out more coarsely than that. */
+  readonly drawn: Uint8Array;
   /** The ball as drawn: its place, then its rotation. */
   readonly ball: Float64Array;
   /** Whose hands it is in, −1 for nobody's. */
@@ -45,7 +47,7 @@ const SURE = 0.5, SIDES = { every: 1.2, clear: 1.5 };
 const LOW = { from: 3, full: 1.6 };
 /** Where the ball is caught at the least, seen from the shoulders: metres ahead, and below from and to. */
 const ARMS = { ahead: 0.3, above: 0.02, below: 0.4 };
-/** Players this near to the ball are drawn in full detail, metres. */
+/** Players this near to the ball are worked out in full detail, metres. */
 const DETAIL = { within: 14, beyond: 17 };
 /** Seconds between two cuts of the same player, how much of the run-up to the plant is left out, and the slowest pace for one, m/s. */
 export const CUT = { every: 0.9, plantIn: 0.1, from: 2.5 };
@@ -67,7 +69,7 @@ const LAYS = 0.1;
 const enum Bound { None, Ruck, Steal, Scrum, Lineout }
 
 class Directing implements Director {
-  readonly agents: AgentState[]; readonly ball = new Float64Array(7);
+  readonly agents: AgentState[]; readonly drawn: Uint8Array; readonly ball = new Float64Array(7);
   holder = -1; time = 0;
   /** How far the picture is behind the rules, and since the last picture, seconds. */
   private lag = 0; private dt = STEP;
@@ -103,7 +105,7 @@ class Directing implements Director {
 
   constructor(private readonly animator: Animator) {
     const n = this.n = animator.count; this.room = new Room(animator); this.yields = new Uint8Array(n);
-    this.agents = Array.from({ length: n }, () => newAgent());
+    this.agents = Array.from({ length: n }, () => newAgent()); this.drawn = new Uint8Array(n).fill(2);
     this.speeds = new Float64Array(n * 3); this.shift = new Float64Array(n * 3); this.aims = new Float64Array(n * 4).fill(NaN);
     this.bound = new Uint8Array(n); this.slot = new Uint8Array(n); this.frames = new Uint16Array(n); this.cutAt = new Float64Array(n).fill(-9);
     this.spinning = new Float64Array(n).fill(-1); this.mood = new Float64Array(n).fill(Infinity); this.glad = new Uint8Array(n);
@@ -151,7 +153,7 @@ class Directing implements Director {
         spinning[i] += dt; const f = Math.min(turn.frames - 1, spinning[i] * 60), g = Math.min(turn.frames - 2, Math.floor(f)), { travel } = turn;
         if (this.animator.current(i) !== 'spin' && spinning[i] > dt || spinning[i] >= turn.seconds) { a.heading += this.turned(i); this.unspin(i); } else a.heading += travel[g * 3 + 2] + (travel[g * 3 + 5] - travel[g * 3 + 2]) * (f - g);
       }
-      const far = hypot(a.x - ball.x, a.z - ball.z); a.level = far < DETAIL.within ? 0 : far > DETAIL.beyond ? 1 : a.level;
+      const far = hypot(a.x - ball.x, a.z - ball.z); a.level = Math.min(far < DETAIL.within ? 0 : far > DETAIL.beyond ? 1 : a.level, this.drawn[i]) as 0 | 1 | 2;
     }
   }
 

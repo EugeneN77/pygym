@@ -3,6 +3,7 @@ import { hooks } from './debug';
 import { boardScene } from './dev/board';
 import { clipScene } from './dev/clip';
 import { lineupScene } from './dev/lineup';
+import { liveScene } from './dev/live';
 import { movesScene } from './dev/moves';
 import { playersScene } from './dev/players';
 import { shotsScene } from './dev/shots';
@@ -21,6 +22,7 @@ try {
   if (query.get('scene') === 'board') await boardScene(canvas, query);
   if (query.get('scene') === 'clip') await clipScene(canvas);
   if (query.get('scene') === 'shots') await shotsScene(canvas);
+  if (query.get('scene') === 'live') await liveScene(canvas, query);
   if (query.get('scene') === 'touch') touchScene();
   if (!hooks.failed) hooks.ready = true;
 } catch (error) {

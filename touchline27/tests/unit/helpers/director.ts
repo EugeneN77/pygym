@@ -40,3 +40,12 @@ export function placesOf(): { farthest: number } {
   }
   return { farthest };
 }
+/** The level at which somebody far from the ball, and somebody next to it, is worked out when the picture draws everybody at this one. */
+export function levelsFor(drawn: 0 | 1 | 2): { far: number; near: number } {
+  const m = openPlay({ carrier: [0, 0], foes: [[0, -3], [30, 30]] }), { state } = m, director = createDirector(new Animator(clips, moves, players, 14, 1)), { ball } = state;
+  const before = { x: Float64Array.from(state.players, p => p.x), z: Float64Array.from(state.players, p => p.z), facing: Float64Array.from(state.players, p => p.facing), ball: Float64Array.of(ball.x, ball.y, ball.z) };
+  director.drawn.fill(drawn); for (let n = 0; n < 3; n++) { state.time += STEP; director.update(m, before, 1, STEP, []); }
+  const away = (i: number): number => hypot(state.players[i].x - ball.x, state.players[i].z - ball.z), ids = state.players.map(p => p.id).sort((a, b) => away(a) - away(b));
+  if (!(away(ids[0]) < 5 && away(ids[13]) > 20)) throw new Error('nobody is near the ball or nobody is far from it');
+  return { near: director.agents[ids[0]].level, far: director.agents[ids[13]].level };
+}

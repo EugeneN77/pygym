@@ -17,6 +17,16 @@ export const hangTime = (range: number): number => kicks.hangs + (kicks.hangsMos
 /** Heading of a kick that is aimed from −1, left on the screen, to 1. */
 const wayOf = (team: Team, aimX: number, most: number): number => wrapAngle(onward(team) - clamp(aimX, -1, 1) * most * DEG * dir(team));
 
+/** What a kick by the user would be if it began now: its heading and range. Null when there is none to aim. For the guide on the turf. */
+export function aimOf(state: MatchState): { kind: KickKind; way: number; range: number } | null {
+  const { restart, power, ball, players } = state;
+  if (state.phase === 'restart' && restart?.team === 0 && ball.holder >= 0 && !state.kick) {
+    const short = state.stickY < -kicks.pullBack; return { kind: 'dropKick', way: wayOf(0, state.stickX, kicks.asideRestart), range: short ? (kicks.shortFrom + kicks.shortTo) / 2 : (kicks.deepFrom + kicks.deepTo) / 2 };
+  }
+  if (power <= 0 || !canKick(state, 0)) return null;
+  return { kind: power < kicks.chip ? 'chip' : 'punt', way: wayOf(0, state.stickX, kicks.aside), range: kickRange(players[ball.holder].punt, power) };
+}
+
 /** Whether whoever has the ball may kick it now. */
 export const canKick = (state: MatchState, team: Team): boolean => state.phase === 'open' && state.attacking === team && holderOf(state)?.mode === 'free' && !state.pass && !state.kick;
 /** Whoever has just bent down for the ball, or caught it, needs a moment before they can kick it. */

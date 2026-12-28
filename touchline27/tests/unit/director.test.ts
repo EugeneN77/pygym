@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 import { SELDOM, WORST } from '../../src/dev/judge';
-import { carryWith, judge, movesPlayed, placesOf } from './helpers/director';
+import { carryWith, judge, levelsFor, movesPlayed, placesOf } from './helpers/director';
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -17,3 +17,7 @@ test('two hands on the ball only when someone is close', () => { expect(carryWit
 test('the ball is carried in the arm away from the tackler', () => { expect(carryWith({ defenderAt: 12, side: 'L' })).toBe('right'); expect(carryWith({ defenderAt: 12, side: 'R' })).toBe('left'); });
 test('three frames of stall lose no event', () => expect(movesPlayed({ stalls: true })).toEqual(movesPlayed({ stalls: false })));
 test('nobody slides across the pitch when everybody is moved to a set piece', () => expect(placesOf().farthest).toBeLessThan(0.5));
+
+test('nobody is drawn with bones that were not moved, however far from the ball they are', () => {
+  expect(levelsFor(0)).toEqual({ near: 0, far: 0 }); expect(levelsFor(1)).toEqual({ near: 0, far: 1 }); expect(levelsFor(2)).toEqual({ near: 0, far: 1 });
+});

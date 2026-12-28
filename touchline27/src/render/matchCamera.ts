@@ -27,6 +27,8 @@ const FROM_SEATS = 1.5, FROM_PEOPLE = 1.3, LOW = 2.4;
 const EDGE = { carrier: 0.5, ball: 0.72, other: 0.86 };
 /** A kick shakes nobody below this speed, m/s, and most from this one on. */
 const HEAVY = { from: 4, most: 9 };
+/** At the end of a half it shows where most players are, this far from the middle of the pitch at most, wherever the ball was left. */
+const REST = { x: 12, z: 25 };
 const STEP = 1 / 60;
 
 class Following implements MatchCamera {
@@ -37,7 +39,7 @@ class Following implements MatchCamera {
   private yaw = 0; private pitch = 0; private yawing = 0; private pitching = 0; private toYaw = 0; private toPitch = 0; private toFov: number = c.fov;
   private jump = true; private time = 0; private hitAt = -9; private hits = 0;
   /** The place of a kick at goal or a restart, and seconds since a try. */
-  private markX = 0; private markZ = 0; private tryFor = 0; private side = 1;
+  private markX = 0; private markZ = 0; private tryFor = 0; private side = 1; private restX = 0; private restZ = 0;
 
   constructor(private readonly plan: StadiumPlan) {}
   cut(): void { this.jump = true; }
@@ -83,7 +85,8 @@ class Following implements MatchCamera {
   }
 
   private place(state: MatchState): void {
-    const { want, mode, plan } = this, { ball, kick, landing, players, scored } = state, x = clamp(ball.x, -PITCH.halfWidth - 2, PITCH.halfWidth + 2), z = clamp(ball.z, -PITCH.halfLength - PITCH.inGoal, PITCH.halfLength + PITCH.inGoal);
+    const { want, mode, plan } = this, { ball, kick, landing, players, scored } = state, end = mode === 'end'; let x = clamp(ball.x, -PITCH.halfWidth - 2, PITCH.halfWidth + 2), z = clamp(ball.z, -PITCH.halfLength - PITCH.inGoal, PITCH.halfLength + PITCH.inGoal);
+    if (end) { x = z = 0; for (const p of players) { x += p.x / players.length; z += p.z / players.length; } this.restX = x = clamp(x, -REST.x, REST.x); this.restZ = z = clamp(z, -REST.z, REST.z); }
     this.toFov = mode === 'kick' ? c.kickFov : mode === 'goal' ? c.goalFov : mode === 'try' ? c.tryFov : c.fov;
     if (mode === 'try') { const p = players[scored!.player]; want.set(p.x + this.side * c.trySide, c.tryUp, p.z + c.tryBack); return; }
     if (mode === 'kick' || mode === 'goal') {
@@ -96,7 +99,7 @@ class Following implements MatchCamera {
     // Behind the play, or behind where a kick comes down. A kick by an opponent is on its way there from the run-up on.
     let nearest = z; if (landing) nearest = Math.max(z, landing.z); else if (kick && !kick.launched) nearest = Math.max(z, z - kick.range * Math.cos(kick.way));
     let eyeZ = nearest + c.back; const eyeX = x * c.across + c.right, most = nearest + c.backMost;
-    if (mode === 'end') eyeZ = most;
+    if (end) eyeZ = most;
     else {
       if (ball.holder >= 0) eyeZ += Math.max(0, players[ball.holder].vz) * c.trails;
       const see = (px: number, pz: number): void => { eyeZ = Math.max(eyeZ, pz + Math.max(c.back * 0.6, Math.abs(px - eyeX) / (Math.tan(c.fov / 2 * RAD) * WIDE * EDGE.other))); };
@@ -129,6 +132,7 @@ class Following implements MatchCamera {
     const yawTo = (x: number, z: number): number => Math.atan2(x - at.x, Math.max(0.5, at.z - z)), pitchTo = (x: number, y: number, z: number): number => Math.atan2(y - at.y, Math.max(0.5, hypot(x - at.x, at.z - z)));
     const high = this.toFov / 2 * RAD, wide = Math.atan(Math.tan(high) * WIDE);
     if (mode === 'try') { const p: PlayerState = players[scored!.player]; this.toYaw = yawTo(p.x, p.z); this.toPitch = pitchTo(p.x, 0.8, p.z); return; }
+    if (mode === 'end') { this.toYaw = yawTo(this.restX, this.restZ - c.ahead); this.toPitch = pitchTo(this.restX, 0.9, this.restZ - c.ahead); return; }
     if (mode === 'kick') { this.toYaw = yawTo(state.phase === 'conversion' ? 0 : this.markX, -PITCH.halfLength); this.toPitch = -2.5 * RAD; } else if (mode === 'goal') { this.toYaw = yawTo(this.markX * 0.5, this.markZ); this.toPitch = -5.5 * RAD; }
     else { this.toYaw = yawTo(ball.x, ball.z - c.ahead); this.toPitch = pitchTo(ball.x, 0.9, ball.z - c.ahead); }
     // Whatever there is to see pulls the picture over until it is inside, and what matters most comes last.

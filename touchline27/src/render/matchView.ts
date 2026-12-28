@@ -42,10 +42,9 @@ export function createMatchView(renderer: THREE.WebGLRenderer, assets: Assets, {
   const distance = new Float32Array(count), priority = new Uint8Array(count), levels = new Uint8Array(count).fill(1), next = new Uint8Array(count);
   const focus = new THREE.Vector3(), target = new THREE.Vector3();
   let time = 0;
-  const pick = (agents: readonly AgentState[]): void => {
+  const pick = (agents: readonly AgentState[]): Uint8Array => {
     for (let i = 0; i < count; i++) distance[i] = Math.hypot(agents[i].x - camera.position.x, camera.position.y - 1, agents[i].z - camera.position.z);
-    pickLevels(distance, priority, quality.nearPlayers, levels, next); levels.set(next);
-    for (let i = 0; i < count; i++) agents[i].level = levels[i] as 0 | 1 | 2;
+    pickLevels(distance, priority, quality.nearPlayers, levels, next); levels.set(next); return levels;
   };
   const present = (dt: number, from: Animator): void => {
     time += dt;
@@ -77,9 +76,9 @@ export function createMatchView(renderer: THREE.WebGLRenderer, assets: Assets, {
       camera.lookAt(target); camera.updateMatrixWorld(); focus.copy(sharp);
     },
     /** Moves players, crowd and rain on by `dt` seconds. Aim the camera first. */
-    update(dt: number, agents: readonly AgentState[]) { pick(agents); animator.update(dt, agents); present(dt, animator); },
-    /** The same in two parts, for whoever moves the players in between: how much detail each of them gets, and then the picture. */
-    choose(agents: readonly AgentState[]) { pick(agents); },
+    update(dt: number, agents: readonly AgentState[]) { pick(agents); for (let i = 0; i < count; i++) agents[i].level = levels[i] as 0 | 1 | 2; animator.update(dt, agents); present(dt, animator); },
+    /** The same in two parts, for whoever moves the players in between: the level at which each of them is drawn, none of whom may be worked out more coarsely, and then the picture. */
+    choose(agents: readonly AgentState[]): Uint8Array { return pick(agents); },
     present(dt: number, from: Animator) { present(dt, from); },
     render() { post.render(); },
     dispose() { for (const part of [post, marks, players, effects, lighting, pitch, crowd, stadium]) part.dispose(); },

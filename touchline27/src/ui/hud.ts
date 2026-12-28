@@ -1,0 +1,118 @@
+/** The match display: scoreboard, name plate, advice, the meter of a kick at goal, and what has just happened. It writes to the page only what has changed. */
+import { Vector3, type Camera } from 'three';
+import { PITCH, rules } from '../config/rules';
+import { clamp } from '../core/math';
+import { buttonsOf } from '../sim/buttons';
+import type { Match, MatchState, Phase, PieceKind, SimEvent, SquadPlayer, Team } from '../sim/types';
+import { other } from '../game/nations';
+import { el } from './theme';
+
+const PIECES: Record<PieceKind, string> = { kickOff: 'Kick-off', dropOut: '22 drop-out', freeKick: 'Free kick', lineout: 'Lineout', scrum: 'Scrum' };
+const PHASES: Partial<Record<Phase, string>> = { lineout: 'Lineout', scrum: 'Scrum', tap: 'Tap and go', try: 'Try', conversion: 'Conversion' };
+
+/** The line under the score. The distance is what the side with the ball still has to go. */
+export function statusLine(state: MatchState): string {
+  const { phase, restart } = state;
+  if (phase === 'halfTime') return 'Half-time';
+  if (phase === 'fullTime') return 'Full time';
+  if (state.lastPlay) return 'Last play';
+  const half = state.half === 1 ? '1st half' : '2nd half', what = phase === 'restart' ? PIECES[restart?.kind ?? 'kickOff'] : PHASES[phase];
+  if (what) return `${half} · ${what}`;
+  const far = PITCH.halfLength + state.ball.z * (state.attacking === 0 ? 1 : -1);
+  return `${half} · Phase ${state.phaseCount} · ${Math.max(0, Math.round(far))} m`;
+}
+/** What to do now, for somebody who does not know the buttons yet. */
+export function promptFor(state: MatchState): string {
+  const { main, left, right, read } = buttonsOf(state);
+  if (main?.enabled) switch (main.id) {
+    case 'kickOff': return 'Aim, then tap Kick off. Pull back for a short one';
+    case 'convert': return 'Tap Convert in the green';
+    case 'secure': return 'Tap Secure';
+    case 'steal': return 'Tap Steal';
+  }
+  if (left?.id === 'offloadL' && (left.enabled || right?.enabled)) return 'Offload before you go down';
+  return read?.id === 'catch' ? 'Get under it, then tap Catch' : '';
+}
+/** Seconds as `m:ss`. It says 0:00 only when time is up. */
+export function clockText(seconds: number): string { const s = Math.max(0, Math.ceil(seconds)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
+export const plateOf = ({ shirt, name }: SquadPlayer): string => `${shirt} ${name}`;
+
+/** What is called out, and for how many seconds. */
+interface Call { title: string; more: string; for: number }
+function callOf(e: SimEvent, match: Match, codes: readonly string[]): Call | null {
+  const nameOf = (id: number): string => { const n = rules.perSide; return plateOf(match.squads[id < n ? 0 : 1][id % n]); };
+  switch (e.type) {
+    case 'try': return { title: 'Try', more: nameOf(e.player), for: rules.tryPause };
+    case 'conversion': return { title: e.good ? 'Conversion good' : 'Conversion missed', more: '', for: 1.8 };
+    case 'turnover': return { title: 'Turnover', more: codes[e.team], for: 1.4 };
+    case 'setPiece': return e.kind === 'conversion' || e.kind === 'kickOff' ? null : { title: PIECES[e.kind], more: codes[e.team], for: 1.8 };
+    case 'whistle': return e.why === 'halfTime' ? { title: 'Half-time', more: '', for: 2.5 } : null;
+    default: return null;
+  }
+}
+
+export interface Place { readonly x: number; readonly z: number }
+export interface Hud {
+  /** What is being called out, as `title|more`, or nothing. */
+  readonly call: string;
+  /** `places` are where the players are drawn, a little behind where the rules have them. */
+  update(match: Match, camera: Camera, events?: readonly SimEvent[], places?: readonly Place[]): void;
+  dispose(): void;
+}
+
+/** The name stands this high over the turf, metres. */
+const HEAD = 2.05;
+/** Half a pixel is not worth a new layout. */
+const fine = (v: number): number => Math.round(v * 2) / 2;
+
+export function createHud(root: HTMLElement): Hud {
+  const text = (e: HTMLElement): ((now: string) => void) => { let was = ''; return now => { if (now !== was) { was = now; e.textContent = now; } }; };
+  const styled = (e: HTMLElement, key: 'transform' | 'width'): ((now: string) => void) => { let was = ''; return now => { if (now !== was) { was = now; e.style[key] = now; } }; };
+  const shown = (e: HTMLElement): ((now: boolean) => void) => { let was = false; e.hidden = true; return now => { if (now !== was) { was = now; e.hidden = !now; } }; };
+
+  const flags = [el('img', 'flag'), el('img', 'flag')], codes = [el('b'), el('b')], points = [el('strong'), el('strong')], clock = el('time'), status = el('p', 'now'), spot = el('i'), way = el('div', 'way', spot);
+  for (const f of flags) f.alt = '';
+  const board = el('div', 'board', el('div', 'score', flags[0], codes[0], points[0], points[1], codes[1], flags[1], clock), el('div', 'where', way, status));
+  const power = el('i'), bar = el('div', 'power', power), name = el('span'), plate = el('div', 'plate', bar, name);
+  const green = el('i', 'green'), pointer = el('i', 'pointer'), left = el('b'), meter = el('div', 'meter', el('div', 'track', green, pointer), left);
+  const prompt = el('p', 'prompt'), title = el('b'), more = el('span'), call = el('div', 'call', title, more), thumb = el('div', 'thumb'), layer = el('div', 'hud', board, plate, prompt, meter, call, thumb);
+  root.append(layer);
+
+  const set = {
+    codes: codes.map(text), points: points.map(text), clock: text(clock), status: text(status), spot: styled(spot, 'transform'), name: text(name), plateAt: styled(plate, 'transform'), plate: shown(plate), bar: shown(bar), power: styled(power, 'transform'),
+    prompt: text(prompt), meter: shown(meter), green: styled(green, 'width'), pointer: styled(pointer, 'transform'), left: text(left), call: shown(call), title: text(title), more: text(more), last: false,
+  };
+  // The part of the screen that belongs to the right thumb, and the size of everything, looked up only when the screen changes.
+  let wide = 1, high = 1, thumbX = 0, thumbY = 0, stale = true, nations = '', said: Call | null = null, until = -1, saidAs = '';
+  const resized = (): void => { stale = true; };
+  addEventListener('resize', resized);
+  const at = new Vector3();
+
+  return {
+    get call() { return saidAs; },
+    update(match, camera, events = match.events, places = match.state.players) {
+      const { state, setup } = match, teams = [setup.nation, other(setup.nation)];
+      if (stale) { stale = false; wide = layer.clientWidth; high = layer.clientHeight; const r = thumb.getBoundingClientRect(); thumbX = r.left; thumbY = r.top; }
+      if (nations !== setup.nation) { nations = setup.nation; teams.forEach((code, i) => { set.codes[i](code); flags[i].src = `assets/flags/${code}.webp`; }); }
+      for (const team of [0, 1] as Team[]) set.points[team](String(state.score[team]));
+      set.clock(clockText(state.clock)); set.status(statusLine(state));
+      if (state.lastPlay !== set.last) { set.last = state.lastPlay; board.toggleAttribute('data-last', set.last); }
+      // Left is the user's own line, right is the one they attack.
+      set.spot(`translateX(${fine(clamp(0.5 - state.ball.z / PITCH.halfLength / 2, 0, 1) * 110)}px)`);
+
+      const { x, z } = places[state.selected], { squads } = match; at.set(x, HEAD, z).project(camera);
+      const px = fine((at.x + 1) / 2 * wide), py = fine((1 - at.y) / 2 * high) - 6, clear = !(px > thumbX - 60 && py > thumbY), { phase } = state, inPlay = phase !== 'fullTime' && phase !== 'halfTime' && phase !== 'try' && phase !== 'conversion';
+      set.plate(inPlay && clear && at.z < 1 && Math.abs(at.x) < 0.97 && Math.abs(at.y) < 0.97);
+      set.name(plateOf(squads[0][state.selected])); set.plateAt(`translate(${px}px, ${py}px)`);
+      set.bar(state.power > 0); if (state.power > 0) set.power(`scaleX(${state.power.toFixed(2)})`);
+
+      const aims = state.meter && state.scored?.team === 0 && !state.kick ? state.meter : null; set.prompt(promptFor(state)); set.meter(aims !== null);
+      if (aims) { set.green(`${(Math.min(1, rules.goalWidth / aims.spread) * 100).toFixed(1)}%`); set.pointer(`translateX(${fine(aims.x * 150)}px)`); set.left(String(Math.ceil(aims.secondsLeft))); }
+
+      for (const e of events) { const c = callOf(e, match, teams); if (c) { said = c; until = state.time + c.for; call.toggleAttribute('data-big', c.title === 'Try'); } }
+      if (said && state.time >= until) said = null;
+      saidAs = said ? `${said.title}|${said.more}` : ''; set.call(said !== null); if (said) { set.title(said.title); set.more(said.more); }
+    },
+    dispose() { removeEventListener('resize', resized); layer.remove(); },
+  };
+}

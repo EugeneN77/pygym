@@ -71,3 +71,12 @@ export function inPicture(film: Film, what: readonly ('ball' | 'postL' | 'postR'
   const f = film[film.length - 1], z = Math.sign(f.ball[2]) * PITCH.halfLength;
   return what.every(w => w === 'ball' ? inside(f, f.ball, 0.97) : [0, POSTS.crossbar + 3].every(y => inside(f, [(w === 'postL' ? -1 : 1) * POSTS.gap / 2, y, z], 0.97)));
 }
+/** The camera that has just cut to somebody with the ball at this place, or to the end of the match with the ball there: degrees it is turned from straight up the pitch, and whether the ball is in the picture. */
+export function cameraAt(x: number, z: number, phase: Match['state']['phase'] = 'open'): { yaw: number; eye: Vector3; inPicture: boolean } {
+  const m = createMatch({ seed: 1, minutes: 1, difficulty: 'medium', nation: 'RSA', userKicks: true }), { state } = m, camera = createMatchCamera(plan);
+  Object.assign(state, { phase, restart: null, selected: 3 }); state.players.forEach((p, i) => { p.x = x * 0.6 + (i % 7) * 2 * -Math.sign(x || 1); p.z = z - 9 + (i % 3) * 3; });
+  Object.assign(state.players[3], { x, z }); Object.assign(state.ball, phase === 'open' ? { x, z, y: 1, holder: 3, state: 'held' } : { x, z, y: 0.1, holder: -1, state: 'dead' });
+  for (let i = 0; i < 300; i++) camera.update(state, [], STEP);
+  const f = { eye: camera.eye, target: camera.target, fov: camera.fov } as Frame;
+  return { yaw: Math.atan2(camera.target.x - camera.eye.x, camera.eye.z - camera.target.z) * 180 / Math.PI, eye: camera.eye, inPicture: inside(f, [x, 1, z], 0.97) };
+}
