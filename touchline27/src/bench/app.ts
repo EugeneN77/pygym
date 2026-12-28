@@ -7,14 +7,13 @@ import { ResolutionScaler } from '../render/resolution';
 import { createStats } from '../render/stats';
 import { formatReport, PRESET_NAMES, WEATHER_NAMES, type CaseResult, type DeviceInfo } from './report';
 import { BenchRunner, CASES, longTest, STANDARD, type BenchCase, type Facts, type FrameCost } from './runner';
-import { checkSupport, describeShaderError, GpuTimer, measureRefresh, MESSAGES } from './support';
+import { checkSupport, CLOSED, describePhone, describeShaderError, GpuTimer, gpuName, measureRefresh, MESSAGES } from './support';
 import { createStage, type Scene } from './stage';
 import { Ui, type Look, type Screen } from './ui';
 
 const FRAME_MS = 1000 / 60;
 
 const SAVED = 'touchline27.lastTest';
-const CLOSED: Record<string, string> = { crash: 'Android closed the page because it crashed.', memory: 'Android closed the page to free memory.' };
 
 interface Saved { results: CaseResult[]; device: DeviceInfo }
 /** The last test, kept so that a stray swipe or a crash does not cost anyone 14 minutes. */
@@ -35,16 +34,15 @@ export async function startApp(canvas: HTMLCanvasElement, query: URLSearchParams
   const cost: FrameCost = { animMs: 0, drawMs: 0, gpuMs: null };
   let facts: Facts | undefined;
   const look: Look = { shot: 'behindCarrier', weather: match.weather, preset: 'high', slow: false };
-  const device: DeviceInfo = {
-    gpu: 'unknown graphics chip', browser: /Chrome\/([\d.]+)/.exec(navigator.userAgent)?.[0].replace('/', ' ').replace(/(\.0)+$/, '') ?? 'unknown browser',
-    screen: `${Math.round(screenSize().w * devicePixelRatio)} × ${Math.round(screenSize().h * devicePixelRatio)}`, refreshHz: 0, loadMs: 0, faults: [], notes: [],
-  };
-  const ui = new Ui({ runTest: () => begin(false), longTest: () => begin(true), lookAround, lastResults, credits, toMenu, look: change });
+  const device = describePhone();
+  const ui = new Ui({ runTest: () => begin(false), longTest: () => begin(true), lookAround, lastResults, leave: () => { leave(); }, toMenu, look: change });
   const halt = (next: Screen) => { stopped = true; show(next); };
   const lost = () => { halt('message'); ui.message(MESSAGES.lost, () => location.reload()); };
 
+  // The test had the page to itself, so that nothing else takes part in the numbers.
+  const leave = (): boolean => { location.replace(location.pathname); return true; };
   // For the phone's Back gesture: false means that there is nowhere to go back to, so the app may close.
-  hooks.back = () => { if (screen === 'menu' || screen === 'message' || screen === 'problem') return false; toMenu(); return true; };
+  hooks.back = () => { if (screen === 'message' || screen === 'problem') return false; if (screen === 'menu') return leave(); toMenu(); return true; };
 
   /** Whatever goes wrong on a phone far away has to be readable there. */
   const fail = (error: unknown) => {
@@ -60,6 +58,7 @@ export async function startApp(canvas: HTMLCanvasElement, query: URLSearchParams
   const problem = checkSupport();
   if (problem) { halt('message'); ui.message(problem); return; }
   ui.starting();
+
   const closed = CLOSED[query.get('closed') ?? ''];
   if (closed) { warning = `${closed}${saved ? ' Finished results are under Last results.' : ''}`; device.notes.push(closed); }
 
@@ -73,8 +72,7 @@ export async function startApp(canvas: HTMLCanvasElement, query: URLSearchParams
   } catch (error) { fail(error); return; }
   if (stopped) return;
   const gl = renderer.getContext() as WebGL2RenderingContext, stats = createStats(renderer), timer = new GpuTimer(gl);
-  const chip = gl.getExtension('WEBGL_debug_renderer_info');
-  device.gpu = String(gl.getParameter(chip ? chip.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  device.gpu = gpuName(gl);
   // three.js would carry on without the thing it could not draw, which makes the test faster and wrong.
   renderer.debug.onShaderError = (context, program, vertex, fragment) => {
     if (context.isContextLost()) return;
@@ -103,11 +101,6 @@ export async function startApp(canvas: HTMLCanvasElement, query: URLSearchParams
   function keep(results: readonly CaseResult[]): void {
     saved = { results: [...results], device: { ...device } };
     try { localStorage.setItem(SAVED, JSON.stringify(saved)); } catch { /* a full or closed store only costs the copy */ }
-  }
-  async function credits(): Promise<void> {
-    show('credits'); ui.credits('');
-    const text = await fetch('credits.txt').then(r => (r.ok ? r.text() : Promise.reject(new Error(String(r.status))))).catch(() => 'The credits could not be opened.');
-    if (screen === 'credits') ui.credits(text);
   }
   function change(to: Partial<Look>): void { Object.assign(look, to); if (to.preset || to.weather) { scaler = new ResolutionScaler(FRAME_MS); scale = 1; } ui.look(look); }
 
@@ -171,5 +164,3 @@ export async function startApp(canvas: HTMLCanvasElement, query: URLSearchParams
   toMenu();
   requestAnimationFrame(frame);
 }
-
-function screenSize() { return { w: Math.max(window.screen.width, window.screen.height), h: Math.min(window.screen.width, window.screen.height) }; }

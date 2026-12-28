@@ -3,6 +3,7 @@ import { newAgent, type AgentState } from '../anim/animator';
 import { loadFalls } from '../anim/falls';
 import { loadAssets } from '../assets';
 import { createStage } from '../bench/stage';
+import { createGround } from '../game/ground';
 import { createMatchPicture } from '../game/picture';
 import { createSession } from '../game/session';
 import { IDLE } from '../sim/match';
@@ -36,7 +37,7 @@ export async function clipScene(canvas: HTMLCanvasElement): Promise<void> {
     /** A real match with an average person at the controls, from `from` seconds on. */
     async play(seed: number, from: number, weather: Weather = 'floodlit', more: Partial<MatchSetup> = {}) {
       const setup: MatchSetup = { seed, minutes: 3, difficulty: 'medium', nation: 'RSA', userKicks: true, autoplay: false, ...more };
-      const picture = createMatchPicture(renderer, assets, await loadFalls(assets.players), { setup, weather, quality: QUALITY.high }); picture.view.setSize(innerWidth, innerHeight);
+      const picture = createMatchPicture(createGround(renderer, assets, { weather, quality: 'high' }).view, assets, await loadFalls(assets.players), setup, weather);
       const session = createSession({ setup, picture, input: () => ({ ...IDLE, ...bot(session.match) }) }); hooks.session = session; hooks.picture_ = picture;
       while (session.match.state.time < from) session.frame(1 / 60);
       step = dt => session.frame(dt); draw = () => picture.draw();

@@ -24,7 +24,7 @@ const screenOf = page => page.evaluate(() => document.querySelector('.ui').datas
 async function start() {
   const it = await open({ ...SIZE, before: canHide }), cdp = await it.page.context().newCDPSession(it.page);
   await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: INSETS });
-  await it.go('?fast=1');
+  await it.go('?test=1&fast=1');
   return it;
 }
 
@@ -32,7 +32,6 @@ async function testFlow() {
   const { page, errors, close } = await start();
   await page.waitForTimeout(600);
   await wellPlaced(page, 'menu');
-  check('Back on the menu lets the app close', (await back(page)) === false);
 
   await page.click('text=Run test');
   await page.waitForFunction(() => window.__tl27.runner?.results.length === 1, null, { timeout: 30_000 });
@@ -80,13 +79,6 @@ async function testFlow() {
 
 async function lookFlow() {
   const { page, errors, close } = await start();
-  await page.click('text=Credits');
-  await page.waitForFunction(() => /NSF EIA-0196217/.test(document.querySelector('.text')?.textContent), null, { timeout: 5000 });
-  const credits = await page.textContent('.text');
-  check('credits carry the licences that must travel with the app', ['three.js authors', 'Permission is hereby granted', 'The Barlow Project Authors', 'SIL OPEN FONT LICENSE', 'Ian Mason, Sebastian Starke and Taku Komura', 'https://doi.org/10.1145/3522618', 'CC BY 4.0', 'cut into loops and retargeted', 'Dimforge', 'Apache License', 'TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION'].every(t => credits.includes(t)));
-  await wellPlaced(page, 'credits');
-  check('Back from the credits returns to the menu', (await back(page)) === true && (await screenOf(page)) === 'menu');
-
   await page.click('text=Look around');
   await wellPlaced(page, 'look around');
   for (const [press, wanted] of [['Rain', 'Rain'], ['Balanced', 'Balanced'], ['Close-up', 'Close-up'], ['Slow motion', 'Slow motion']]) {
@@ -120,7 +112,7 @@ const OLD = "This phone's web component is too old. Update Android System WebVie
 
 async function noWebgl() {
   const { page, go, close } = await open({ ...SIZE, before: p => p.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; }) });
-  await go('?fast=1');
+  await go('?test=1&fast=1');
   check('without WebGL 2 the WebView message shows', (await page.textContent('.big')) === OLD && (await back(page)) === false);
   await close();
 }

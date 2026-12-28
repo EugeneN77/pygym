@@ -1,0 +1,35 @@
+/** The start screen and the settings, over the stadium in which the next match waits. */
+import { PRESET_NAMES } from '../bench/report';
+import { CHOICES, type Settings } from '../save/store';
+import { ball, choice, flag, onOff } from './parts';
+import { button, el, type Child } from './theme';
+import { LEVELS, NATIONS, WEATHERS } from './words';
+
+export interface StartHandlers { change(to: Partial<Settings>): void; play(): void; settings(): void; credits(): void; phoneTest(): void; home(): void }
+
+export function startScreen(now: Settings, warning: string, on: StartHandlers): Child[] {
+  return [
+    el('div', 'side',
+      el('h1', 'name', 'Touchline Rugby 27'),
+      el('div', 'menu',
+        choice('Play as', CHOICES.nation, code => el('span', 'nation', flag(code), NATIONS[code]), now.nation, nation => on.change({ nation }), 'choice sides'),
+        choice('Minutes', CHOICES.minutes, String, now.minutes, minutes => on.change({ minutes })),
+        choice('Level', CHOICES.difficulty, d => LEVELS[d], now.difficulty, difficulty => on.change({ difficulty })),
+        choice('Kick-off', CHOICES.userKicks, mine => (mine ? 'You' : 'They'), now.userKicks, userKicks => on.change({ userKicks })),
+        choice('Weather', CHOICES.weather, w => WEATHERS[w], now.weather, weather => on.change({ weather })))),
+    el('div', 'corner', button('Settings', '', on.settings), button('Credits', '', on.credits)),
+    ...(warning ? [el('p', 'warning', warning)] : []), ball('Play', on.play),
+  ];
+}
+
+export function settingsScreen(now: Settings, on: StartHandlers): Child[] {
+  return [
+    el('div', 'side',
+      el('h1', 'name', 'Settings'),
+      el('div', 'menu',
+        choice('Graphics', CHOICES.quality, q => PRESET_NAMES[q], now.quality, quality => on.change({ quality })),
+        onOff('Sound', now.sound, sound => on.change({ sound })), onOff('Vibration', now.vibration, vibration => on.change({ vibration }))),
+      el('div', 'row', button('Phone test', '', on.phoneTest)), el('p', 'hint', 'Measures how fast this phone draws the game.')),
+    ball('Done', on.home),
+  ];
+}

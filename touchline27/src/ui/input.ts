@@ -9,7 +9,8 @@ export const LABELS: Record<ButtonId, string> = {
 const PRESSES: readonly Press[] = ['main', 'left', 'right', 'read'];
 const KEYS: Record<string, Press> = { Space: 'main', KeyQ: 'left', KeyE: 'right', KeyF: 'read' };
 /** The shapes: a ball for what you do with your body, arrows for the way a pass goes, and a plain one for reading the other side's ball. Width, height and outline. */
-const ARROW = 'M3 38 24 8Q28 3 34 3H94Q102 3 102 11V65Q102 73 94 73H34Q28 73 24 68Z', SHAPES: Record<Press, readonly [number, number, string]> = {
+const ARROW = 'M3 38 24 8Q28 3 34 3H94Q102 3 102 11V65Q102 73 94 73H34Q28 73 24 68Z';
+export const SHAPES: Record<Press, readonly [number, number, string]> = {
   main: [136, 88, 'M3 44C8 20 36 3 68 3S128 20 133 44C128 68 100 85 68 85S8 68 3 44Z'], left: [104, 76, ARROW], right: [104, 76, ARROW], read: [104, 76, 'M20 3H84Q101 3 101 38T84 73H20Q3 73 3 38T20 3Z'],
 };
 

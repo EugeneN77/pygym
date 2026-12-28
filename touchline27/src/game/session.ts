@@ -14,6 +14,8 @@ export interface Session {
   readonly paused: boolean;
   /** Moves the match on by so many seconds of real time and draws it. While paused it only draws. */
   frame(dt: number): void;
+  /** Draws the match where it stands, while the players breathe and look round for so many seconds. */
+  wait(dt: number): void;
   pause(): void;
   resume(): void;
   /** After the graphics were reset. The match itself does not notice. */
@@ -43,6 +45,7 @@ export function createSession({ setup, input, picture }: { setup: MatchSetup; in
       }
       shown.frame(match, before, left / STEP, passed, events);
     },
+    wait(dt) { shown.frame(match, before, left / STEP, dt, NONE); },
     pause() { paused = true; }, resume() { paused = false; },
     replacePicture(p) { shown.dispose(); shown = p; },
   };

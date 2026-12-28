@@ -1,9 +1,24 @@
+import type { DeviceInfo } from './report';
+
 export const MESSAGES = {
   old: "This phone's web component is too old. Update Android System WebView in the Play Store, then try again.",
   lost: 'The graphics were reset. Tap to restart.',
+  lostMatch: 'The graphics were reset. Tap to continue.',
   copied: 'Copied',
   copy: 'Press and hold to copy.',
 };
+
+/** What there is to know about this phone before anything has been drawn. */
+export function describePhone(): DeviceInfo {
+  const long = Math.max(screen.width, screen.height), short = Math.min(screen.width, screen.height);
+  return {
+    gpu: 'unknown graphics chip', browser: /Chrome\/([\d.]+)/.exec(navigator.userAgent)?.[0].replace('/', ' ').replace(/(\.0)+$/, '') ?? 'unknown browser',
+    screen: `${Math.round(long * devicePixelRatio)} × ${Math.round(short * devicePixelRatio)}`, refreshHz: 0, loadMs: 0, faults: [], notes: [],
+  };
+}
+/** Why Android closed the page before this one, if it did. */
+export const CLOSED: Record<string, string> = { crash: 'Android closed the page because it crashed.', memory: 'Android closed the page to free memory.' };
+export function gpuName(gl: WebGLRenderingContext | WebGL2RenderingContext): string { const chip = gl.getExtension('WEBGL_debug_renderer_info'); return String(gl.getParameter(chip ? chip.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); }
 
 /** A message for the player if this phone cannot run the game, or null. */
 export function checkSupport(): string | null {

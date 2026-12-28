@@ -1,0 +1,39 @@
+/** What the player chose, kept on the phone. Nothing that comes from there is trusted. */
+import { LIGHT } from '../config/light';
+import type { Weather } from '../config/match';
+import type { QualityName } from '../config/quality';
+import { SKILL, type Difficulty } from '../config/skill';
+import type { MatchSetup, Nation } from '../sim/types';
+
+export type Quality = Exclude<QualityName, 'max'>;
+export interface Settings {
+  nation: Nation; minutes: MatchSetup['minutes']; difficulty: Difficulty; userKicks: boolean; weather: Weather;
+  quality: Quality; sound: boolean; vibration: boolean;
+}
+
+const KEY = 'tl27';
+/** Everything that can be chosen, in the order in which it is offered. */
+export const CHOICES: { readonly [K in keyof Settings]: readonly Settings[K][] } = {
+  nation: ['RSA', 'NZL'], minutes: [1, 2, 3, 5, 14], difficulty: Object.keys(SKILL) as Difficulty[], userKicks: [true, false], weather: Object.keys(LIGHT) as Weather[],
+  quality: ['performance', 'balanced', 'high'], sound: [true, false], vibration: [true, false],
+};
+export const DEFAULTS: Readonly<Settings> = Object.freeze({ nation: 'RSA', minutes: 2, difficulty: 'medium', userKicks: true, weather: 'floodlit', quality: 'balanced', sound: true, vibration: true });
+
+const allows = (key: keyof Settings, value: unknown): boolean => (CHOICES[key] as readonly unknown[]).includes(value);
+export const isValid = (s: Settings): boolean => (Object.keys(CHOICES) as (keyof Settings)[]).every(key => allows(key, s[key]));
+
+/** The graphics chips of the last fast phones. */
+const isFast = (gpu: string): boolean => Number(/Adreno \(TM\) (\d{3})/.exec(gpu)?.[1]) >= 730 || /Immortalis|Xclipse 9[2-9]\d/.test(gpu);
+
+/** The last choices. Whatever is missing or makes no sense starts as on the first day. */
+export function loadSettings(gpu: string): Settings {
+  const now: Settings = { ...DEFAULTS, quality: isFast(gpu) ? 'high' : 'balanced' }; let kept: unknown;
+  try { kept = JSON.parse(localStorage.getItem(KEY) ?? 'null'); } catch { return now; }
+  if (typeof kept !== 'object' || kept === null) return now;
+  for (const key of Object.keys(CHOICES) as (keyof Settings)[]) { const value = (kept as Record<string, unknown>)[key]; if (allows(key, value)) Object.assign(now, { [key]: value }); }
+  return now;
+}
+/** False when the phone will not keep them. They still count until the game is closed. */
+export function saveSettings(s: Settings): boolean {
+  try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch { return false; }
+}

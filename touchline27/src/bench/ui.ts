@@ -2,33 +2,27 @@ import type { Weather } from '../config/match';
 import type { QualityName } from '../config/quality';
 import { SHOTS, type ShotName } from '../config/shots';
 import { formatReport, PRESET_NAMES, verdict, type CaseResult, type DeviceInfo, type Verdict } from './report';
-import { button, el, type Child } from '../ui/theme';
-import { copyText, MESSAGES } from './support';
+import { Screens } from '../ui/screens';
+import { WEATHERS } from '../ui/words';
+import { button, el } from '../ui/theme';
 
-export type Screen = 'menu' | 'test' | 'results' | 'look' | 'credits' | 'message' | 'problem';
+export type Screen = 'menu' | 'test' | 'results' | 'look' | 'message' | 'problem';
 export interface Look { shot: ShotName; weather: Weather; preset: QualityName; slow: boolean }
 export interface Handlers {
-  runTest(): void; longTest(): void; lookAround(): void; lastResults(): void; credits(): void; toMenu(): void;
+  runTest(): void; longTest(): void; lookAround(): void; lastResults(): void; leave(): void; toMenu(): void;
   look(change: Partial<Look>): void;
 }
 
 const VERDICTS: Record<Verdict, string> = { PASS: 'Pass', FAIL: 'Too slow', 'no target': '–', 'NOT VALID': 'Not valid' };
-const WEATHERS: Record<Weather, string> = { clear: 'Clear', floodlit: 'Night', rain: 'Rain' };
 
 /** The screens on top of the picture. It only shows things: every decision is in app.ts. */
-export class Ui {
-  private readonly root = el('div', 'ui');
+export class Ui extends Screens {
   // Parts of the latest screen that change while it shows.
   private bar: HTMLElement | null = null;
   private status: HTMLElement | null = null;
   private wait: HTMLElement | null = null;
 
-  constructor(private readonly on: Handlers) { document.body.append(this.root); }
-
-  private show(screen: Screen, ...children: Child[]): void {
-    this.root.dataset.screen = screen;
-    this.root.replaceChildren(...children);
-  }
+  constructor(private readonly on: Handlers) { super(); }
 
   /** Shown while there is nothing to press yet. */
   starting(): void {
@@ -38,11 +32,7 @@ export class Ui {
     this.show('menu', el('div', 'panel',
       el('h1', '', 'Touchline', el('br'), 'Rugby 27'), warning ? el('p', 'warning', warning) : el('p', 'lead', 'Phone test'),
       button('Run test', 'main', this.on.runTest), el('p', 'hint', 'About 2 minutes. Keep the phone unplugged and still.'),
-      el('div', 'row', button('Long test', '', this.on.longTest), button('Look around', '', this.on.lookAround), ...(hasResults ? [button('Last results', '', this.on.lastResults)] : []), button('Credits', '', this.on.credits))));
-  }
-
-  credits(text: string): void {
-    this.show('credits', el('div', 'sheet', el('header', '', el('h2', '', 'Credits'), button('Menu', '', this.on.toMenu)), el('div', 'scroll text', text)));
+      el('div', 'row', button('Long test', '', this.on.longTest), button('Look around', '', this.on.lookAround), ...(hasResults ? [button('Last results', '', this.on.lastResults)] : []), button('Back to the game', '', this.on.leave))));
   }
 
   test(title: string): void {
@@ -52,26 +42,6 @@ export class Ui {
   progress(share: number, status: string): void {
     if (this.bar) this.bar.style.transform = `scaleX(${share})`;
     if (this.status && this.status.textContent !== status) this.status.textContent = status;
-  }
-
-  /** Text to read, and to send on by pressing one button. */
-  private copyable(text: string, label: string) {
-    const box = el('textarea'), note = el('span', 'note');
-    box.readOnly = true; box.value = text; box.setAttribute('aria-label', 'Full text');
-    note.setAttribute('role', 'status');
-    const copy = button(label, 'main', async () => {
-      const ok = await copyText(text, box);
-      note.textContent = ok ? MESSAGES.copied : MESSAGES.copy;
-      if (!ok) { box.focus(); box.select(); }
-    });
-    return { box, note, copy };
-  }
-
-  /** The game cannot go on. Says why, in a form that can be sent back. */
-  problem(text: string, restart: () => void): void {
-    const { box, note, copy } = this.copyable(text, 'Copy details');
-    this.show('problem', el('div', 'sheet', el('header', '', el('h2', '', 'Something went wrong'), note, copy, button('Restart', '', restart)),
-      el('p', '', 'Copy the details and send them back, so that it can be fixed.'), box));
   }
 
   results(results: readonly CaseResult[], device: DeviceInfo): void {
@@ -109,9 +79,4 @@ export class Ui {
         el('div', 'row', group('Weather', WEATHERS, now.weather, weather => this.on.look({ weather })), group('Preset', PRESET_NAMES, now.preset, preset => this.on.look({ preset })))));
   }
   loading(on: boolean): void { if (this.wait) this.wait.hidden = !on; }
-
-  /** A message that fills the screen. A tap anywhere runs `press`. */
-  message(text: string, press?: () => void): void {
-    this.show('message', press ? button(text, 'big', press) : el('p', 'big', text));
-  }
 }

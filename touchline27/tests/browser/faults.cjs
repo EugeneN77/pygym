@@ -6,7 +6,7 @@ const screenOf = page => page.evaluate(() => document.querySelector('.ui')?.data
 /** An asset is missing: a readable message with the reason, not a menu with dead buttons. */
 async function missingAsset() {
   const { page, close, base } = await open({ ...SIZE, before: p => p.route('**/players.bin', r => r.fulfill({ status: 404, body: '' })) });
-  await page.goto(base + '?fast=1');
+  await page.goto(base + '?test=1&fast=1');
   await page.waitForFunction(() => window.__tl27?.failed, null, { timeout: 30_000 });
   check('a missing file shows what went wrong', (await screenOf(page)) === 'problem' && /players\.bin/.test(await page.inputValue('textarea', { timeout: 3000 }).catch(() => '')));
   check('Back from there closes the app', (await page.evaluate(() => window.__tl27.back())) === false);
@@ -16,7 +16,7 @@ async function missingAsset() {
 /** Something breaks in the middle of drawing. */
 async function brokenFrame() {
   const { page, go, close } = await open(SIZE);
-  await go('?fast=1');
+  await go('?test=1&fast=1');
   await page.evaluate(() => { performance.now = () => { throw new Error('made up for this check'); }; });
   await page.waitForFunction(() => document.querySelector('.ui').dataset.screen === 'problem', null, { timeout: 10_000 }).catch(() => {});
   check('an error while drawing shows what went wrong', /made up for this check/.test(await page.inputValue('textarea', { timeout: 3000 }).catch(() => '')));
@@ -26,7 +26,7 @@ async function brokenFrame() {
 /** Slow start: nothing to press until pressing works. */
 async function slowStart() {
   const { page, close, base } = await open({ ...SIZE, before: p => p.route('**/players.bin', async r => { await new Promise(f => setTimeout(f, 2500)); await r.continue(); }) });
-  await page.goto(base + '?fast=1&closed=crash');
+  await page.goto(base + '?test=1&fast=1&closed=crash');
   await page.waitForSelector('.ui');
   await page.waitForTimeout(1200);
   check('while loading there is nothing to press', (await page.locator('.ui button').count()) === 0 && /Loading/.test(await page.textContent('.ui')));
@@ -42,7 +42,7 @@ async function refusedShader() {
     const gl = WebGL2RenderingContext.prototype, original = gl.shaderSource;
     gl.shaderSource = function (shader, text) { original.call(this, shader, /uPose/.test(text) ? text + '\nthis is refused' : text); };
   }) });
-  await go('?fast=1');
+  await go('?test=1&fast=1');
   await page.waitForTimeout(500);
   check('the menu warns that part of the picture is missing', /could not draw/.test(await page.textContent('.ui')));
   await page.click('text=Run test');

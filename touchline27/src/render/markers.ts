@@ -9,6 +9,8 @@ interface Spot { readonly x: number; readonly z: number }
 export interface Markers {
   /** `places` are where the players are drawn, a little behind where the rules have them. */
   update(match: Match, places?: readonly Spot[]): void;
+  /** Clears the turf. */
+  hide(): void;
   /** What lies there now, for the checks. */
   readonly shown: readonly Mark[];
   dispose(): void;
@@ -94,6 +96,7 @@ export function createMarkers(scene: THREE.Scene): Markers {
       }
       g.instanceCount = used; for (const a of [place, way, paint]) { a.clearUpdateRanges(); a.addUpdateRange(0, used * 4); a.needsUpdate = true; }
     },
+    hide() { shown.length = 0; g.instanceCount = 0; },
     dispose() { g.dispose(); material.dispose(); mesh.removeFromParent(); },
   };
 }

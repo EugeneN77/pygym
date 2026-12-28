@@ -1,0 +1,147 @@
+/** The game from the first moment to the last: start screen, match, pause and full time, and whatever may come between. */
+import * as THREE from 'three';
+import { loadFalls, type Falls } from '../anim/falls';
+import { loadAssets, type Assets } from '../assets';
+import { formatReport } from '../bench/report';
+import { checkSupport, CLOSED, describePhone, describeShaderError, gpuName, MESSAGES } from '../bench/support';
+import { hooks } from '../debug';
+import { bot } from '../dev/bot';
+import { createGround, type Ground } from '../game/ground';
+import { createPlay, type Play } from '../game/play';
+import { ResolutionScaler } from '../render/resolution';
+import { loadSettings, saveSettings, type Settings } from '../save/store';
+import { digest, IDLE } from '../sim/match';
+import type { MatchSetup } from '../sim/types';
+import { fullTimeScreen } from './fullTime';
+import { pauseScreen } from './pause';
+import { creditsText, Screens } from './screens';
+import { settingsScreen, startScreen, type StartHandlers } from './start';
+import { applyTheme, button, el } from './theme';
+
+export type Screen = 'loading' | 'start' | 'settings' | 'credits' | 'match' | 'paused' | 'fullTime' | 'message' | 'problem';
+
+const FRAME_MS = 1000 / 60;
+/** Seconds of joy and sorrow before the numbers come, and between two pictures of a match that stands still. */
+const AFTER = 3.5, STILL = 0.1;
+/** Longest step for one picture, seconds. */
+const MOST = 0.25;
+const NOTE = 'Building the stadium…';
+
+/**
+ * Opens the game. For the checks: `&seed=` for every match, `&auto=1` for an average person at the controls, `&pixels=` for a smaller picture,
+ * and `&still=1` to move everything on by hand with `__tl27.advance(steps)` and `__tl27.draw()`.
+ */
+export async function startGame(first: HTMLCanvasElement, query: URLSearchParams): Promise<void> {
+  applyTheme();
+  const root = el('div', 'game'), screens = new Screens(), phone = describePhone(), pause = button('', 'pause', () => { hold(); }); let canvas = first;
+  pause.setAttribute('aria-label', 'Pause'); pause.append(el('i'), el('i')); first.after(root);
+  let screen: Screen = 'loading', stopped = false, warning = CLOSED[query.get('closed') ?? ''] ?? '', settings!: Settings;
+  let renderer!: THREE.WebGLRenderer, assets!: Assets, falls!: Falls, ground!: Ground, play!: Play, scaler = new ResolutionScaler(FRAME_MS), over = 0, idle = 0;
+  /** Another stadium is wanted. `begins` when the match should start as soon as it stands. */
+  let stale = false, begins = false, waits = 0;
+
+  const go = (next: Screen): void => { screen = next; hooks.screen = next; root.dataset.screen = next; };
+  const fail = (error: unknown): void => {
+    if (stopped) return;
+    if (renderer?.getContext().isContextLost()) { lost(); return; }
+    stopped = true; const text = String((error as Error | undefined)?.stack ?? error); hooks.failed = text; phone.faults.push(text);
+    go('problem'); screens.problem(formatReport([], phone), () => location.reload());
+  };
+  addEventListener('error', e => fail(e.error ?? e.message));
+  addEventListener('unhandledrejection', e => fail(e.reason));
+
+  // --- The graphics
+  const connect = (): void => {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost(); });
+    // Without the thing that it could not draw, three.js would just carry on.
+    renderer.debug.onShaderError = (gl, program, vertex, fragment) => {
+      if (gl.isContextLost()) return;
+      const fault = describeShaderError(gl, program, vertex, fragment); console.error(fault); if (!phone.faults.includes(fault)) phone.faults.push(fault);
+      warning = 'This phone could not draw part of the picture. Run the phone test under Settings and send the results.'; if (screen === 'start') home();
+    };
+  };
+  let before: Screen = 'start';
+  /** Android took the graphics away. The match itself is safe, so it goes on with new ones. */
+  const lost = (): void => {
+    if (stopped || screen === 'message') return;
+    before = screen; play?.session.pause(); go('message'); screens.message(MESSAGES.lostMatch, before === 'loading' ? () => location.reload() : recover);
+  };
+  const recover = (): void => {
+    const fresh = canvas.cloneNode() as HTMLCanvasElement; canvas.replaceWith(fresh); canvas = fresh;
+    try { ground.dispose(); renderer.dispose(); connect(); ground = build(); play.move(ground); } catch (error) { fail(error); return; }
+    renew(); if (before === 'match') { screens.hide(); resume(); } else back(before);
+  };
+  const build = (): Ground => createGround(renderer, assets, { weather: settings.weather, quality: settings.quality, pixels: Number(query.get('pixels')) || undefined });
+  const renew = (): void => { scaler = new ResolutionScaler(FRAME_MS); };
+
+  // --- One match after another
+  const setup = (): MatchSetup => ({ seed: Number(query.get('seed')) || 1 + Math.floor(Math.random() * 0x7ffffffe), minutes: settings.minutes, difficulty: settings.difficulty, nation: settings.nation, userKicks: settings.userKicks, autoplay: false });
+  /** Puts the next match in the stadium. It waits there until it begins. */
+  const prepare = (): void => { play?.dispose(); play = createPlay(ground, assets, falls, root, setup(), query.has('auto') ? m => ({ ...IDLE, ...bot(m) }) : undefined); root.append(pause); hooks.play = play; };
+  const begin = (): void => {
+    if (stale) { begins = true; return; }
+    warning = ''; over = 0; renew(); screens.hide(); delete root.dataset.over; play.begin(); go('match');
+  };
+  const again = (): void => { prepare(); begin(); };
+  function hold(): void { if (screen !== 'match') return; play.session.pause(); play.controls.reset(); go('paused'); screens.show('paused', ...pauseScreen(settings, { change, resume, restart: again, exit: toStart })); }
+  function resume(): void { screens.hide(); play.controls.reset(); play.session.resume(); go('match'); }
+
+  // --- The screens
+  const change = (to: Partial<Settings>): void => {
+    settings = { ...settings, ...to }; saveSettings(settings); if (screen === 'paused') return;
+    if (settings.weather !== ground.weather || settings.quality !== ground.quality) { stale = true; waits = 0; note(NOTE); }
+    else { stale = false; note(''); if ('nation' in to || 'userKicks' in to || 'minutes' in to || 'difficulty' in to) prepare(); }
+  };
+  const on: StartHandlers = {
+    change, play: begin, home: () => home(), settings() { go('settings'); screens.show('settings', ...settingsScreen(settings, on)); }, phoneTest() { location.replace(`${location.pathname}?test=1${query.has('closed') ? `&closed=${query.get('closed')}` : ''}`); },
+    async credits() { go('credits'); screens.credits('', home); const text = await creditsText(); if (screen === 'credits') screens.credits(text, home); },
+  };
+  function home(): void { go('start'); screens.show('start', ...startScreen(settings, warning, on)); if (stale) note(NOTE); }
+  function toStart(): void { renew(); prepare(); home(); }
+  const note = (text: string): void => { document.querySelector('.ui .note')?.remove(); if (text) document.querySelector('.ui')!.append(el('p', 'note', text)); };
+  const ended = (): void => { go('fullTime'); screens.show('fullTime', ...fullTimeScreen(play.session.match, { again, home: toStart })); };
+  const back = (to: Screen): void => { if (to === 'paused') { screen = 'match'; hold(); } else if (to === 'fullTime') { play.session.resume(); ended(); } else { play.session.resume(); home(); } };
+
+  // False means that there is nowhere to go back to, so the app may close.
+  hooks.back = (): boolean => {
+    if (screen === 'match') hold(); else if (screen === 'paused') resume(); else if (screen === 'fullTime') toStart(); else if (screen === 'settings' || screen === 'credits') home(); else return false;
+    return true;
+  };
+  hooks.digest = () => digest(play.session.match.state);
+  addEventListener('keydown', e => { if (e.code === 'Escape' && !e.repeat && hooks.back()) e.preventDefault(); });
+  addEventListener('blur', hold); addEventListener('pagehide', hold); document.addEventListener('visibilitychange', () => { if (document.hidden) hold(); });
+
+  // --- What happens in every picture
+  const frame = (dt: number): boolean => {
+    if (stopped || screen === 'message' || screen === 'loading') return false;
+    if (stale) {
+      // Let the note appear before the phone gets busy.
+      if (waits++ < 2) return false;
+      stale = false; play.dispose(); ground.dispose(); ground = build(); prepare(); renew(); play.frame(FRAME_MS / 1000); play.draw(); note(''); if (begins) { begins = false; begin(); } return true;
+    }
+    if (screen === 'paused') { idle += dt; if (idle < STILL) return false; idle = 0; }
+    play.frame(dt);
+    if (screen === 'match' && play.session.match.state.phase === 'fullTime') { if (!over) root.dataset.over = ''; if ((over += dt) > AFTER) ended(); }
+    return true;
+  };
+  let last = NaN;
+  const tick = (now: number): void => {
+    if (stopped) return;
+    requestAnimationFrame(tick); if (document.hidden) { last = NaN; return; }
+    const took = Number.isNaN(last) ? FRAME_MS : now - last; last = now;
+    if (!frame(Math.min(took / 1000, MOST))) return;
+    if (screen !== 'paused') ground.view.setScale(scaler.push(took)); play.draw();
+  };
+  Object.assign(hooks, { advance(steps: number) { for (let i = 0; i < steps; i++) frame(FRAME_MS / 1000); }, draw() { play.draw(); }, /** The stadium that is wanted stands. */ settled: () => !stale });
+
+  const problem = checkSupport();
+  if (problem) { stopped = true; go('message'); screens.message(problem); return; }
+  go('loading'); screens.show('loading', el('h1', 'name', 'Touchline Rugby 27'), el('p', 'lead', 'Loading…'));
+  try {
+    connect(); [assets] = await Promise.all([loadAssets(), document.fonts.load('700 100px Barlow'), document.fonts.load('500 40px Barlow')]); falls = await loadFalls(assets.players);
+    if (stopped || renderer.getContext().isContextLost()) return;
+    phone.gpu = gpuName(renderer.getContext()); settings = loadSettings(phone.gpu); ground = build(); prepare(); play.frame(FRAME_MS / 1000); play.draw(); phone.loadMs = performance.now();
+  } catch (error) { fail(error); return; }
+  home(); if (!query.has('still')) requestAnimationFrame(tick);
+}

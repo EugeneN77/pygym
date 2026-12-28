@@ -1,0 +1,24 @@
+/** How the match ended, and what both sides did in it. */
+import { other } from '../game/nations';
+import type { Match, StatName } from '../sim/types';
+import { ball, flag } from './parts';
+import { button, el, type Child } from './theme';
+import { NATIONS } from './words';
+
+const ROWS: readonly [StatName, string][] = [['tries', 'Tries'], ['conversions', 'Conversions'], ['passes', 'Passes'], ['offloads', 'Offloads'], ['tackles', 'Tackles'], ['kicks', 'Kicks'], ['interceptions', 'Interceptions']];
+
+export function fullTimeScreen({ setup, state: { score, stats } }: Match, on: { again(): void; home(): void }): Child[] {
+  const codes = [setup.nation, other(setup.nation)], [mine, theirs] = score, won = mine === theirs ? 'A draw' : `${NATIONS[codes[mine > theirs ? 0 : 1]]} won`;
+  return [
+    el('div', 'side',
+      el('h1', 'name', won),
+      el('div', 'menu result',
+        el('div', 'score', flag(codes[0]), el('b', '', codes[0]), el('strong', '', String(mine)), el('strong', '', String(theirs)), el('b', '', codes[1]), flag(codes[1])),
+        // As on the scoreboard: the further up the line the ball lies, the more of it the user's side did.
+        ...ROWS.map(([key, name]) => {
+          const [a, b] = stats[key], spot = el('i'); spot.style.left = `${a + b ? a / (a + b) * 100 : 50}%`;
+          const row = el('div', 'stat', el('span', 'label', name), el('b', '', String(a)), el('div', 'way', spot), el('b', '', String(b))); row.dataset.stat = key; return row;
+        }))),
+    el('div', 'corner', button('Home', '', on.home)), ball('Play again', on.again),
+  ];
+}
