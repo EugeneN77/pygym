@@ -72,6 +72,8 @@ export class Pairs {
   /** Who got hold of each player first, −1 for nobody. */
   readonly holder: Int16Array;
   /** How far each arm and leg is swung out of the way, as a turn about its root: count × 4 × 3. */
+  /** How far each player has to turn to be where the hold has them. */
+  private readonly round: Float64Array;
   private readonly swung: Float64Array;
   private readonly move: (Move | null)[];
   private readonly place: (Hit | null)[];
@@ -135,7 +137,7 @@ export class Pairs {
   private readonly ring = new Float64Array(14);
 
   constructor(count: number, private readonly shapes: BodyShapes, private readonly moves: MoveSet) {
-    this.partner = new Int16Array(count).fill(-1); this.holder = new Int16Array(count).fill(-1); this.swung = new Float64Array(count * 12); this.move = Array<Move | null>(count).fill(null); this.place = Array<Hit | null>(count).fill(null);
+    this.partner = new Int16Array(count).fill(-1); this.holder = new Int16Array(count).fill(-1); this.swung = new Float64Array(count * 12); this.round = new Float64Array(count); this.move = Array<Move | null>(count).fill(null); this.place = Array<Hit | null>(count).fill(null);
     this.line = new Int16Array(count); this.shift = new Float64Array(count * 3); this.push = new Float64Array(count * 3); this.lift = new Float64Array(count);
     this.elbow = new Float64Array(count * 6); this.fresh = new Uint8Array(count * 2); this.undo = new Float64Array(count * 24); this.last = new Float64Array(count * 24); this.wrist = new Float64Array(count * 2); this.since = new Float64Array(count).fill(BACK); this.aside = new Float64Array(count * 6);
     this.whose = new Int16Array(count * 2).fill(-1); this.grips = new Float64Array(count * 12); this.asMoved = new Uint8Array(count * 2); this.empty = new Uint8Array(count * 2); this.from = new Float64Array(count); this.taken = new Float64Array(count * 2); this.pull = new Float64Array(count * 2); this.short = new Float64Array(count * 4); this.bound = new Uint8Array(count); this.late = new Float64Array(count);
@@ -194,7 +196,9 @@ export class Pairs {
       // Told in the carrier's frame, so that the two stay together however the game moves them.
       const c = Math.cos(drawn[other * 3 + 2]), s = Math.sin(drawn[other * 3 + 2]), x = place.x * scale, z = place.z * scale, w = smooth((time - this.late[i]) / timing.align);
       shift[k] = (drawn[other * 3] + x * c - z * s - out.x) * w; shift[k + 1] = (drawn[other * 3 + 1] + x * s + z * c - out.z) * w;
-      shift[k + 2] = wrapAngle(drawn[other * 3 + 2] + place.turn - out.heading) * w;
+      // Somebody whose partner turns right round goes on the way they have begun to.
+      const turn = drawn[other * 3 + 2] + place.turn - out.heading; this.round[i] = w > 0 ? this.round[i] + wrapAngle(turn - this.round[i]) : wrapAngle(turn);
+      shift[k + 2] = this.round[i] * w;
     } else if (shift[k] !== 0 || shift[k + 1] !== 0 || shift[k + 2] !== 0 || push[k] !== 0) {
       // While a player is bound, `apart` looks after the push.
       const less = Math.exp(-dt / (BACK / 3)), free = other < 0 ? less : 1;
@@ -550,6 +554,9 @@ export class Pairs {
       if (parts[2] >= 0) this.liftFoot(own, parts[2], LEG_LIMBS[n - 2], q, p, bind);
     }
   }
+
+  /** A foot that stands holds its leg where it is. */
+  stands(i: number, f: number): void { const k = i * 12 + (2 + f) * 3; this.swung.fill(0, k, k + 3); }
 
   /** Bends the knee as far as it takes to have the foot on top of the turf. */
   private liftFoot(own: BodyShape, foot: number, limb: Limb, q: Floats, p: Floats, bind: Floats): void {

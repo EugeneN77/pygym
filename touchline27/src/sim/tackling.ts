@@ -2,7 +2,7 @@
 import { tackles } from '../config/play';
 import { SKILL } from '../config/skill';
 import { timing } from '../config/timing';
-import { chooseHit, HITS, paceAfterHit, SLIDE, type HitId } from '../core/hits';
+import { chooseHit, chooseSecond, HITS, paceAfterHit, SLIDE, type HitId } from '../core/hits';
 import { clamp, hypot, smooth, wrapAngle } from '../core/math';
 import { between, chance, emit, enter, STEP } from './flow';
 import { ballGone } from './kicking';
@@ -28,9 +28,13 @@ function seenBy(c: PlayerState, p: PlayerState): [number, number, number] {
   const dx = p.x - c.x, dz = p.z - c.z, s = Math.sin(c.facing), k = Math.cos(c.facing);
   return [dx * k + dz * s, -dx * s + dz * k, wrapAngle(p.facing - c.facing)];
 }
-function hitOf(state: MatchState, p: PlayerState, c: PlayerState): HitId {
+/** How they get hold of the carrier, or null if there is no room left beside the one who already has. */
+function hitOf(state: MatchState, p: PlayerState, c: PlayerState, first: HitId): HitId | null;
+function hitOf(state: MatchState, p: PlayerState, c: PlayerState): HitId;
+function hitOf(state: MatchState, p: PlayerState, c: PlayerState, first?: HitId): HitId | null {
   const far = hypot(c.x - p.x, c.z - p.z) || 1, closing = ((p.vx - c.vx) * (c.x - p.x) + (p.vz - c.vz) * (c.z - p.z)) / far;
-  return chooseHit(wrapAngle(towards(c, p) - c.facing), closing, between(state, 'tackle', 0.15, 0.95));
+  const bearing = wrapAngle(towards(c, p) - c.facing), height = between(state, 'tackle', 0.15, 0.95);
+  return first ? chooseSecond(first, bearing, closing, height) : chooseHit(bearing, closing, height);
 }
 
 /** Goes for the carrier. `manual` is a press of the button, which reaches further and costs time when nobody is there. */
@@ -41,9 +45,9 @@ export function attemptTackle(state: MatchState, p: PlayerState, manual: boolean
   const there = c !== null && gap <= reach && !(state.kick && state.kick.by === c.id && ballGone(state.kick));
   if (there && state.phase === 'open' && (c.mode === 'free' || c.act === 'kick')) {
     if (chance(state, 'tackle') < chanceOf(state, p, c, gap, reach, manual)) { begin(state, p, c); return 'hit'; }
-    dive(state, p); beat(state, p, c); return 'miss';
+    dive(state, p); if (c.act !== 'kick') beat(state, p, c); return 'miss';
   }
-  if (there && hold && hold.carrier === c.id && hold.second < 0 && hold.time < timing.fallAfter - 0.05) { join(state, hold, p, c); return 'hit'; }
+  if (there && hold && hold.carrier === c.id && hold.second < 0 && hold.time < timing.fallAfter - 0.05 && join(state, hold, p, c)) return 'hit';
   if (!manual) return 'locked';
   dive(state, p); return 'miss';
 }
@@ -87,9 +91,11 @@ function begin(state: MatchState, p: PlayerState, c: PlayerState): void {
   seize(c); seize(p); state.power = 0; state.kick = null; state.stats.tackles[p.team]++;
   emit(state, { type: 'hit', carrier: c.id, tackler: p.id, hit, speed }); enter(state, 'tackle');
 }
-function join(state: MatchState, hold: Hold, p: PlayerState, c: PlayerState): void {
-  hold.second = p.id; hold.secondHit = hitOf(state, p, c); hold.joined = hold.time; hold.secondFrom = seenBy(c, p); hold.quality = Math.min(1, hold.quality + 0.3); seize(p);
-  emit(state, { type: 'hit', carrier: c.id, tackler: p.id, hit: hold.secondHit, speed: hypot(c.vx, c.vz) });
+function join(state: MatchState, hold: Hold, p: PlayerState, c: PlayerState): boolean {
+  const hit = hitOf(state, p, c, hold.hit); if (!hit) return false;
+  hold.second = p.id; hold.secondHit = hit; hold.joined = hold.time; hold.secondFrom = seenBy(c, p); hold.quality = Math.min(1, hold.quality + 0.3); seize(p);
+  emit(state, { type: 'hit', carrier: c.id, tackler: p.id, hit, speed: hypot(c.vx, c.vz) });
+  return true;
 }
 function seize(p: PlayerState): void { p.mode = 'held'; p.act = null; p.busy = p.plant = p.dodge = 0; }
 

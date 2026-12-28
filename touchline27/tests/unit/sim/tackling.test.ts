@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { HITS } from '../../../src/core/hits';
 import { timing } from '../../../src/config/timing';
 import { createMatch, digest, IDLE } from '../../../src/sim/match';
-import { actionTime, beaten, broughtDown, doubleTackle, evasionsIn, held, hitAgainst, largestStep, lateTackle, lockAfter, longestSpell, longestStep, offloadAfterTackle, offloaded, offloadWindow, phasesSeen, placesAfterHit, play, pressedEarly, SETUP, tackled, tackledTwice, tacklesBy, tackleRate, tackleReach, tap } from './drive';
+import { actionTime, beaten, broughtDown, doubleTackle, evasionsIn, held, hitAgainst, largestStep, lateTackle, lockAfter, longestSpell, longestStep, offloadAfterTackle, offloaded, offloadWindow, phasesSeen, placesAfterHit, play, pressedEarly, SETUP, tackled, tackledTwice, tacklersApart, tacklesBy, tackleRate, tackleReach, tap } from './drive';
 
 test('a good tackle brings the carrier down and starts a ruck', () => { const m = tackled(); expect(phasesSeen(m, 3)).toEqual(['tackle', 'ruck']); expect(m.state.players[m.carrier].mode).toBe('down'); });
 test.each([['easy', 630], ['medium', 589], ['hard', 548], ['expert', 507]] as const)('on %s the offload window is %i ms', (difficulty, ms) => expect(offloadWindow({ difficulty })).toBeCloseTo(ms / 1000, 1.5));
@@ -20,6 +20,7 @@ test.each([[{ tackle: 99, speed: 0 }, 0.95], [{ tackle: 30, speed: 9.5, from: 18
 test('a broken tackle is shown as what it was', () => expect(evasionsIn(200)).toEqual(new Set(['sidestep', 'spin', 'fend', 'cut'])));
 test('a side-step takes the carrier past, and the feet do not jump', () => { const b = beaten(); expect(b.how).toBe('sidestep'); expect(b.aside).toBeWithin(0.7, 1.6); expect(b.largest).toBeLessThan(0.2); expect(b.slowest).toBeGreaterThan(0.75); });
 test('a second tackler joins without teleporting anyone', () => { const d = doubleTackle(); expect(largestStep(d)).toBeLessThan(0.25); expect(d.hits).toEqual([7, 8]); expect(d.down).toEqual([0, 7, 8]); });
+test('two tacklers never end up in each other', { timeout: 60_000 }, () => { const g = tacklersApart(12); expect(g.pairs).toBeGreaterThan(8); expect(g.least).toBeGreaterThan(0.75); });
 test.each(['front', 'left', 'right', 'behind'] as const)('a tackler from the %s ends up where the move has them', side => { const p = placesAfterHit(side); expect(HITS[p.hit].side).toBe(side); expect(p.off).toBeLessThan(0.02); expect(p.turned).toBeLessThan(0.02); });
 test('they go down up to 2 m on, the way both were going', () => { const d = broughtDown(8); expect(d.on).toBeWithin(1, 3.8); expect(d.afterGround).toBeWithin(0.3, 2); expect(d.aside).toBeLessThan(0.05); expect(d.missesTarget).toBeLessThan(0.05); });
 test('both get up again, and the move begins as long before as it takes', () => {

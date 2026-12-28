@@ -3,7 +3,7 @@ import { minds } from '../../config/play';
 import { PITCH } from '../../config/rules';
 import { roll, type Stream } from '../../core/rng';
 import { dir, inOwn22, other } from '../flow';
-import { startKick } from '../kicking';
+import { ready, startKick } from '../kicking';
 import { canRun } from '../movement';
 import type { MatchState, PlayerState } from '../types';
 
@@ -12,7 +12,7 @@ export function endIt(state: MatchState, p: PlayerState): boolean {
   const ahead = state.score[p.team] - state.score[other(p.team)];
   if (!state.lastPlay || !(ahead > 0 || state.half === 1 && p.z * dir(p.team) <= minds.lastTry || ahead === 0 && state.late > minds.settles)) return false;
   const side = Math.sign(p.x || 1);
-  if (Math.abs(p.x) > minds.outFrom) startKick(state, 'punt', side, 1);
+  if (Math.abs(p.x) > minds.outFrom && ready(state)) startKick(state, 'punt', side, 1);
   else { const pace = canRun(p); p.go.vx = side * pace * 0.9; p.go.vz = -dir(p.team) * pace * 0.3; }
   return true;
 }
@@ -21,7 +21,7 @@ export function endIt(state: MatchState, p: PlayerState): boolean {
 export function kickAway(state: MatchState, p: PlayerState, time: number, rng: Stream): void {
   const d = dir(p.team), deep = inOwn22(p.team, p.z);
   if (time > minds.caughtIn * 1.4 || time < 0.35 || PITCH.halfLength - p.z * d < minds.noKick) return;
-  if (roll(rng) >= (deep ? minds.kicksDeep : minds.chips)) return;
+  if (!ready(state) || roll(rng) >= (deep ? minds.kicksDeep : minds.chips)) return;
   // Long ones go towards the nearer touchline, to come down in the field.
   if (deep) startKick(state, 'punt', Math.sign(p.x || 1) * (0.2 + 0.4 * roll(rng)) * (Math.abs(p.x) > 22 ? 0.2 : 1), 0.7 + 0.3 * roll(rng));
   else startKick(state, 'chip', (roll(rng) - 0.5) * 0.8, 0.05 + 0.15 * roll(rng));

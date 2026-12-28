@@ -35,9 +35,9 @@ function begin(state: MatchState, p: PlayerState, how: Take['how'], x: number, z
   emit(state, how === 'pickUp' || how === 'dive' ? { type: 'gather', player: p.id, how, in: seconds } : { type: 'catch', player: p.id, how, in: seconds });
 }
 
-/** A ball to look ahead with. */
 const ghost: BallState = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, holder: -1, state: 'loose', last: -1, bounces: 0, odd: { at: 0 } };
-function ahead(ball: BallState, seconds: number): BallState {
+/** That ball in so many seconds if nobody touches it. It is the same object every time. */
+export function ahead(ball: BallState, seconds: number): BallState {
   const { odd } = ghost; Object.assign(ghost, ball); ghost.odd = odd; odd.at = ball.odd.at;
   for (let t = STEP / 2; t < seconds; t += STEP) stepBall(ghost, STEP);
   return ghost;

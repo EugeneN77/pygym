@@ -1,5 +1,6 @@
 /** The reference player as the pipeline and the tests see it: skeleton, skin and limbs. */
 import { qApply, qMul, type Floats } from '../../src/core/math';
+import type { Posed } from '../../src/anim/bodyShape';
 import type { PlayerPack } from '../../src/anim/playerPack';
 import { armLimbs, LEG_LIMBS, type Limb } from '../../src/anim/reach';
 import { BONE, BONES } from '../../src/anim/skeleton';
@@ -122,4 +123,14 @@ function strongest(index: Uint8Array, weight: Uint8Array, v: number): number {
   let best = 0;
   for (let k = 1; k < 4; k++) if (weight[v * 4 + k] > weight[v * 4 + best]) best = k;
   return index[v * 4 + best];
+}
+
+/** Finds the skin of both boots of a player in the last pose, three numbers a point, for checks on kicks. */
+export function bootsOf(players: PlayerPack): (posed: Posed, agent: number) => Float64Array {
+  const bodies = players.builds.map((_, b) => new RigBody(players, b)), o = new Float64Array(7);
+  return (posed, agent) => {
+    const q = new Float64Array(BONES.length * 4), p = new Float64Array(BONES.length * 3);
+    for (let i = 0; i < BONES.length; i++) { posed.bone(agent, i, o); p.set(o.subarray(0, 3), i * 3); q.set(o.subarray(3), i * 4); }
+    return bodies[posed.build(agent)].points({ q, p }, 'feet');
+  };
 }

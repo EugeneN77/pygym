@@ -97,21 +97,23 @@ export function move(state: MatchState): void {
 }
 
 const EDGE = { x: PITCH.halfWidth + running.boards + 0.2, z: PITCH.halfLength + PITCH.inGoal + running.boards + 0.2 };
-/** Nobody runs through anybody, nor through the boards: bodies push each other aside, and whoever is on the ground stays where they are. */
+/** Somebody who is getting up can move over while they do, though not fast, m/s. */
+const rises = (p: PlayerState): boolean => p.mode === 'down' && p.busy > 0 && p.busy <= p.rise, MOVES_OVER = 1.2;
+const steps = (p: PlayerState): boolean => p.mode === 'free' || p.mode === 'busy' || rises(p);
+/** Nobody runs through anybody, nor through the boards: bodies push each other aside, and whoever lies on the ground stays where they are. */
 export function separate(players: PlayerState[], dt: number): void {
-  const most = 2.5 * dt;
   for (let i = 0; i < players.length; i++) {
-    const a = players[i], movesA = a.mode === 'free' || a.mode === 'busy';
+    const a = players[i], movesA = steps(a);
     for (let j = i + 1; j < players.length; j++) {
-      const b = players[j], movesB = b.mode === 'free' || b.mode === 'busy';
+      const b = players[j], movesB = steps(b);
       // Somebody who has just been beaten is no longer in the way.
       if (!movesA && !movesB || a.act === 'through' || b.act === 'through' || a.act === 'over' && b.mode === 'down' || b.act === 'over' && a.mode === 'down' || a.dodge > 0 && b.act === 'tackle' || b.dodge > 0 && a.act === 'tackle') continue;
-      const dx = b.x - a.x, dz = b.z - a.z, room = a.mode === 'down' || b.mode === 'down' ? running.roomDown : running.room, d2 = dx * dx + dz * dz;
+      const dx = b.x - a.x, dz = b.z - a.z, lies = a.mode === 'down' && !rises(a) || b.mode === 'down' && !rises(b), most = (rises(a) || rises(b) ? MOVES_OVER : 2.5) * dt, room = lies ? running.roomDown : running.room, d2 = dx * dx + dz * dz;
       if (d2 >= room * room) continue;
       const far = Math.sqrt(d2), nx = far > 1e-6 ? dx / far : 1, nz = far > 1e-6 ? dz / far : 0, closing = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;
       const push = Math.min(room - far, most) / (movesA && movesB ? 2 : 1), stop = closing < 0 ? closing / (movesA && movesB ? 2 : 1) : 0;
-      if (movesA) { a.x -= nx * push; a.z -= nz * push; a.vx += nx * stop; a.vz += nz * stop; }
-      if (movesB) { b.x += nx * push; b.z += nz * push; b.vx -= nx * stop; b.vz -= nz * stop; }
+      if (movesA) { a.x -= nx * push; a.z -= nz * push; if (!rises(a)) { a.vx += nx * stop; a.vz += nz * stop; } }
+      if (movesB) { b.x += nx * push; b.z += nz * push; if (!rises(b)) { b.vx -= nx * stop; b.vz -= nz * stop; } }
     }
   }
   for (const p of players) {

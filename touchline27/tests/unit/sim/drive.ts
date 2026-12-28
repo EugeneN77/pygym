@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { expect } from 'vitest';
 import type { Difficulty } from '../../../src/config/skill';
+import { timing } from '../../../src/config/timing';
 import { HITS } from '../../../src/core/hits';
 import { HOLDS, type Slot } from '../../../src/core/holds';
 import { hypot, wrapAngle } from '../../../src/core/math';
@@ -401,6 +402,33 @@ export function tacklesBy(when: 'never' | 'timed' | 'early'): number {
   }
   return hits / all;
 }
+/** How close two players who do not hold on to each other are when everybody is put in their places. */
+export function closestInPlace(matches: number): number {
+  let least = Infinity;
+  for (let seed = 1; seed <= matches; seed++) {
+    const m = createMatch({ ...SETUP, seed, autoplay: true }), { players } = m.state;
+    while (m.state.phase !== 'fullTime') { m.step(IDLE); if (m.events.some(e => e.type === 'setPiece')) for (const p of players) for (const q of players) if (p.id < q.id && (p.mode !== 'bound' || q.mode !== 'bound')) least = Math.min(least, hypot(p.x - q.x, p.z - q.z)); }
+  }
+  return least;
+}
+/** Somebody who gets up where somebody else stands: how far apart the two are at the end, and who has moved how far. */
+export function risesUnder(mode: 'free' | 'bound') {
+  const { players } = openPlayWith({}).state, a = Object.assign(players[1], { x: 0, z: 0, vx: 0, vz: 0, mode, busy: 0, rise: 0 }), b = Object.assign(players[8], { x: 0.1, z: 0, vx: 0, vz: 0, mode: 'down' as const, busy: 1.2, rise: 1.2, slide: 0 }); let most = 0;
+  for (let i = 0; i < 60; i++) { const { x, z } = b; separate(players, STEP); most = Math.max(most, hypot(b.x - x, b.z - z) / STEP); }
+  return { apart: hypot(a.x - b.x, a.z - b.z), moved: hypot(a.x, a.z), fastest: most };
+}
+/** How close two tacklers of the same carrier come to each other once both have hold of them. */
+export function tacklersApart(matches: number) {
+  let least = Infinity, pairs = 0, last = -1;
+  for (let seed = 1; seed <= matches; seed++) {
+    const m = createMatch({ ...SETUP, seed, autoplay: true }), { state } = m;
+    while (state.phase !== 'fullTime') {
+      m.step(IDLE); const { hold, players } = state; if (!hold || hold.second < 0 || hold.time - hold.joined < timing.align || hold.time >= timing.fallAfter) continue;
+      const a = players[hold.tackler], b = players[hold.second]; least = Math.min(least, hypot(a.x - b.x, a.z - b.z)); if (last !== hold.second * 1e6 + Math.round((state.time - hold.time) * 60)) { pairs++; last = hold.second * 1e6 + Math.round((state.time - hold.time) * 60); }
+    }
+  }
+  return { least, pairs };
+}
 
 // Rucks
 
@@ -541,7 +569,7 @@ export const SEEDS: readonly number[] = [1, 2, 3, 5, 8, 13, 21, 34];
 function kicker(z = 0, x = 0, seed = 1): Match {
   const m = openPlayWith({ attacking: 0, selected: 1 }), { state } = m; Object.assign(state, { setup: { ...SETUP, seed } }); state.dice.kick = stream(seed, 'kick');
   state.players.forEach((p, i) => Object.assign(p, { x: (i % 7) * 1.5 - 4, z: p.team === 0 ? 56 : -56, vx: 0, vz: 0 }));
-  Object.assign(state.players[1], { x, z, facing: 0 }); Object.assign(state.ball, { holder: 1, last: 1, state: 'held' }); state.brought = z < 28;
+  Object.assign(state.players[1], { x, z, facing: 0 }); Object.assign(state.ball, { holder: 1, last: 1, state: 'held' }); state.brought = z < 28; state.heldFor = 9;
   return m;
 }
 const launched = (m: Match): Match => playUntil(m, s => s.kick?.launched === true, 3);
@@ -589,6 +617,17 @@ export function pickUpRolling() {
   const m = kicker(), { state } = m, p = state.players[1]; loose(m, 1, -4, 0, 2); p.vz = -5; let largest = 0, from = NaN, lead = NaN;
   for (let t = 0; t < 3 && state.ball.holder < 0; t += STEP) { const { x, z } = p; m.step({ ...IDLE, x: (state.ball.x - p.x) / 4, y: 0.5 }); largest = Math.max(largest, hypot(p.x - x, p.z - z)); for (const e of events(m, 'gather')) { from = t; expect(e.how).toBe('pickUp'); } if (state.ball.holder === 1) lead = t - from; }
   return { holder: state.ball.holder === 1, lead, largest };
+}
+/** Seconds from having picked the ball up to the run of a kick, for a tap on the button right away. */
+export function kickOffTheTurf(): number {
+  const m = kicker(); loose(m, 1, -2, 0, 0); playUntil(m, s => s.ball.holder === 1, 3); let t = 0;
+  for (; t < 2 && !events(m, 'windUp').length; t += STEP) m.step({ ...IDLE, main: t < 0.05 }); return t;
+}
+/** What somebody does who begins to kick and is missed by a tackler from the side. */
+export function missedInRunUp(): string[] {
+  const m = kicker(), { state } = m; startKick(state, 'punt', 0, 1); m.step(IDLE);
+  Object.assign(state.players[7], { x: state.players[1].x + 1.2, z: state.players[1].z, facing: -Math.PI / 2 }); fate(state, 'tackle', false); state.events.length = 0; attemptTackle(state, state.players[7], true);
+  const seen: string[] = state.events.map(e => e.type); for (let i = 0; i < 40; i++) { m.step(IDLE); seen.push(...m.events.map(e => e.type)); } return seen;
 }
 export function contested(): string {
   const m = kicker(20), { state } = m; loose(m, 0, 0); Object.assign(state.players[3], { x: -0.8, z: 0 }); Object.assign(state.players[9], { x: 0.5, z: 0 }); playUntil(m, s => s.ball.holder >= 0, 2); return state.ball.holder === 9 ? 'nearer' : 'further';

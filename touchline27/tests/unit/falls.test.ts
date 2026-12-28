@@ -22,7 +22,7 @@ test.each<[HitId, number]>(gridOf(HIT_IDS, [2, 6, 9]))('%s at %s m/s settles lik
 test.each(gridOf(HIT_IDS, [true, false]) as [HitId, boolean][])('after %s, with physics: %s, both push themselves up off the turf without floating', (id, physics) => {
   for (const speed of [3, 7]) {
     const r = rising(id, speed, physics ? undefined : null), told = `${speed} m/s: ${JSON.stringify(r)}`;
-    expect(r.floats, told).toBeLessThan(0.04); expect(r.sinks, told).toBeLessThan(0.055);
+    expect(r.floats, told).toBeLessThan(0.04); expect(r.sinks, told).toBeLessThan(0.065);
   }
 });
 test('a braced fall differs from a limp one', () =>

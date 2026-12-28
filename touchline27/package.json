@@ -10,7 +10,8 @@
     "serve": "node scripts/serve.mjs",
     "assets": "tsx pipeline/run.ts",
     "motion": "tsx pipeline/motion.ts",
-    "season": "tsx scripts/season.ts"
+    "season": "tsx scripts/season.ts",
+    "judge": "tsx scripts/judge.ts"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",

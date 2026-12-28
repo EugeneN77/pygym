@@ -19,6 +19,8 @@ const wayOf = (team: Team, aimX: number, most: number): number => wrapAngle(onwa
 
 /** Whether whoever has the ball may kick it now. */
 export const canKick = (state: MatchState, team: Team): boolean => state.phase === 'open' && state.attacking === team && holderOf(state)?.mode === 'free' && !state.pass && !state.kick;
+/** Whoever has just bent down for the ball, or caught it, needs a moment before they can kick it. */
+export const ready = (state: MatchState): boolean => state.heldFor >= timing.upright;
 
 /** The one with the ball begins to kick it, or the kicker of a restart does. For a restart, power 0 is short and 1 is deep. */
 export function startKick(state: MatchState, kind: KickKind, aimX: number, power: number): void {
@@ -102,6 +104,7 @@ export function charge(state: MatchState, held: boolean): void {
   if (state.power <= 0) return;
   if (!canKick(state, 0)) { state.power = 0; return; }
   if (held) { state.power = Math.min(1, state.power + kicks.charge * STEP); return; }
+  if (!ready(state)) return;
   startKick(state, state.power < kicks.chip ? 'chip' : 'punt', state.stickX, state.power);
 }
 /** The user calls for a catch. */

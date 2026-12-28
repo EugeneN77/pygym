@@ -6,7 +6,7 @@ import { timing } from '../config/timing';
 import type { HitId } from '../core/hits';
 import type { Grips } from '../core/holds';
 import { Actions } from './actions';
-import { createShapes } from './bodyShape';
+import { createShapes, type BodyShapes } from './bodyShape';
 import { Carrying, type Carry } from './carry';
 import { sampleClip, type Clip, type ClipSet } from './clips';
 import type { Falls } from './falls';
@@ -57,8 +57,8 @@ export const MAX_STEP = 1 / 15;
 const MAX_FRAME = 0.25;
 /** A bone set stays in use this long after a player drops to a lower level, while the two meshes cross-fade. */
 const LEVEL_HOLD = 0.6;
-/** A change of speed this sudden, m/s in one frame, is a new movement rather than an acceleration. */
-const SUDDEN = 1;
+/** A change of speed this sudden, m/s², is a new movement rather than an acceleration. */
+const SUDDEN = 33;
 
 /** Ball of the foot to the tip of the boot, metres. */
 const TOE_LENGTH = 0.07;
@@ -74,8 +74,12 @@ const ARM_BONES = (['L', 'R'] as const).map(s => [BONE[`clavicle${s}`], BONE[`up
 const HARD_TURN = 0.85;
 /** A move over a fall has an arm for as long as it keeps wrist and elbow this high, metres, and gives it back within so much further down. */
 const OVER_TURF = { wrist: 0.12, elbow: 0.06, within: 0.25 };
-/** Fastest that such a move swings an arm, and that falling and getting up do, radians a second. */
-const SWINGS = 22, THROWN = 28;
+/** Fastest that such a move swings an arm, and that falling and getting up do, and reaching for a ball does, radians a second. */
+const SWINGS = 22, THROWN = 28, REACHES = 40;
+/** In a scrum there is no room for a foot that had to go round somebody to land where that took it. */
+const CLOSE = /^scrum/;
+/** Nor does a foot stand in a tackle while somebody pushes it this far from where the tackle has it, metres. */
+const LOOSE = 0.08;
 /** Fastest that toes bend up on the turf, and let go again, radians per second. */
 const TOE_SPEED = { bend: 14, release: 3 };
 
@@ -154,6 +158,8 @@ function measure(pack: PlayerPack, build: number): Body {
 
 export class Animator {
   /** Count × 71 × 12: world × inverse bind, as row-major 3×4. */
+  /** Every build as capsules. */
+  readonly shapes: BodyShapes;
   readonly pose: Float32Array;
   /** Two per player, left then right: 1 while that foot is held on the turf. */
   readonly planted: Uint8Array;
@@ -215,6 +221,8 @@ export class Animator {
   private readonly own = new Float64Array(N * 4);
   private readonly fallen = new Float64Array(N * 4);
   private falls: Falls | null = null;
+  /** How far whoever is being drawn is from their place because of that: x, z and turn. */
+  private readonly strayed = new Float64Array(3);
   private readonly fallTo: Float64Array; // speed x and z, then the place, for a fall that begins at the next frame; NaN for none
   /** What someone who got up is still drawn away from their place: x, z, heading, seconds so far, how long it lasts. */
   private readonly astray: Float64Array;
@@ -237,7 +245,9 @@ export class Animator {
   private readonly peel = new Float64Array(2);
   private readonly gait: Gait = newGait();
   private readonly seen: AgentState = newAgent();
-  private readonly wish: FootWish = { contact: false, x: 0, y: 0, z: 0, heading: 0, ground: 0, standing: false, flat: false };
+  private readonly wish: FootWish = { contact: false, x: 0, y: 0, z: 0, heading: 0, ground: 0, standing: false, flat: false, asideX: 0, asideY: 0, asideZ: 0 };
+  /** How far each foot was from where the stride had it, because its leg got out of somebody's way: three numbers a foot. */
+  private readonly aside: Float64Array;
 
   constructor(private readonly clips: ClipSet, readonly moves: MoveSet, pack: PlayerPack, readonly count: number, seed: number) {
     this.bodies = pack.builds.map((_, b) => measure(pack, b));
@@ -257,10 +267,10 @@ export class Animator {
     this.hands = new Float64Array(count * 8); this.toBall = new Float64Array(count * 4); this.turns = new Float32Array(count * N * 4);
     this.phases = new Float64Array(count); this.idle = new Float64Array(count); this.life = new Float64Array(count);
     this.rhythm = new Float32Array(count); this.carriage = new Float32Array(count * 4);
-    this.tilt = new Float32Array(count * 2); this.drop = new Float32Array(count); this.heel = new Float32Array(count * 2); this.toes = new Float32Array(count * 2);
+    this.tilt = new Float32Array(count * 2); this.drop = new Float32Array(count); this.heel = new Float32Array(count * 2); this.toes = new Float32Array(count * 2); this.aside = new Float64Array(count * 6);
     this.cloth = new Float32Array(count * KIT.length * 2); this.palms = new Float32Array(count * 2 * PALM_SIZE); for (let k = 6; k < this.palms.length; k += PALM_SIZE) this.palms[k] = 1; this.twisted = new Float32Array(count * TWISTS.length * 2);
     this.builds = new Uint8Array(count); this.drawn = new Float64Array(count * 3); this.turn = new Uint8Array(count);
-    const shapes = createShapes(pack);
+    const shapes = this.shapes = createShapes(pack);
     this.pairs = new Pairs(count, shapes, moves); this.rise = new Rise(count, shapes);
     this.detail = new Uint8Array(count); this.detailTime = new Float32Array(count);
     this.last = new Float64Array(count * 4).fill(NaN);
@@ -384,7 +394,7 @@ export class Animator {
     this.actions.clear(agent); this.overlays.clear(agent); this.carrying.clear(agent); this.watch.clear(agent); this.inertia.stop(agent); this.rise.stop(agent); this.falls?.release(agent); this.feet.reset(agent);
     pairs.leave(agent); pairs.release(agent); pairs.bound[agent] = 0;
     one(this.last, 4, NaN); one(this.fallTo, 4, NaN); one(this.astray, 5); one(this.rootLeft, 4, 9); one(this.hands, 8); one(this.toBall, 4); one(this.fade, 1); one(this.fadeEnd, 1);
-    one(this.tilt, 2); one(this.drop, 1); one(this.heel, 2); one(this.toes, 2); one(this.cloth, KIT.length * 2); one(this.life, 1); one(this.behind, 1); one(this.palms, 2 * PALM_SIZE);
+    one(this.tilt, 2); one(this.drop, 1); one(this.heel, 2); one(this.toes, 2); one(this.aside, 6); one(this.cloth, KIT.length * 2); one(this.life, 1); one(this.behind, 1); one(this.palms, 2 * PALM_SIZE);
     for (const h of SIDES) this.palms[(agent * 2 + h) * PALM_SIZE + 6] = 1;
   }
 
@@ -490,7 +500,7 @@ export class Animator {
 
     // Whatever takes over fades in while the old movement carries on underneath. A sudden break in the old
     // movement itself, such as a change of direction or a fade cut short, dies away through `inertia`.
-    const sudden = !move && !changed && Math.abs(a.speed - last[l + 2]) > SUDDEN, broken = !fresh && (newWay || sudden || changed && this.fade[i] < this.fadeEnd[i]);
+    const strides = move?.part !== 'full' || !isPaired(move.id) && (changed || this.fade[i] < this.fadeEnd[i]), sudden = strides && Math.abs(a.speed - last[l + 2]) > SUDDEN * Math.max(dt, 1 / 60), broken = !fresh && (newWay || sudden || changed && this.fade[i] < this.fadeEnd[i]);
     const { bind } = body, { clip } = set, phase = this.phases[i], idle = this.idle[i];
     this.drawing = body;
     const up = actions.down[i] === 1 && changed || this.falls?.state(i) === 'lost';
@@ -553,7 +563,7 @@ export class Animator {
     this.pairs.hands(i, this.builds, time, dt, this.q, this.p, body.bind, body.arms, this.turns, this.joints, this.late, this.hangHand);
     this.makeRoom(i, a, other, dt);
     this.carrying.place(i, a.build, false, false, dt, this.q, this.p, body.bind, body.arms, this.hangBone);
-    this.lay(i, body, dt);
+    this.lay(i, body, dt); if (move?.blend === 'getUp' && !fresh) this.slowLegs(i, THROWN * dt);
     this.finish(i, a, body, set.extra, dt, fresh);
     if (!Number.isNaN(this.fallTo[l])) this.letFall(i, a.build, dt);
     last[l] = a.x; last[l + 1] = a.z; last[l + 2] = a.speed; last[l + 3] = this.p[BONE.pelvis * 3 + 1];
@@ -601,6 +611,20 @@ export class Animator {
     return behind;
   }
 
+  /** Nor do the legs of somebody who gets up come round any faster. A foot that cannot keep up does not stand. */
+  private slowLegs(i: number, most: number): void {
+    const { t, q, p, turns, drawing: { bind }, local } = this, from = i * N * 4;
+    for (let f = 0; f < 2; f++) {
+      const limb = LEG_LIMBS[f]; let late = false;
+      for (const bone of [limb.upper, limb.lower]) {
+        const b = bone * 4, angle = 2 * Math.acos(Math.min(1, Math.abs(turns[from + b] * q[b] + turns[from + b + 1] * q[b + 1] + turns[from + b + 2] * q[b + 2] + turns[from + b + 3] * q[b + 3])));
+        if (angle <= most) continue;
+        qBlend(t, 0, turns, from + b, q, b, most / angle); for (let c = 0; c < 4; c++) q[b + c] = t[c]; late = true;
+      }
+      if (late) { rejoin(q, p, bind, limb); this.hang(LEGS[f].toe, local, bind); this.feet.planted[i * 2 + f] = 0; }
+    }
+  }
+
   /** Moves the arms from where the fall has them towards where a move over it wants them, in `local`, unless the turf is there. */
   private moveArms(share: number): void {
     const { q, p, fallen } = this;
@@ -624,11 +648,12 @@ export class Animator {
 
   /** Draws someone who got up from a fall where they lay, and brings them to their place as they rise. */
   private stray(i: number, dt: number, a: AgentState): void {
-    const { astray } = this, k = i * 5, end = astray[k + 4];
+    const { astray, strayed } = this, k = i * 5, end = astray[k + 4]; strayed.fill(0);
     if (end <= 0) return;
     const t = astray[k + 3] += dt, share = 1 - smooth((t / end - STRAY.from) / (1 - STRAY.from));
     if (t >= end) { astray[k + 4] = 0; return; }
-    a.x += astray[k] * share; a.z += astray[k + 1] * share; a.heading += astray[k + 2] * share;
+    for (let c = 0; c < 3; c++) strayed[c] = astray[k + c] * share;
+    a.x += strayed[0]; a.z += strayed[1]; a.heading += strayed[2];
   }
 
   /**
@@ -636,7 +661,7 @@ export class Animator {
    * hips and back are where they were, and the rest fades.
    */
   private pickUp(i: number, a: AgentState, body: Body, move: Move | null, bones: readonly number[]): void {
-    const { t, local, root, joints, turns, shown, before, astray, actions, drawn } = this, { bind } = body, from = i * N, k = i * 5, l = i * 4, c = i * 3;
+    const { t, local, root, joints, turns, shown, before, astray, strayed, actions, drawn } = this, { bind } = body, from = i * N, k = i * 5, l = i * 4, c = i * 3;
     // Which way the back lies, in the new movement and now.
     t[0] = local[BONE.pelvis * 4]; t[1] = local[BONE.pelvis * 4 + 1]; t[2] = local[BONE.pelvis * 4 + 2]; t[3] = local[BONE.pelvis * 4 + 3];
     let x = 0, z = 0;
@@ -651,7 +676,7 @@ export class Animator {
     a.heading += turn;
     qAxis(t, 0, 0, 1, 0, -a.heading); qApply(t, 4, t, 0, root[0] * body.legs, 0, root[2] * body.legs);
     const toX = joints[hip] - t[4], toZ = joints[hip + 2] - t[6];
-    astray[k] = toX - a.x; astray[k + 1] = toZ - a.z; astray[k + 2] = turn; astray[k + 3] = 0; astray[k + 4] = Math.max(STRAY.least, move ? move.seconds - actions.time[i] : 0);
+    astray[k] = toX - a.x + strayed[0]; astray[k + 1] = toZ - a.z + strayed[1]; astray[k + 2] = turn + strayed[2]; astray[k + 3] = 0; astray[k + 4] = Math.max(STRAY.least, move ? move.seconds - actions.time[i] : 0);
     a.x = toX; a.z = toZ; drawn[c] = a.x; drawn[c + 1] = a.z; drawn[c + 2] = a.heading;
 
     // What is on screen, told the way moves are.
@@ -683,6 +708,8 @@ export class Animator {
     // Nor do arms jump out of the turf's way.
     if (this.carrying.hands(i)) return;
     if (this.behind[i] || this.overlays.share(i) > 0) this.behind[i] |= this.slowArms(i, SWINGS * dt); else if (falling || this.actions.move[i]?.blend === 'getUp') this.slowArms(i, THROWN * dt);
+    // Nor do they swap sides in one picture to get to a ball.
+    else if (this.toBall[i * 4 + 3] > 0) this.slowArms(i, REACHES * dt);
   }
 
   /** Free arms and legs get out of the way of whoever the player is locked together with. */
@@ -690,7 +717,10 @@ export class Animator {
     const { pairs, last, feet } = this, holder = pairs.holder[i], held = partner < 0 && holder >= 0 && pairs.partner[holder] === i, other = held ? holder : partner;
     // Whoever holds on is drawn later, so for the one who is held that body is a frame old.
     const dx = held ? a.x - last[i * 4] : 0, dz = held ? a.z - last[i * 4 + 1] : 0, legs = (feet.planted[i * 2] ? 0 : LEG_GIVES[0]) | (feet.planted[i * 2 + 1] ? 0 : LEG_GIVES[1]);
-    pairs.giveWay(i, other, a.build, other < 0 ? 0 : this.builds[other], legs | pairs.loose(i, this.actions.time[i]), dt, dx, dz, this.q, this.p, this.bodies[a.build].bind, this.turns, this.joints);
+    const { aside, p } = this, at = i * 6;
+    for (let f = 0; f < 2; f++) for (let c = 0; c < 3; c++) aside[at + f * 3 + c] = -p[LEGS[f].toe * 3 + c];
+    pairs.giveWay(i, other, a.build, other < 0 ? 0 : this.builds[other], legs | pairs.loose(i, this.actions.time[i]), dt, dx, dz, this.q, p, this.bodies[a.build].bind, this.turns, this.joints);
+    for (let f = 0; f < 2; f++) for (let c = 0; c < 3; c++) aside[at + f * 3 + c] += p[LEGS[f].toe * 3 + c];
   }
 
   /** Decides which way the feet go and how far the hips turn to meet it. True when that needs a fade. */
@@ -861,7 +891,7 @@ export class Animator {
 
   /** Holds planted feet, reaches the others to match the ground, and bends the legs to suit. */
   private plant(i: number, a: AgentState, body: Body, gait: Gait, dt: number): void {
-    const { q, p, t, wish, feet, local, mix } = this, { bind } = body, { move, time } = this.actions, m = move[i];
+    const { q, p, t, wish, feet, local, mix, aside } = this, { bind } = body, { move, time } = this.actions, m = move[i];
     // In moves for two, contact shifts whole bodies up and down, but a step is always on the turf.
     const shared = m !== null && isPaired(m.id), blended = this.fade[i] >= this.fadeEnd[i];
     const owned = m?.part === 'full' ? m : null, frame = owned ? Math.min(owned.frames - 1, Math.round(clamp(time[i], 0, owned.seconds) * 60)) : 0;
@@ -880,7 +910,9 @@ export class Animator {
       wish.contact = owned ? owned.contact[frame * 2 + f] === 1 : at - Math.floor(at) < gait.stays[f];
       wish.x = p[toe * 3] + fx * more; wish.flat = shared; wish.y = wish.contact && shared && blended ? body.ground : p[toe * 3 + 1] + low; wish.z = p[toe * 3 + 2] + fz * more;
       wish.heading = a.heading; wish.ground = body.ground; wish.standing = !owned && gait.a === 0 && gait.mix < 0.35;
+      const s = (i * 2 + f) * 3, stood = feet.planted[i * 2 + f]; const lands = shared || m && CLOSE.test(m.id) ? 0 : 1; if (shared && !stood && Math.hypot(aside[s], aside[s + 2]) > LOOSE) wish.contact = false; wish.asideX = aside[s] * lands; wish.asideY = aside[s + 1] * lands; wish.asideZ = aside[s + 2] * lands;
       let to = feet.place(i, f, wish, dt);
+      if (lands && !stood && feet.planted[i * 2 + f]) this.pairs.stands(i, f);
       for (let again = 0; ; again++) {
         // Foot direction first, then the ankle that puts the ball of the foot on its spot.
         qAxis(t, 8, 0, 1, 0, -to[3]);

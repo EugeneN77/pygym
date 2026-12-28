@@ -24,6 +24,8 @@ export const HITS: Readonly<Record<HitId, Hit>> = {
   hitBehindChest: hit('hitBehindChest', 'behind', 'chest', 0.16, 0.463, 0),
 };
 
+/** Where each side is as the carrier sees it, radians to the right. */
+const MIDDLE: Readonly<Record<HitSide, number>> = { front: 0, right: Math.PI / 2, behind: Math.PI, left: -Math.PI / 2 };
 /** Heights that part legs from waist and waist from chest, and how much each m/s over 4 takes a tackler lower. */
 const LOW = 0.35, HIGH = 0.78, DIVE = 0.04;
 /** A choice stands until it is wrong by this much: radians, and height. */
@@ -35,13 +37,32 @@ const HOLD = { bearing: 0.15, height: 0.06 };
  */
 export function chooseHit(bearing: number, closing: number, reachHeight: number, previous?: HitId): HitId {
   const b = wrapAngle(bearing), old = previous && HITS[previous], h = reachHeight - (closing - 4) * DIVE;
-  const middle: Record<HitSide, number> = { front: 0, right: Math.PI / 2, behind: Math.PI, left: -Math.PI / 2 };
-  const off = (s: HitSide) => Math.abs(wrapAngle(b - middle[s])), sides = Object.keys(middle) as HitSide[];
+  const off = (s: HitSide) => Math.abs(wrapAngle(b - MIDDLE[s])), sides = Object.keys(MIDDLE) as HitSide[];
   const side = old && off(old.side) < Math.PI / 4 + HOLD.bearing ? old.side : sides.reduce((a, s) => (off(s) < off(a) ? s : a));
   const low = LOW + (old?.height === 'legs' ? HOLD.height : old ? -HOLD.height : 0), high = HIGH + (old?.height === 'chest' ? -HOLD.height : old ? HOLD.height : 0);
   // Nobody goes for the chest from the side: arms are in the way.
   const height: HitHeight = h < low ? 'legs' : h > high && (side === 'front' || side === 'behind') ? 'chest' : 'waist';
   return `hit${side[0].toUpperCase()}${side.slice(1)}${height[0].toUpperCase()}${height.slice(1)}` as HitId;
+}
+
+/** Which hits leave room for which other tackler on the same carrier. Everything else has the two of them inside each other. */
+const front: readonly HitId[] = ['hitFrontLegs', 'hitFrontWaist', 'hitFrontChest'], side: readonly HitId[] = ['hitLeftLegs', 'hitLeftWaist', 'hitRightLegs'];
+export const ROOM_FOR: Readonly<Record<HitId, readonly HitId[]>> = {
+  hitFrontLegs: side, hitFrontWaist: side, hitFrontChest: [...side, 'hitRightWaist', 'hitBehindLegs', 'hitBehindWaist', 'hitBehindChest'],
+  hitLeftLegs: [...front, 'hitBehindLegs'], hitLeftWaist: [...front, 'hitRightLegs', 'hitBehindLegs', 'hitBehindWaist', 'hitBehindChest'],
+  hitRightLegs: [...front, 'hitLeftWaist'], hitRightWaist: ['hitFrontChest'],
+  hitBehindLegs: ['hitFrontChest', 'hitLeftLegs', 'hitLeftWaist'], hitBehindWaist: ['hitFrontChest', 'hitLeftWaist'], hitBehindChest: ['hitFrontChest', 'hitLeftWaist'],
+};
+/** Furthest round the carrier that a second tackler goes to find room, radians, and what another height than they had in mind counts for. */
+const ROUND = 1.3, OTHER_HEIGHT = 0.2;
+/** Picks the hit of somebody who joins a tackle: the nearest that has room next to `first`. Null if they would have to go too far round for it. */
+export function chooseSecond(first: HitId, bearing: number, closing: number, reachHeight: number): HitId | null {
+  const wish = HITS[chooseHit(bearing, closing, reachHeight)]; let best: HitId | null = null, least = Infinity;
+  for (const id of ROOM_FOR[first]) {
+    const off = Math.abs(wrapAngle(bearing - MIDDLE[HITS[id].side])), cost = off + (HITS[id].height === wish.height ? 0 : OTHER_HEIGHT);
+    if (off <= ROUND && cost < least) { least = cost; best = id; }
+  }
+  return best;
 }
 
 /** Share of their speed that the pair keeps when they go to ground, and seconds until they lie still after that. */

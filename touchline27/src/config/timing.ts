@@ -17,6 +17,8 @@ export const timing = defineConfig('timing', {
   passShort: 0.12, passLong: 0.20,
   /** The scrum-half digs the ball out of a ruck: hands on it, and gone. Somebody who runs picks it up. */
   digGather: 0.26, dig: 0.52, pickUp: 0.36,
+  /** From having the ball until the player stands upright enough to kick it. */
+  upright: 0.25,
   /** From the first reach until the hands close on a kick. */
   catch: 0.3,
   /** From crossing the line until the ball is on the turf: diving, and bending down. */
@@ -26,5 +28,5 @@ export const timing = defineConfig('timing', {
 }, {
   align: [0.05, 0.4], fallAfter: [0.15, 1], dropKick: [0.3, 1.2], punt: [0.2, 1], followThrough: [0.2, 1],
   tackle: [0.2, 1.5], tackleLock: [0.2, 3], intercept: [0.2, 1.5], interceptLock: [0.2, 3],
-  passShort: [0.04, 0.5], passLong: [0.08, 0.6], digGather: [0.1, 0.6], dig: [0.2, 1.2], pickUp: [0.1, 1], catch: [0.1, 1], dive: [0.2, 1.5], touchDown: [0.2, 1.5], getUpFront: [0.6, 4], getUpBack: [0.6, 4], getUpSide: [0.6, 4],
+  passShort: [0.04, 0.5], passLong: [0.08, 0.6], digGather: [0.1, 0.6], dig: [0.2, 1.2], pickUp: [0.1, 1], upright: [0, 1], catch: [0.1, 1], dive: [0.2, 1.5], touchDown: [0.2, 1.5], getUpFront: [0.6, 4], getUpBack: [0.6, 4], getUpSide: [0.6, 4],
 });

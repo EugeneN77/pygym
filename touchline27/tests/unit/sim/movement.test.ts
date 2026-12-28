@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { topSpeed } from '../../../src/sim/movement';
-import { closestPair, crowded, evadesIn, facingAfter, longestStride, offThePitch, reversed, runningTo, settledSpeed, shoved, speedAfterTurn, stoppingDistance, timeTo } from './drive';
+import { closestInPlace, closestPair, crowded, evadesIn, facingAfter, longestStride, offThePitch, reversed, risesUnder, runningTo, settledSpeed, shoved, speedAfterTurn, stoppingDistance, timeTo } from './drive';
 
 test('pace 99 tops out near 9.6 m/s', () => { expect(topSpeed(99)).toBeCloseTo(9.6, 1); expect(topSpeed(82)).toBeCloseTo(9.03, 2); });
 test('nobody reaches top speed at once or stops dead', () => { expect(timeTo(0.95, 90)).toBeGreaterThan(1.8); expect(timeTo(0.95, 90)).toBeLessThan(3.5); expect(stoppingDistance(9)).toBeGreaterThan(4); });
@@ -17,3 +17,7 @@ test('somebody slow faces what they look at, somebody fast the way they run', ()
 test('whoever runs to a place stops there', () => { const r = runningTo(12); expect(r.past).toBeLessThan(0.35); expect(r.off).toBeLessThan(0.15); expect(r.seconds).toBeLessThan(3.2); });
 test('whoever runs off the pitch stops before the boards', () => expect(offThePitch()).toBeWithin(1.5, 3));
 test('nobody is shoved to more than top speed', () => expect(shoved()).toBeLessThan(10));
+test('whoever gets up makes room for somebody who has to stay, and both do for each other', () => {
+  const bound = risesUnder('bound'), free = risesUnder('free'); expect(bound.apart).toBeGreaterThan(0.6); expect(bound.moved).toBe(0); expect(bound.fastest).toBeLessThan(1.3); expect(free.apart).toBeGreaterThan(0.6); expect(free.moved).toBeGreaterThan(0.1);
+});
+test('nobody is put into somebody else before a restart', () => expect(closestInPlace(20)).toBeGreaterThan(1));

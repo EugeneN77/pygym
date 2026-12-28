@@ -49,7 +49,8 @@ function lineUpConversion(state: MatchState, team: Team, x: number): void {
   for (const p of players) {
     const n = p.id % rules.perSide;
     if (p.team !== team) stand(p, (n - 3) * 5 * d, d * (PITCH.halfLength + 1.5), onward(other(team)));
-    else stand(p, clamp(mark - WATCH[n][0] * d, 1 - PITCH.halfWidth, PITCH.halfWidth - 1), z + WATCH[n][1] * d, onward(team));
+    // Whoever would be off the pitch stands on the other side of the kicker.
+    else { const at = mark - WATCH[n][0] * d; stand(p, Math.abs(at) < PITCH.halfWidth - 1 ? at : mark + WATCH[n][0] * d, z + WATCH[n][1] * d, onward(team)); }
   }
   // So far back that the run brings the boot to the ball on the mark.
   const p = players[team * rules.perSide + 1], [right, , back] = launchPoint('dropKick'), s = Math.sin(way), c = Math.cos(way);

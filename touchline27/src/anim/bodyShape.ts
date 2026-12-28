@@ -119,11 +119,11 @@ export function closest(a: Float64Array, i: number, b: Float64Array, j: number, 
 export interface Posed { bone(agent: number, bone: number, out: Float64Array): void; build(agent: number): number }
 
 const o = new Float64Array(7), near = new Float64Array(6);
-export function shapeOf(shapes: BodyShapes, posed: Posed, agent: number, out = new Float64Array(COUNT * 6)): Float64Array {
+export function shapeOf(shapes: BodyShapes, posed: Posed, agent: number, out: Float64Array = new Float64Array(COUNT * 6), parts: number = COUNT, at = 0): Float64Array {
   const { ends } = shapes[posed.build(agent)];
-  for (let k = 0; k < COUNT; k++) {
+  for (let k = 0; k < parts; k++) {
     posed.bone(agent, PART_BONE[k], o);
-    for (let e = k * 6; e < k * 6 + 6; e += 3) { qApply(out, e, o, 3, ends[e], ends[e + 1], ends[e + 2]); for (let c = 0; c < 3; c++) out[e + c] += o[c]; }
+    for (let e = k * 6; e < k * 6 + 6; e += 3) { qApply(out, at + e, o, 3, ends[e], ends[e + 1], ends[e + 2]); for (let c = 0; c < 3; c++) out[at + e + c] += o[c]; }
   }
   return out;
 }

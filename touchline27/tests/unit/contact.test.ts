@@ -30,8 +30,8 @@ describe.each([true, false])('offloads in the tackle, with physics: %s', physics
     w.until(2, () => { top = Math.max(top, w.hips(0)); });
     // They go on falling, and the arm still brings the ball out to the side.
     expect(top).toBeLessThan(topOf(id, physics, at) + 0.05); expect(w.hips(0)).toBeLessThan(0.45); expect(w.animator.resting(0)).toBe(true);
-    // Late in a fall that arm may be underneath.
-    expect(reach).toBeGreaterThan(at < 0.5 ? 0.45 : 0.3); expect(w.watch.turn[0], w.watch.turnAt[0]).toBeLessThan(CONTACT);
+    // Later that arm may be underneath, or caught between the two, and all it can do is flick the ball away.
+    expect(reach).toBeGreaterThan(at < 0.3 ? 0.45 : 0.3); expect(w.watch.turn[0], w.watch.turnAt[0]).toBeLessThan(CONTACT);
     w.end();
   });
 });

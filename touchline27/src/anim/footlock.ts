@@ -22,6 +22,8 @@ export interface FootWish {
   standing: boolean;
   /** A held foot rests on the turf, whatever `y` says. */
   flat: boolean;
+  /** How far the leg had to swing out of somebody's way. A foot that lands does so where it is, not where the stride has it. */
+  asideX: number; asideY: number; asideZ: number;
 }
 
 /**
@@ -70,8 +72,8 @@ export class FootLock {
       out[1] = Math.max(w.ground, w.y + left[e + 1] * rest + this.lift[k] * Math.sin(Math.PI * t));
       const stepping = this.lift[k] > 0 && t < 1;
       if (!w.contact || this.loose[k] || stepping || out[1] > w.ground + NEAR_GROUND) return out;
-      this.planted[k] = 1; this.height[k] = out[1];
-      lock[l] = out[0]; lock[l + 1] = out[2]; lock[l + 2] = w.heading + out[3];
+      this.planted[k] = 1; this.height[k] = Math.max(w.ground, out[1] + w.asideY);
+      lock[l] = out[0] + w.asideX; lock[l + 1] = out[2] + w.asideZ; lock[l + 2] = w.heading + out[3];
     }
     this.height[k] += ((w.flat ? w.ground : clamp(w.y, w.ground, w.ground + TIPTOE)) - this.height[k]) * (1 - Math.exp(-dt * 25));
     out[0] = lock[l]; out[1] = this.height[k]; out[2] = lock[l + 1]; out[3] = wrapAngle(lock[l + 2] - w.heading);

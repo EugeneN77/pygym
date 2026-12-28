@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { closest, COUNT, placeShape } from '../../src/anim/bodyShape';
-import { chooseHit, paceAfterHit, type HitId } from '../../src/core/hits';
+import { chooseHit, chooseSecond, paceAfterHit, type HitId } from '../../src/core/hits';
 import { timing } from '../../src/config/timing';
 import { neutral } from '../../pipeline/moves/poseKit';
 import { RigBody } from '../../pipeline/moves/body';
@@ -21,6 +21,8 @@ test('nor does a height between two', () => {
   let id = chooseHit(0, 4, 0.35);
   for (const d of [0.03, -0.03, 0.05, -0.05]) expect(id = chooseHit(0, 4, 0.35 + d, id)).toBe(id);
 });
+test.each([['hitLeftWaist', -1.5, null], ['hitLeftWaist', -0.9, 'hitFrontWaist'], ['hitLeftWaist', 3, 'hitBehindWaist'], ['hitFrontLegs', 0.1, null], ['hitFrontLegs', 0.6, 'hitRightLegs'], ['hitFrontLegs', -1, 'hitLeftWaist'], ['hitRightWaist', Math.PI, null]] as const)(
+  'next to %s, a second tackler from %s rad: %s', (first, bearing, id) => expect(chooseSecond(first, bearing, 4, 0.6)).toBe(id));
 test('a hit slows the pair down without a jolt, and they come to rest', () => {
   expect(paceAfterHit(7, 0)).toBe(7);
   expect(paceAfterHit(7, timing.fallAfter)).toBeGreaterThan(1.5); expect(paceAfterHit(7, timing.fallAfter)).toBeLessThan(4);
