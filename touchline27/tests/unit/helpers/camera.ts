@@ -11,8 +11,8 @@ import { breakaway, opponentsAtGoal, untilConversion } from '../sim/drive';
 
 type P = readonly [number, number, number];
 export interface Frame { mode: CameraMode; at: number; open: boolean; eye: Vector3; target: Vector3; fov: number; carrier: P | null; ball: P; flying: boolean; landing: P | null; players: P[]; cut: boolean;
-  /** Feet of the player whom the user controls, and what the picture is of: the wait for an opponent's kick-off or drop-out, a kick in play, the wait after a conversion, or the end of a half. */
-  you: P; what: 'theirRestart' | 'kick' | 'converted' | 'end' | null }
+  /** Feet of the player whom the user controls, and what the picture is of: the wait for an opponent's kick-off or drop-out, a kick in play, the wait after a conversion, the end of a half, or play once the user has had the same player for a second. */
+  you: P; what: 'theirRestart' | 'kick' | 'converted' | 'end' | 'play' | null }
 export type Film = Frame[] & { fastest: number; sharpest: number; lowest: number; insideStand: number };
 const plan = planStadium(1, stadium), DIFFICULTY = ['easy', 'medium', 'hard', 'expert'] as const;
 
@@ -30,10 +30,11 @@ export function* fullMatch(seed: number, more: Partial<MatchSetup> = {}): Genera
 export function* highBalls(): Generator<Match> { for (let seed = 1; seed <= 6; seed++) yield* fullMatch(seed); }
 
 export function cameraOver(match: Iterable<Match>): Film {
-  let camera = createMatchCamera(plan), last: Match | null = null; const film = Object.assign([] as Frame[], { fastest: 0, sharpest: 0, lowest: 99, insideStand: 0 }), was = [new Vector3(), new Vector3()]; let since = 0, converted = false;
+  let camera = createMatchCamera(plan), last: Match | null = null; const film = Object.assign([] as Frame[], { fastest: 0, sharpest: 0, lowest: 99, insideStand: 0 }), was = [new Vector3(), new Vector3()]; let since = 0, converted = false, yours = -1, had = 0;
   for (const m of match) {
     const { state, events } = m, { ball } = state; if (m !== last) { camera = createMatchCamera(plan); last = m; since = 0; }
     camera.update(state, events, STEP);
+    had = state.selected === yours ? had + STEP : 0; yours = state.selected;
     // It cuts when everybody has been moved, and to the wide picture at the end of a half.
     const cut = since === 0 || events.some((e: SimEvent) => e.type === 'setPiece') || camera.mode === 'end' && film[film.length - 1]?.mode !== 'end', eye = camera.eye.clone(); if (cut) since = 0;
     if (since > 0) film.fastest = Math.max(film.fastest, eye.distanceTo(was[0]) / STEP);
@@ -43,7 +44,7 @@ export function cameraOver(match: Iterable<Match>): Film {
     if (state.phase === 'conversion') converted = true; else if (cut || state.phase === 'open') converted = false;
     const { restart, kick, phase } = state, ends = phase === 'halfTime' || phase === 'fullTime', theirs = phase === 'restart' && restart?.team === 1 && !kick?.launched && !state.next;
     film.push({
-      you: [state.players[state.selected].x, 0, state.players[state.selected].z], what: ends ? 'end' : converted && phase !== 'conversion' ? 'converted' : theirs ? 'theirRestart' : ball.state === 'kick' && phase === 'open' ? 'kick' : null,
+      you: [state.players[state.selected].x, 0, state.players[state.selected].z], what: ends ? 'end' : converted && phase !== 'conversion' ? 'converted' : theirs ? 'theirRestart' : ball.state === 'kick' && phase === 'open' ? 'kick' : camera.mode === 'play' && !state.next && had > 1 && (phase === 'open' || phase === 'tackle' || phase === 'ruck') ? 'play' : null,
       mode: camera.mode, at: state.time, open: state.phase === 'open' || state.phase === 'tackle', eye, target: camera.target.clone(), fov: camera.fov, carrier: ball.state === 'held' && ball.holder >= 0 ? at(ball.holder) : null,
       ball: [ball.x, ball.y, ball.z], flying: ball.state === 'kick' && ball.bounces === 0 && Math.abs(ball.z) < PITCH.halfLength + PITCH.inGoal, landing: state.landing ? [state.landing.x, 0, state.landing.z] : null, players: state.players.map((_, i) => at(i)), cut,
     });

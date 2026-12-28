@@ -11,6 +11,7 @@ describe('the match camera', () => {
   // Behind the dead-ball line it is out of play, and the seats are in the camera's way.
   test('a high ball never leaves the picture', () => expect(shareInside(kicks, 'ball', 0.95)).toBeGreaterThan(0.999));
   test('the user sees their own player while a kick is in the air', () => expect(shareWithYou(kicks, 'kick')).toBeGreaterThan(0.97));
+  test('and in play, but for the moment after control changes', () => expect(shareWithYou(kicks, 'play')).toBeGreaterThan(0.99));
   test('and while the other side gets ready to kick off', () => expect(shareWithYou(kicks, 'theirRestart')).toBeGreaterThan(0.97));
   test('it waits where it is after a conversion', () => { const { most, times } = strays(kicks, 'converted'); expect(times).toBeGreaterThan(5); expect(most).toBeLessThan(1); });
   test('it cuts to the wide picture at the end of a half and stays there', () => { const { most, times } = strays(kicks, 'end'); expect(times).toBe(12); expect(most).toBeLessThan(3); });

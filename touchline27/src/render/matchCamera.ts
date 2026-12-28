@@ -112,7 +112,8 @@ class Following implements MatchCamera {
     else {
       if (ball.holder >= 0) eyeZ += Math.max(0, players[ball.holder].vz) * c.trails;
       const see = (px: number, pz: number): void => { eyeZ = Math.max(eyeZ, pz + Math.max(c.back * 0.6, Math.abs(px - eyeX) / (Math.tan(c.fov / 2 * RAD) * WIDE * EDGE.other))); };
-      const { selected, pass } = state; see(players[selected].x, players[selected].z);
+      // The user's own player down to the feet, which takes more room than the others get.
+      const { selected, pass } = state; see(players[selected].x, players[selected].z); eyeZ = Math.max(eyeZ, you + c.back);
       if (pass) see(pass.toX, pass.toZ); if (landing) see(landing.x, landing.z);
       // Whoever could get the next pass or make the next tackle.
       for (const p of players) if (p.mode !== 'down' && hypot(p.x - x, p.z - z) < c.near) see(p.x, p.z);

@@ -235,7 +235,7 @@ After a change to movement alone, this takes a few seconds:
 npm run motion
 ```
 
-## Settings
+## Numbers to change
 
 All but `shots.ts` and `match.ts` check their numbers at start-up, so a typo fails at once instead of looking odd.
 
