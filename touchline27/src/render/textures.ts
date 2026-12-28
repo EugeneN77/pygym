@@ -21,6 +21,13 @@ export interface PlayerTextures {
   dirt: THREE.Texture;
 }
 
+/** The people in the stands, see pipeline/spectators.ts. */
+export async function loadSpectators(): Promise<THREE.Texture> {
+  const t = finish(new THREE.Texture(await bitmap('assets/crowd.webp')), true);
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 2;
+  return t;
+}
+
 async function bitmap(url: string): Promise<ImageBitmap> {
   const reply = await fetch(url);
   if (!reply.ok) throw new Error(`Could not load ${url} (${reply.status})`);

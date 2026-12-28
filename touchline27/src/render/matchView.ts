@@ -26,8 +26,8 @@ export function createMatchView(renderer: THREE.WebGLRenderer, assets: Assets, {
   const look = LIGHT[weather], scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.15, 1400);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NoToneMapping;
 
-  const plan = planStadium(seed, stadiumConfig), stadium = buildStadium(plan), crowd = createCrowd(plan, quality.crowd, seed), pitch = createPitch(seed, quality);
-  scene.add(stadium.group, crowd.mesh, pitch.mesh);
+  const plan = planStadium(seed, stadiumConfig), stadium = buildStadium(plan), crowd = createCrowd(plan, quality.crowd, seed, assets.spectators), pitch = createPitch(seed, quality);
+  scene.add(stadium.group, crowd.group, pitch.mesh);
   stadium.setLights(look.boards, look.lamps, look.stands); crowd.setLight(look.stands);
   const lighting = createLighting(scene, renderer, plan, weather, quality);
   const effects = createWeather(scene, weather, stadium.lamps, quality);
@@ -53,7 +53,7 @@ export function createMatchView(renderer: THREE.WebGLRenderer, assets: Assets, {
   };
 
   return {
-    scene, camera, animator, players, pitch, plan,
+    scene, camera, animator, players, pitch, plan, crowd,
     setLooks(looks: readonly PlayerLook[]) { players.setLooks(looks); },
     /** Players who must stay sharp, such as the ball carrier. */
     setPriority(player: number, value: number) { priority[player] = value; },

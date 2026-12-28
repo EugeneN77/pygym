@@ -5,10 +5,8 @@
  * offsets on the shared body, like a build, and each hairstyle fits every build and every head.
  */
 import { BONE } from '../src/anim/skeleton';
-import { smooth } from '../src/core/math';
+import { smoothstep } from '../src/core/math';
 import { BODY_VERTICES, fitClothes, readTarget, type Base, type Face, type ShapedBody } from './makehuman';
-
-const smoothstep = (from: number, to: number, x: number) => smooth((x - from) / (to - from));
 
 /** Morphs and how much of each. `african` and `asian` turn the whole face that way, `*` stands for both sides. */
 export interface HeadSpec { readonly id: string; readonly shape: readonly (readonly [morph: string, amount: number])[] }

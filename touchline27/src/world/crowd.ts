@@ -1,12 +1,22 @@
 import * as THREE from 'three';
-import { createRng, type Rng } from '../core/rng';
-import { KITS } from '../render/kits';
+import { createRng } from '../core/rng';
+import { KITS, type Kit } from '../render/kits';
 import { patch } from '../render/shader';
+import { AT_ONCE, POSES, REACTION_GLSL, REACTIONS, SHEET, type Feeling, type ReactionKind } from './reactions';
 import { chooseSeats, type StadiumPlan } from './stadiumPlan';
 
+type Team = 0 | 1;
 export interface Crowd {
-  mesh: THREE.InstancedMesh;
-  /** 0 is seated and quiet, 1 is everyone on their feet. */
+  group: THREE.Group;
+  /** Everybody in the stands, and the flags that some of them hold. */
+  mesh: THREE.InstancedMesh; flags: THREE.InstancedMesh;
+  /** What goes on now: x, z and the second it started. */
+  readonly reactions: readonly THREE.Vector4[];
+  /** Dresses the supporters: the user's nation, for team 0, and the other one. */
+  setSides(us: keyof typeof KITS, them: keyof typeof KITS): void;
+  /** Something for `team` happens at a place on the pitch, now or in so many seconds. */
+  react(kind: ReactionKind, x: number, z: number, team: Team, wait?: number): void;
+  /** Share of the people who are on their feet while nothing special goes on, 0 to 1. */
   setMood(v: number): void;
   /** Light that reaches the stands. */
   setLight(v: number): void;
@@ -14,112 +24,140 @@ export interface Crowd {
   dispose(): void;
 }
 
-/** People on the sheet, each drawn seated and standing. */
-const PEOPLE = 16, CELL = { width: 64, height: 128 };
 const PLAIN = [0x2d3a55, 0x6a6f78, 0xa8442f, 0xe6e2d6, 0x3e5c49, 0x8b6f47, 0x20242c, 0xc9b28f, 0x5a4470, 0x94a7b8];
+/** Share of the people who have come for one of the teams, share of those who are for the user's, and how far that differs between the two ends. */
+const SUPPORT = { any: 0.68, ours: 0.68, ends: 0.27 };
+/** One flag for so many people. */
+const FLAG_FOR = 95;
+const pose = (id: (typeof POSES)[number]): string => `${POSES.indexOf(id)}.0`;
 
-export function createCrowd(plan: StadiumPlan, count: number, seed: number): Crowd {
+/** `sheet` is assets/crowd.webp, not flipped. */
+export function createCrowd(plan: StadiumPlan, count: number, seed: number, sheet: THREE.Texture): Crowd {
   const seats = chooseSeats(plan, count, seed), n = seats.length / 4, rng = createRng(seed).fork('spectators');
-  const sheet = new THREE.CanvasTexture(drawPeople(rng.fork('faces')));
-  sheet.colorSpace = THREE.SRGBColorSpace; sheet.anisotropy = 2;
+  const where = Array.from({ length: AT_ONCE }, () => new THREE.Vector4(0, 0, -999, 0)), curves = where.map(() => new THREE.Vector4(1, 0, 1, 0)), feels = Array.from({ length: AT_ONCE * 3 }, () => new THREE.Vector4());
+  const shared = { uTime: { value: 0 }, uMood: { value: 0.15 }, uWhere: { value: where }, uCurve: { value: curves }, uFeel: { value: feels } };
 
-  const who = new Float32Array(n * 2), m = new THREE.Matrix4(), colour = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
-  const geometry = crossedQuads(), time = { value: 0 }, mood = { value: 0.15 };
-  const material = new THREE.MeshLambertMaterial({ map: sheet, alphaTest: 0.45 });
+  const people = upright(), material = new THREE.MeshLambertMaterial({ map: sheet, alphaTest: 0.4, alphaToCoverage: true });
   material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, { uTime: time, uMood: mood });
+    Object.assign(shader.uniforms, shared);
     shader.vertexShader = patch(shader.vertexShader, {
       '#include <common>': `#include <common>
-        uniform float uTime, uMood;
-        attribute vec2 who;`,
+        ${REACTION_GLSL}
+        attribute vec4 who;
+        varying float vHigh;`,
       '#include <uv_vertex>': `#include <uv_vertex>
-        float standing = step(who.x, uMood * 1.1 - 0.05), busy = fract(who.x * 57.0);
-        vMapUv = vec2((who.y + uv.x) / ${PEOPLE}.0, (uv.y * 0.98 + 0.01 + standing) / 2.0);`,
+        vec3 seat = instanceMatrix[3].xyz; float up, sink; vec2 how;
+        react(seat.xz, who, up, how, sink);
+        float over = up - who.x * 0.98 - 0.01, stands = step(0.0, over), tempo = mix(0.82, 1.2, fract(who.x * 31.0)), beat = uTime * tempo + who.w * 9.0;
+        float leaps = stands * step(fract(who.w * 17.3), how.x), claps = stands * (1.0 - leaps) * step(fract(who.w * 41.7), how.y), waves = stands * step(0.0, how.y) * (1.0 - leaps) * (1.0 - claps);
+        float row = stands < 0.5 ? (fract(who.w * 29.1) < sink ? ${pose('sink')} : ${pose('sit')}) : leaps > 0.5 ? ${pose('leap')}
+          : claps > 0.5 ? ${pose('clapOpen')} + step(0.5, fract(beat * 2.6)) : waves > 0.5 ? ${pose('waveLeft')} + step(0.5, fract(beat * 1.1)) : ${pose('stand')};
+        vHigh = uv.y;
+        vMapUv = vec2((who.y + mix(0.006, 0.994, uv.x)) / ${SHEET.people}.0, (row + mix(0.997, 0.003, uv.y)) / ${POSES.length}.0);`,
       '#include <begin_vertex>': `#include <begin_vertex>
-        // Seated people shift about. Standing ones bounce, each in their own time.
-        float beat = uTime * mix(1.1, 5.5, standing) + who.x * 40.0;
-        transformed.x += sin(beat * 0.7) * 0.035 * uv.y;
-        transformed.y += standing * abs(sin(beat)) * 0.16 * uMood * busy;`,
+        // People turn with whoever watches them, up to a point, so that nobody is seen edge on.
+        vec3 eye = (cameraPosition - seat) * mat3(instanceMatrix); float turn = clamp(atan(eye.x, -eye.z), -0.95, 0.95) * 0.85;
+        transformed.xz = vec2(transformed.x * cos(turn), transformed.x * sin(turn));
+        // Whoever sits shifts about. Whoever leaps does so in their own time, and nobody is on their feet at once.
+        transformed.x += sin(uTime * 0.7 * tempo + who.w * 40.0) * mix(0.03, 0.05, stands) * uv.y;
+        transformed.y += leaps * abs(sin(beat * 4.4)) * 0.3 + claps * abs(sin(beat * 4.1)) * 0.03 - stands * 0.4 * (1.0 - smoothstep(0.0, 0.05, over));`,
     });
-    // Grey parts of the drawing are clothes and take the spectator's own colour.
+    // Grey clothes take the spectator's own colour.
     shader.fragmentShader = patch(shader.fragmentShader, {
+      '#include <common>': `#include <common>
+        varying float vHigh;`,
       '#include <color_fragment>': `
-        float dyed = 1.0 - smoothstep(0.03, 0.10, max(max(sampledDiffuseColor.r, sampledDiffuseColor.g), sampledDiffuseColor.b) - min(min(sampledDiffuseColor.r, sampledDiffuseColor.g), sampledDiffuseColor.b));
-        diffuseColor.rgb *= mix(vec3(1.0), vColor.rgb * 1.6, dyed);
-        diffuseColor.rgb *= mix(0.35, 1.0, smoothstep(0.0, 0.5, fract(vMapUv.y * 2.0))); // dark between the rows`,
+        float dyed = 1.0 - smoothstep(0.02, 0.055, max(max(sampledDiffuseColor.r, sampledDiffuseColor.g), sampledDiffuseColor.b) - min(min(sampledDiffuseColor.r, sampledDiffuseColor.g), sampledDiffuseColor.b));
+        dyed *= smoothstep(0.02, 0.06, sampledDiffuseColor.g);
+        diffuseColor.rgb *= mix(vec3(1.35), vColor.rgb * 2.3, dyed);
+        diffuseColor.rgb *= mix(0.3, 1.0, smoothstep(0.05, 0.42, vHigh)); // dark between the rows`,
     });
   };
 
-  const mesh = new THREE.InstancedMesh(geometry, material, n);
-  const team = [KITS.RSA, KITS.NZL];
+  const mesh = new THREE.InstancedMesh(people, material, n), who = new Float32Array(n * 4), shade = new Float32Array(n), m = new THREE.Matrix4(), size = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), colour = new THREE.Color();
   for (let i = 0; i < n; i++) {
-    const [x, y, z, heading] = seats.subarray(i * 4, i * 4 + 4), size = rng.range(0.92, 1.08);
-    m.makeRotationAxis(up, -heading).scale(new THREE.Vector3(size, size, size)).setPosition(x, y, z);
-    mesh.setMatrixAt(i, m);
-    // Home and away supporters sit mostly together, by end.
-    if (rng.next() < 0.6) {
-      const kit = team[rng.next() < 0.5 + Math.sign(z) * 0.3 ? 0 : 1];
-      colour.set(rng.next() < 0.75 ? kit.shirt : kit.accent);
-    } else colour.set(rng.pick(PLAIN));
-    colour.multiplyScalar(rng.range(0.8, 1.15));
-    mesh.setColorAt(i, colour);
-    who[i * 2] = rng.next(); who[i * 2 + 1] = rng.int(0, PEOPLE - 1);
+    const [x, y, z, heading] = seats.subarray(i * 4, i * 4 + 4), k = rng.range(0.92, 1.06);
+    m.makeRotationAxis(up, -heading).scale(size.setScalar(k)).setPosition(x, y, z); mesh.setMatrixAt(i, m);
+    // Supporters sit mostly together: the visitors by the north end.
+    const ours = SUPPORT.ours + Math.sign(z) * SUPPORT.ends, side = rng.next() >= SUPPORT.any ? 2 : rng.next() < ours ? 0 : 1;
+    who.set([rng.next(), rng.int(0, SHEET.people - 1), side, rng.next()], i * 4); shade[i] = rng.range(0.75, 1.15);
   }
-  geometry.setAttribute('who', new THREE.InstancedBufferAttribute(who, 2));
-  mesh.name = 'crowd'; mesh.frustumCulled = false; mesh.matrixAutoUpdate = false;
-  return {
-    mesh,
-    setMood(v) { mood.value = v; },
-    setLight(v) { material.color.setScalar(v); },
-    update(t) { time.value = t; },
-    dispose() { geometry.dispose(); material.dispose(); sheet.dispose(); mesh.dispose(); mesh.removeFromParent(); },
+  people.setAttribute('who', new THREE.InstancedBufferAttribute(who, 4));
+  mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+
+  const holders: number[] = []; for (let i = 0; i < n && holders.length < n / FLAG_FOR; i++) if (who[i * 4 + 2] < 2) holders.push(i);
+  const cloth = flag(), dye = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), flags = new THREE.InstancedMesh(cloth, dye, holders.length), held = new Float32Array(holders.length * 4), second = new THREE.InstancedBufferAttribute(new Float32Array(holders.length * 3), 3);
+  dye.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, shared);
+    shader.vertexShader = patch(shader.vertexShader, {
+      '#include <common>': `#include <common>
+        ${REACTION_GLSL}
+        attribute vec4 who; attribute vec3 second;
+        varying vec3 vSecond; varying vec3 vSpot;`,
+      '#include <begin_vertex>': `#include <begin_vertex>
+        vec3 seat = instanceMatrix[3].xyz; float up, sink; vec2 how;
+        react(seat.xz, who, up, how, sink);
+        // Out along the cloth it follows the hand later and further. Without anything to cheer the flag leans on the shoulder and stirs.
+        float cheer = step(0.0, how.x) * smoothstep(0.1, 0.7, up), rate = mix(0.8, 4.6, cheer), out_ = uv.x, beat = uTime * mix(0.85, 1.15, who.x) * rate + who.w * 6.28;
+        float swing = sin(beat) * mix(0.12, 0.62, cheer) + mix(0.5, 0.0, cheer), ripple = sin(uTime * 6.0 + who.w * 40.0 - out_ * 7.0) * 0.09 * out_ * mix(0.6, 1.0, cheer);
+        transformed.z += ripple; transformed.y -= out_ * out_ * 0.35 * (1.0 - cheer);
+        transformed.xy = mat2(cos(swing), sin(swing), -sin(swing), cos(swing)) * transformed.xy;
+        transformed.y += mix(0.95, 1.75, cheer);
+        vSecond = second; vSpot = vec3(uv, step(uv.x, -0.5));`,
+    });
+    shader.fragmentShader = patch(shader.fragmentShader, {
+      '#include <common>': `#include <common>
+        varying vec3 vSecond; varying vec3 vSpot;`,
+      '#include <color_fragment>': `
+        diffuseColor.rgb *= vSpot.z > 0.5 ? vec3(0.25) : mix(vColor.rgb, vSecond, step(0.5, vSpot.y));`,
+    });
   };
+  holders.forEach((i, k) => { mesh.getMatrixAt(i, m); flags.setMatrixAt(k, m); held.set(who.subarray(i * 4, i * 4 + 4), k * 4); });
+  cloth.setAttribute('who', new THREE.InstancedBufferAttribute(held, 4)); cloth.setAttribute('second', second);
+  flags.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(holders.length * 3), 3);
+
+  const group = new THREE.Group(); group.name = 'spectators'; mesh.name = 'crowd'; flags.name = 'flags';
+  for (const o of [mesh, flags]) { o.frustumCulled = false; o.matrixAutoUpdate = false; group.add(o); }
+  let next = 0;
+  const feel = (to: THREE.Vector4, { up: u, leap, clap, sink }: Feeling): void => { to.set(u, leap, clap, sink); };
+  const crowd: Crowd = {
+    group, mesh, flags, reactions: where,
+    setSides(us, them) {
+      const kits: Kit[] = [KITS[us], KITS[them]], pick = createRng(seed).fork('clothes');
+      for (let i = 0; i < n; i++) { const side = who[i * 4 + 2]; if (side < 2) colour.set(pick.next() < 0.75 ? kits[side].shirt : kits[side].accent); else colour.set(pick.pick(PLAIN)); mesh.setColorAt(i, colour.multiplyScalar(shade[i])); }
+      for (let k = 0; k < holders.length; k++) { const kit = kits[held[k * 4 + 2]]; flags.setColorAt(k, colour.set(kit.shirt)); colour.set(kit.accent).toArray(second.array, k * 3); }
+      mesh.instanceColor!.needsUpdate = flags.instanceColor!.needsUpdate = second.needsUpdate = true;
+    },
+    react(kind, x, z, team, wait = 0) {
+      const { rise, hold, fall, reach, for: own, against, others } = REACTIONS[kind];
+      where[next].set(x, z, shared.uTime.value + wait, 0); curves[next].set(rise, hold, fall, reach);
+      feel(feels[next * 3 + team], own); feel(feels[next * 3 + 1 - team], against); feel(feels[next * 3 + 2], others); next = (next + 1) % AT_ONCE;
+    },
+    setMood(v) { shared.uMood.value = v; },
+    setLight(v) { material.color.setScalar(v); dye.color.setScalar(v); },
+    update(t) { shared.uTime.value = t; },
+    dispose() { for (const part of [people, material, cloth, dye, mesh, flags]) part.dispose(); group.removeFromParent(); },
+  };
+  crowd.setSides('RSA', 'NZL');
+  return crowd;
 }
 
-/** Two upright squares at right angles, 1 m by 2 m, facing -z. */
-function crossedQuads(): THREE.BufferGeometry {
-  const g = new THREE.BufferGeometry(), w = 0.5, h = 2, d = 0.35;
-  g.setAttribute('position', new THREE.Float32BufferAttribute([w, 0, 0, -w, 0, 0, -w, h, 0, w, h, 0, 0, 0, -d, 0, 0, d, 0, h, d, 0, h, -d], 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: 8 }, () => [0, 0.75, -0.66]).flat(), 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1, 0.2, 0, 0.8, 0, 0.8, 1, 0.2, 1], 2));
-  g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+/** One person: an upright square facing -z, with their right hand at the left of the picture. */
+function upright(): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry(), w = SHEET.width / 2, h = SHEET.height;
+  g.setAttribute('position', new THREE.Float32BufferAttribute([w, 0, 0, -w, 0, 0, -w, h, 0, w, h, 0], 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: 4 }, () => [0, 0.75, -0.66]).flat(), 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
   return g;
 }
 
-/** Sixteen people: seated in the bottom row, standing with arms up in the top row. */
-function drawPeople(rng: Rng): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = PEOPLE * CELL.width; c.height = CELL.height * 2;
-  const pen = c.getContext('2d')!, skins = ['#f0c6a4', '#dba47c', '#a86e48', '#6d4329', '#4a2c1c', '#e8b48c'], hairs = ['#1d1612', '#4a3020', '#8a6238', '#b9a68c', '#2a2220'];
-  pen.lineCap = 'round'; pen.lineJoin = 'round';
-  for (let i = 0; i < PEOPLE; i++) {
-    const skin = rng.pick(skins), hair = rng.pick(hairs), cap = rng.next() < 0.3, long = rng.next() < 0.4, lean = rng.range(-2, 2), arms = rng.int(0, 2);
-    for (const standing of [false, true]) {
-      pen.save();
-      pen.translate(i * CELL.width + 32 + lean, (standing ? CELL.height : CELL.height * 2) - 7); // room below the feet, or they would show above the heads of the row beneath
-      const px = (m: number) => m * 64, shoulder = standing ? 1.42 : 0.98, head = shoulder + 0.25;
-      const limb = (style: string, width: number, points: [number, number][]) => {
-        pen.strokeStyle = style; pen.lineWidth = px(width); pen.beginPath();
-        points.forEach(([x, y], k) => (k ? pen.lineTo(px(x), -px(y)) : pen.moveTo(px(x), -px(y)))); pen.stroke();
-      };
-      const trousers = '#3c4350';
-      if (standing) { limb(trousers, 0.17, [[-0.09, 0.85], [-0.1, 0.02]]); limb(trousers, 0.17, [[0.09, 0.85], [0.1, 0.02]]); }
-      else { limb(trousers, 0.18, [[-0.1, 0.5], [-0.13, 0.42], [-0.13, 0.05]]); limb(trousers, 0.18, [[0.1, 0.5], [0.13, 0.42], [0.13, 0.05]]); }
-      const body = pen.createLinearGradient(-px(0.22), 0, px(0.22), 0);
-      body.addColorStop(0, '#8a8a8a'); body.addColorStop(0.4, '#d2d2d2'); body.addColorStop(1, '#7c7c7c');
-      pen.fillStyle = body; pen.beginPath(); pen.roundRect(-px(0.21), -px(shoulder + 0.05), px(0.42), px(0.6), 9); pen.fill();
-      for (const s of [-1, 1]) {
-        const hand: [number, number] = !standing ? [s * 0.1, 0.55] : arms === 0 ? [s * 0.32, shoulder + 0.42] : arms === 1 ? [s * 0.06, shoulder + 0.2] : [s * (s > 0 ? 0.3 : 0.12), shoulder + (s > 0 ? 0.45 : -0.3)];
-        const elbow: [number, number] = !standing ? [s * 0.27, 0.68] : [s * 0.33, shoulder + (hand[1] > shoulder ? 0.08 : -0.2)];
-        limb('#a9a9a9', 0.115, [[s * 0.18, shoulder - 0.02], elbow]); limb(skin, 0.075, [elbow, hand]);
-      }
-      limb(skin, 0.1, [[0, shoulder], [0, shoulder + 0.12]]);
-      if (long) { pen.fillStyle = hair; pen.beginPath(); pen.ellipse(0, -px(head - 0.04), px(0.135), px(0.19), 0, 0, Math.PI * 2); pen.fill(); }
-      pen.fillStyle = skin; pen.beginPath(); pen.ellipse(0, -px(head), px(0.095), px(0.13), 0, 0, Math.PI * 2); pen.fill();
-      pen.fillStyle = cap ? '#b9b9b9' : hair; pen.beginPath(); pen.ellipse(0, -px(head + 0.045), px(0.108), px(0.1), 0, Math.PI, Math.PI * 2); pen.fill();
-      if (cap) pen.fillRect(-px(0.13), -px(head + 0.06), px(0.26), px(0.025));
-      pen.restore();
-    }
-  }
-  return c;
+/** A flag of 1.25 by 0.8 m on a stick, held at its lower end. The stick has -1 for u. */
+function flag(): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry(), across = 8, position: number[] = [-0.014, 0, 0, 0.014, 0, 0, 0.014, 1.35, 0, -0.014, 1.35, 0], uv = [-1, 0, -1, 0, -1, 1, -1, 1], index = [0, 1, 2, 0, 2, 3];
+  for (let i = 0; i <= across; i++) for (const v of [0, 0.5, 1]) { position.push(-i / across * 1.25, 0.53 + v * 0.8, 0); uv.push(i / across, v); }
+  for (let i = 0; i < across; i++) for (let j = 0; j < 2; j++) { const a = 4 + i * 3 + j, b = a + 3; index.push(a, b, b + 1, a, b + 1, a + 1); }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: position.length / 3 }, () => [0, 0.75, -0.66]).flat(), 3)); g.setIndex(index);
+  return g;
 }

@@ -71,4 +71,6 @@ export function halfTwist(q: Floats, i: number, x: number, y: number, z: number,
 
 export const clamp = (x: number, min: number, max: number) => (x < min ? min : x > max ? max : x);
 export const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+/** 0 up to `from`, 1 past `to`, and smooth between. The two may be the wrong way round. */
+export const smoothstep = (from: number, to: number, x: number) => smooth((x - from) / (to - from));
 export const wrapAngle = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));

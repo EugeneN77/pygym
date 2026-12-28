@@ -17,6 +17,7 @@ import { createDirector, type Director } from './director';
 import { looksOf } from './looks';
 import { other } from './nations';
 import type { Picture } from './session';
+import { createStands } from './stands';
 
 export interface MatchPicture extends Picture {
   readonly view: MatchView; readonly camera: MatchCamera; readonly director: Director; readonly animator: Animator; readonly markers: Markers; readonly wear: Wear;
@@ -30,7 +31,7 @@ export interface MatchPicture extends Picture {
 export function createMatchPicture(view: MatchView, assets: Assets, falls: Falls, setup: MatchSetup, weather: Weather, from?: MatchPicture): MatchPicture {
   const nations = [setup.nation, other(setup.nation)], looks = nations.flatMap(n => looksOf(setup.seed, n, squadOf(n)));
   const animator = new Animator(assets.clips, assets.moves, assets.players, looks.length, setup.seed), director = createDirector(animator), camera = createMatchCamera(view.plan), ball = createBall(), markers = createMarkers(view.scene);
-  animator.setFalls(falls); view.setLooks(looks); view.scene.add(ball.mesh); ball.setWet(LIGHT[weather].wet);
+  animator.setFalls(falls); view.setLooks(looks); view.crowd.setSides(nations[0], nations[1]); const stands = createStands(view.crowd); view.scene.add(ball.mesh); ball.setWet(LIGHT[weather].wet);
   // Whoever has the ball, whoever goes for them, and the player under the thumb stay sharp.
   const sharp = new Uint8Array(looks.length), before = { eye: new Vector3(), target: new Vector3(), focus: new Vector3(), fov: 30 }; let clock = 0;
   const { wear: turf } = view.pitch, wear = createWear(looks.length, { wet: LIGHT[weather].wet, turf }); if (from) { wear.amounts.set(from.wear.amounts); if (from.view !== view) turf.copy(from.view.pitch.wear); } else turf.clear();
@@ -41,7 +42,7 @@ export function createMatchPicture(view: MatchView, assets: Assets, falls: Falls
       const { state } = match, { hold } = state; sharp.fill(0); sharp[state.selected] = 1; if (director.holder >= 0) sharp[director.holder] = 2;
       if (hold) { sharp[hold.carrier] = 2; sharp[hold.tackler] = 2; if (hold.second >= 0) sharp[hold.second] = 1; }
       for (let i = 0; i < sharp.length; i++) view.setPriority(i, sharp[i]);
-      camera.update(state, events, dt);
+      camera.update(state, events, dt); stands.update(state, events, dt);
       if (this.home) { clock += dt; const { x, z } = state.players[state.selected]; homeShot(before, clock, x, z); view.follow(before); } else view.follow(camera);
       director.drawn.set(view.choose(director.agents)); director.update(match, was, blend, dt, events);
       wear.update(match, animator, events, dt); if (worn !== wear.version) { worn = wear.version; view.players.setWear(wear.amounts); }
