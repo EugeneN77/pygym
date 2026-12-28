@@ -38,6 +38,8 @@ const BEARD = [0.12, 0.42, 0.85, 1];
 const LOOKS = 5;
 /** Seconds a player takes to dissolve from one detail level to another. */
 const FADE_TIME = 0.25;
+/** Metres between two pictures that no camera travels while it follows play. It was a cut, and there is nothing to blend. */
+const CUT = 4;
 /** Metres around a player's hips that hold the player and their shadow. */
 const REACH = 5;
 
@@ -62,6 +64,7 @@ export class PlayerRenderer {
   private readonly shown: Uint8Array;
   private readonly from: Uint8Array;
   private readonly fade: Float32Array;
+  private readonly eye = new THREE.Vector3(Infinity, 0, 0);
   private readonly hips: Float32Array;
   private readonly builds: Uint8Array;
   private readonly frustum = new THREE.Frustum();
@@ -144,10 +147,11 @@ export class PlayerRenderer {
     this.pose.needsUpdate = true;
     if (camera) this.frustum.setFromProjectionMatrix(this.view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
 
-    const { counts } = this; counts.fill(0);
+    const { counts, eye } = this, cut = !!camera && !(eye.distanceTo(camera.position) < CUT); counts.fill(0); if (camera) eye.copy(camera.position);
     const players = Math.min(levels.length, this.maxPlayers, pose.length / (POSE_WIDTH * 4));
     for (let i = 0; i < players; i++) {
       if (this.shown[i] === 255) this.shown[i] = levels[i];
+      if (cut) { this.shown[i] = levels[i]; this.fade[i] = FADE_TIME; }
       if (this.fade[i] < FADE_TIME) this.fade[i] = Math.min(FADE_TIME, this.fade[i] + dt);
       else if (levels[i] !== this.shown[i]) { this.from[i] = this.shown[i]; this.shown[i] = levels[i]; this.fade[i] = 0; }
       if (camera && !this.inView(pose, i)) { this.fade[i] = FADE_TIME; this.shown[i] = levels[i]; continue; }
