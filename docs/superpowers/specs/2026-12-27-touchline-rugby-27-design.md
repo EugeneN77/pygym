@@ -275,7 +275,34 @@ Pitch 100 × 68 m plus 7 m in-goals. Halfway is zero, goal lines at ±50 m, 22 m
 - **Bad restart:** free kick in Sevens, scrum option in Fifteens.
 - **In-goal:** when the defence grounds an attacking kick, the restart is a 22 m drop-out in Sevens and a try-line drop-out in Fifteens. A defender who takes the ball back and makes it dead concedes a 5 m attacking scrum.
 
-**Fifteens additions *(stage 2)*:** 50:22 kicks keep the throw. A held-up attacker can lead to a try-line drop-out. A pressured receiver may knock on, giving a scrum. An isolated carrier may be penalised for holding on. Penalties offer Tap, Touch or Posts (within 55 m, 30 s to choose). Drop goals are available within 42 m and more than 5 m out, with a 3.5 s aiming window. Missed three-point shots restart with a 22 m drop-out. The chosen kicker takes penalties, and the carrier takes drop goals. Defenders close more slowly in matches of 10 minutes or less. The stage 2 design adds the remaining detail from the v4 spec, which the owner holds. It isn't stored here because it contains real players' names.
+**Fifteens additions *(stage 2)*:** 50:22 kicks keep the throw. A held-up attacker can lead to a try-line drop-out. A pressured receiver may knock on, giving a scrum. An isolated carrier may be penalised for holding on. Penalties offer Tap, Touch or Posts (within 55 m, 30 s to choose). Drop goals are available within 42 m and more than 5 m out, with a 3.5 s aiming window. Missed three-point shots restart with a 22 m drop-out. The chosen kicker takes penalties, and the carrier takes drop goals. Defenders close more slowly in matches of 10 minutes or less. Section 7.2a has the remaining detail. The v4 spec it comes from isn't stored here because it contains real players' names.
+
+### 7.2a Fifteens in detail *(stage 2)*
+
+Added 2026-12-28, after the owner said to go on with the next steps. Everything not listed here works as in Sevens.
+
+| Situation | What happens |
+| --- | --- |
+| **Shirts** | 1 and 3 props, 2 hooker, 4 and 5 locks, 6 and 7 flankers, 8 number eight, then 9 to 15 as in Sevens. Forwards' ratings come from their position |
+| **Clock at zero** | The half ends at the next stoppage, but a penalty is always taken, and so is the lineout after a penalty kicked to touch |
+| **After points** | The side that conceded kicks off |
+| **Scrum** | Eight a side in a 3–2–3. Crouch, bind and set take 1.0 s. The ball goes in at 1.28 s, in the middle of the green band. One tap of **Drive** counts. The scrum is decided at 1.65 s, the ball reaches the number eight's feet and the scrum-half picks it up at 3.2 s |
+| **Lineout** | Hooker throws, seven stand in the line, and one jumper is lifted by two, at the front or in the middle. Both sides jump at 1.28 s, in the middle of the green band. One tap of **Jump** counts, decided at 1.65 s, caught at 2.08 s, and away to the scrum-half by 2.9 s |
+| **Who wins it** | Feed 90%, throw 85%, before timing. Well timed adds 8 points for the side that has it, or takes 30 from the side that does not. Badly timed costs the user 12 points of their own ball. Each step of difficulty above Medium takes 3 points from the user, and below it gives 3 |
+| **Bad restart** | Scrum on the middle of the line it was taken from, never nearer than 5 m to the goal line |
+| **Try-line drop-out** | Taken from the goal line. It has to go 5 m |
+| **Held up** | A carrier who is wrapped up on their feet over the line is held up 25% of the time: try-line drop-out |
+| **Knock-on** | Somebody who takes a pass or a high ball with an opponent within 1.5 m drops it 6% of the time. Scrum to the other side. In the in-goal that they attack: try-line drop-out |
+| **Holding on** | When the first defender has hands on the ball before any support is there, the tackled side is penalised 45% of the time instead of just losing the ball |
+| **Penalty** | **Tap** from the mark. **Touch**: the kicker finds the touchline 20 to 40 m further on, by their Punt, never nearer than 5 m to the goal line, and keeps the throw. **Posts** within 55 m: a place kick worth 3. After 30 s the game chooses: Posts within 40 m, else Touch |
+| **Conversion and penalty goal** | Place kicks from a tee, within 60 s. A conversion that is late is lost. A penalty that is late gives a scrum to the other side |
+| **Drop goal** | The first tap starts the pointer, which runs for 3.5 s while play goes on. The second kicks. A tackle in between ends it |
+| **Missed penalty or drop goal** | 22 m drop-out |
+| **50:22** | Kicked from the own half by a side that won the ball there, bounced in the field, out inside the other 22: the kicking side throws in |
+| **Kick out** | When time is up, **Kick** with the stick pulled back finds touch by itself, in both formats |
+| **Short matches** | With 10 minutes or less in all, the side without the ball moves up at 85% of its pace |
+
+A season of 80-minute matches between two Medium sides has to look like rugby: 35 to 75 points, 2 to 6 tries a side, 12 to 35 lineouts, 5 to 20 scrums, 5 to 25 penalties, 25 to 90 kicks in play, 85 to 98% of rucks kept.
 
 ### 7.3 Controls
 
