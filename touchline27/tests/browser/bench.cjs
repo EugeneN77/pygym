@@ -55,7 +55,7 @@ async function testFlow() {
   check('all seven results appear', results.length === 7 && (await page.locator('tbody tr').count()) === 7);
   check('only the hidden case was restarted', results.map(r => r.restarts).join() === '0,1,0,0,0,0,0', results.map(r => r.restarts).join());
   check('time in the background is not reported as slow frames', results[1].low1Fps > 1, results[1].low1Fps.toFixed(1));
-  const match = results[5]; check('the match says what its rules, players and falls cost', match.label === 'Match' && match.animMs > 0 && match.physicsMs > 0 && match.simMs >= 0 && match.worstMs >= match.animMs, JSON.stringify(match));
+  const match = results[5]; check('the match says what its rules, players and falls cost', match.label === 'Match' && match.animMs > 0 && match.physicsMs >= 0 && match.simMs >= 0 && match.worstMs >= match.animMs, JSON.stringify(match));
   await wellPlaced(page, 'results');
   await page.screenshot({ path: `${out}/results.png` });
 
@@ -108,6 +108,13 @@ async function longFlow() {
   const played = await page.evaluate(() => { const { show } = window.__tl27.stage, { state } = show.session.match; return { minutes: state.time / 60, tries: state.stats }; });
   // Each minute lasts about a second here. A match that began anew every minute would be no older than that, 0.02 minutes, and a busy computer plays fewer of them.
   check('all of it is one match', played.minutes > 0.05, JSON.stringify(played));
+  // The short test above may be over before anybody falls. Twelve seconds always hold a fall of six, which comes every ten.
+  const costs = await page.evaluate(() => {
+    const { show } = window.__tl27.stage, all = { simMs: 0, physicsMs: 0, animMs: 0 }, cost = {};
+    for (let i = 0; i < 720; i++) { show.update(1 / 60, cost); for (const k in all) all[k] += cost[k]; }
+    return all;
+  });
+  check('rules, players and falls each take time that is counted', costs.simMs > 0 && costs.physicsMs > 0 && costs.animMs > 0, JSON.stringify(costs));
   await wellPlaced(page, 'long results');
   await close();
 }
