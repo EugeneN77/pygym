@@ -169,6 +169,25 @@ export const pieces = defineConfig('pieces', {
   feeds: 0.9, hooked: 1.45, out: 2.04,
 }, { pause: [0, 5], lasts: [1, 10], tap: [0.2, 5], throwWins: [0.5, 1], feedWins: [0.5, 1], throws: [0.62, 3], caught: [0.8, 4], given: [1, 5], feeds: [0.2, 3], hooked: [0.3, 4], out: [0.5, 5] });
 
+/** Scrums of eight and lineouts of seven, and the tap that can win them. Seconds from when everybody is in place, metres, shares. */
+export const fullPieces = defineConfig('fullPieces', {
+  /** The middle of the green band, how far from it a tap is still well timed, when the first one can come, and when the ball is won. */
+  centre: 1.28, green: 0.34, opens: 0.3, decided: 1.65,
+  /** Share of scrums won by the side that feeds, and of lineouts by the side that throws in, before any tap. */
+  feedWins: 0.90, throwWins: 0.85,
+  /** What a well timed tap adds for the side with the ball and for the other one, what a badly timed one costs, and what each level of difficulty takes from the user. */
+  keeps: 0.08, steals: 0.30, spoils: 0.12, byLevel: 0.03,
+  /** A scrum: the ball goes in, is hooked, lies at the feet of the number eight, and is in the hands of the scrum-half. */
+  feeds: 1.28, hooked: 1.75, out: 2.65, scrumLasts: 3.2,
+  /** How far the pack that wins goes forward, and with a well timed tap. */
+  push: 0.4, drives: 1.0,
+  /** A lineout: the jump, the ball leaves the thrower, is caught, is given down, and is in the hands of the scrum-half. */
+  jumps: 1.28, throws: 1.5, caught: 2.08, given: 2.5, lineoutLasts: 2.9,
+}, {
+  centre: [0.5, 3], green: [0.05, 1], opens: [0, 1], decided: [1, 4], feedWins: [0.5, 1], throwWins: [0.5, 1], keeps: [0, 0.5], steals: [0, 0.6], spoils: [0, 0.5], byLevel: [0, 0.1],
+  feeds: [0.5, 4], hooked: [1, 5], out: [1, 6], scrumLasts: [2, 8], push: [0, 3], drives: [0, 5], jumps: [0.5, 3], throws: [0.5, 3], caught: [1, 4], given: [1, 5], lineoutLasts: [2, 6],
+});
+
 /** Tries and kicks at goal. Metres, seconds, m/s, degrees a second. */
 export const scoring = defineConfig('scoring', {
   /** Slower than this, a scorer with nobody near bends down instead of diving. */

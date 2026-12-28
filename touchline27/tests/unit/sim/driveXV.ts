@@ -100,3 +100,31 @@ export function lineSpeed(minutes: number): number {
 }
 /** Milliseconds a step of the rules takes on average over a match. */
 export function stepCostXV(): number { const m = createMatch(AUTO_XV(4, 5)); let n = 0; const began = performance.now(); while (m.state.phase !== 'fullTime') { m.step(IDLE); n++; } return (performance.now() - began) / n; }
+
+type Contested = 'scrum' | 'lineout';
+/** The contest after a tap at each of these times. */
+export function timed(kind: Contested, ...at: number[]): boolean {
+  const m = pieceAt(kind, kind === 'scrum' ? 0 : -34, 0), { state } = m; let n = 0;
+  while (state.phaseTime < 1.7) { const down = n < at.length && state.phaseTime >= at[n] - 1e-9; m.step({ ...IDLE, main: down }); if (down) n++; }
+  return state.setPiece!.contest!.well;
+}
+/** How often the user's side gets the ball, in many set pieces from the start until they are decided. */
+export function wins(kind: Contested, own: boolean, tap: number | null, difficulty: MatchSetup['difficulty'] = 'medium'): number {
+  const m = createMatch({ ...XV, difficulty }), { state } = m; let won = 0; const n = 600;
+  for (let i = 0; i < n; i++) {
+    state.next = null; goOnWith(state, { kind, team: own ? 0 : 1, x: kind === 'scrum' ? 0 : -34, z: 0, in: 0 }); m.step(IDLE); const piece = state.setPiece!;
+    if (tap !== null) { state.phaseTime = piece.time = tap; m.step({ ...IDLE, main: true }); } state.phaseTime = 1.66; m.step(IDLE); if (piece.winner === 0) won++;
+  }
+  return won / n;
+}
+/** When the ball is out of a set piece, and who has it. */
+export function outOf(kind: Contested): { at: number; shirt: number; winners: boolean } {
+  const m = pieceAt(kind, kind === 'scrum' ? 0 : -34, 0), { state } = m, piece = state.setPiece!; let at = 0;
+  while (state.phase !== 'open') { m.step(IDLE); at += 1 / 60; } const p = state.players[state.ball.holder]; return { at, shirt: p.shirt, winners: p.team === piece.winner };
+}
+/** Least distance of anybody from behind their own last forward in a scrum, and from the mark of a lineout, of those who take no part. */
+export function backsOff(kind: Contested, x: number, z: number): number {
+  const { state } = pieceAt(kind, x, z), piece = state.setPiece!; let least = 99;
+  for (const p of state.players) if (!piece.who.includes(p.id) && p.shirt !== 9) { const d = p.team ? -1 : 1, last = kind === 'scrum' ? Math.max(...piece.who.filter(i => state.players[i].team === p.team).map(i => (state.players[i].z - z) * d)) : 0; least = Math.min(least, (p.z - z) * d - last); }
+  return least;
+}

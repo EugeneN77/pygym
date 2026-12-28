@@ -41,6 +41,8 @@ function group(kind: keyof typeof HOLDS, drives = 0): Actor[] {
   const { builds, team } = {
     ruck: { builds: [BACK, 1, 2, 0, 1, 2, BACK, HALF], team: [0, 0, 0, 0, 1, 1, 1, 0] }, steal: { builds: [BACK, 1], team: [0, 1] },
     scrum: { builds: [0, 1, 0, 0, 1, 0], team: [0, 0, 0, 1, 1, 1] }, lineout: { builds: [1, 2, 0, 1, 2, 0], team: [0, 0, 0, 1, 1, 1] },
+    pack: { builds: [0, 1, 0, 2, 2, 1, 1, 3, 0, 1, 0, 2, 2, 1, 1, 3], team: [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1] },
+    lineFront: { builds: [1, 0, 2, 0, 1, 2, 1, 3, 1, 0, 2, 0, 1, 2, 1, 3], team: [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1] }, lineMiddle: { builds: [1, 0, 2, 1, 0, 2, 1, 3, 1, 0, 2, 1, 0, 2, 1, 3], team: [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1] },
   }[kind];
   return HOLDS[kind].map((s, i): Actor => {
     const a: Actor = { state: { x: s.x, z: s.z, heading: s.turn, build: builds[i], crouch: s.on === undefined ? 0 : 0.4, speed: 0 }, team: team[i] as 0 | 1, number: i + 1 };

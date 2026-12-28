@@ -29,7 +29,7 @@ export interface MatchSetup {
 export interface Input { x: number; y: number; main: boolean; left: boolean; right: boolean; read: boolean }
 export type Press = 'main' | 'left' | 'right' | 'read';
 
-export type ButtonId = 'kickOff' | 'passL' | 'passR' | 'kick' | 'offloadL' | 'offloadR' | 'tackle' | 'intercept' | 'catch' | 'secure' | 'steal' | 'convert';
+export type ButtonId = 'kickOff' | 'passL' | 'passR' | 'kick' | 'offloadL' | 'offloadR' | 'tackle' | 'intercept' | 'catch' | 'secure' | 'steal' | 'convert' | 'drive' | 'jump';
 export interface Slot { id: ButtonId; enabled: boolean }
 export type Buttons = Record<Press, Slot | null>;
 
@@ -156,11 +156,18 @@ export interface Ruck {
   digs: number;
 }
 
-/** A scrum or lineout. The places are those of `HOLDS`. */
+/** The user's tap in a scrum or lineout. */
+export interface Contest { /** When it came, seconds, −1 before. */ at: number; well: boolean; decided: boolean }
+/** A scrum or lineout. The places are those of `HOLDS`, of the side that feeds or throws in first. */
 export interface SetPiece {
   kind: 'lineout' | 'scrum';
-  /** Who throws in or feeds, and who gets the ball. */
-  team: Team; winner: Team;
+  /** Who throws in or feeds, and who gets the ball: null for as long as that is open. */
+  team: Team; winner: Team | null;
+  places: 'scrum' | 'lineout' | 'pack' | 'lineFront' | 'lineMiddle';
+  /** Only in Fifteens. */
+  contest: Contest | null;
+  /** How far the pack that wins has gone forward, metres. */
+  push: number;
   x: number; z: number;
   /** 1 if the touchline or the narrow side is on the left of the screen, −1 if it is on the right. */
   side: -1 | 1;
@@ -272,6 +279,7 @@ export type SimEvent =
   | { type: 'dig'; player: number; to: number; releaseIn: number }
   | { type: 'turnover'; team: Team }
   /** Everybody has been moved to their places in this step. */
+  | { type: 'contest'; team: Team; well: boolean }
   | { type: 'setPiece'; kind: 'kickOff' | 'dropOut' | 'freeKick' | 'lineout' | 'scrum' | 'conversion'; team: Team; x: number; z: number }
   | { type: 'try'; player: number; x: number; z: number; how: 'dive' | 'touchDown' | 'tackled'; in: number }
   | { type: 'conversion'; player: number; good: boolean };

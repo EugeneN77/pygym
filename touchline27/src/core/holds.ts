@@ -68,6 +68,21 @@ const row = (s: 1 | -1, n: number, o: number): Slot[] => {
   ];
 };
 
+/** Eight of a side, `n` the first of them and `o` the first of the other one. */
+const eight = (s: 1 | -1, n: number, o: number): Slot[] => {
+  const back = s > 0 ? 0 : BACK, at = (x: number): number => (x - PAST) * s;
+  return [
+    ...row(s, n, o), slot('lockL', 'bindDrive', at(-0.29), 1.55 * s, back, n, n + 1), slot('lockR', 'bindDrive', at(0.29), 1.55 * s, back, n + 1, n + 2),
+    slot('flankerL', 'bindDrive', at(-0.95), 1.45 * s, back + 0.12, n, n + 3), slot('flankerR', 'bindDrive', at(0.95), 1.45 * s, back - 0.12, n + 4, n + 2), slot('eight', 'bindDrive', at(0), 2.35 * s, back, n + 3, n + 4),
+  ];
+};
+/** Thrower or marker, front lifter, jumper, back lifter, and the four others of a line with the jumpers so far from the touchline. */
+const line = (jumps: number, others: readonly number[]): Slot[] => [1, -1].flatMap((s, t) => [
+  t === 0 ? slot('thrower', 'lineoutThrow', 0, 0, BACK / 2) : slot('marker', 'idle', 1.6, -1.6, -BACK / 2),
+  slot('front', 'lineoutJump', jumps - 0.52, 0.5 * s, BACK / 2, t * 8 + 2), slot('jumper', 'lineoutJump', jumps, 0.5 * s, -BACK / 2), slot('lifter', 'lineoutJump', jumps + 0.52, 0.5 * s, -BACK / 2, t * 8 + 2),
+  ...others.map(x => slot('line', 'idle', x, 0.5 * s, -BACK / 2)),
+]);
+
 /** First team first, then the other one. The ball of a player who is down lies 0.54 m behind the middle. */
 export const HOLDS = {
   /** A ruck that both teams have joined, driven just past the player on the ground, so that the scrum-half can get at the ball. */
@@ -76,6 +91,10 @@ export const HOLDS = {
   steal: [slot('tackled', 'presentBall', -ALONE - LAID, 0, 0), slot('steal', 'stealAttempt', 0.666 - ALONE, 0.50, -1.64)],
   /** Three against three: left prop, hooker, right prop. These are always forwards, builds 0 to 2. */
   scrum: [...row(1, 0, 3), ...row(-1, 3, 0)],
+  /** Eight against eight in a 3–2–3: front row, locks, flankers, number eight. */
+  pack: [...eight(1, 0, 8), ...eight(-1, 8, 0)],
+  /** Seven in the line, and the jumper of each side lifted from the front and from behind: near the thrower, or further back. */
+  lineFront: line(6, [7.9, 9.1, 10.3, 11.5]), lineMiddle: line(8.6, [5.3, 6.5, 10.6, 11.8]),
   /** The touchline is on the left and the ball goes to the right. The lifter stands behind the jumper, who faces the throw. */
   lineout: [
     slot('thrower', 'lineoutThrow', 0, 0, BACK / 2), slot('jumper', 'lineoutJump', 6, 0.5, -BACK / 2), slot('lifter', 'lineoutJump', 6.52, 0.5, -BACK / 2, 1),

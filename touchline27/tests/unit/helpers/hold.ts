@@ -13,7 +13,7 @@ import { clips, moves, players, Run } from './run';
 export type Kind = keyof typeof HOLDS;
 export interface Bound { agent: number; hand: 0 | 1; on: number }
 /** Bodies that usually play in each place, by the order of the slots. */
-const USUAL: Record<Kind, readonly number[]> = { ruck: [3, 1, 3, 0, 1, 2, 3, 4], steal: [3, 1], scrum: [0, 1, 0, 0, 1, 0], lineout: [1, 2, 0, 1, 2, 0] };
+const USUAL: Record<Kind, readonly number[]> = { ruck: [3, 1, 3, 0, 1, 2, 3, 4], steal: [3, 1], scrum: [0, 1, 0, 0, 1, 0], lineout: [1, 2, 0, 1, 2, 0], pack: [0, 1, 0, 2, 2, 1, 1, 3, 0, 1, 0, 2, 2, 1, 1, 3], lineFront: [1, 0, 2, 0, 1, 2, 1, 3, 1, 0, 2, 0, 1, 2, 1, 3], lineMiddle: [1, 0, 2, 1, 0, 2, 1, 3, 1, 0, 2, 1, 0, 2, 1, 3] };
 /** Seconds into the drive that follows a scrum's bind. */
 const BIND = 1;
 
@@ -51,7 +51,7 @@ export class Formation {
   go(seconds: number): this { while (this.time < seconds - 1e-9) this.step(); return this; }
 }
 /** When everybody has hold of each other. */
-export const READY: Record<Kind, number> = { ruck: 1.1, steal: 0.8, scrum: 1.6, lineout: 0.9 };
+export const READY: Record<Kind, number> = { ruck: 1.1, steal: 0.8, scrum: 1.6, lineout: 0.9, pack: 1.6, lineFront: 0.9, lineMiddle: 0.9 };
 export const formed = (kind: Kind, setup?: FormedSetup): Formation => new Formation(kind, setup).go(READY[kind]);
 
 /** The worst of a whole ruck, scrum or lineout, from hands on until just before they let go. */

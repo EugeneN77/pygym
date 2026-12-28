@@ -3,6 +3,7 @@ import { control, kicks, passes, running } from '../config/play';
 import { hypot } from '../core/math';
 import { chase, markBall, timeTo } from './chase';
 import { STEP } from './flow';
+import { canTap, tapContest } from './contest';
 import { callCatch, canKick, charge, startKick } from './kicking';
 import { canRun } from './movement';
 import { pass, receiverOn, tryIntercept } from './passing';
@@ -24,6 +25,7 @@ export function buttonsOf(state: MatchState): Buttons {
   }
   if (state.phase === 'tackle') return { ...none, main: slot('tackle', false), read: slot('intercept', state.pass !== null) };
   if (state.phase === 'ruck' && state.ruck) return { ...none, main: slot(state.ruck.team === 0 ? 'secure' : 'steal', canCommit(state.ruck, 0)) };
+  if (state.setPiece?.contest && !state.next) return { ...none, main: slot(state.setPiece.kind === 'scrum' ? 'drive' : 'jump', canTap(state)) };
   if (canStart(state, 0)) return { ...none, main: slot('kickOff') };
   if (canConvert(state, 0)) return { ...none, main: slot('convert') };
   if (state.phase !== 'open') return none;
@@ -45,6 +47,7 @@ function press(state: MatchState, id: ButtonId): void {
     case 'kickOff': startKick(state, 'dropKick', state.stickX, state.stickY < -kicks.pullBack ? 0 : 1); return;
     case 'kick': state.power = kicks.charge * STEP; return;
     case 'convert': convert(state); return;
+    case 'drive': case 'jump': tapContest(state); return;
     case 'catch': callCatch(state); return;
     case 'secure': case 'steal': commit(state, 0); return;
     case 'tackle': lunge(state, state.players[state.selected]); return;

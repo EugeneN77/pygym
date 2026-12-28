@@ -4,7 +4,7 @@ import { el } from './theme';
 
 export const LABELS: Record<ButtonId, string> = {
   kickOff: 'Kick off', passL: 'Pass left', passR: 'Pass right', kick: 'Kick', offloadL: 'Offload left', offloadR: 'Offload right',
-  tackle: 'Tackle', intercept: 'Intercept', catch: 'Catch', secure: 'Secure', steal: 'Steal', convert: 'Convert',
+  tackle: 'Tackle', intercept: 'Intercept', catch: 'Catch', secure: 'Secure', steal: 'Steal', convert: 'Convert', drive: 'Drive', jump: 'Jump',
 };
 const PRESSES: readonly Press[] = ['main', 'left', 'right', 'read'];
 const KEYS: Record<string, Press> = { Space: 'main', KeyQ: 'left', KeyE: 'right', KeyF: 'read' };

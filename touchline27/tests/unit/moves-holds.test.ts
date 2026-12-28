@@ -23,14 +23,14 @@ test('the tackled player lays the ball back within reach', () => expect(ballBehi
 test('the scrum-half\'s pass leaves the fingertips', () => expect(fingertipsToBall(moves.get('digPass'), moves.get('digPass').marks.release)).toBeLessThan(0.03));
 
 /** From hands on until just before they let go, seconds. */
-const LASTS: Record<Kind, [number, number]> = { ruck: [0.8, 1.6], steal: [0.6, 1.4], scrum: [1.1, 2.3], lineout: [0.5, 1.2] };
+const LASTS: Record<Kind, [number, number]> = { ruck: [0.8, 1.6], steal: [0.6, 1.4], scrum: [1.1, 2.3], lineout: [0.5, 1.2], pack: [1.1, 2.3], lineFront: [0.5, 1.2], lineMiddle: [0.5, 1.2] };
 /** Anybody may end up in a ruck. Scrums are always for the forwards, shirts 1 to 3. */
-const MIXES: Record<Kind, number[][]> = {
+const MIXES: Partial<Record<Kind, number[][]>> = {
   ruck: [[0, 1, 2, 3, 4, 5], [5, 0, 4, 1, 3, 2], [2, 2, 2, 2, 2, 2], [4, 5, 4, 5, 4, 5]], steal: [[0, 0], [2, 4], [4, 2], [5, 1]],
   scrum: [[0, 1, 0, 0, 1, 0], [0, 1, 2, 2, 1, 0], [2, 2, 2, 2, 2, 2], [1, 0, 2, 0, 2, 1]], lineout: [[0, 1, 2, 3, 4, 5], [5, 0, 4, 1, 3, 2], [2, 2, 2, 2, 2, 2], [4, 5, 4, 5, 4, 5]],
 };
 describe.each(['ruck', 'steal', 'scrum', 'lineout'] as const)('%s, whoever is in it', kind => {
-  test.each(MIXES[kind].map(m => [m]))('builds %j hold on throughout', builds => {
+  test.each(MIXES[kind]!.map(m => [m]))('builds %j hold on throughout', builds => {
     // Rucks and scrums are driven, at more than one frame rate.
     for (const [speed, hz] of kind === 'lineout' || kind === 'steal' ? [[0, 60]] : [[0, 60], [0.6, 60], [0.3, 90]]) {
       const w = worstOf(kind, { builds, speed, hz }, ...LASTS[kind]);
