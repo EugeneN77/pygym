@@ -1,0 +1,69 @@
+/** A whole match, one sixtieth of a second at a time. No graphics, no clock on the wall, and no chance that is not seeded. */
+import { rules } from '../config/rules';
+import { stream } from '../core/rng';
+import { enter, onward, STEP } from './flow';
+import { squadOf } from './squads';
+import type { Buttons, Input, Match, MatchSetup, MatchState, Phase, PlayerState, SquadPlayer, StreamName, Team } from './types';
+
+export { endPlay, enter, STEP } from './flow';
+
+export const IDLE: Input = Object.freeze({ x: 0, y: 0, main: false, left: false, right: false, read: false });
+
+const STREAMS: StreamName[] = ['pass', 'tackle', 'ruck', 'kick', 'setPiece', 'attack', 'defence'];
+/** The clock stands still in all other phases. */
+const RUNS: Readonly<Record<Phase, boolean>> = {
+  open: true, tackle: true, ruck: true, lineout: true, scrum: true, tap: true, restart: false, try: false, conversion: false, halfTime: false, fullTime: false,
+};
+
+const playerOf = ({ shirt, build, pace, tackle, punt, goal }: SquadPlayer, id: number, team: Team): PlayerState => ({
+  id, team, shirt, build, pace, tackle, punt, goal, x: (id % rules.perSide - 3) * 6, z: team === 0 ? 12 : -12, vx: 0, vz: 0, facing: onward(team), mode: 'free', onside: true, tired: 0,
+  act: null, busy: 0, lock: 0, plant: 0, wishX: 0, wishZ: 0, look: null, thinks: 0,
+});
+
+function newState(setup: MatchSetup, squads: [SquadPlayer[], SquadPlayer[]]): MatchState {
+  const first: Team = setup.userKicks ? 0 : 1;
+  return {
+    setup, time: 0, half: 1, clock: setup.minutes * 30, phase: 'restart', phaseTime: 0, phaseCount: 1, lastPlay: false, attacking: first, score: [0, 0],
+    players: squads.flatMap((squad, team) => squad.map((p, i) => playerOf(p, team * rules.perSide + i, team as Team))),
+    ball: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, holder: -1, state: 'dead', last: -1, bounces: 0, odd: stream(setup.seed, 'bounce') },
+    selected: 1, power: 0, landing: null, queued: null, meter: null, restart: { kind: 'kickOff', team: first, x: 0, z: 0 },
+    stats: { passes: [0, 0], offloads: [0, 0], tackles: [0, 0], kicks: [0, 0], interceptions: [0, 0], tries: [0, 0], conversions: [0, 0] },
+    events: [], dice: Object.fromEntries(STREAMS.map(name => [name, stream(setup.seed, name)])) as MatchState['dice'],
+  };
+}
+
+/** Whoever received first kicks off now. */
+function startSecondHalf(state: MatchState): void {
+  const team: Team = state.setup.userKicks ? 1 : 0;
+  Object.assign(state, { half: 2, clock: state.setup.minutes * 30, lastPlay: false, phaseCount: 1, attacking: team, restart: { kind: 'kickOff', team, x: 0, z: 0 } });
+  enter(state, 'restart');
+}
+
+function tick(state: MatchState): void {
+  if (!RUNS[state.phase] || state.lastPlay) return;
+  state.clock = Math.max(0, state.clock - STEP);
+  if (state.clock < 1e-6) { state.clock = 0; state.lastPlay = true; }
+}
+
+export function createMatch(setup: MatchSetup): Match {
+  const squads: [SquadPlayer[], SquadPlayer[]] = [squadOf(setup.nation), squadOf(setup.nation === 'RSA' ? 'NZL' : 'RSA')], state = newState(setup, squads);
+  return {
+    setup, squads, state,
+    get events() { return state.events; },
+    step(_input) {
+      state.events.length = 0;
+      if (state.phase === 'fullTime') return;
+      state.time += STEP; state.phaseTime += STEP;
+      if (state.phase === 'halfTime' && state.phaseTime >= rules.halfTimePause) startSecondHalf(state);
+      tick(state);
+    },
+    buttons(): Buttons { return { main: null, left: null, right: null, read: null }; },
+  };
+}
+
+/** Everything about a match in one short word. Two matches with the same digest are the same. */
+export function digest(state: MatchState): string {
+  const text = JSON.stringify(state); let a = 0x811c9dc5, b = 0x1234567;
+  for (let i = 0; i < text.length; i++) { a = Math.imul(a ^ text.charCodeAt(i), 0x01000193); b = Math.imul(b ^ text.charCodeAt(i), 0x5bd1e995) ^ (b >>> 15); }
+  return (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0');
+}

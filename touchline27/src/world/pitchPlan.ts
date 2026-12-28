@@ -1,7 +1,6 @@
-/** Metres. Halfway is z = 0, the middle of the pitch is x = 0. */
-export const PITCH = Object.freeze({ halfLength: 50, halfWidth: 34, inGoal: 7, twentyTwo: 28 });
+import { PITCH } from '../config/rules';
 
-export const POSTS = Object.freeze({ gap: 5.6, crossbar: 3.0, height: 16 });
+export { PITCH, POSTS } from '../config/rules';
 
 export interface Line {
   /** Direction the line runs: x across the pitch, z along it. */

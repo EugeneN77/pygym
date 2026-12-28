@@ -1,0 +1,31 @@
+/** Phases, the end of play and the small things that every part of the rules needs. */
+import { roll } from '../core/rng';
+import type { MatchState, Phase, PlayerState, SimEvent, Side, StreamName, Team } from './types';
+
+/** Seconds that one step takes. */
+export const STEP = 1 / 60;
+
+/** The way a team attacks: −1 is up the screen. */
+export const dir = (team: Team): -1 | 1 => (team === 0 ? -1 : 1);
+export const other = (team: Team): Team => (team === 0 ? 1 : 0);
+/** Which way across the pitch a side is for a team that faces the way it attacks. */
+export const across = (team: Team, side: Side): -1 | 1 => ((side === 'L') === (team === 0) ? -1 : 1);
+/** Heading of a player who looks where their team attacks. */
+export const onward = (team: Team): number => (team === 0 ? 0 : Math.PI);
+
+export const emit = (state: MatchState, event: SimEvent): void => { state.events.push(event); };
+/** A seeded number from 0 to 1. */
+export const chance = (state: MatchState, of: StreamName): number => roll(state.dice[of]);
+export const between = (state: MatchState, of: StreamName, min: number, max: number): number => min + (max - min) * chance(state, of);
+export const holderOf = (state: MatchState): PlayerState | null => (state.ball.holder < 0 ? null : state.players[state.ball.holder]);
+
+/** The only way from one phase to the next. */
+export function enter(state: MatchState, phase: Phase): void { state.phase = phase; state.phaseTime = 0; }
+
+/** Play has come to a stop. Ends the half if time is up, and nothing else does. */
+export function endPlay(state: MatchState): void {
+  if (!state.lastPlay) return;
+  state.restart = null; state.meter = null; state.landing = null; state.queued = null; state.power = 0;
+  const done = state.half === 2;
+  enter(state, done ? 'fullTime' : 'halfTime'); emit(state, { type: 'whistle', why: done ? 'fullTime' : 'halfTime' });
+}

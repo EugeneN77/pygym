@@ -17,16 +17,20 @@ function hash(seed: number, label: string): number {
   return (h ^ (h >>> 13)) >>> 0;
 }
 
-/** mulberry32 generator. */
+/** Where a sequence has got to. A plain object, so that it can be saved with everything else. */
+export interface Stream { at: number }
+export const stream = (seed: number, label: string): Stream => ({ at: hash(seed, label) });
+/** The next number of a stream, uniform in [0, 1). mulberry32. */
+export function roll(s: Stream): number {
+  s.at = (s.at + 0x6d2b79f5) >>> 0;
+  let t = s.at;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
 export function createRng(seed: number): Rng {
-  let state = seed >>> 0;
-  const next = () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+  const own: Stream = { at: seed >>> 0 }, next = () => roll(own);
   return {
     next,
     range: (min, max) => min + (max - min) * next(),
