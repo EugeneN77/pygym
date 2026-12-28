@@ -181,7 +181,9 @@ export const scoring = defineConfig('scoring', {
 export const control = defineConfig('control', {
   /** Another defender takes over when they can be there this many seconds sooner. */
   gain: 0.8,
-}, { gain: [0.1, 3] });
+  /** When a ruck is over or the ball is won, the big button means something else. It rests for so long, for those who are still tapping, seconds. */
+  rests: 0.45,
+}, { gain: [0.1, 3], rests: [0, 1] });
 
 /** How the computer plays. Metres, seconds, shares of top speed or of all cases. */
 export const minds = defineConfig('minds', {

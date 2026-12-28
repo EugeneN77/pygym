@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { timing } from '../../../src/config/timing';
 import { keepChance } from '../../../src/sim/ruck';
 import { moves } from '../helpers/run';
-import { afterRuck, afterSteals, commitAt, decisionTimes, digging, digsAlone, keptRucks, outOfCrowd, outOfRuck, play, rucking, ruckPlaces, tap, whoDigs } from './drive';
+import { afterRuck, afterSteals, commitAt, decisionTimes, digging, digsAlone, keptRucks, outOfCrowd, outOfRuck, play, rucking, ruckOnTheLine, ruckPlaces, tap, whoDigs } from './drive';
 
 test('Secure or Steal counts once, and only within 1.48 s', () => { const m = rucking(); expect(tap(m, 'main')).toBe(true); expect(tap(m, 'main')).toBe(false); expect(commitAt(1.4)).toBe(true); expect(commitAt(1.5)).toBe(false); });
 test('the button is called what it does', () => { expect(rucking().buttons().main).toEqual({ id: 'secure', enabled: true }); expect(rucking({ team: 1 }).buttons().main).toEqual({ id: 'steal', enabled: true }); });
@@ -25,3 +25,4 @@ test('afterwards nobody stays bound', () => { for (const how of ['kept', 'lost']
 test('whoever fetches the ball gets round the others, from every side', () => { for (const how of ['kept', 'lost'] as const) for (const [x, z] of [[0, -3], [-0.9, -1.5], [0.5, -2.2], [2, -1], [-2.5, 0], [0, 3], [-0.4, -0.75], [0.4, -0.7], [0, -0.3]] as const) expect(outOfRuck(how, x, z), `${how} from ${x}, ${z}`).toBeLessThan(3.2); });
 test('the ball gets out even when bodies stand all round it', () => { for (const how of ['kept', 'lost'] as const) expect(outOfCrowd(how)).toBeLessThan(5); });
 test('after time each side has one last chance: the second ball lost in a ruck ends the half', () => { expect(afterSteals(1, true)).toBe('open'); expect(afterSteals(2, true)).toBe('halfTime'); expect(afterSteals(2, false)).toBe('open'); });
+test('a ruck on the touchline does not send whoever fetches the ball into touch', () => { for (const side of [-1, 1] as const) for (const team of [0, 1] as const) expect(ruckOnTheLine(side, team), `${side} ${team}`).toBe('open'); });

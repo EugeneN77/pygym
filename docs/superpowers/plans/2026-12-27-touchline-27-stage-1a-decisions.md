@@ -117,6 +117,7 @@ Each line says what was decided, why, and what it costs if it was wrong. Stages 
 ## Final review
 
 - neck and arms get reflexes that go by how the trunk really lies, instead of the keyed pose — if wrong: only src/anim/reflex.ts and its use in falls.ts to undo.
+- a leg that is still up when a fallen body has come to rest is lowered by the player until it meets the turf or a body (src/anim/settle.ts), after the owner's remark about dolls — if wrong: a leg seems to move without a reason, one call in falls.ts to undo.
 - three limits of `falls.test.ts` loosened (part in the turf 3.0→3.5 cm, get-up 5.0→5.5 cm, twist when a get-up is cut short 31→36° but over all ten hits instead of three) — falls are chaotic and the misses were half a millimetre to 5° for one frame — cost if wrong: a foot or hand dips slightly deeper into the grass for one frame.
 - from 0.35 s after the hit on, animator.hit returns false and nobody plays anything — a player on the way down is not tackled again, the late one joins the ruck — if wrong: a third player seems to hesitate for a moment beside a tackle.
 - jump limits in contact.test.ts are 42° a frame in contact, 33° running, 45° for the throwing arm of an offload, 50° for the toes in the dive for a try — all smooth, fast swings and not snaps — if wrong: one of these looks a little too quick.

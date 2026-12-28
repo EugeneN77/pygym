@@ -214,6 +214,8 @@ export interface MatchState {
   ruck: Ruck | null;
   /** Seconds since the ball last came into somebody's hands. */
   heldFor: number;
+  /** Seconds since a ruck was over, or since the user's side took the ball from hands or off the ground. */
+  turnedFor: number;
   /** The pass that follows the one in the air. */
   queued: Side | null;
   scored: Scored | null;
@@ -242,7 +244,9 @@ export type SimEvent =
   | { type: 'launch'; player: number; kick: KickKind }
   | { type: 'pass'; player: number; to: number; side: Side; long: boolean; offload: boolean; releaseIn: number; flight: number }
   | { type: 'catch'; player: number; how: 'chest' | 'overhead' | 'low' | 'jump'; in: number }
-  | { type: 'gather'; player: number; how: 'pickUp' | 'dive' | 'steal' | 'intercept'; in: number }
+  | { type: 'gather'; player: number; how: 'pickUp' | 'dive' | 'steal'; in: number }
+  /** Somebody goes for a pass, and would have a hand on it in this many seconds. Whether they do, `turnover` tells. */
+  | { type: 'intercept'; player: number; in: number }
   | { type: 'hit'; carrier: number; tackler: number; hit: HitId; speed: number }
   | { type: 'miss'; player: number }
   | { type: 'grounded'; player: number; x: number; z: number }

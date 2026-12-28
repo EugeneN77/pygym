@@ -177,6 +177,8 @@ export function pickedUpBy({ away, height = 0.095, ...player }: { away: number; 
 /** The user's shirt 10 runs up the screen with the ball. */
 export function running(seconds: number): Match { const m = openPlayWith({}); Object.assign(m.state.ball, { holder: 1, state: 'held' }); return play(m, seconds, { y: 1, x: 0.3 }); }
 export function gapToHolder({ state: { ball, players } }: Match): number { const p = players[ball.holder]; return hypot(ball.x - p.x, ball.z - p.z); }
+/** From the user's player to the ball, wherever it is. */
+const toBall = ({ state: { ball, players, selected } }: Match): number => hypot(ball.x - players[selected].x, ball.z - players[selected].z);
 
 // Passing
 
@@ -232,6 +234,16 @@ export function interceptAt(share: number): boolean {
 }
 export function intercepted(): Match { const m = match({ carrier: [0, 0], mates: [[-9, 1]], foes: [[-5, -0.3]] }); pass(m.state, 'L', false); inTheAir(m); tryIntercept(m.state, m.state.players[7]); return upTo(m, s => s.ball.holder === 7, 1); }
 /** Seconds until the user's defender can try again after a tackle or an interception that came to nothing. */
+/** Going for a pass that can be reached, and for one that cannot: what is announced, and how far off the moment was. */
+export function attempts() {
+  const go = (x: number) => {
+    const m = match({ carrier: [0, 0], mates: [[-12, 1]], foes: [[x, 0.3]] }), { state } = m, told: string[] = []; let at = -1, got = -1, t = 0; pass(state, 'L', false); inTheAir(m); tryIntercept(state, state.players[7]);
+    for (const e of state.events) if (e.type === 'intercept') { told.push(e.type); at = e.in; }
+    for (; t < 1; t += STEP) { m.step(IDLE); for (const e of m.events) if ('player' in e && e.player === 7) told.push(e.type); if (got < 0 && state.ball.holder === 7) got = t; }
+    return { told, off: Math.abs(got - at) };
+  };
+  return { good: go(-8), missed: go(-30) };
+}
 export function lockAfter(button: 'main' | 'read'): number {
   const m = match({ team: 1, carrier: [0, 0], foes: [[0, 6]] }); m.state.selected = 0; tap(m, button);
   const { lock } = m.state.players[0]; return lock > 0 ? 2 * STEP + lock : 0;
@@ -428,6 +440,12 @@ export function ruckPlaces({ commit = false } = {}) {
   const r = state.ruck!;
   HOLDS.ruck.forEach(({ x, z, turn }, n) => { if (r.who[n] < 0 || r.since[n] < 0 || r.time - r.since[n] < 0.2) return; const p = players[r.who[n]]; off = Math.max(off, hypot(p.x - r.x - x, p.z - r.z - z)); if (n) turned = Math.max(turned, Math.abs(wrapAngle(p.facing - turn))); });
   return { roles, joined, largest, off, turned };
+}
+/** Somebody goes to ground just inside a touchline, and their side keeps the ball. What comes after the ruck. */
+export function ruckOnTheLine(side: -1 | 1, team: Team): Phase {
+  const m = rucking({ team }), { state } = m, r = state.ruck!, by = side * 33.7 - state.players[r.tackled].x; fate(state, 'ruck', true);
+  for (const p of state.players) p.x = p.id === r.tackled ? p.x + by : Math.max(-33, Math.min(33, p.x + by)); r.x += by; r.ballX += by; state.ball.x += by;
+  playUntil(m, s => s.phase !== 'ruck', 8); return state.phase;
 }
 /** The way out of a ruck, from the moment at which the scrum-half bends down. */
 export function digging() {
@@ -688,6 +706,19 @@ export function gapAfter({ m, stick }: { m: Match; stick: number }, seconds: num
 export function underTheBall(): { far: number; holder: number } {
   const m = match({ team: 1, carrier: [0, -10], foes: [[6, 22]] }), { state } = m, [p] = state.players; state.selected = 0; startKick(state, 'punt', 0, 0.5); launched(m); const far = hypot(p.x - state.landing!.x, p.z - state.landing!.z); playUntil(m, s => s.ball.holder >= 0 || s.landing === null, 4); return { far, holder: state.ball.holder };
 }
+/** Somebody who taps on six times a second for a quarter of a second longer than the button is there. What came of it in twenty matches: balls won, kicks nobody meant, and dives at nobody just after a ruck. */
+export function tapsOn(what: 'steal' | 'secure'): { won: number; kicks: number; dives: number } {
+  let won = 0, kicks = 0, dives = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    const [m] = wholeMatch(seed, bot), { state } = m; let since = 9, out = 9;
+    while (state.phase !== 'fullTime') {
+      const main = m.buttons().main?.id, mine = state.ball.holder === state.selected; since = main === what || what === 'steal' && main === 'tackle' && state.phase === 'open' && !state.ruck && out > 1 ? 0 : since + STEP; out = state.ruck ? 0 : out + STEP;
+      m.step({ ...IDLE, y: mine ? 1 : 0, ...(main === 'kickOff' || main === 'convert' ? bot(m) : { main: since < 0.25 && state.time * 6 % 1 < 0.4 }) });
+      for (const e of m.events) { if (e.type === 'turnover' && e.team === 0) won++; if (e.type === 'windUp' && e.player < 7 && state.phase === 'open') kicks++; if (e.type === 'miss' && e.player === state.selected && out < 0.4 && toBall(m) > 2) dives++; }
+    }
+  }
+  return { won, kicks, dives };
+}
 export function statsAfterOffload() { const m = held(); tap(m, 'left'); playUntil(m, s => s.ball.state === 'pass', 1); return m.state.stats; }
 
 /** How far from somebody at rest a runner is at the moment said to be when they meet, and how far that player gets by then. */
@@ -871,6 +902,12 @@ export function phaseChangesWithin(m: Match, seconds: number): boolean {
   const { phase, ball: { holder } } = m.state; for (let t = 0; t < seconds; t += STEP) { m.step(IDLE); if (m.state.phase !== phase || m.state.ball.holder !== holder) return true; } return false;
 }
 
+/** What there is to see six seconds after the end of a match. */
+export function afterTheEnd(seed: number): { ball: number; fastest: number; jump: number; score: boolean; phase: Phase } {
+  const [m, thumbs] = wholeMatch(seed, bot), { state } = m; checkEnd(m, thumbs, () => {}); const score = String(state.score); let jump = 0;
+  for (let t = 0; t < 6; t += STEP) { const was = state.players.map(p => [p.x, p.z]); m.step(IDLE); state.players.forEach((p, i) => { jump = Math.max(jump, hypot(p.x - was[i][0], p.z - was[i][1])); }); }
+  return { ball: state.ball.holder >= 0 ? 0 : state.ball.y, fastest: Math.max(...state.players.map(p => hypot(p.vx, p.vz))), jump, score: String(state.score) === score, phase: state.phase };
+}
 interface Told { at: number; e: SimEvent }
 interface Story { told: Told[]; got: { at: number; player: number }[]; left: { at: number; player: number }[] }
 /** Everything that is announced in a match between a side with the bot and the computer's, and when the ball changes hands. */
@@ -885,9 +922,10 @@ export const leadTimes = ({ told }: Story): { type: string; lead: number }[] => 
 export function moments({ told, got, left }: Story): Record<string, { kept: number; off: number }> {
   const all: Record<string, { kept: number; off: number }> = {};
   for (const { at, e } of told) {
-    const lead = leadOf(e); if (lead === null || !['windUp', 'pass', 'dig', 'catch', 'gather'].includes(e.type) || !('player' in e)) continue;
-    const when = e.type === 'windUp' ? told.filter(o => o.e.type === 'launch' && o.e.player === e.player) : (e.type === 'catch' || e.type === 'gather' ? got : left).filter(o => o.player === e.player), next = when.find(o => o.at >= at)?.at ?? Infinity, off = Math.abs(next - at - lead), sum = all[e.type] ??= { kept: 0, off: 0 };
-    if (off < 0.3) { sum.kept++; sum.off = Math.max(sum.off, off); }
+    const lead = leadOf(e); if (lead === null || !['windUp', 'pass', 'dig', 'catch', 'gather', 'intercept'].includes(e.type) || !('player' in e)) continue;
+    const when = e.type === 'windUp' ? told.filter(o => o.e.type === 'launch' && o.e.player === e.player) : (e.type === 'catch' || e.type === 'gather' || e.type === 'intercept' ? got : left).filter(o => o.player === e.player), next = when.find(o => o.at >= at)?.at ?? Infinity, off = Math.abs(next - at - lead), sum = all[e.type] ??= { kept: 0, off: 0 };
+    // Later than this it is another ball.
+    if (off < 1) { sum.kept++; sum.off = Math.max(sum.off, off); }
   }
   return all;
 }
@@ -895,4 +933,7 @@ export function moments({ told, got, left }: Story): Record<string, { kept: numb
 export function digestOf(seed: number): string { const [m, thumbs] = wholeMatch(seed, bot); let h = 0; checkEnd(m, thumbs, () => { for (const p of m.state.players) h = (h * 31 + Math.round((p.x * 7 + p.z) * 1e4)) | 0; }); return `${h} ${m.state.score} ${m.state.time.toFixed(2)}`; }
 function checkEnd(m: Match, thumbs: Thumbs, each: () => void): void { while (m.state.phase !== 'fullTime') { m.step({ ...IDLE, ...thumbs(m) }); each(); } }
 /** Milliseconds a step takes in the middle of a match. */
-export function stepCost(): number { const [m] = wholeMatch(5, masher); play(m, 20); const n = 3000, t = performance.now(); for (let i = 0; i < n && m.state.phase !== 'fullTime'; i++) m.step(IDLE); return (performance.now() - t) / n; }
+export function stepCost(): { ms: number; open: number } {
+  const m = createMatch({ ...SETUP, seed: 5, autoplay: true }), { state } = m; play(m, 20); const n = 3000, t = performance.now(); let open = 0;
+  for (let i = 0; i < n; i++) { m.step(IDLE); if (state.phase === 'open') open++; } return { ms: (performance.now() - t) / n, open: open / n };
+}

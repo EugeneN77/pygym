@@ -1,6 +1,6 @@
 /** Rucks: who comes, who wins the ball, and how it gets out. */
 import { rucks } from '../config/play';
-import { rules } from '../config/rules';
+import { PITCH, rules } from '../config/rules';
 import { SKILL } from '../config/skill';
 import { timing } from '../config/timing';
 import { HOLDS } from '../core/holds';
@@ -27,7 +27,12 @@ function spot(r: Ruck, x: number, z: number, turn: number, out: { x: number; z: 
   out.x = r.x + x * s; out.z = r.z + z * s; out.facing = wrapAngle(turn + (r.team === 0 ? 0 : Math.PI));
 }
 const at = { x: 0, z: 0, facing: 0 };
-const placeOf = (r: Ruck, n: number): typeof at => { const { x, z, turn } = PLACES[n]; spot(r, x, z, turn, at); return at; };
+const placeOf = (r: Ruck, n: number): typeof at => {
+  const { x, z, turn } = PLACES[n]; spot(r, x, z, turn, at);
+  // Whoever fetches the ball keeps their feet on the pitch.
+  if (n === HALF) at.x = clamp(at.x, 0.35 - PITCH.halfWidth, PITCH.halfWidth - 0.35);
+  return at;
+};
 const free = (p: PlayerState): boolean => p.mode === 'free' && p.onside;
 
 /** The nearest free player of a team who has no place in the ruck yet, or null if nobody is near enough. */
@@ -115,7 +120,7 @@ function letGo(state: MatchState, r: Ruck): void {
   for (const p of state.players) { p.look = null; if (p.act === 'over' || p.act === 'through') p.act = null; }
   state.ruck = null;
 }
-function breakUp(state: MatchState, r: Ruck): void { letGo(state, r); enter(state, 'open'); }
+function breakUp(state: MatchState, r: Ruck): void { letGo(state, r); state.turnedFor = 0; enter(state, 'open'); }
 
 /** Runs to the ball, and round the others for whoever comes from the front. Says how far it still is. */
 function goRound(r: Ruck, p: PlayerState): number {

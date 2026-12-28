@@ -71,18 +71,32 @@ export function stepPass(state: MatchState): void {
 export function tryIntercept(state: MatchState, p: PlayerState): void {
   if (p.mode !== 'free' || p.lock > 0) return;
   p.mode = 'busy'; p.act = 'intercept'; p.busy = timing.intercept; p.lock = timing.interceptLock;
+  emit(state, { type: 'intercept', player: p.id, in: handOn(state, p) });
+}
+const reachOf = ({ setup }: MatchState, p: PlayerState): number => (p.team === 0 && !setup.autoplay ? passes.interceptReach : SKILL[setup.difficulty].interceptReach);
+/** Seconds until a pass comes within somebody's reach, or gets closest to them. */
+function handOn(state: MatchState, p: PlayerState): number {
+  // The ball still flies on in the step in which this is asked.
+  const { pass } = state, most = timing.intercept; if (!pass) return most / 2;
+  let least = Infinity, at = 0;
+  for (let t = STEP; t <= most; t += STEP) {
+    const u = (pass.time + t - pass.wait) / pass.flight; if (u < passes.openFrom) continue; if (u > passes.openTo) break;
+    const far = hypot(pass.fromX + (pass.toX - pass.fromX) * u - p.x - p.vx * t, pass.fromZ + (pass.toZ - pass.fromZ) * u - p.z - p.vz * t); if (far <= reachOf(state, p)) return t - STEP;
+    if (far < least) { least = far; at = t - STEP; }
+  }
+  return at;
 }
 /** Whether a hand gets to the ball in this step. */
 function stepIn(state: MatchState, share: number): boolean {
   if (share < passes.openFrom || share > passes.openTo) return false;
-  const { ball, players, setup } = state; let best: PlayerState | null = null, least = Infinity;
+  const { ball, players } = state; let best: PlayerState | null = null, least = Infinity;
   for (const p of players) {
     if (p.act !== 'intercept' || p.team === state.attacking) continue;
-    const far = hypot(ball.x - p.x, ball.z - p.z), reach = p.team === 0 && !setup.autoplay ? passes.interceptReach : SKILL[setup.difficulty].interceptReach;
+    const far = hypot(ball.x - p.x, ball.z - p.z), reach = reachOf(state, p);
     if (far <= reach && far < least) { best = p; least = far; }
   }
   if (!best) return false;
   state.pass = null; best.mode = 'free'; best.act = null; best.busy = 0;
-  state.stats.interceptions[best.team]++; emit(state, { type: 'gather', player: best.id, how: 'intercept', in: 0 }); gather(state, best);
+  state.stats.interceptions[best.team]++; gather(state, best);
   return true;
 }

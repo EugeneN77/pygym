@@ -42,7 +42,7 @@ function newState(setup: MatchSetup, squads: [SquadPlayer[], SquadPlayer[]]): Ma
     setup, time: 0, half: 1, clock: setup.minutes * 30, phase: 'restart', phaseTime: 0, phaseCount: 1, lastPlay: false, lateSteals: 0, attacking: first, score: [0, 0],
     players: squads.flatMap((squad, team) => squad.map((p, i) => playerOf(p, team * rules.perSide + i, team as Team, setup.autoplay ? SKILL.medium.pace : team === 0 ? 1 : SKILL[setup.difficulty].pace))),
     ball: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, holder: -1, state: 'dead', last: -1, bounces: 0, odd: stream(setup.seed, 'bounce') },
-    selected: 1, power: 0, landing: null, pass: null, kick: null, take: null, called: 9, brought: false, onsideIn: 0, hold: null, ruck: null, heldFor: 0, queued: null, scored: null, meter: null, kicksAt: 0, pressed: { main: false, left: false, right: false, read: false }, stickX: 0, stickY: 0, restart: null, next: { kind: 'kickOff', team: first, x: 0, z: 0, in: 0 }, setPiece: null,
+    selected: 1, power: 0, landing: null, pass: null, kick: null, take: null, called: 9, brought: false, onsideIn: 0, hold: null, ruck: null, heldFor: 0, turnedFor: 9, queued: null, scored: null, meter: null, kicksAt: 0, pressed: { main: false, left: false, right: false, read: false }, stickX: 0, stickY: 0, restart: null, next: { kind: 'kickOff', team: first, x: 0, z: 0, in: 0 }, setPiece: null,
     stats: { passes: [0, 0], offloads: [0, 0], tackles: [0, 0], kicks: [0, 0], interceptions: [0, 0], tries: [0, 0], conversions: [0, 0] },
     events: [], dice: Object.fromEntries(STREAMS.map(name => [name, stream(setup.seed, name)])) as MatchState['dice'],
   };
@@ -68,12 +68,12 @@ export function createMatch(setup: MatchSetup): Match {
   return {
     setup, squads, state,
     get events() { return state.events; },
+    // After the last whistle it goes on as well: people run out, and the ball comes down.
     step(input) {
       state.events.length = 0;
-      if (state.phase === 'fullTime') return;
       state.time += STEP; state.phaseTime += STEP;
       if (state.phase === 'halfTime' && state.phaseTime >= rules.halfTimePause) startSecondHalf(state);
-      state.heldFor += STEP;
+      state.heldFor += STEP; state.turnedFor += STEP;
       think(state, 0, SKILL.medium, state.dice.attack); think(state, 1, setup.autoplay ? SKILL.medium : SKILL[setup.difficulty], state.dice.defence);
       if (!setup.autoplay) { useStick(state, input); useButtons(state, input); }
       stepRestart(state); stepSetPiece(state); stepScoring(state); stepRuck(state); stepKick(state); stepTake(state);

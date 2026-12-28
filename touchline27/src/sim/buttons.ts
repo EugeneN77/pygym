@@ -1,5 +1,5 @@
 /** What the user's thumbs do: which button means what right now, and what happens when it is pressed. */
-import { kicks, passes, running } from '../config/play';
+import { control, kicks, passes, running } from '../config/play';
 import { hypot } from '../core/math';
 import { chase, markBall, timeTo } from './chase';
 import { STEP } from './flow';
@@ -17,7 +17,7 @@ const slot = (id: ButtonId, enabled = true): Slot => ({ id, enabled });
 
 /** The buttons as they are now. Null where there is none. */
 export function buttonsOf(state: MatchState): Buttons {
-  const none: Buttons = { main: null, left: null, right: null, read: null }, ours = state.attacking === 0, { ball } = state;
+  const none: Buttons = { main: null, left: null, right: null, read: null }, ours = state.attacking === 0, { ball } = state, rested = state.turnedFor >= control.rests;
   if (state.phase === 'tackle' && ours && state.hold) {
     const can = !state.hold.offloaded && !state.pass;
     return { ...none, left: slot('offloadL', can && receiverOn(state, 'L') >= 0), right: slot('offloadR', can && receiverOn(state, 'R') >= 0) };
@@ -29,8 +29,8 @@ export function buttonsOf(state: MatchState): Buttons {
   if (state.phase !== 'open') return none;
   if (ball.holder < 0 && ball.state === 'kick') return { ...none, read: slot('catch') };
   if (state.pass && ours) return { ...none, main: slot('kick', false), left: slot('passL', receiverOn(state, 'L') >= 0), right: slot('passR', receiverOn(state, 'R') >= 0) };
-  if (ball.holder >= 0 && ours) return { ...none, main: slot('kick', canKick(state, 0)), left: slot('passL', !state.kick && receiverOn(state, 'L') >= 0), right: slot('passR', !state.kick && receiverOn(state, 'R') >= 0) };
-  if (!ours) return { ...none, main: slot('tackle'), read: slot('intercept') };
+  if (ball.holder >= 0 && ours) return { ...none, main: slot('kick', rested && canKick(state, 0)), left: slot('passL', !state.kick && receiverOn(state, 'L') >= 0), right: slot('passR', !state.kick && receiverOn(state, 'R') >= 0) };
+  if (!ours) return { ...none, main: slot('tackle', rested), read: slot('intercept') };
   return none;
 }
 
