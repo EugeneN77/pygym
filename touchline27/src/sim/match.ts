@@ -10,6 +10,7 @@ import { stepPass } from './passing';
 import { lineUp, stepLines, stepRestart } from './restarts';
 import { stepRuck } from './ruck';
 import { stepScoring } from './scoring';
+import { select } from './selection';
 import { stepSetPiece } from './setPieces';
 import { squadOf } from './squads';
 import { stepTackle } from './tackling';
@@ -70,7 +71,7 @@ export function createMatch(setup: MatchSetup): Match {
       if (state.phase === 'halfTime' && state.phaseTime >= rules.halfTimePause) startSecondHalf(state);
       if (!setup.autoplay) { useStick(state, input); useButtons(state, input); }
       stepRestart(state); stepSetPiece(state); stepScoring(state); stepRuck(state); stepKick(state); stepTake(state);
-      move(state); separate(state.players, STEP); stepTackle(state, STEP); moveBall(state, STEP); stepPass(state); stepLines(state);
+      move(state); separate(state.players, STEP); stepTackle(state, STEP); moveBall(state, STEP); stepPass(state); stepLines(state); select(state);
       tick(state);
     },
     buttons: () => buttonsOf(state),

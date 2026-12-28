@@ -162,3 +162,9 @@ export const scoring = defineConfig('scoring', {
 }, {
   dives: [1, 9], near: [0, 10], spread: [1, 10], byWidth: [0, 1], wild: [1, 4], byGoal: [0, 0.02], pointer: [1, 8], pointerByGoal: [0, 0.03], speed: [10, 30], height: [3.5, 15], watch: [0, 5], steadies: [0.5, 10],
 });
+
+/** What the user controls. */
+export const control = defineConfig('control', {
+  /** Another defender takes over when they can be there this many seconds sooner. */
+  gain: 0.8,
+}, { gain: [0.1, 3] });

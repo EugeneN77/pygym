@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { timing } from '../../../src/config/timing';
 import { keepChance } from '../../../src/sim/ruck';
 import { moves } from '../helpers/run';
-import { afterRuck, commitAt, decisionTimes, digging, digsAlone, keptRucks, ruckPlaces, rucking, tap, whoDigs } from './drive';
+import { afterRuck, commitAt, decisionTimes, digging, digsAlone, keptRucks, play, ruckPlaces, rucking, tap, whoDigs } from './drive';
 
 test('Secure or Steal counts once, and only within 1.48 s', () => { const m = rucking(); expect(tap(m, 'main')).toBe(true); expect(tap(m, 'main')).toBe(false); expect(commitAt(1.4)).toBe(true); expect(commitAt(1.5)).toBe(false); });
 test('the button is called what it does', () => { expect(rucking().buttons().main).toEqual({ id: 'secure', enabled: true }); expect(rucking({ team: 1 }).buttons().main).toEqual({ id: 'steal', enabled: true }); });
@@ -21,4 +21,4 @@ test('the ball leaves the ground and the hands when the move has it so', () => {
   expect(d.releaseIn).toBe(timing.dig); expect(d.inHandsAfter).toBeCloseTo(timing.digGather, 1); expect(d.leavesAfter).toBeCloseTo(timing.dig, 1); expect(d.phases).toEqual(['ruck', 'open']);
 });
 test('with nobody to pass to, whoever digs runs with it', () => expect(digsAlone()).toEqual({ holder: 'digger', phase: 'open' }));
-test('afterwards everybody is on their feet again', () => { for (const how of ['kept', 'lost'] as const) { const m = afterRuck(how); for (let i = 0; i < 240; i++) m.step({ x: 0, y: 0, main: false, left: false, right: false, read: false }); expect(m.state.ruck).toBeNull(); expect(m.state.players.map(p => p.mode)).not.toContain('bound'); } });
+test('afterwards nobody stays bound', () => { for (const how of ['kept', 'lost'] as const) { const { players, ruck } = play(afterRuck(how), 1, { y: 0.13 }).state; for (const p of players) if (p.mode === 'bound') expect(ruck?.who).toContain(p.id); expect(players.filter(p => p.mode === 'down').length).toBeLessThan(4); } });

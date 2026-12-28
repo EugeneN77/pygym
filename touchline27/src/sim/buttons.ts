@@ -1,6 +1,7 @@
 /** What the user's thumbs do: which button means what right now, and what happens when it is pressed. */
 import { kicks, running } from '../config/play';
 import { hypot } from '../core/math';
+import { chase, markBall } from './chase';
 import { STEP } from './flow';
 import { callCatch, canKick, charge, startKick } from './kicking';
 import { canRun } from './movement';
@@ -21,6 +22,7 @@ export function buttonsOf(state: MatchState): Buttons {
     const can = !state.hold.offloaded && !state.pass;
     return { ...none, left: slot('offloadL', can && receiverOn(state, 'L') >= 0), right: slot('offloadR', can && receiverOn(state, 'R') >= 0) };
   }
+  if (state.phase === 'tackle') return { ...none, main: slot('tackle', false), read: slot('intercept', state.pass !== null) };
   if (state.phase === 'ruck' && state.ruck) return { ...none, main: slot(state.ruck.team === 0 ? 'secure' : 'steal', canCommit(state.ruck, 0)) };
   if (canStart(state, 0)) return { ...none, main: slot('kickOff') };
   if (canConvert(state, 0)) return { ...none, main: slot('convert') };
@@ -62,9 +64,10 @@ export function useButtons(state: MatchState, input: Input): void {
   }
 }
 
-/** The stick tells the player the user controls where to run. Its speed follows how far it is pushed. */
+/** The stick tells the player the user controls where to run. Its speed follows how far it is pushed. Without it, whoever has no ball goes after it. */
 export function useStick(state: MatchState, input: Input): void {
   state.stickX = input.x; state.stickY = input.y;
   const p = state.players[state.selected], pushed = hypot(input.x, input.y), share = pushed < running.deadZone ? 0 : Math.min(1, pushed) / pushed, pace = canRun(p) * share;
   p.wishX = input.x * pace; p.wishZ = -input.y * pace; p.look = null;
+  if (share === 0 && state.phase === 'open' && state.ball.holder !== p.id && !(state.pass && state.attacking === 0)) chase(p, markBall(state));
 }

@@ -1,0 +1,15 @@
+import { expect, test } from 'vitest';
+import { defending, gapAfter, heldKickThroughTry, passAtTackleEnd, play, selectedDuring, selectionAfterFall, selectionChanges, SITUATIONS, statsAfterOffload, twoEqualDefenders, underTheBall } from './drive';
+
+test.each(SITUATIONS)('$name shows the right buttons', ({ make, buttons }) => expect(make().buttons()).toEqual(buttons));
+test('a button held since before the conversion does not take it', () => { const m = heldKickThroughTry(); play(m, 2, { main: true }); expect(m.state.phase).toBe('conversion'); });
+test('Pass tapped as the tackle completes does nothing', () => { const m = passAtTackleEnd(); expect(m.state.ball.state).toBe('held'); expect(m.state.pass).toBeNull(); });
+test('a fallen or offside defender hands over control within 0.2 s', () => { for (const how of ['down', 'offside', 'missed'] as const) expect(selectionAfterFall(how), how).toMatchObject({ mode: 'free', onside: true, team: 0 }); });
+test('control does not flicker between two equal defenders', () => expect(selectionChanges(twoEqualDefenders(3))).toBeLessThan(2));
+test('a defender who can get there much sooner takes over', () => expect(selectedDuring('farDefender')).toBe('nearest'));
+test('control goes with the ball: to the receiver as it leaves the hands, to whoever steps in, to the scrum-half in a ruck', () => {
+  expect(selectedDuring('pass')).toBe('receiver'); expect(selectedDuring('interception')).toBe('interceptor'); expect(selectedDuring('ruck')).toBe('digger');
+});
+test('letting go of the stick tracks the carrier', () => expect(gapAfter(defending({ stick: 0 }), 2)).toBeLessThan(gapAfter(defending({ stick: 0 }), 0)));
+test('letting go of the stick runs under a high kick', () => { const u = underTheBall(); expect(u.far).toBeGreaterThan(5); expect(u.holder).toBe(0); });
+test('an offload is also a pass in the numbers', () => expect(statsAfterOffload()).toMatchObject({ passes: [1, 0], offloads: [1, 0] }));
