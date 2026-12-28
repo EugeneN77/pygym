@@ -1,5 +1,5 @@
 /** Lets tackled players fall through the physics, lie still and get up again, and watches how they do it. */
-import { Animator, newAgent } from '../../../src/anim/animator';
+import { Animator, newAgent, type Carry } from '../../../src/anim/animator';
 import { COUNT, PART_BONE, overlap, shapeOf } from '../../../src/anim/bodyShape';
 import { loadFalls, type Falls } from '../../../src/anim/falls';
 import { BONE, BONES } from '../../../src/anim/skeleton';
@@ -54,16 +54,16 @@ const BREAK = {
   'never settles': (f: Falls) => f.world.forEachRigidBody(b => b.setLinvel({ x: 12, y: 1, z: 0 }, true)),
   'loses its numbers': (f: Falls) => f.world.forEachRigidBody(b => b.setTranslation({ x: NaN, y: 0, z: 0 }, true)),
 };
-export interface FallSetup { fallStiffness?: number; carrier?: number; tackler?: number; physics?: Falls | null; sabotage?: keyof typeof BREAK; hz?: number; each?: (r: PairRun, falling: number) => void }
+export interface FallSetup { carry?: Carry; fallStiffness?: number; carrier?: number; tackler?: number; physics?: Falls | null; sabotage?: keyof typeof BREAK; hz?: number; each?: (r: PairRun, falling: number) => void }
 const HANDS = BONES.map(b => b.name).filter(n => /^(hand|thumb|index|middle|ring|little)/.test(n));
 const KIT = ['hemFront', 'hemBack', 'hemL', 'hemR', 'shortsFrontL', 'shortsBackL', 'shortsFrontR', 'shortsBackR'];
 
 /** A hit, the fall of both, and both getting up. */
-export function falling(id: HitId, speed: number, { fallStiffness, carrier = 3, tackler = 3, physics = falls, sabotage, hz = 60, each }: FallSetup = {}): Fall {
+export function falling(id: HitId, speed: number, { carry, fallStiffness, carrier = 3, tackler = 3, physics = falls, sabotage, hz = 60, each }: FallSetup = {}): Fall {
   const normal = falls.stiffness;
   if (fallStiffness !== undefined) falls.stiffness = fallStiffness;
   try {
-    const r = new PairRun(id, carrier, tackler, speed), h = HITS[id], dt = 1 / hz, out: Fall = { settledAfter: 9, fastestPart: 0, fastestAt: '', deepestBone: 9, deepestHand: 9, handAt: '', overlapAtRest: 9, worstJointExcess: 0, excessAt: '', restToTarget: 0, largestJump: 0, jumpAt: '', standingAfter: 9, physics: [], pose: new Float32Array(0), kit: [], kitDepth: 0, gotUp: [] };
+    const r = new PairRun(id, carrier, tackler, speed, { carry }), h = HITS[id], dt = 1 / hz, out: Fall = { settledAfter: 9, fastestPart: 0, fastestAt: '', deepestBone: 9, deepestHand: 9, handAt: '', overlapAtRest: 9, worstJointExcess: 0, excessAt: '', restToTarget: 0, largestJump: 0, jumpAt: '', standingAfter: 9, physics: [], pose: new Float32Array(0), kit: [], kitDepth: 0, gotUp: [] };
     r.animator.setFalls(physics);
     while (r.time < timing.fallAfter - 1e-6) r.step(dt);
     let far = 0; for (let t = r.time; t < 3; t += dt) far += paceAfterHit(speed, t + dt / 2) * dt;

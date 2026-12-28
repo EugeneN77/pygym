@@ -316,6 +316,8 @@ export class Pairs {
     for (const part of CORE) for (let c = part * 6; c < part * 6 + 6; c += 3) { mine[c] += x; mine[c + 1] += y; mine[c + 2] += z; }
   }
 
+  /** The part of somebody else that a hand has hold of, −1 for none. */
+  held(i: number, hand: 0 | 1): number { return this.partner[i] < 0 ? -1 : this.grips[i * 12 + hand * 6]; }
   /** Which arms `giveWay` may move: both of someone who is held, and those that have let go of whoever holds on. */
   loose(i: number, time: number): number {
     if (this.partner[i] < 0) return ARMS_GIVE;

@@ -13,6 +13,7 @@ import type { Falls } from './falls';
 import { layHand, PALM_SIZE } from './palms';
 import { FootLock, type FootWish } from './footlock';
 import { fadeSeconds, Inertia } from './inertia';
+import { glances, heaves } from './life';
 import { gaitFor, newGait, type Gait } from './locomotion';
 import { Look } from './look';
 import { Rise } from './rise';
@@ -108,6 +109,8 @@ const WAY_HOLD = 0.14;
 const CHEST_STAYS = 0.85;
 /** How far a full crouch lowers the hips, metres, and shortens the stride. */
 const CROUCH = { hips: 0.17, stride: 0.2, back: 30 * RAD, neck: 22 * RAD };
+/** How far the back bends for each metre that a breath lifts the chest of somebody who is down, radians, and seconds into a hit by which both are down. */
+const BREATHES = { bends: 2.6, downBy: 0.85 };
 const TIRED = { back: 7 * RAD, neck: 12 * RAD, breath: 1.6 * RAD };
 const KICKS: Readonly<Record<string, number>> = Object.fromEntries(MOVE_IDS.kicking.map((id, k) => [id, k]));
 /** Seconds before and after contact in which a kicking boot is steered, and round the drop in which the hands are. */
@@ -167,6 +170,7 @@ export class Animator {
   private readonly turns: Float32Array;
   private readonly phases: Float64Array;
   private readonly idle: Float64Array;
+  private readonly life: Float64Array; // seconds since they went down, without physics
   private readonly rhythm: Float32Array;
   private readonly carriage: Float32Array; // elbow left, elbow right, shoulders, back
   private readonly tilt: Float32Array; // sideways, forwards
@@ -236,7 +240,7 @@ export class Animator {
     this.ways = [clips.loops.slice(), [idle, right], [idle, back], [idle, left]];
     this.way = new Uint8Array(count); this.stance = new Uint8Array(count); this.manner = new Float32Array(count * 3);
     this.hands = new Float64Array(count * 8); this.toBall = new Float64Array(count * 4); this.turns = new Float32Array(count * N * 4);
-    this.phases = new Float64Array(count); this.idle = new Float64Array(count);
+    this.phases = new Float64Array(count); this.idle = new Float64Array(count); this.life = new Float64Array(count);
     this.rhythm = new Float32Array(count); this.carriage = new Float32Array(count * 4);
     this.tilt = new Float32Array(count * 2); this.drop = new Float32Array(count); this.heel = new Float32Array(count * 2); this.toes = new Float32Array(count * 2);
     this.cloth = new Float32Array(count * KIT.length * 2); this.palms = new Float32Array(count * 2 * PALM_SIZE); for (let k = PALM_SIZE - 1; k < this.palms.length; k += PALM_SIZE) this.palms[k] = 1; this.twisted = new Float32Array(count * TWISTS.length * 2);
@@ -474,6 +478,7 @@ export class Animator {
     const owned = move?.part === 'full';
     this.carrying.pose(i, move, dt, local);
     if (!owned) this.settle(i);
+    this.wake(i, move, dt);
     this.lean(i, a, dt, owned);
     this.stand(i, a, body, set.body, dt);
     if (this.falls && this.tumble(i, a.build, set.body)) {
@@ -508,6 +513,7 @@ export class Animator {
     const { fallTo, falls } = this, k = i * 4;
     falls?.begin(i, build, this.q, this.p, this.turns, this.joints, dt, fallTo[k], fallTo[k + 1], fallTo[k + 2], fallTo[k + 3]);
     if (this.carrying.ball(i, this.t)) falls?.hold(i, this.carrying.hands(i), this.t);
+    for (const h of SIDES) { const part = this.pairs.held(i, h); if (part >= 0) falls?.cling(i, h, this.pairs.whose[i * 2 + h], part); }
     this.pairs.release(i); fallTo.fill(NaN, k, k + 4);
   }
 
@@ -577,7 +583,7 @@ export class Animator {
   /** Hands stay on top of the turf, where there are fingers to be seen. */
   private lay(i: number, body: Body): void {
     if (this.detail[i] > 0) return;
-    for (const h of SIDES) layHand(this.q, this.p, body.bind, body.arms[h], h, this.carrying.busy(i, h), this.palms, (i * 2 + h) * PALM_SIZE, this.lastDt);
+    for (const h of SIDES) layHand(this.q, this.p, body.bind, body.arms[h], h, this.carrying.busy(i, h), this.falls?.state(i) === 'falling', this.palms, (i * 2 + h) * PALM_SIZE, this.lastDt);
   }
 
   /** Free arms and legs get out of the way of whoever the player is locked together with. */
@@ -679,6 +685,15 @@ export class Animator {
     bow(local, BONE.spine1, -CROUCH.back * low * upper, t);
     bow(local, BONE.spine3, (-TIRED.back * tired + breath) * upper, t);
     bow(local, BONE.neck1, (CROUCH.neck * low - TIRED.neck * tired) * upper - breath * 0.7, t);
+  }
+
+  /** Somebody who is down gets their breath back and looks about. The physics sees to that for whoever it has. */
+  private wake(i: number, move: Move | null, dt: number): void {
+    const { t, local, life, falls } = this, state = falls?.state(i);
+    if (!this.actions.down[i] || !move || state === 'falling' || state === 'resting' || this.actions.time[i] < (isPaired(move.id) ? BREATHES.downBy : move.seconds)) { life[i] = 0; return; }
+    const by = heaves(life[i] += dt) * BREATHES.bends;
+    bow(local, BONE.spine1, -by, t); bow(local, BONE.neck1, by, t);
+    qAxis(t, 0, 0, 1, 0, glances(i, life[i])); qMul(local, BONE.head * 4, local, BONE.head * 4, t, 0);
   }
 
   /** Mixes the two loops around the current speed. Standing keeps its own clock. */

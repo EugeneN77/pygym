@@ -1,14 +1,16 @@
 /**
- * Players who go to ground, as thirteen capsules a body in a physics world. Muscles pull every joint towards the pose that the
- * move has in mind, so a falling player braces instead of going limp. How a fall looks is decided here, who falls and where to
- * is not.
+ * Players who go to ground, as thirteen capsules a body in a physics world. Muscles pull back and legs towards the pose that the
+ * move has in mind, while neck and arms do what people do who are awake, see `reflex.ts`. How a fall looks is decided here, who
+ * falls and where to is not.
  */
 import type * as Rapier from '@dimforge/rapier3d-compat';
 import { anim } from '../config/anim';
 import { clamp, hypot, qApply, qAxis, qBetween, qBlend, qMul, qMulInv, smooth, type Floats } from '../core/math';
 import { COUNT, createShapes, PART, PART_BONE, PARTS, type BodyShapes, type PartName } from './bodyShape';
+import { glances, heaves } from './life';
 import type { PlayerPack } from './playerPack';
 import { armLimbs } from './reach';
+import { frameOf, holdArm, hugOf, legDown, liftHead, lowness, readyArm, straightBack, type Frame } from './reflex';
 import { BONE, BONES } from './skeleton';
 
 type Physics = typeof Rapier;
@@ -33,8 +35,11 @@ const LOST = { speed: 15, depth: 0.3 };
 const STILL = { speed: 0.15, spin: 4, time: 0.15 };
 /** Seconds after which any part that is still stays put. A limb that is wedged in would tremble otherwise. */
 const PIN = 1.0;
-/** Seconds after the start at which muscles begin to relax, and at which the last movements die away, and how long each takes. */
-const CALM = { from: 0.45, over: 0.45 }, REST = { from: 0.75, over: 0.2, keep: 0.1 };
+/**
+ * Seconds after the start at which muscles begin to relax, and at which the last movements die away, and how long each takes.
+ * Somebody who is down before that takes the bounce out of the landing in `lands` seconds.
+ */
+const CALM = { from: 0.45, over: 0.45, lands: 0.3 }, REST = { from: 0.75, over: 0.2, keep: 0.1 };
 /** The ball, for falls: a sphere, metres and kilograms. */
 const BALL = { radius: 0.1, mass: 0.44 };
 /** Fastest that a part turns, radians a second. */
@@ -53,7 +58,7 @@ const LAZY: Record<string, number> = { head: 0.06, chest: 1.6, pelvis: 1.2, uppe
  * Zero is the way the body was modelled, with elbows bent by 46 and knees by 6. Folding is backwards for the trunk, forwards for hip and foot, and the only way that knees and elbows go.
  */
 const REACH: Record<string, readonly number[]> = {
-  chest: [-50, 25, -35, 35, -28, 28], head: [-42, 40, -50, 50, -32, 32], upperArm: [-92, 92, -75, 75, -92, 92], foreArm: [-42, 102, -55, 55, -5, 5],
+  chest: [-50, 25, -35, 35, -28, 28], head: [-46, 60, -50, 50, -38, 38], upperArm: [-92, 92, -75, 75, -92, 92], foreArm: [-42, 102, -55, 55, -5, 5],
   thigh: [-28, 115, -40, 40, -18, 48], calf: [-4, 138, -9, 9, -4, 4], foot: [-40, 40, -14, 14, -14, 14],
 };
 interface Joint {
@@ -64,8 +69,15 @@ interface Joint {
   frame: Float64Array;
   /** Radians, in the order of `REACH`. */
   reach: Float64Array;
+  /** The parts that swing when the joint moves, the child first. */
+  limb: readonly number[];
 }
+/** Everything above the middle of the back. */
+const UPPER = [PART.chest, PART.head, PART.upperArmL, PART.foreArmL, PART.upperArmR, PART.foreArmR];
+/** What hangs on each part. */
+const HANGS: Record<string, readonly string[]> = { head: ['head'], upperArm: ['upperArm', 'foreArm'], foreArm: ['foreArm'], thigh: ['thigh', 'calf', 'foot'], calf: ['calf', 'foot'], foot: ['foot'] };
 const plain = (part: PartName) => part.replace(/[LR]$/, '');
+const SHARE_OF = PARTS.map(part => WEIGHT[plain(part)]);
 
 function jointsOf(bind: Float64Array): Joint[] {
   const to = (a: string, b: string) => { const v = [0, 1, 2].map(c => bind[BONE[b] * 3 + c] - bind[BONE[a] * 3 + c]), n = Math.hypot(...v); return v.map(x => x / n); };
@@ -84,7 +96,8 @@ function jointsOf(bind: Float64Array): Joint[] {
     if (rest) qBetween(t, 0, along[0], along[1], along[2], rest[0], rest[1], rest[2]); else qAxis(t, 0, x[0], x[1], x[2], middle);
     qMul(frame, 0, t, 0, frame, 4);
     if (left && !rest) { [reach[4], reach[5]] = [-reach[5], -reach[4]]; }
-    return { child: PART[child], parent: PART[parent], share: b / (a + b), frame, reach };
+    const side = child.slice(plain(child).length);
+    return { child: PART[child], parent: PART[parent], share: b / (a + b), frame, reach, limb: child === 'chest' ? UPPER : HANGS[plain(child)].map(part => PART[`${part}${side}` as PartName]) };
   };
   return [make('chest', 'pelvis', [1, 0, 0], [0, 1, 0]), make('head', 'chest', [1, 0, 0], [0, 1, 0]), ...(['L', 'R'] as const).flatMap((s, k) => {
     const out = k ? 0.6 : -0.6;
@@ -99,10 +112,28 @@ interface RawJoints { jointSetLimits(joint: number, axis: number, min: number, m
 const JOINTS = 12, FIRST_AXIS = 3;
 /** Fastest that a joint which starts beyond its reach is brought back, radians a second. */
 const EASE_IN = 4;
+/** Bodies start to feel what they are about to hit this far away, metres. A foot comes down several centimetres in one step. */
+const SOON = 0.1;
 /** How far beyond its reach a joint may stay when the body comes to rest, radians. */
 const SETTLE = 0.12;
 
-interface Build { bind: Float64Array; joints: Joint[]; weight: number }
+/** How hard muscles pull each part, as a share of what would put it right at once. Necks are strong, and arms are quick but give way to others. */
+const MUSCLE: Record<string, number> = { head: 0.85, upperArm: 0.5, foreArm: 0.5, chest: 0.6 }, LEGS = 0.216;
+/** Fastest that muscles turn the arms, the back, and the rest, radians a second. */
+const PACE = { arm: 7, back: 3, other: 12 };
+/** An arm this far from where it should be, radians, has something in its way. It gives up on that by and by and is laid down on whatever it is, this fast, radians a second. */
+const BLOCKED = { from: 0.8, over: 0.5, pace: 6 };
+const MUSCLES = PARTS.map(part => MUSCLE[plain(part)] ?? 0), IS_ARM = PARTS.map(part => plain(part).endsWith('Arm')), PACES = PARTS.map((part, k) => (IS_ARM[k] ? PACE.arm : k === PART.chest ? PACE.back : PACE.other));
+/** Fastest that an arm is seen to turn, radians a second. A hand that lands under the weight of the body is knocked aside faster than any muscle would do it. */
+const ARM_SEEN = 13;
+/** How far on the way to the turf that begins, 0–1. */
+const DOWN = 0.95;
+/** Seconds in which a hand that was torn off goes back to what the other arm does. */
+const LETS_GO = 0.25;
+/** Seconds in which the ball comes in to the chest. */
+const HUG_IN = 0.2;
+
+interface Build { bind: Float64Array; joints: Joint[]; weight: number; frame: Frame }
 interface Slot {
   agent: number; state: 'free' | 'falling' | 'resting' | 'lost';
   bodies: Rapier.RigidBody[]; joints: Rapier.ImpulseJoint[];
@@ -120,8 +151,24 @@ interface Slot {
   speed: Float64Array; spin: Float64Array;
   /** How the move wants every part turned. */
   aim: Float64Array;
+  /** Where every part has its weight, in the world, and where its joint is, as the part has it: 13 × 3 and 12 × 3. */
+  heart: Float64Array; pivot: Float64Array;
+  /** How the arms are drawn, by part. */
+  drawn: Float64Array;
   /** Local rotations at the start, for bones that no capsule carries. */
   first: Float64Array;
+  /** Both arms at the start and as they hug the ball, as the chest sees them. */
+  arms: Float64Array; hug: Float64Array;
+  /** Bit 1 for the left and 2 for the right arm: those that hug the ball, and those that go on as the move has them. */
+  hugs: number; keeps: number;
+  /** What each hand hangs on to: another player, −1 for nobody, which part of them, and where on it, as the part has it. How firmly, 0–1. */
+  holds: Int16Array; part: Uint8Array; spot: Float64Array; grasp: Float64Array;
+  /** Both arms as they hang on, as the chest sees them. */
+  held: Float64Array;
+  /** How far the player is on the way to the turf, 0–1. It does not go back. */
+  low: number;
+  /** Seconds since the player went down, for breath and glances, and what those do now: metres up and radians round. */
+  life: number; heaves: number; glances: number;
 }
 
 /** Positions of the pivot between two parts that have more bones between them than the physics: the middle of the bend. */
@@ -159,6 +206,8 @@ export class Falls {
   private readonly builds: Build[];
   /** How far the physics is ahead of what is shown, seconds. */
   private ahead = 0;
+  /** Seconds since the last update. */
+  private frame = STEP;
   /** How far the moment that is shown lies between the last two steps, 0–1. */
   private share = 1;
   private readonly t = new Float64Array(40);
@@ -172,11 +221,11 @@ export class Falls {
       BONES.forEach((bone, i) => { for (let c = 0; c < 3; c++) bind[i * 3 + c] = pack.bindLocal[(b * N + i) * 3 + c] + (bone.parent < 0 ? 0 : bind[bone.parent * 3 + c]); });
       const { ends, radius } = this.shapes[b]; let volume = 0;
       for (let k = 0; k < COUNT; k++) volume += Math.PI * radius[k] ** 2 * (Math.hypot(...[0, 1, 2].map(c => ends[k * 6 + 3 + c] - ends[k * 6 + c])) + 4 / 3 * radius[k]);
-      return { bind, joints: jointsOf(bind), weight: volume * DENSITY };
+      return { bind, joints: jointsOf(bind), weight: volume * DENSITY, frame: frameOf(bind) };
     });
     this.slots = Array.from({ length: MAX_FALLS }, () => ({
       agent: -1, state: 'free', bodies: [], joints: [], ball: null, clasp: null, reach: new Float64Array(JOINTS * 6), build: 0, time: 0, still: 0, toX: 0, toZ: 0, at: new Float64Array(COUNT * 3), turn: new Float64Array(COUNT * 4), atWas: new Float64Array(COUNT * 3),
-      turnWas: new Float64Array(COUNT * 4), speed: new Float64Array(COUNT * 3), spin: new Float64Array(COUNT * 3), aim: new Float64Array(COUNT * 4), first: new Float64Array(N * 4),
+      turnWas: new Float64Array(COUNT * 4), speed: new Float64Array(COUNT * 3), spin: new Float64Array(COUNT * 3), aim: new Float64Array(COUNT * 4), heart: new Float64Array(COUNT * 3), pivot: new Float64Array(JOINTS * 3), drawn: new Float64Array(COUNT * 4), first: new Float64Array(N * 4), arms: new Float64Array(16), hug: new Float64Array(16), hugs: 0, keeps: 0, holds: new Int16Array(2).fill(-1), part: new Uint8Array(2), spot: new Float64Array(6), grasp: new Float64Array(2), held: new Float64Array(16), low: 0, life: 0, heaves: 0, glances: 0,
     }));
     this.reset();
   }
@@ -251,7 +300,7 @@ export class Falls {
     for (let b = 1; b < N; b++) { const P = BONES[b].parent * 4; t[0] = -q[P]; t[1] = -q[P + 1]; t[2] = -q[P + 2]; t[3] = q[P + 3]; qMul(s.first, b * 4, t, 0, q, b * 4); }
     let mx = 0, mz = 0;
     for (let k = 0; k < COUNT; k++) {
-      const b = PART_BONE[k], share = WEIGHT[plain(PARTS[k])];
+      const b = PART_BONE[k], share = SHARE_OF[k];
       for (let c = 0; c < 3; c++) { s.at[k * 3 + c] = p[b * 3 + c]; s.speed[k * 3 + c] = (p[b * 3 + c] - joints[(from + b) * 3 + c]) / dt; }
       for (let c = 0; c < 4; c++) s.turn[k * 4 + c] = s.aim[k * 4 + c] = q[b * 4 + c];
       qMulInv(t, 0, q, b * 4, turns, (from + b) * 4); this.vector(t, 0, 4);
@@ -259,16 +308,18 @@ export class Falls {
       for (let c = 0; c < 3; c++) s.spin[k * 3 + c] = t[4 + c] * fit;
       mx += s.speed[k * 3] * share; mz += s.speed[k * 3 + 2] * share;
     }
-    s.atWas.set(s.at); s.turnWas.set(s.turn);
+    s.atWas.set(s.at); s.turnWas.set(s.turn); s.drawn.set(s.turn); s.holds.fill(-1); s.grasp.fill(0); s.hugs = s.keeps = s.low = s.life = s.heaves = s.glances = 0;
+    ARMS.forEach(([upper, fore], side) => { this.seen(s.turn, PART.chest * 4, upper * 4, 0); this.seen(s.turn, PART.chest * 4, fore * 4, 4); s.arms.set(t.subarray(0, 8), side * 8); });
     for (let k = 0; k < COUNT; k++) {
       const e = k * 6, x = ends[e + 3] - ends[e], y = ends[e + 4] - ends[e + 1], z = ends[e + 5] - ends[e + 2], long = Math.max(0.01, hypot(x, y, z)), S = k * 3, Q = k * 4;
       // The body as a whole goes as fast as the game says, and no part of it much faster.
       const wide = clamp(s.speed[S] - mx, -4, 4), high = clamp(s.speed[S + 1], -4, 3), deep = clamp(s.speed[S + 2] - mz, -4, 4);
       const body = world.createRigidBody(physics.RigidBodyDesc.dynamic().setTranslation(s.at[S], s.at[S + 1], s.at[S + 2]).setRotation({ x: s.turn[Q], y: s.turn[Q + 1], z: s.turn[Q + 2], w: s.turn[Q + 3] })
+        .setSoftCcdPrediction(k >= PART.thighL ? SOON : 0)
         .setLinvel(wide + vx, high, deep + vz).setAngvel({ x: s.spin[S], y: s.spin[S + 1], z: s.spin[S + 2] }).setCanSleep(false));
       qBetween(t, 0, 0, 1, 0, x / long, y / long, z / long);
       world.createCollider(physics.ColliderDesc.capsule(long / 2, radius[k]).setTranslation((ends[e] + ends[e + 3]) / 2, (ends[e + 1] + ends[e + 4]) / 2, (ends[e + 2] + ends[e + 5]) / 2)
-        .setRotation({ x: t[0], y: t[1], z: t[2], w: t[3] }).setMass(weight * WEIGHT[plain(PARTS[k])]).setFriction(GRIP).setRestitution(0).setCollisionGroups(groupsOf(place, k)), body);
+        .setRotation({ x: t[0], y: t[1], z: t[2], w: t[3] }).setMass(weight * SHARE_OF[k]).setFriction(GRIP).setRestitution(0).setCollisionGroups(groupsOf(place, k)), body);
       s.bodies.push(body);
     }
     list.forEach((j, n) => {
@@ -279,7 +330,8 @@ export class Falls {
         qApply(t, 8, t, 4, t[0] - s.at[k * 3], t[1] - s.at[k * 3 + 1], t[2] - s.at[k * 3 + 2]);
         return { x: t[8], y: t[9], z: t[10] };
       };
-      const joint = world.createImpulseJoint(physics.JointData.spherical(seen(j.parent), seen(j.child)), s.bodies[j.parent], s.bodies[j.child], true);
+      const own = seen(j.child), joint = world.createImpulseJoint(physics.JointData.spherical(seen(j.parent), own), s.bodies[j.parent], s.bodies[j.child], true);
+      s.pivot[n * 3] = own.x; s.pivot[n * 3 + 1] = own.y; s.pivot[n * 3 + 2] = own.z;
       joint.setContactsEnabled(false); s.joints.push(joint);
       joint.setFrameX1({ x: frame[0], y: frame[1], z: frame[2], w: frame[3] }); joint.setFrameX2({ x: frame[4], y: frame[5], z: frame[6], w: frame[7] });
       // Somebody whose tackler bent them further than is healthy is let back slowly.
@@ -296,7 +348,7 @@ export class Falls {
     const s = this.slot(agent), { physics, world, t } = this;
     if (s?.state !== 'falling') return;
     if (hands < 2 && s.clasp) { world.removeImpulseJoint(s.clasp, true); s.clasp = null; }
-    if (hands < 1 && s.ball) { world.removeCollider(s.ball, true); s.ball = null; }
+    if (hands < 1 && s.ball) { world.removeCollider(s.ball, true); s.ball = null; s.hugs = s.keeps = 0; }
     if (hands < 1 || s.ball) return;
     const { ends } = this.shapes[s.build], arms = [PART.foreArmL, PART.foreArmR];
     // Where the ball is as each forearm has it, and which hand is nearer.
@@ -307,7 +359,25 @@ export class Falls {
     });
     const far = arms.map((k, h) => hypot(seen[h].x - ends[k * 6 + 3], seen[h].y - ends[k * 6 + 4], seen[h].z - ends[k * 6 + 5])), h = far[0] < far[1] ? 0 : 1;
     s.ball = world.createCollider(physics.ColliderDesc.ball(BALL.radius).setTranslation(seen[h].x, seen[h].y, seen[h].z).setMass(BALL.mass).setFriction(GRIP).setCollisionGroups(groupsOf(this.slots.indexOf(s), arms[h])), s.bodies[arms[h]]);
+    // The ball comes in to the chest.
+    const wrists = new Float64Array(6);
+    arms.forEach((_, n) => { this.wrist(s, n, 0); wrists.set(t.subarray(0, 3), n * 3); });
+    hugOf(this.builds[s.build].frame, this.chestOf(s), wrists, at, hands, h as 0 | 1, s.hug);
+    s.hugs = hands > 1 ? 3 : h ? 1 : 2; s.keeps = 3 - s.hugs;
     if (hands > 1) { s.clasp = world.createImpulseJoint(physics.JointData.spherical(seen[0], seen[1]), s.bodies[arms[0]], s.bodies[arms[1]], true); }
+  }
+  /** Tells that a hand has hold of a part of somebody else who falls as well. It keeps that until it is torn off or one of them gets up. */
+  cling(agent: number, hand: 0 | 1, other: number, part: number): void {
+    const s = this.slot(agent), o = this.slot(other), { t } = this;
+    if (s?.state !== 'falling' || o?.state !== 'falling') return;
+    this.wrist(s, hand, 0); this.inverse(o.turn, part * 4, 4);
+    qApply(s.spot, hand * 3, t, 4, t[0] - o.at[part * 3], t[1] - o.at[part * 3 + 1], t[2] - o.at[part * 3 + 2]);
+    s.holds[hand] = other; s.part[hand] = part; s.grasp[hand] = 1;
+  }
+  /** Where a wrist is, into t[o]. */
+  private wrist(s: Slot, hand: number, o: number): void {
+    const { t } = this, k = ARMS[hand][1], { ends } = this.shapes[s.build];
+    qApply(t, o, s.turn, k * 4, ends[k * 6 + 3], ends[k * 6 + 4], ends[k * 6 + 5]); for (let c = 0; c < 3; c++) t[o + c] += s.at[k * 3 + c];
   }
   /** Hands on the ball. A second one that was not there at the start does not come. */
   holds(agent: number): number { const s = this.slot(agent); return s?.ball ? (s.clasp ? 2 : 1) : 0; }
@@ -330,10 +400,16 @@ export class Falls {
 
   /** Moves everybody on by `dt`. */
   update(dt: number): void {
-    this.tidy();
+    this.tidy(); this.frame = dt;
+    for (const s of this.slots) if (s.state === 'resting' || s.state === 'falling' && s.low > DOWN) this.live(s, dt);
     if (!this.busy) return;
     this.ahead -= dt;
     while (this.ahead < -1e-9) { this.tick(); this.ahead += STEP; }
+  }
+
+  /** Somebody who is down gets their breath back and looks about. */
+  private live(s: Slot, dt: number): void {
+    s.life += dt; s.heaves = heaves(s.life); s.glances = glances(s.agent, s.life);
   }
 
   private tick(): void {
@@ -396,23 +472,86 @@ export class Falls {
     t[o] = x * by; t[o + 1] = y * by; t[o + 2] = z * by;
   }
 
+  private readonly chest = new Float64Array(7);
+  private readonly drift = new Float64Array(3);
+  private chestOf({ at, turn }: Slot): Float64Array {
+    const { chest } = this;
+    for (let c = 0; c < 3; c++) chest[c] = at[PART.chest * 3 + c];
+    for (let c = 0; c < 4; c++) chest[3 + c] = turn[PART.chest * 4 + c];
+    return chest;
+  }
+  /** What neck and arms want, whichever way the body lies. */
+  private react(s: Slot): void {
+    const { t } = this, C = PART.chest * 4, { frame } = this.builds[s.build], chest = this.chestOf(s);
+    s.low = Math.max(s.low, lowness(s.at[PART.chest * 3 + 1]));
+    // Somebody on their front straightens the back as soon as they are down.
+    const flat = straightBack(s.turn, PART.pelvis * 4, t, 0) * s.low;
+    this.seen(s.aim, PART.pelvis * 4, C, 4); qBlend(t, 0, t, 4, t, 0, flat); qMul(s.aim, C, s.aim, PART.pelvis * 4, t, 0);
+    liftHead(s.turn, C, t, 0); qMul(s.aim, PART.head * 4, s.aim, C, t, 0);
+    for (const [thigh, calf, foot] of LEGS_OF) {
+      this.seen(s.aim, PART.pelvis * 4, thigh * 4, 8); this.seen(s.aim, thigh * 4, calf * 4, 12); this.seen(s.aim, calf * 4, foot * 4, 16);
+      legDown(t, 8, s.turn, PART.pelvis * 4, t, 8); legDown(t, 12, s.turn, thigh * 4, t, 12);
+      qMul(s.aim, thigh * 4, s.aim, PART.pelvis * 4, t, 8); qMul(s.aim, calf * 4, s.aim, thigh * 4, t, 12); qMul(s.aim, foot * 4, s.aim, calf * 4, t, 16);
+    }
+    for (let side = 0; side < 2; side++) {
+      if (s.keeps & 1 << side) continue;
+      const [upper, fore] = ARMS[side], hugs = s.hugs & 1 << side, w = hugs ? smooth(s.time / HUG_IN) : s.low;
+      if (!hugs) readyArm(frame, chest, side as 0 | 1, t, 0);
+      for (let k = 0; k < 8; k += 4) {
+        if (hugs) qBlend(t, k, s.arms, side * 8 + k, s.hug, side * 8 + k, w); else qBlend(t, k, s.arms, side * 8 + k, t, k, w);
+      }
+      if (s.grasp[side] > 0) this.hangOn(s, side as 0 | 1, chest);
+      qMul(s.aim, upper * 4, s.aim, C, t, 0); qMul(s.aim, fore * 4, s.aim, C, t, 4);
+    }
+  }
+
+  /** Turns the arm in t[0..7] into one that keeps its hand where it has hold of somebody. */
+  private hangOn(s: Slot, side: 0 | 1, chest: Float64Array): void {
+    const { t } = this, o = this.slot(s.holds[side]), k = s.part[side], u = ARMS[side][0], e = u * 6, { ends } = this.shapes[s.build];
+    if (o) {
+      qApply(t, 8, o.turn, k * 4, s.spot[side * 3], s.spot[side * 3 + 1], s.spot[side * 3 + 2]); for (let c = 0; c < 3; c++) this.there[c] = t[8 + c] + o.at[k * 3 + c];
+      qApply(this.elbow, 0, s.turn, u * 4, ends[e + 3] - ends[e], ends[e + 4] - ends[e + 1], ends[e + 5] - ends[e + 2]);
+    }
+    const reaches = o !== null && s.holds[side] >= 0 && holdArm(this.builds[s.build].frame, chest, side, this.there, this.elbow, s.held, side * 8);
+    if (!reaches) { s.holds[side] = -1; s.grasp[side] = Math.max(0, s.grasp[side] - STEP / LETS_GO); }
+    const w = smooth(s.grasp[side]);
+    for (let c = 0; c < 8; c += 4) qBlend(t, c, t, c, s.held, side * 8 + c, w);
+  }
+  private readonly there = new Float64Array(3);
+  private readonly elbow = new Float64Array(3);
+
   /** Muscles, joint limits and a nudge towards the right place, all as changes of speed before the next step. */
   private pull(s: Slot): void {
-    const { t, vec } = this, { joints } = this.builds[s.build], { speed, spin, turn, aim } = s;
+    const { t, vec, drift } = this, { joints } = this.builds[s.build], { ends } = this.shapes[s.build], { speed, spin, turn, aim, heart } = s;
     for (let k = 0; k < COUNT; k++) {
+      const e = k * 6; qApply(heart, k * 3, turn, k * 4, (ends[e] + ends[e + 3]) / 2, (ends[e + 1] + ends[e + 4]) / 2, (ends[e + 2] + ends[e + 5]) / 2);
+      for (let c = 0; c < 3; c++) heart[k * 3 + c] += s.at[k * 3 + c];
       const S = k * 3; s.bodies[k].linvel(vec); speed[S] = vec.x; speed[S + 1] = vec.y; speed[S + 2] = vec.z;
       s.bodies[k].angvel(vec); spin[S] = vec.x; spin[S + 1] = vec.y; spin[S + 2] = vec.z;
     }
-    const calm = smooth((s.time - CALM.from) / CALM.over), hold = this.stiffness;
-    const awake = 1 - smooth((s.time - REST.from) / REST.over), firm = 0.6 * hold * hold * (1 - 0.7 * calm) * awake, loose = 0.04 + 0.1 * calm;
+    const tires = smooth((s.time - CALM.from) / CALM.over), calm = Math.max(tires, smooth(s.life / CALM.lands)), hold = this.stiffness;
+    const awake = 1 - smooth((s.time - REST.from) / REST.over), loose = 0.04 + 0.1 * calm, strength = Math.min(1, (hold / anim.fallStiffness) ** 2);
+    this.react(s); this.drift.fill(0);
+    let free = 1;
     for (let n = 0; n < JOINTS; n++) {
       const j = joints[n], C = j.child * 4, P = j.parent * 4, c3 = j.child * 3, p3 = j.parent * 3;
       this.seen(turn, P, C, 0); this.seen(aim, P, C, 4); // the child as the parent has it, now and as it should be
       qMulInv(t, 24, t, 4, t, 0); this.vector(t, 24, 28); qApply(t, 12, turn, P, t[28], t[29], t[30]);
-      for (let c = 0; c < 3; c++) {
-        const now = spin[c3 + c] - spin[p3 + c], by = firm * (clamp(t[12 + c] * 12, -12, 12) - now) - loose * now;
-        spin[c3 + c] += by * j.share; spin[p3 + c] -= by * (1 - j.share);
+      const muscle = MUSCLES[j.child], firm = strength * (muscle || LEGS * (1 - 0.7 * tires) * awake), pace = PACES[j.child];
+      // The upper arm comes just before its forearm, which goes by it. Nobody gives up the ball.
+      const side = ARMS[0][0] === j.child ? 0 : ARMS[1][0] === j.child ? 1 : -1;
+      if (side >= 0) free = (s.hugs | s.keeps) & 1 << side ? 1 : 1 - smooth((hypot(t[28], t[29], t[30]) - BLOCKED.from) / BLOCKED.over); else if (!IS_ARM[j.child]) free = 1;
+      if (free < 1 && IS_ARM[j.child]) {
+        const e = j.child * 6; qApply(t, 36, turn, C, ends[e + 3] - ends[e], ends[e + 4] - ends[e + 1], ends[e + 5] - ends[e + 2]);
+        const long = Math.max(0.01, hypot(t[36], t[37], t[38])), down = BLOCKED.pace / 12 / long;
+        t[12] = t[12] * free + t[38] * down * (1 - free); t[13] *= free; t[14] = t[14] * free - t[36] * down * (1 - free);
       }
+      const size = hypot(t[12], t[13], t[14]) * 12, fit = size > pace ? 12 * pace / size : 12;
+      for (let c = 0; c < 3; c++) {
+        const now = spin[c3 + c] - spin[p3 + c], by = firm * (t[12 + c] * fit - now) - loose * now;
+        spin[p3 + c] -= by * (1 - j.share); t[32 + c] = by * j.share;
+      }
+      this.swing(j.limb, n, s);
       // Somebody who comes to rest on a bent limb stays that way, or it would tremble for ever.
       if (awake <= 0) this.bent(s, j);
       for (let c = 0; c < 3; c++) {
@@ -430,7 +569,7 @@ export class Falls {
     let px = 0, pz = 0;
     if (s.time < GUIDE.until) {
       let vx = 0, vz = 0;
-      for (let k = 0; k < COUNT; k++) { const w = WEIGHT[plain(PARTS[k])]; vx += speed[k * 3] * w; vz += speed[k * 3 + 2] * w; }
+      for (let k = 0; k < COUNT; k++) { const w = SHARE_OF[k]; vx += speed[k * 3] * w; vz += speed[k * 3 + 2] * w; }
       const dx = s.toX - s.at[PART.pelvis * 3], dz = s.toZ - s.at[PART.pelvis * 3 + 2], left = Math.max(0.2, GUIDE.until - s.time), far = hypot(dx, dz);
       if (far > GUIDE.near) {
         // Arrive with nothing left over.
@@ -442,16 +581,30 @@ export class Falls {
     for (let k = 0; k < COUNT; k++) {
       const S = k * 3, size = hypot(spin[S], spin[S + 1], spin[S + 2]), fit = (size > MOST_SPIN ? MOST_SPIN / size : 1) * keep;
       vec.x = spin[S] * fit; vec.y = spin[S + 1] * fit; vec.z = spin[S + 2] * fit; s.bodies[k].setAngvel(vec, false);
-      vec.x = (speed[S] + px) * keep; vec.y = speed[S + 1] * rest; vec.z = (speed[S + 2] + pz) * keep; s.bodies[k].setLinvel(vec, false);
+      vec.x = (speed[S] + drift[0] + px) * keep; vec.y = (speed[S + 1] + drift[1]) * rest; vec.z = (speed[S + 2] + drift[2] + pz) * keep; s.bodies[k].setLinvel(vec, false);
+    }
+  }
+
+  /**
+   * Turns a limb about its joint by the change of spin in t[32..34], weight and all. A part that only spins about its own middle
+   * would be turned back at once by the weight that swings on. Nobody moves themselves as a whole that way, so what the limb
+   * gains in one direction is noted in `drift` for the body to lose.
+   */
+  private swing(limb: readonly number[], joint: number, { at, turn, heart, pivot, speed, spin }: Slot): void {
+    const { t, drift } = this, child = limb[0], x = t[32], y = t[33], z = t[34];
+    qApply(t, 36, turn, child * 4, pivot[joint * 3], pivot[joint * 3 + 1], pivot[joint * 3 + 2]);
+    for (let c = 0; c < 3; c++) t[36 + c] += at[child * 3 + c];
+    for (let n = 0; n < limb.length; n++) {
+      const S = limb[n] * 3, dx = heart[S] - t[36], dy = heart[S + 1] - t[37], dz = heart[S + 2] - t[38];
+      spin[S] += x; spin[S + 1] += y; spin[S + 2] += z;
+      const vx = y * dz - z * dy, vy = z * dx - x * dz, vz = x * dy - y * dx, w = SHARE_OF[limb[n]];
+      speed[S] += vx; speed[S + 1] += vy; speed[S + 2] += vz; drift[0] -= vx * w; drift[1] -= vy * w; drift[2] -= vz * w;
     }
   }
 
   /** t[o] = inverse(parent) × child. */
-  private seen(turn: Float64Array, P: number, C: number, o: number): void {
-    const { t } = this;
-    t[20] = -turn[P]; t[21] = -turn[P + 1]; t[22] = -turn[P + 2]; t[23] = turn[P + 3];
-    qMul(t, o, t, 20, turn, C);
-  }
+  private seen(turn: Float64Array, P: number, C: number, o: number): void { this.inverse(turn, P, 20); qMul(this.t, o, this.t, 20, turn, C); }
+  private inverse(turn: Float64Array, Q: number, o: number): void { const { t } = this; t[o] = -turn[Q]; t[o + 1] = -turn[Q + 1]; t[o + 2] = -turn[Q + 2]; t[o + 3] = turn[Q + 3]; }
   /** Puts the body as the physics has it into `q` and `p`. `local` is what the move does with the bones no capsule carries. */
   pose(agent: number, q: Floats, p: Floats, local: Floats, bind: Floats, bones: readonly number[]): void {
     const s = this.slot(agent)!, { t } = this, u = this.share = s.state === 'falling' ? clamp(1 - this.ahead / STEP, 0, 1) : 1, w = smooth(s.time / EASE);
@@ -477,11 +630,21 @@ export class Falls {
     }
   }
   /** How a part is turned at the moment that is shown, into t[o]. */
-  private turned(s: Slot, part: number, o: number): void { qBlend(this.t, o, s.turnWas, part * 4, s.turn, part * 4, this.share); }
+  private turned(s: Slot, part: number, o: number): void {
+    const { t } = this, { drawn } = s, k = part * 4;
+    qBlend(t, o, s.turnWas, k, s.turn, k, this.share);
+    if (!IS_ARM[part]) return;
+    const far = 2 * Math.acos(Math.min(1, Math.abs(t[o] * drawn[k] + t[o + 1] * drawn[k + 1] + t[o + 2] * drawn[k + 2] + t[o + 3] * drawn[k + 3]))), most = ARM_SEEN * this.frame;
+    if (far > most) qBlend(t, o, drawn, k, t, o, most / far);
+    for (let c = 0; c < 4; c++) drawn[k + c] = t[o + c];
+  }
   /** Shares the bend between two capsules out over the bones between them, and the little that they are then apart. */
   private spread(chain: readonly number[], part: number, s: Slot, q: Floats, p: Floats, bind: Floats): void {
     const { t, share: u } = this, last = chain[chain.length - 1];
-    this.turned(s, part, 0); qMulInv(t, 4, t, 0, q, last * 4); t[8] = t[9] = t[10] = 0; t[11] = 1;
+    this.turned(s, part, 0);
+    // Round its own length, so that the skull stays as far from the turf as it was.
+    if (part === PART.head) { qAxis(t, 4, 0, 1, 0, s.glances); qMul(t, 0, t, 0, t, 4); }
+    qMulInv(t, 4, t, 0, q, last * 4); t[8] = t[9] = t[10] = 0; t[11] = 1;
     for (let k = 0; k < chain.length; k++) {
       const b = chain[k], parent = BONES[b].parent;
       if (k === chain.length - 1) for (let c = 0; c < 4; c++) q[b * 4 + c] = t[c];
@@ -490,6 +653,7 @@ export class Falls {
       for (let c = 0; c < 3; c++) p[b * 3 + c] += p[parent * 3 + c];
     }
     for (let c = 0; c < 3; c++) t[12 + c] = s.atWas[part * 3 + c] + (s.at[part * 3 + c] - s.atWas[part * 3 + c]) * u - p[last * 3 + c];
+    t[13] += s.heaves;
     const gap = hypot(t[12], t[13], t[14]), fit = gap > STRETCH ? STRETCH / gap : 1;
     for (let k = 0; k < chain.length; k++) for (let c = 0; c < 3; c++) p[chain[k] * 3 + c] += t[12 + c] * fit * (k + 1) / chain.length;
   }
@@ -498,3 +662,4 @@ export class Falls {
 const STRETCH = 0.04;
 const ON_BALL = BONES.map((_, i) => { for (let b = i; b >= 0; b = BONES[b].parent) if (b === BONE.handL || b === BONE.handR) return true; return false; });
 const TRUNK = [PART.chest, PART.pelvis];
+const ARMS = [[PART.upperArmL, PART.foreArmL], [PART.upperArmR, PART.foreArmR]] as const, LEGS_OF = [[PART.thighL, PART.calfL, PART.footL], [PART.thighR, PART.calfR, PART.footR]] as const;
