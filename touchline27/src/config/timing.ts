@@ -19,10 +19,12 @@ export const timing = defineConfig('timing', {
   digGather: 0.26, dig: 0.52, pickUp: 0.36,
   /** From the first reach until the hands close on a kick. */
   catch: 0.3,
+  /** From crossing the line until the ball is on the turf: diving, and bending down. */
+  dive: 0.55, touchDown: 0.6,
   /** From lying still to standing. */
   getUpFront: 1.3, getUpBack: 1.6, getUpSide: 1.6,
 }, {
   align: [0.05, 0.4], fallAfter: [0.15, 1], dropKick: [0.3, 1.2], punt: [0.2, 1], followThrough: [0.2, 1],
   tackle: [0.2, 1.5], tackleLock: [0.2, 3], intercept: [0.2, 1.5], interceptLock: [0.2, 3],
-  passShort: [0.04, 0.5], passLong: [0.08, 0.6], digGather: [0.1, 0.6], dig: [0.2, 1.2], pickUp: [0.1, 1], catch: [0.1, 1], getUpFront: [0.6, 4], getUpBack: [0.6, 4], getUpSide: [0.6, 4],
+  passShort: [0.04, 0.5], passLong: [0.08, 0.6], digGather: [0.1, 0.6], dig: [0.2, 1.2], pickUp: [0.1, 1], catch: [0.1, 1], dive: [0.2, 1.5], touchDown: [0.2, 1.5], getUpFront: [0.6, 4], getUpBack: [0.6, 4], getUpSide: [0.6, 4],
 });

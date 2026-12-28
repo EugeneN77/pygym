@@ -1,5 +1,6 @@
 /** Kicks from the hand: how far they go, the run of the kicker, and who may go after them. */
-import { handling, kicks } from '../config/play';
+import { handling, kicks, scoring } from '../config/play';
+import { PITCH } from '../config/rules';
 import { timing } from '../config/timing';
 import { kickerAt, kickTimes, launchPoint, type KickKind } from '../core/kickPath';
 import { clamp, hypot, smooth, wrapAngle } from '../core/math';
@@ -24,10 +25,18 @@ export function startKick(state: MatchState, kind: KickKind, aimX: number, power
   const p = holderOf(state), restart = state.phase === 'restart' ? state.restart!.kind : null;
   if (!p || state.kick) return;
   const range = !restart ? kickRange(p.punt, power) : power < 0.5 ? between(state, 'kick', kicks.shortFrom, kicks.shortTo) : between(state, 'kick', kicks.deepFrom, kicks.deepTo);
-  state.kick = { by: p.id, kind, restart, time: 0, launched: false, way: wayOf(p.team, aimX, restart ? kicks.asideRestart : kicks.aside), range, vx: p.vx, vz: p.vz, fromX: p.x, fromZ: p.z, home: false };
+  state.kick = { by: p.id, kind, restart, time: 0, launched: false, way: wayOf(p.team, aimX, restart ? kicks.asideRestart : kicks.aside), range, vx: p.vx, vz: p.vz, fromX: p.x, fromZ: p.z, home: false, goal: null };
   const { contact } = kickTimes(kind);
   p.mode = 'busy'; p.act = 'kick'; p.busy = contact + timing.followThrough; p.plant = p.dodge = 0; state.power = 0;
   emit(state, { type: 'windUp', player: p.id, kick: kind, launchIn: contact });
+}
+
+/** A kick at goal that is to pass so far beside the middle of the posts, metres to the right of the screen. The boot meets the ball where the kicker's `mark` is. */
+export function startGoalKick(state: MatchState, p: PlayerState, error: number, way: number): void {
+  const { contact } = kickTimes('dropKick');
+  state.kick = { by: p.id, kind: 'dropKick', restart: null, time: 0, launched: false, way, range: 0, vx: 0, vz: 0, fromX: p.x, fromZ: p.z, home: false, goal: error };
+  p.mode = 'busy'; p.act = 'kick'; p.busy = contact + timing.followThrough;
+  emit(state, { type: 'windUp', player: p.id, kick: 'dropKick', launchIn: contact });
 }
 
 /** The ball has left the hands of the kicker, so that a tackle comes too late. */
@@ -47,13 +56,19 @@ function run(p: PlayerState, kick: Kick): void {
 /** Boot meets ball. */
 function strike(state: MatchState, p: PlayerState, kick: Kick): void {
   const { ball, players } = state, [x, y, z] = launchPoint(kick.kind), s = Math.sin(kick.way), c = Math.cos(kick.way), fromX = p.x + c * x - s * z, fromZ = p.z + s * x + c * z;
+  emit(state, { type: 'launch', player: p.id, kick: kick.kind }); kick.launched = true; kick.fromX = fromX; kick.fromZ = fromZ;
+  if (kick.goal !== null) {
+    // Over the bar at the place that the meter gave.
+    const far = dir(p.team) * PITCH.halfLength - fromZ, seconds = hypot(kick.goal - fromX, far) / scoring.speed;
+    Object.assign(ball, { x: fromX, y, z: fromZ, vx: (kick.goal - fromX) / seconds, vz: far / seconds, vy: (scoring.height - y) / seconds + handling.gravity / 2 * seconds, holder: -1, bounces: 0, state: 'kick', last: p.id });
+    return;
+  }
   const toX = fromX + s * kick.range, toZ = fromZ - c * kick.range;
   launch(ball, [fromX, y, fromZ], toX, toZ, heightFor(hangTime(kick.range), y));
   ball.state = 'kick'; ball.last = p.id; state.landing = { x: toX, z: toZ, in: hangTime(kick.range) }; state.called = 9;
-  kick.launched = true; kick.fromX = fromX; kick.fromZ = fromZ; kick.home = !state.brought;
-  state.stats.kicks[p.team]++; emit(state, { type: 'launch', player: p.id, kick: kick.kind });
+  kick.home = !state.brought;
   if (kick.restart) { state.restart = null; state.attacking = other(p.team); state.phaseCount = 1; enter(state, 'open'); }
-  else for (const q of players) if (q.team === p.team && (q.z - p.z) * dir(p.team) > 0.3) q.onside = false;
+  else { state.stats.kicks[p.team]++; for (const q of players) if (q.team === p.team && (q.z - p.z) * dir(p.team) > 0.3) q.onside = false; }
 }
 
 /** Those ahead of the kicker, until the kicker has passed them or an opponent has run with the ball. */

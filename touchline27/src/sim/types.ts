@@ -106,6 +106,8 @@ export interface Kick {
   vx: number; vz: number;
   /** Where the boot met the ball, and whether that was inside the own 22 without having brought it there. */
   fromX: number; fromZ: number; home: boolean;
+  /** For a kick at goal: how far beside the middle of the posts it passes, to the right of the screen. Null for all others. */
+  goal: number | null;
 }
 
 /** Somebody whose hands are on their way to a free ball. */
@@ -160,6 +162,9 @@ export type Stoppage = 'touch' | 'dead' | 'madeDead' | 'groundedInGoal' | 'badRe
 /** What play goes on with, and in how many seconds everybody is in place for it. */
 export interface Next { kind: PieceKind; team: Team; x: number; z: number; in: number }
 
+/** A try on its way to the turf, and then the place the conversion is in line with. */
+export interface Scored { player: number; team: Team; x: number; z: number; in: number }
+
 export interface Restart { kind: 'kickOff' | 'dropOut' | 'freeKick'; team: Team; x: number; z: number }
 
 export type StatName = 'passes' | 'offloads' | 'tackles' | 'kicks' | 'interceptions' | 'tries' | 'conversions';
@@ -201,8 +206,11 @@ export interface MatchState {
   ruck: Ruck | null;
   /** The pass that follows the one in the air. */
   queued: Side | null;
-  /** The pointer of a kick at goal, metres from the middle of the posts. */
+  scored: Scored | null;
+  /** The pointer of a kick at goal from −1 to 1, how far from the middle of the posts that is at the moment and at most, metres, and the time left. */
   meter: { x: number; error: number; spread: number; secondsLeft: number } | null;
+  /** Seconds after which an opponent kicks at goal. */
+  kicksAt: number;
   restart: Restart | null;
   next: Next | null;
   setPiece: SetPiece | null;
@@ -236,7 +244,7 @@ export type SimEvent =
   | { type: 'turnover'; team: Team }
   /** Everybody has been moved to their places in this step. */
   | { type: 'setPiece'; kind: 'kickOff' | 'dropOut' | 'freeKick' | 'lineout' | 'scrum' | 'conversion'; team: Team; x: number; z: number }
-  | { type: 'try'; player: number; x: number; z: number; how: 'dive' | 'touchDown'; in: number }
+  | { type: 'try'; player: number; x: number; z: number; how: 'dive' | 'touchDown' | 'tackled'; in: number }
   | { type: 'conversion'; player: number; good: boolean };
 
 export interface Match {

@@ -146,3 +146,19 @@ export const pieces = defineConfig('pieces', {
   /** Seconds at which the ball goes into a scrum, is hooked, and lies behind it. */
   feeds: 0.9, hooked: 1.45, out: 2.04,
 }, { pause: [0, 5], lasts: [1, 10], tap: [0.2, 5], throwWins: [0.5, 1], feedWins: [0.5, 1], throws: [0.62, 3], caught: [0.8, 4], given: [1, 5], feeds: [0.2, 3], hooked: [0.3, 4], out: [0.5, 5] });
+
+/** Tries and kicks at goal. Metres, seconds, m/s, degrees a second. */
+export const scoring = defineConfig('scoring', {
+  /** Slower than this, a scorer with nobody near bends down instead of diving. */
+  dives: 4.5, near: 3,
+  /** A meter's swing: this, and more for every metre from the middle, times this less a share of the kicker's rating. */
+  spread: 4.12, byWidth: 0.154, wild: 2.14, byGoal: 0.013,
+  /** How fast its pointer goes, and what a point of rating takes from that. */
+  pointer: 3.94, pointerByGoal: 0.021,
+  /** Ground speed of a kick at goal, and its height between the posts. */
+  speed: 19, height: 7,
+  /** Seconds from the ball's passing the posts until play goes on, and the least that opponents take before they kick. */
+  watch: 1.2, steadies: 1.5,
+}, {
+  dives: [1, 9], near: [0, 10], spread: [1, 10], byWidth: [0, 1], wild: [1, 4], byGoal: [0, 0.02], pointer: [1, 8], pointerByGoal: [0, 0.03], speed: [10, 30], height: [3.5, 15], watch: [0, 5], steadies: [0.5, 10],
+});

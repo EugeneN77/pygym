@@ -538,6 +538,51 @@ export function bouncedOut() {
 export function passedOut(): Match { const m = match({ carrier: [26, 0], mates: [[33, 1]] }); pass(m.state, 'R', false); inTheAir(m); Object.assign(m.state.players[1], { mode: 'down', busy: 3, x: 40 }); return inPlace(untilStopped(m)); }
 export function cornerFlagDive() { const m = match({ carrier: [33.95, -49.95] }), [p] = m.state.players; Object.assign(p, { vx: 5, vz: -5, wishX: 5, wishZ: -5 }); m.state.selected = 3; m.step(IDLE); const { phase, score } = m.state; return { phase, score }; }
 
+// Tries and conversions
+
+/** The user's player 0 on the way to the line, `short` metres in front of it, with nobody near. */
+function breakaway({ x = 0, short = 1, speed = 8 } = {}): Match { const m = match({ carrier: [x, -50 + short] }), [p] = m.state.players; m.state.selected = 3; Object.assign(p, { vz: -speed, wishZ: -speed, facing: 0 }); return m; }
+const untilTry = (m: Match): Match => playUntil(m, s => s.phase === 'try', 3);
+const untilConversion = (m: Match): Match => playUntil(m, s => s.phase === 'conversion', 5);
+export const runOver = (): Match => untilTry(breakaway());
+/** Taps Convert as soon as the pointer is where it should be. */
+function shoot(m: Match, when: (error: number) => boolean): Match { playUntil(m, s => when(s.meter!.error), 30); m.step({ ...IDLE, main: true }); expect(m.state.kick).not.toBeNull(); return m; }
+interface Shot { good: boolean; x: number; y: number }
+/** Follows a kick at goal to the posts, and asks the ball itself where it passes. */
+function follow(m: Match): Shot {
+  const { ball } = m.state; let was = { ...ball }, good: boolean | null = null, shot: Shot | null = null;
+  for (let t = 0; t < 5 && (good === null || !shot); t += STEP) { was = { ...ball }; m.step(IDLE); if (!shot && was.z > -50 && ball.z <= -50) { const u = (was.z + 50) / (was.z - ball.z); shot = { good: false, x: was.x + (ball.x - was.x) * u, y: was.y + (ball.y - was.y) * u }; } for (const e of events(m, 'conversion')) good = e.good; }
+  return { ...shot!, good: good! };
+}
+export function conversion(seed: number): Shot { const m = untilConversion(breakaway({ x: seed * 7 % 50 - 25 })); play(m, 0.3 + seed * 0.37 % 3); return follow(shoot(m, () => true)); }
+export const goodKick = (): Shot => follow(shoot(untilConversion(breakaway({ x: 30 })), e => Math.abs(e) < 1));
+export const heightAtPosts = ({ y }: Shot): number => y;
+export const crossesInside = ({ x, y }: Shot): boolean => Math.abs(x) <= 2.72 && y > 3.1;
+export function converted(): Match { const m = shoot(untilConversion(breakaway()), e => Math.abs(e) < 0.5); return playUntil(m, s => s.phase === 'restart', 4); }
+export function grounding(speed: number) {
+  const m = untilTry(breakaway({ speed })), { state } = m, p = state.players[0], e = events(m, 'try')[0]; let after = 0, off = NaN, furthest = 0, largest = 0;
+  while (state.phase === 'try') { const { x, z } = p; m.step(IDLE); if (state.phase !== 'try') break; if (state.ball.holder < 0 && !after) { after = state.phaseTime; off = hypot(p.x - e.x, p.z - e.z); } furthest = Math.max(furthest, -p.z, -state.ball.z); largest = Math.max(largest, hypot(p.x - x, p.z - z)); }
+  return { how: e.how, after, off, furthest, largest };
+}
+/** The moment at which the boot meets the ball for the conversion of a try at x. */
+export function afterTry({ x }: { x: number }): Match { const m = shoot(untilConversion(breakaway({ x })), () => true); return launched(m); }
+export function waiting(seconds: number): Match { return play(untilConversion(breakaway()), seconds); }
+export function opponentsConvert(): Match { const m = match({ team: 1, carrier: [5, 49] }), p = m.state.players[7]; Object.assign(p, { vz: 7, wishZ: 7 }); untilTry(m); return playUntil(m, s => s.phase === 'restart', 12); }
+export function kickedOver(): Match { const m = breakaway({ speed: 5 }), { state } = m, p = state.players[0]; loose(m, 0.2, -52); p.wishZ = -5; return untilTry(m); }
+const LATE = { pass: (m: Match) => { pass(m.state, 'L', false); }, kick: (m: Match) => { startKick(m.state, 'punt', 0, 0.8); }, tackle: (m: Match) => { fate(m.state, 'tackle', true); attemptTackle(m.state, m.state.players[7], true); }, ruck: (m: Match) => { LATE.tackle(m); playUntil(m, s => s.phase === 'ruck', 2); } };
+export function nearTheEnd(what: keyof typeof LATE): Match { const m = match({ carrier: [0, 0], mates: [[-9, 1]], foes: [[0, -1]] }); m.state.players[7].facing = Math.PI; if (what !== 'tackle' && what !== 'ruck') m.state.players[7].z = -30; LATE[what](m); m.state.clock = 0.05; return m; }
+export function carryIntoTouch({ state }: Match): void { state.pass = null; state.kick = null; state.hold = null; state.ruck = null; enter(state, 'open'); Object.assign(state.players[1], { x: 34.5, z: 0, mode: 'free', act: null }); Object.assign(state.ball, { holder: 1, last: 1, state: 'held' }); }
+export function phasesAfterLateTry(): Phase[] { const m = breakaway({ short: 6 }); Object.assign(m.state, { clock: 0.1 }); const seen: Phase[] = []; for (let t = 0; t < 40 && m.state.phase !== 'halfTime'; t += STEP) { m.step({ ...IDLE, main: m.state.phaseTime > 1 && m.state.phase === 'conversion' }); if (m.state.phase !== 'open' && m.state.phase !== seen.at(-1)) seen.push(m.state.phase); } return seen; }
+/** Points for a carrier who is brought down on the way to the line and comes to rest so far in front of it. */
+export function tackledShort(short: number): number {
+  const m = match({ carrier: [0, 0], foes: [[0, -1]] }), { state } = m, [c] = state.players; Object.assign(c, { vz: -5, facing: 0 }); state.players[7].facing = Math.PI; fate(state, 'tackle', true); attemptTackle(state, state.players[7], true);
+  // Where they will come to rest, tried out on a copy that is far from any line.
+  const trial = createMatch(SETUP); Object.assign(trial.state, structuredClone(state)); let rest = 0; playUntil(trial, () => { for (const e of events(trial, 'grounded')) if (e.player === 0) rest = e.z; return rest !== 0; }, 1);
+  for (const p of state.players) p.z += -50 + short - rest; play(m, 2); return state.score[0];
+}
+export function carrierRunsBackOverOwnLine(): Match { const m = match({ carrier: [0, 49] }), [p] = m.state.players; m.state.selected = 3; Object.assign(p, { vz: 5, wishZ: 5 }); return play(m, 0.6); }
+export function interceptedOnLine(): Match { const m = match({ carrier: [0, -48], mates: [[-9, -47]], foes: [[-5, -48]] }); pass(m.state, 'L', false); inTheAir(m); tryIntercept(m.state, m.state.players[7]); return upTo(m, s => s.ball.holder === 7, 1); }
+
 const ROOT = resolve(import.meta.dirname, '../../..');
 export function sources(folder: string): [file: string, text: string][] {
   return readdirSync(join(ROOT, folder), { recursive: true }).map(String).filter(f => f.endsWith('.ts')).map(f => [join(folder, f), readFileSync(join(ROOT, folder, f), 'utf8')]);

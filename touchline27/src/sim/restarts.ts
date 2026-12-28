@@ -5,8 +5,9 @@ import { clamp } from '../core/math';
 import { between, chance, dir, emit, endPlay, enter, holderOf, inOwn22, inOwnGoal, onward, other, STEP } from './flow';
 import { startKick } from './kicking';
 import { stand } from './movement';
+import { scoreTry } from './scoring';
 import { formLineout, formScrum } from './setPieces';
-import type { MatchState, Next, Phase, PieceKind, Stoppage, Team } from './types';
+import type { MatchState, Next, Phase, PieceKind, PlayerState, Stoppage, Team } from './types';
 
 const PHASE: Readonly<Record<PieceKind, Phase>> = { kickOff: 'restart', dropOut: 'restart', freeKick: 'tap', lineout: 'lineout', scrum: 'scrum' };
 
@@ -84,6 +85,12 @@ export function stepRestart(state: MatchState): void {
   }
 }
 
+/** Whether somebody who goes to ground will come to rest so close to the line that they get the ball over it. */
+function drives(p: PlayerState): boolean {
+  const d = dir(p.team), v = p.vz * d;
+  return p.mode === 'down' && p.slide > 0 && v > 0.3 && PITCH.halfLength - (p.z * d + v * p.slide / 2) <= rules.tackledShort;
+}
+
 /** Looks whether the ball or its carrier has crossed a line. */
 export function stepLines(state: MatchState): void {
   const { phase, ball, kick } = state;
@@ -97,6 +104,7 @@ export function stepLines(state: MatchState): void {
   const mine = inOwnGoal(holder?.team ?? state.players[ball.last].team, at.z);
   // Whoever carries it over the goal line and a touchline at once is in touch.
   if (wide && (!inGoal || holder && !mine)) { stoppage(state, 'touch'); return; }
+  if (holder && !mine && (inGoal || drives(holder))) { scoreTry(state, holder); return; }
   if (!inGoal) return;
   if (wide || long >= PITCH.halfLength + PITCH.inGoal) stoppage(state, mine ? 'madeDead' : 'dead');
   else if (holder && mine && holder.mode === 'down') stoppage(state, 'madeDead');
