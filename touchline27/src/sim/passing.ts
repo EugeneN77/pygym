@@ -69,7 +69,7 @@ export function stepPass(state: MatchState): void {
 
 /** Goes for a pass in the air. It takes a while, and longer until they can try again. */
 export function tryIntercept(state: MatchState, p: PlayerState): void {
-  if (p.mode !== 'free' || p.lock > 0) return;
+  if (p.mode !== 'free' || p.lock > 0 || !p.onside) return;
   p.mode = 'busy'; p.act = 'intercept'; p.busy = timing.intercept; p.lock = timing.interceptLock;
   emit(state, { type: 'intercept', player: p.id, in: handOn(state, p) });
 }

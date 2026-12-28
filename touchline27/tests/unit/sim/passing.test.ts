@@ -20,4 +20,5 @@ test('a pass nobody can reach becomes a loose ball', () => expect(passToFallenRe
 test('passes are counted when they leave the hands', () => { const m = passing(); expect(m.state.stats.passes).toEqual([1, 0]); play(m, 1); expect(m.state.stats.passes).toEqual([1, 0]); });
 test('a pass arrives whatever the thumb does meanwhile', () => { for (const mate of [[-4, 1], [-9, 2], [-13, 3]] as const) expect(dropped(mate), String(mate)).toEqual([]); });
 test('going for a pass is told as it begins, with the moment at which the hand gets there', () => { const a = attempts(); expect(a.good.told).toEqual(['intercept']); expect(a.good.off).toBeLessThan(0.05); expect(a.missed.told).toEqual(['intercept']); });
+test('nobody who is offside may go for a pass', () => { const { offside } = attempts(); expect(offside.told).toEqual([]); expect(offside.got).toBe(false); });
 test('a receiver runs onto the ball and on for a moment, even if the thumb has let go', () => { for (const speed of [4, 7]) { const a = atSpeed(speed); expect(a.atCatch).toBeGreaterThan(speed * 0.9); expect(a.after).toBeGreaterThan(speed * 0.8); expect(a.later).toBeLessThan(1); } });

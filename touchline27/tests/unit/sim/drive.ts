@@ -241,13 +241,13 @@ export function intercepted(): Match { const m = match({ carrier: [0, 0], mates:
 /** Seconds until the user's defender can try again after a tackle or an interception that came to nothing. */
 /** Going for a pass that can be reached, and for one that cannot: what is announced, and how far off the moment was. */
 export function attempts() {
-  const go = (x: number) => {
-    const m = match({ carrier: [0, 0], mates: [[-12, 1]], foes: [[x, 0.3]] }), { state } = m, told: string[] = []; let at = -1, got = -1, t = 0; pass(state, 'L', false); inTheAir(m); tryIntercept(state, state.players[7]);
+  const go = (x: number, onside = true) => {
+    const m = match({ carrier: [0, 0], mates: [[-12, 1]], foes: [[x, 0.3]] }), { state } = m, told: string[] = []; let at = -1, got = -1, t = 0; pass(state, 'L', false); inTheAir(m); state.players[7].onside = onside; if (!onside) state.onsideIn = 5; tryIntercept(state, state.players[7]);
     for (const e of state.events) if (e.type === 'intercept') { told.push(e.type); at = e.in; }
     for (; t < 1; t += STEP) { m.step(IDLE); for (const e of m.events) if ('player' in e && e.player === 7) told.push(e.type); if (got < 0 && state.ball.holder === 7) got = t; }
-    return { told, off: Math.abs(got - at) };
+    return { told, off: Math.abs(got - at), got: got >= 0 };
   };
-  return { good: go(-8), missed: go(-30) };
+  return { good: go(-8), missed: go(-30), offside: go(-8, false) };
 }
 export function lockAfter(button: 'main' | 'read'): number {
   const m = match({ team: 1, carrier: [0, 0], foes: [[0, 6]] }); m.state.selected = 0; tap(m, button);
