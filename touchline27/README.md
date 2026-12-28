@@ -91,31 +91,33 @@ Hold Space to charge a kick and let go. Add `&level=easy`, `medium`, `hard` or `
 npm run season -- --matches 200
 ```
 
-plays 200 matches between two equal sides and 600 short games on each difficulty, and fails if they do not look like Sevens. Instead of a person there is a bot, which sees the match 0.3 s late and is off by 0.1 s. The last run:
+plays 200 matches between two equal sides and 600 short games with each of two players on each difficulty, and fails if they do not look like Sevens. The *average* player sees the match 0.3 s late, is off by 0.1 s, and passes, kicks and tackles. *Stick up* only holds the stick towards the other end, taps in rucks and kicks at goal. The last run:
 
 | 14 minutes, both sides Medium | Result | Limit |
 | --- | --- | --- |
-| Points in total | 48.34 | 25.00 to 55.00 |
-| Tries, first side | 3.92 | 1.80 to 4.50 |
-| Tries, second side | 3.74 | 1.80 to 4.50 |
-| Decided games won by the first side | 51.5% | 40.0% to 60.0% |
-| Draws | 2.0% | 0.0% to 15.0% |
-| Phases a possession | 2.62 | 1.20 to 4.00 |
-| Passes a team in 2 minutes | 8.02 | 4.00 to 20.00 |
-| Conversions good | 65.4% | 45.0% to 80.0% |
-| Kicks in play a match | 9.46 | 1.00 to 20.00 |
-| Real time against playing time, longest | 1.22 | 1.00 to 4.00 |
-| Rucks kept | 73.2% | – |
-| Tackles made | 86.2% | – |
-| Offloads a match | 19.61 | – |
-| Interceptions a match | 0.85 | – |
+| Points in total | 44.51 | 25.00 to 55.00 |
+| Tries, first side | 3.38 | 1.80 to 4.50 |
+| Tries, second side | 3.68 | 1.80 to 4.50 |
+| Decided games won by the first side | 42.4% | 40.0% to 60.0% |
+| Draws | 4.5% | 0.0% to 15.0% |
+| Phases a possession | 2.72 | 1.20 to 4.00 |
+| Passes a team in 2 minutes | 9.52 | 4.00 to 20.00 |
+| Conversions good | 65.2% | 45.0% to 80.0% |
+| Kicks in play a match | 9.85 | 1.00 to 20.00 |
+| Real time against playing time, longest | 1.24 | 1.00 to 4.00 |
+| Rucks kept | 77.2% | – |
+| Tackles made | 85.8% | – |
+| Offloads a match | 22.95 | – |
+| Interceptions a match | 1.78 | – |
 
-| 2 minutes against | Bot wins | Points for and against | Limit |
-| --- | --- | --- | --- |
-| Easy | 70.8% | 8.1 to 2.7 | at least 60% |
-| Medium | 45.7% | 3.9 to 4.3 | 5 points less than the one before |
-| Hard | 30.3% | 2.2 to 5.5 | 5 points less than the one before |
-| Expert | 21.3% | 1.6 to 6.9 | 5 points less than the one before, at least 15% |
+| 2 minutes against | Average wins | Points for and against | Stick up wins | Points for and against |
+| --- | --- | --- | --- | --- |
+| Easy | 93.7% | 16.7 to 3.5 | 78.8% | 10.4 to 3.2 |
+| Medium | 75.2% | 11.8 to 6.1 | 45.6% | 5.5 to 5.9 |
+| Hard | 56.5% | 8.8 to 7.7 | 24.8% | 2.9 to 7.6 |
+| Expert | 34.9% | 6.5 to 9.7 | 14.2% | 1.5 to 9.3 |
+
+The limits for these are `FAIR` in `src/dev/season.ts`.
 
 ### Checks
 

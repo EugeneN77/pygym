@@ -23,12 +23,12 @@ Each line says what was decided, why, and what it costs if it was wrong. Stage 1
 
 - Whoever still has the ball on the ground stays down until the ball is away, then needs the time of getting up — otherwise the tackled player stands up in the middle of the ruck — if wrong: the carrier rises late once.
 - The chance of a tackle also depends on whether the tackler goes straight at the carrier (the plan's closing angle), and a beaten carrier steps 0.6 to 1.15 m aside within 0.36 s — numbers are in src/config/play.ts, Task 11 balances them — none.
-- A tackle on somebody whose arms already pass comes too late and counts as a miss — if wrong: Tackle feels unfair when pressed in that tenth of a second.
+- ~~A tackle on somebody whose arms already pass counts as a miss.~~ Changed after the review: the tackle counts, the carrier goes down, and the pass still leaves.
 
 ## Task 6: Rucks
 
 - Two of the attack and one of the defence come to a ruck by themselves, a tap calls one more; the user's own player is only called when nobody else is nearer than 6 m extra — the plan names only the limit of three — numbers are in src/config/play.ts.
-- Support under 0.6 s away is waited for after 1.62 s, and at 3.9 s the ruck is decided whatever happens — the plan says 'later if support is still arriving' without a number — if wrong: a ruck lasts a little longer.
+- Support under 0.6 s away is waited for after 1.62 s, and at 2.5 s (3.9 s before the review) the ruck is decided whatever happens — the plan says 'later if support is still arriving' without a number — if wrong: a ruck lasts a little longer.
 - With nobody to pass to on either side the digger picks the ball up and runs, and whoever steals it always runs — the plan does not say — none.
 - The phase counts up when the ball leaves the ruck, not when it is won — if wrong: the counter on screen changes half a second late.
 
@@ -66,11 +66,41 @@ Each line says what was decided, why, and what it costs if it was wrong. Stage 1
 
 ## Task 11: Seasons and balance
 
-- After time the half also ends when the ball is lost in a ruck for the second time (rules.lastChances) — otherwise 1% of 2-minute halves ran over by 2 to 5 minutes — cost if wrong: one number in src/config/rules.ts
+- ~~After time the half also ends when the ball is lost in a ruck for the second time.~~ Withdrawn after the review, see below.
 - Opponents and teammates kick the ball into touch after time when their side leads, and before half-time when far from a try — real sides do, and it ends matches — cost if wrong: endIt in src/sim/ai/kicker.ts goes
 - The stick steers somebody whom a pass, an opponent's kick or a ball on the ground within a second is coming to only as far as their hands still reach — with the stick held up, 13 to 27% of passes fell and 2% of kick-offs were caught; Sevens has no knock-ons in the spec — cost if wrong: passes.strays and passes.helps, less freedom for the thumb while the ball is on its way
 - Teammates go for a free ball without counting on the user's player — nobody covered when the user ran the wrong way — cost if wrong: two players at one ball now and then
-- Difficulty got one new number, the opponents' tackling, and pace, reaction and ruck support changed; the plan said change starting values only — with the starting values the bot won 27% on Easy and 3% on Expert, and without a difference in tackling the steps between the levels stayed too small — cost if wrong: re-tune src/config/skill.ts
-- A crowded ruck lets the one who fetches the ball pass through bodies 2 s after it was won — seven bodies wedged together stopped a match for good — cost if wrong: bodies overlap for a moment in a rare jam
+- Difficulty got one new number, the opponents' tackling; the plan said change starting values only — without it the steps between the levels stayed too small — cost if wrong: re-tune src/config/skill.ts. The values themselves were set again after the review.
+- A crowded ruck lets the one who fetches the ball pass through bodies 2 s after it was won. This was called rare and was 16% of rucks; after the review it is 0.6%.
 - 'nothing happens for 20 s' counts phase and holder, and leaves out a kick that waits for the user — an idle user may take their time — cost if wrong: none for players
 - 'play one by hand on each difficulty' was done by a script with real key presses and by looking at the pictures, as nobody can hold a controller here — how it feels under a thumb is not tested — cost if wrong: found in 1C on the phone
+
+## After the independent review
+
+One reviewer read the finished rules and found 1 critical, 7 important and 7 minor problems. Two minor ones were raised to important. The critical and important ones are fixed, each with a test that failed first.
+
+- **The balance was measured with a player who let go of the stick**, so every level was too easy for a real thumb: holding the stick up won 92% on Expert. The bot now holds the stick all the time, a second player who only holds it up was added to the limits, and the levels were set again. An average player wins about 94, 75, 57 and 35% from Easy to Expert — if wrong: `src/config/skill.ts` and `FAIR` in `src/dev/season.ts`.
+- **A receiver runs onto a pass and on for 0.4 s when the thumb is off the stick.** They used to stop dead — if wrong: `passes.runsOn`.
+- **After time a half ends only at a stoppage**, as in Sevens. To keep that short, both sides settle for a draw 45 s after time, and 60 s after time it is enough that the side in front wins a ruck. The longest seen in 900 halves was about 200 s — if wrong: `minds.settles` and `rules.longEnough`.
+- **Rucks**: whoever steals the ball goes straight for it from their own side, the losers let go when it is decided, and it is decided after 2.5 s at the latest — if wrong: `rules.ruckLimit` and `rucks`.
+- **For 0.45 s after the ball changes hands, Kick and Tackle are dimmed**, so that tapping on after a ruck does not chip the ball away — if wrong: `control.rests`.
+- **Control stays with a player longer while the stick is pushed** — if wrong: `control.steered`.
+- **Pressing Tackle in time helps, running into somebody without it costs a little.** Around 86% made when pressed at 1.5 m, 77% without pressing — if wrong: `tackles.timed` and `tackles.passive`.
+- **Nobody who is offside goes for a pass.**
+
+Set aside by the reviewer, and decided here:
+
+- Passing pays about as much as keeping the ball for the simple test players (73% against 78% on Medium, 36% against 31% on Expert). They choose passes crudely, so this says little about a person — to be judged on the phone.
+- An attacker who goes into touch in the in-goal gives a lineout, as the plan's own test says — if wrong: one line in `src/sim/restarts.ts`.
+- The rating for tackles changes the chance, not the reach, as planned — none.
+- A defender tackled in their own in-goal after a loose pass by the attack gives a 5 m scrum — none.
+- Holding Kick for longer than 0.11 s makes it a punt — if wrong: found on the phone.
+- Somebody who holds every button down for good stays at the kick-off: it waits for them like for anybody idle — none.
+- How it feels under a thumb cannot be tested here.
+
+Minor, left as they are:
+
+- The rules leave about 1.8 KB of garbage a step. 1C measures it on the phone.
+- Lineout catches are not announced as events. 1C reads the time since `setPiece`.
+- Somebody who catches a kick near the touchline may stand in touch.
+- In the 0.6% of rucks that jam, bodies overlap for a moment.

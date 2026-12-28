@@ -93,7 +93,13 @@ test('a new picture carries on with the same match', () => { const s = session()
 | `pass` by somebody being tackled | `play('offloadL')` or `('offloadR')` over the fall, on the side of the receiver. It takes the spare hand off the ball itself, so no `setHold`. `carry('none')` at `release` |
 | Binding (ruck, steal, scrum, lineout) | `animator.bind(i, slot.move, on, 0, slot.also, slot.grips)`: always pass `also` and `grips` from `HOLDS`, or hands take whatever is closest. `scrumBind` holds until `scrumDrive` is called |
 | `dig` | `play('digPass', { mirror })`, where `mirror` is told from the side of the receiver, not left to the stride |
-| `miss`, `evade`, `gather`, `join`, `setPiece` | The move of the same name, side taken from the event |
+| `miss`, `evade`, `gather`, `setPiece` | The move of the same name, side taken from the event |
+| `intercept` | The reach starts at the attempt, so that the hand is there after `in`. A `turnover` tells that it worked; without one the player has reached into the air |
+| `join`, `bind` | `HOLDS[hold][slot]` gives the move, `on` and `also` the players to hold. −1 is nobody yet: that hand stays where the move has it, and with neither the player takes the pose without binding. `bind` changes the partners of somebody who is there already. The hold ends when the player's `mode` is no longer `bound` |
+| `hit` on somebody whose pass is winding up | The ball still leaves. Go on with the offload over the fall |
+| `getUp` | Starts the get-up, which ends when the simulation frees the player |
+| Lineout catch | Not announced as an event: time it from `setPiece` and the phase time |
+| Phase `fullTime` | The match keeps stepping: people run out and the ball lands |
 | `try`, `conversion`, `whistle` | Dive or touch down, celebrations for scorers near by, dejection for the others, kicker's routine |
 | Carrying | One arm in space. Both hands with a defender within 5 m or a pass lined up |
 | Closing on a carrier within 3 m | `crouch` rises to 1 |
