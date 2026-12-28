@@ -34,8 +34,8 @@ export interface PlayOptions {
 export function createPlay(ground: Ground, assets: Assets, falls: Falls, root: HTMLElement, setup: MatchSetup, { input, hear }: PlayOptions = {}): Play {
   // The controls lie on top of the display.
   const hud = createHud(root), controls = createInput(root); let begun = false;
-  const see = (g: Ground): Picture & { real: MatchPicture } => {
-    const real = createMatchPicture(g.view, assets, falls, setup, g.weather); real.home = !begun;
+  const see = (g: Ground, from?: MatchPicture): Picture & { real: MatchPicture } => {
+    const real = createMatchPicture(g.view, assets, falls, setup, g.weather, from); real.home = !begun;
     return {
       real, dispose() { real.dispose(); },
       frame(match, before, blend, dt, events) { real.frame(match, before, blend, dt, events); hud.update(match, real.view.camera, events, real.director.agents); controls.show(match.buttons()); hear?.(match, events, real.view.camera); },
@@ -49,7 +49,7 @@ export function createPlay(ground: Ground, assets: Assets, falls: Falls, root: H
     frame(dt) { ground.fit(); if (begun) session.frame(dt); else session.wait(dt); },
     draw() { shown.real.draw(); },
     // One moment for everybody to take their place in it.
-    move(to) { ground = to; shown = see(to); session.replacePicture(shown); session.wait(1 / 60); },
+    move(to) { ground = to; shown = see(to, shown.real); session.replacePicture(shown); session.wait(1 / 60); },
     dispose() { shown.dispose(); hud.dispose(); controls.dispose(); },
   };
 }

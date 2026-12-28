@@ -53,7 +53,7 @@ export function createMatchView(renderer: THREE.WebGLRenderer, assets: Assets, {
   };
 
   return {
-    scene, camera, animator, players, plan,
+    scene, camera, animator, players, pitch, plan,
     setLooks(looks: readonly PlayerLook[]) { players.setLooks(looks); },
     /** Players who must stay sharp, such as the ball carrier. */
     setPriority(player: number, value: number) { priority[player] = value; },

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LIGHT, SHADOW_SPAN, type Weather } from '../config/light';
+import { DAY, LIGHT, SHADOW_SPAN, type Weather } from '../config/light';
 import type { QualityPreset } from '../config/quality';
 import type { StadiumPlan } from '../world/stadiumPlan';
 import { put } from './shader';
@@ -47,7 +47,7 @@ function shareShadows(): void {
 export function createLighting(scene: THREE.Scene, renderer: THREE.WebGLRenderer, plan: StadiumPlan, weather: Weather, q: QualityPreset): Lighting {
   shareShadows();
   const look = LIGHT[weather], group = new THREE.Group(), up = look.keyHeight * Math.PI / 180;
-  const key = weather === 'clear' ? sunDirection(plan, look.keyHeight) : towardsTower(plan.towers[0], up);
+  const key = DAY[weather] ? sunDirection(plan, look.keyHeight) : towardsTower(plan.towers[0], up);
 
   const main = new THREE.DirectionalLight(look.key, look.keyPower);
   shadowMap(main, q.shadowMap, SHADOW_SPAN / 2, 160);
@@ -121,14 +121,14 @@ function shadowMap(light: THREE.DirectionalLight, size: number, half: number, de
 
 /** Sky dome drawn behind everything: colour falling to the horizon, drifting cloud, and the sun. */
 function createSky(weather: Weather, sun: THREE.Vector3): THREE.Mesh {
-  const look = LIGHT[weather], day = weather === 'clear';
+  const look = LIGHT[weather], sunny = weather === 'clear', cloud = { clear: [0xfff0dc, 1.5], overcast: [0xe3e5e4, 1.05], floodlit: [look.horizon, 1.3], rain: [look.horizon, 1.3] }[weather];
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, toneMapped: false,
     uniforms: {
       uZenith: { value: new THREE.Color(look.zenith).multiplyScalar(look.skyPower) }, uHorizon: { value: new THREE.Color(look.horizon).multiplyScalar(look.skyPower) },
-      uSun: { value: sun }, uGlow: { value: new THREE.Color(look.key).multiplyScalar(day ? 1 : 0) }, uClouds: { value: look.clouds },
+      uSun: { value: sun }, uGlow: { value: new THREE.Color(look.key).multiplyScalar(sunny ? 1 : 0) }, uClouds: { value: look.clouds },
       uGround: { value: new THREE.Color(look.haze).multiplyScalar(look.hazePower * 0.62) },
-      uCloudLight: { value: new THREE.Color(day ? 0xfff0dc : look.horizon).multiplyScalar(day ? 1.5 : 1.3) },
+      uCloudLight: { value: new THREE.Color(cloud[0]).multiplyScalar(cloud[1]) },
     },
     vertexShader: /* glsl */`
       varying vec3 vWay;

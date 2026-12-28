@@ -55,6 +55,14 @@ export async function shotsScene(canvas: HTMLCanvasElement): Promise<void> {
       agents.forEach((a, i) => { a.x = PLAY[i][0]; a.z = PLAY[i][1]; });
       return stats.read();
     },
+    /** Leaves nothing of the players but their shadows. */
+    hidePlayers(hidden: boolean) { view!.players.group.traverse(o => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m) m.colorWrite = m.depthWrite = !hidden; }); },
+    /** Where on screen the turf round a player is, 0 to 1 across and down. */
+    turfAround(player: number, radius: number) {
+      const { x, z } = agents[player], p = new THREE.Vector3(), out: number[][] = [];
+      for (let r = 0.5; r <= radius; r += 0.25) for (let a = 0; a < 48; a++) { p.set(x + Math.cos(a / 48 * 2 * Math.PI) * r, 0, z + Math.sin(a / 48 * 2 * Math.PI) * r).project(view!.camera); out.push([(p.x + 1) / 2, (1 - p.y) / 2]); }
+      return out;
+    },
     parts() {
       const list: [string, number][] = [];
       view!.scene.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && m.visible) list.push([m.name || 'players', (m.geometry.index!.count / 3) * ((m.geometry as THREE.InstancedBufferGeometry).instanceCount ?? 1)]); });

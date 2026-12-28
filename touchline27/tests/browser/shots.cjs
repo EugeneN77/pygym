@@ -1,18 +1,33 @@
-// Takes all five camera shots in all three weathers into out/shots/ and checks the budgets of the High preset.
+// Takes all five camera shots in all four weathers into out/shots/ and checks the budgets of the High preset.
 // Usage: node tests/browser/shots.cjs [weather[,weather]] [shot[,shot]]
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
+const sharp = require('sharp');
 const { open, check, finish, out } = require('./helpers.cjs');
 
-const WEATHERS = (process.argv[2] || 'clear,floodlit,rain').split(',');
+const WEATHERS = (process.argv[2] || 'clear,overcast,floodlit,rain').split(',');
 const SHOTS = (process.argv[3] || 'behindCarrier,closeUp,conversion,cornerFlag,establishing').split(',');
 const LIMIT = { calls: 120, triangles: 600_000, textureBytes: 200 * 1024 * 1024 };
+
+/** How much the brightest and the darkest turf within two metres of a player differ, and how strong its colour is. The player is in the middle of a mown band. */
+async function turf(page) {
+  await page.evaluate(() => { window.__tl27.hidePlayers(true); window.__tl27.shoot('behindCarrier'); }); const at = await page.evaluate(() => window.__tl27.turfAround(3, 2)), picture = await page.locator('#view').screenshot(); await page.evaluate(() => window.__tl27.hidePlayers(false));
+  const { data, info: { width, height, channels } } = await sharp(picture).raw().toBuffer({ resolveWithObject: true }), light = []; let colour = 0;
+  for (const [u, v] of at) {
+    const x = Math.round(u * width), y = Math.round(v * height), sum = [0, 0, 0]; if (x < 6 || y < 6 || x > width - 7 || y > height - 7) continue;
+    // Blades are finer than what this is about.
+    for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) for (let c = 0; c < 3; c++) sum[c] += data[((y + j) * width + x + i) * channels + c] / 121;
+    light.push(sum[0] * 0.21 + sum[1] * 0.72 + sum[2] * 0.07); colour += (Math.max(...sum) - Math.min(...sum)) / Math.max(...sum);
+  }
+  return { spots: light.length, spread: 1 - Math.min(...light) / Math.max(...light), colour: colour / light.length };
+}
 
 (async () => {
   const folder = join(out, 'shots');
   mkdirSync(folder, { recursive: true });
   const { page, errors, go, close } = await open({ width: 1920, height: 1080 });
   await go('?scene=shots');
+  const grass = {};
   for (const weather of WEATHERS) {
     await page.evaluate(w => window.__tl27.setUp(w, 'high'), weather);
     for (const shot of SHOTS) {
@@ -21,7 +36,13 @@ const LIMIT = { calls: 120, triangles: 600_000, textureBytes: 200 * 1024 * 1024 
       const over = Object.keys(LIMIT).filter(k => stats[k] > LIMIT[k]);
       check(`${weather} ${shot} is within budget`, over.length === 0,
         `${stats.calls} calls, ${stats.triangles} triangles, ${(stats.textureBytes / 1048576).toFixed(0)} MB${over.length ? `, too much: ${over}` : ''}`);
+      if (shot === 'behindCarrier') grass[weather] = await turf(page);
     }
+  }
+  if (grass.overcast && grass.floodlit) {
+    const f = g => `${(g.spread * 100).toFixed(0)}% apart, colour ${g.colour.toFixed(2)}, ${g.spots} spots`;
+    check('under cloud no shadow has a hard edge', grass.overcast.spots > 60 && grass.overcast.spread < 0.35 && grass.overcast.spread < grass.floodlit.spread, `${f(grass.overcast)}; at night ${f(grass.floodlit)}`);
+    check('and the turf is greener than at night', grass.overcast.colour > grass.floodlit.colour + 0.01);
   }
   if (process.argv.length < 3) {
     // Changing preset must hand all memory back, and a smaller picture must still fill the screen.

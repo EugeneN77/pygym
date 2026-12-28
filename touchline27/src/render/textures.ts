@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { createRng } from '../core/rng';
+import { cloudTexture } from './clouds';
 import { drawKitLayer, drawNumberAtlas, KIT_SIZE, KITS } from './kits';
 
 export interface PlayerTextures {
@@ -13,6 +15,8 @@ export interface PlayerTextures {
   /** One layer per team, laid out in kit space. */
   kit: THREE.DataArrayTexture;
   numbers: THREE.Texture;
+  /** Cloudy noise that dirt and sweat follow. */
+  dirt: THREE.Texture;
 }
 
 async function bitmap(url: string): Promise<ImageBitmap> {
@@ -54,6 +58,7 @@ export async function loadPlayerTextures(): Promise<PlayerTextures> {
     boots: finish(new THREE.Texture(boots), true),
     hair: finish(new THREE.Texture(hair), true),
     face: finish(new THREE.Texture(face), false),
+    dirt: cloudTexture(createRng(5), 128),
   };
 }
 

@@ -15,6 +15,7 @@ export interface PlayerUniforms {
   uFace: { value: THREE.Texture };
   uKit: { value: THREE.DataArrayTexture };
   uNumbers: { value: THREE.Texture };
+  uDirt: { value: THREE.Texture };
   uNumberColour: { value: THREE.Color[] };
   /** 0 fresh, 1 glistening. */
   uSweat: { value: number };
@@ -29,7 +30,7 @@ export function playerUniforms(pose: THREE.DataTexture, looks: THREE.DataTexture
   return {
     uPose: { value: pose }, uLooks: { value: looks },
     uSkin: { value: t.skin }, uCloth: { value: t.cloth }, uBoots: { value: t.boots }, uHair: { value: t.hair },
-    uFace: { value: t.face }, uKit: { value: t.kit }, uNumbers: { value: t.numbers },
+    uFace: { value: t.face }, uKit: { value: t.kit }, uNumbers: { value: t.numbers }, uDirt: { value: t.dirt },
     uNumberColour: { value: [new THREE.Color(KITS.RSA.number), new THREE.Color(KITS.NZL.number)] },
     uSweat: { value: 0.35 }, uWet: { value: 0 },
   };
@@ -48,13 +49,14 @@ const SKINNING = /* glsl */`
   attribute vec2 kitUv, who;
   attribute vec4 bones, weights;
 
-  vec4 tlLook, tlHair, tlExtra;
+  vec4 tlLook, tlHair, tlExtra, tlWear, tlBody;
 
   void tlSkin(out vec3 place, out vec3 facing) {
     int row = int(who.x + 0.5);
     tlLook = texelFetch(uLooks, ivec2(0, row), 0);
     tlHair = texelFetch(uLooks, ivec2(1, row), 0);
     tlExtra = texelFetch(uLooks, ivec2(2, row), 0);
+    tlWear = texelFetch(uLooks, ivec2(3, row), 0);
     int k = int(tlLook.x + 0.5) * uVertices + gl_VertexID;
     vec4 delta = texelFetch(uDelta, ivec2(k % ${DELTA_WIDTH}, k / ${DELTA_WIDTH}), 0);
     vec4 r0 = vec4(0.0), r1 = vec4(0.0), r2 = vec4(0.0);
@@ -72,6 +74,7 @@ const SKINNING = /* glsl */`
     vec2 o = vec2(mod(delta.w, 4096.0), floor(delta.w / 4096.0)) / 4095.0 * 2.0 - 1.0;
     vec3 n = vec3(o, 1.0 - abs(o.x) - abs(o.y));
     if (n.z < 0.0) n.xy = (1.0 - abs(n.yx)) * vec2(n.x < 0.0 ? -1.0 : 1.0, n.y < 0.0 ? -1.0 : 1.0);
+    tlBody = vec4(position, -n.z);
     facing = vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n));
 
     // Shaved heads: fold the hair away to nothing.
@@ -85,6 +88,8 @@ const VARYINGS = /* glsl */`
   flat varying vec4 vLook; // build, team, number, skin
   flat varying vec4 vHair; // colour, then 1 if shaved
   flat varying vec4 vExtra; // beard, then boot colour
+  flat varying vec4 vWear; // dirt in front, behind and on the knees, sweat
+  varying vec4 vBody; // place on the body at rest, metres, and how far this spot looks forwards
 `;
 
 const FADE = /* glsl */`
@@ -94,7 +99,7 @@ const FADE = /* glsl */`
 
 const SURFACE_PARS = /* glsl */`
   uniform highp sampler2DArray uSkin, uKit;
-  uniform sampler2D uCloth, uBoots, uHair, uFace, uNumbers;
+  uniform sampler2D uCloth, uBoots, uHair, uFace, uNumbers, uDirt;
   uniform vec3 uNumberColour[2];
   uniform float uSweat, uWet;
   float tlRough, tlFlesh = 0.0, tlShade = 1.0;
@@ -123,13 +128,16 @@ const SURFACE_PARS = /* glsl */`
 const SURFACE = /* glsl */`
   int tlPart = int(vPart + 0.5);
   vec2 tlUv = vSurface.xy, tlKit = vSurface.zw;
+  float tlSweat = max(uSweat, vWear.w);
+  // Seen from the front or the back, as mud lands there. Both sides have a pattern of their own.
+  vec4 tlGrime = texture2D(uDirt, vBody.xy * vec2(1.1, 0.9) + (vBody.w > 0.0 ? 0.0 : 0.43) + vLook.z * 0.17);
   if (tlPart == 0) {
     vec3 skin = texture(uSkin, vec3(tlUv, vLook.w)).rgb, grows = texture2D(uFace, tlUv).rgb;
     skin = mix(skin, vHair.rgb * 0.7, grows.r * 0.82);
     skin = mix(skin, skin * 0.35 + vHair.rgb * 0.25, grows.g * vExtra.x);
     skin = mix(skin, skin * 0.4 + vHair.rgb * 0.3, grows.b * (vHair.w > 0.5 ? 0.35 : 1.0));
     diffuseColor.rgb = skin * (1.0 - 0.12 * uWet);
-    tlRough = mix(0.55, 0.35, max(uSweat, uWet)); tlFlesh = 1.0;
+    tlRough = mix(0.55, 0.35, max(tlSweat, uWet)); tlFlesh = 1.0;
   }
   else if (tlPart == 5) {
     vec4 strand = texture2D(uHair, tlUv);
@@ -163,8 +171,28 @@ const SURFACE = /* glsl */`
       tlFold.z = sqrt(max(0.1, 1.0 - dot(tlFold.xy, tlFold.xy)));
       tlShade = fold.b;
     }
-    diffuseColor.rgb = cloth * mix(1.0, 0.75, uWet);
-    tlRough = mix(0.85, 0.45, uWet);
+    // Cloth goes dark where it sticks: down the chest and the spine, and under the arms.
+    float damp = 0.0;
+    if (tlPart == 1 && vWear.w > 0.3) {
+      vec2 spine = vec2(vBody.x / 0.11, (vBody.y - 1.32) / 0.2), pit = vec2((abs(vBody.x) - 0.19) / 0.07, (vBody.y - 1.3) / 0.13);
+      damp = smoothstep(0.25, 0.75, (exp(-dot(spine, spine)) + exp(-dot(pit, pit))) * (0.5 + tlGrime.b) * smoothstep(0.3, 1.0, vWear.w));
+    }
+    damp = max(damp, uWet);
+    diffuseColor.rgb = cloth * mix(1.0, 0.75, damp);
+    tlRough = mix(0.85, 0.45, damp);
+  }
+  if (tlPart != 6 && vWear.x + vWear.y + vWear.z > 0.005) {
+    // Belly, chest, thighs and forearms get most of it, the face next to none. Boots and socks have some of everything.
+    float ahead = smoothstep(-0.25, 0.35, vBody.w), high = 1.0 - 0.75 * smoothstep(1.45, 1.62, vBody.y), feet = smoothstep(0.42, 0.05, vBody.y);
+    vec2 knee = vec2((abs(vBody.x) - 0.17) / 0.09, (vBody.y - 0.5) / 0.1);
+    float dirt = mix(vWear.y, vWear.x, ahead) * high * (1.0 - 0.6 * feet);
+    dirt = max(dirt, min(1.0, vWear.z * 1.5) * ahead * exp(-dot(knee, knee))); dirt = max(dirt, 0.8 * feet * max(vWear.z, 0.6 * max(vWear.x, vWear.y)));
+    float smear = texture2D(uDirt, vBody.xy * vec2(6.0, 2.3) + 0.31).r, much = tlGrime.r * 0.62 + smear * 0.38;
+    float cover = smoothstep(0.86 - 0.8 * dirt, 1.08 - 0.62 * dirt, much) * step(0.01, dirt) * (0.5 + 0.25 * dirt);
+    // Grass and earth from a dry pitch, mud from a wet one.
+    vec3 stain = mix(mix(vec3(0.060, 0.078, 0.022), vec3(0.150, 0.105, 0.058), smoothstep(0.35, 0.65, tlGrime.g)), vec3(0.082, 0.052, 0.028), uWet);
+    diffuseColor.rgb = mix(diffuseColor.rgb, stain * (0.7 + 0.6 * smear), cover);
+    tlRough = mix(tlRough, mix(0.95, 0.4, uWet), cover); tlFlesh *= 1.0 - cover;
   }
   if (!gl_FrontFacing) diffuseColor.rgb *= 0.35;
 `;
@@ -192,7 +220,7 @@ export function createPlayerMaterial(shared: PlayerUniforms, level: LevelUniform
     v = put(v, '#include <beginnormal_vertex>', /* glsl */`
       vec3 tlPlace, objectNormal;
       tlSkin(tlPlace, objectNormal);
-      vSurface = vec4(uv.x, 1.0 - uv.y, kitUv); vPart = part; vFade = who.y; vLook = tlLook; vHair = tlHair; vExtra = tlExtra;`);
+      vSurface = vec4(uv.x, 1.0 - uv.y, kitUv); vPart = part; vFade = who.y; vLook = tlLook; vHair = tlHair; vExtra = tlExtra; vWear = tlWear; vBody = tlBody;`);
     shader.vertexShader = put(v, '#include <begin_vertex>', 'vec3 transformed = tlPlace;');
     let f = put(shader.fragmentShader, '#include <common>', `#include <common>\n${VARYINGS}${SURFACE_PARS}`);
     f = put(f, '#include <map_fragment>', FADE + SURFACE);

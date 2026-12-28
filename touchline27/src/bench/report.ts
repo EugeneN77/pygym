@@ -34,7 +34,7 @@ export interface DeviceInfo {
 }
 
 export const PRESET_NAMES: Record<QualityName, string> = { performance: 'Performance', balanced: 'Balanced', high: 'High', max: 'Max' };
-export const WEATHER_NAMES: Record<Weather, string> = { clear: 'clear', floodlit: 'night', rain: 'rain' };
+export const WEATHER_NAMES: Record<Weather, string> = { clear: 'clear', overcast: 'overcast', floodlit: 'night', rain: 'rain' };
 /** Frames per second each preset must reach: the middle frame, and the average of the slowest 1%. */
 const TARGETS: Record<QualityName, [number, number] | null> = { performance: [30, 30], balanced: [60, 45], high: [60, 50], max: null };
 

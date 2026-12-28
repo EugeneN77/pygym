@@ -33,12 +33,22 @@ const preset = (name: Weather, values: LightPreset) => defineConfig(`light.${nam
   haze100: [0, 0.9], towerShadow: [0, 1], contact: [0, 1], shadowBlur: [0, 8], bloom: [0, 1], wet: [0, 1],
 });
 
+/** Weathers by daylight, when the lamps are off. */
+export const DAY: Record<Weather, boolean> = { clear: true, overcast: true, floodlit: false, rain: false };
+
 export const LIGHT: Record<Weather, LightPreset> = {
   clear: preset('clear', {
     exposure: 1.7, key: 0xffd3a0, keyPower: 6.6, keyHeight: 22, rim: 0xffffff, rimPower: 0, ambient: 1.5,
     zenith: 0x3f74b8, horizon: 0xc4d3de, skyPower: 1.0, clouds: 0.45,
     haze: 0xc9d3da, hazePower: 0.8, haze100: 0.045, boards: 0.9, lamps: 0.7, stands: 1,
     towerShadow: 0, contact: 0.55, shadowBlur: 1.2, shafts: 0, bloom: 0.05, wet: 0,
+  }),
+  // Light from the whole sky: colours at their fullest, and shadows with no edge to them.
+  overcast: preset('overcast', {
+    exposure: 1.7, key: 0xfff8ea, keyPower: 1.7, keyHeight: 66, rim: 0xffffff, rimPower: 0, ambient: 1.7,
+    zenith: 0xa1a5a6, horizon: 0xcbccc8, skyPower: 1.0, clouds: 0.9,
+    haze: 0xc2c7c8, hazePower: 0.8, haze100: 0.06, boards: 0.9, lamps: 0.6, stands: 0.8,
+    towerShadow: 0, contact: 0.62, shadowBlur: 7, shafts: 0, bloom: 0.04, wet: 0,
   }),
   floodlit: preset('floodlit', {
     exposure: 1.5, key: 0xfff6e6, keyPower: 5, keyHeight: 44, rim: 0xe6efff, rimPower: 3.2, ambient: 1,

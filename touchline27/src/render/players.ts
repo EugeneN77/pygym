@@ -19,6 +19,8 @@ export interface PlayerLook {
 }
 
 const BOOTS = [0xf2f2f2, 0x1b1c20, 0xe8472b, 0x1f5fd0, 0xd9e021, 0xf2f2f2];
+/** Texels for each player in the texture of looks: who they are, their hair, beard and boots, and what the match has done to them. */
+const LOOKS = 4;
 /** Seconds a player takes to dissolve from one detail level to another. */
 const FADE_TIME = 0.25;
 /** Metres around a player's hips that hold the player and their shadow. */
@@ -43,7 +45,7 @@ export class PlayerRenderer {
 
   constructor(pack: PlayerPack, textures: PlayerTextures, private readonly maxPlayers: number) {
     this.pose = floats(new Float32Array(POSE_WIDTH * 4 * maxPlayers), POSE_WIDTH, maxPlayers);
-    this.looks = floats(new Float32Array(3 * 4 * maxPlayers), 3, maxPlayers);
+    this.looks = floats(new Float32Array(LOOKS * 4 * maxPlayers), LOOKS, maxPlayers);
     this.shown = new Uint8Array(maxPlayers).fill(255);
     this.from = new Uint8Array(maxPlayers);
     this.fade = new Float32Array(maxPlayers).fill(FADE_TIME);
@@ -79,16 +81,22 @@ export class PlayerRenderer {
   /** How sweaty players are, 0 to 1. */
   setSweat(sweat: number): void { this.shared.uSweat.value = sweat; }
 
+  /** What the match has done to everybody: four numbers each, as `WEAR` has them. */
+  setWear(amounts: ArrayLike<number>): void {
+    const data = this.looks.image.data as Float32Array; for (let i = 0; i < amounts.length; i++) data[(i >> 2) * LOOKS * 4 + 12 + (i & 3)] = amounts[i];
+    this.looks.needsUpdate = true;
+  }
+
   setLooks(looks: readonly PlayerLook[]): void {
     const data = this.looks.image.data as Float32Array, colour = new THREE.Color();
     looks.forEach((p, i) => {
       colour.set(p.hairColor);
       this.builds[i] = p.build;
-      data.set([p.build, p.team, p.number, p.skin, colour.r, colour.g, colour.b, p.bald ? 1 : 0], i * 12);
+      data.set([p.build, p.team, p.number, p.skin, colour.r, colour.g, colour.b, p.bald ? 1 : 0], i * LOOKS * 4);
       // Beards and boots vary from player to player, but one player always gets the same ones.
       const own = createRng(p.team * 100 + p.number).fork('looks');
       colour.set(own.pick(BOOTS));
-      data.set([own.pick([0.15, 0.3, 0.45, 0.9, 1]), colour.r, colour.g, colour.b], i * 12 + 8);
+      data.set([own.pick([0.15, 0.3, 0.45, 0.9, 1]), colour.r, colour.g, colour.b], i * LOOKS * 4 + 8);
     });
     this.looks.needsUpdate = true;
   }

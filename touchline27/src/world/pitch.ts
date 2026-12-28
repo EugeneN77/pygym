@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import type { QualityPreset } from '../config/quality';
 import { createRng, type Rng } from '../core/rng';
+import { cloudTexture, repeating } from '../render/clouds';
 import { patch } from '../render/shader';
 import { LINE_WIDTH, PITCH, pitchLines } from './pitchPlan';
+import { createTurfWear, TURF_WEAR, type TurfWear } from './turfWear';
 
 export { LINE_WIDTH, PITCH, pitchLines, POSTS } from './pitchPlan';
 
@@ -10,6 +12,8 @@ export interface Pitch {
   mesh: THREE.Object3D;
   /** 0 dry, 1 soaked with standing water. */
   setWet(v: number): void;
+  /** What the match has done to the turf. */
+  readonly wear: TurfWear;
   update(t: number): void;
   dispose(): void;
 }
@@ -31,7 +35,7 @@ function linesCode(): string {
 
 /** Turf colour at a point. The ground and the blades standing on it share this, so they always match. */
 const TURF = /* glsl */`
-  uniform sampler2D uTurf, uGround;
+  uniform sampler2D uTurf, uGround, uWear;
   uniform float uWet;
 
   /** Share of a pixel \`w\` metres wide that a painted stripe covers. */
@@ -51,13 +55,15 @@ const TURF = /* glsl */`
     ${linesCode()}
     return paint;
   }
-  /** Broad patches: x worn, y how low the ground lies, z colour drift. */
-  vec3 tlPatches(vec2 at) {
+  /** Broad patches: x worn, y how low the ground lies, z colour drift, w torn up in this match. */
+  vec4 tlPatches(vec2 at) {
     vec3 a = texture2D(uGround, at / 71.0).rgb, b = texture2D(uGround, at.yx / 23.0 + 0.37).rgb;
     float busy = 0.10 * exp(-dot(at, at) / 160.0) + 0.09 * exp(-pow(abs(abs(at.y) - 47.0) / 4.0, 2.0)) * smoothstep(26.0, 8.0, abs(at.x));
     float worn = smoothstep(0.66, 0.95, a.r * 0.45 + b.r * 0.55 + busy);
-    float low = texture2D(uGround, at / vec2(11.0, 7.0) + 0.61).g * 0.62 + a.g * 0.38 + 0.12 * worn;
-    return vec3(worn, low, a.b);
+    float gone = texture2D(uWear, at / vec2(${TURF_WEAR.width.toFixed(1)}, ${TURF_WEAR.length.toFixed(1)}) + 0.5).r, clod = texture2D(uGround, at / 2.9 + 0.17).g * 0.6 + texture2D(uGround, at.yx / 0.83).r * 0.4;
+    float torn = gone > 0.004 ? smoothstep(0.95 - gone * 1.15, 1.2 - gone * 0.95, clod) : 0.0;
+    float low = texture2D(uGround, at / vec2(11.0, 7.0) + 0.61).g * 0.62 + a.g * 0.38 + 0.12 * worn + 0.10 * torn;
+    return vec4(worn, low, a.b, torn);
   }
   /** +1 or -1 by mowing band, softened to 0 where bands are finer than a pixel. */
   float tlBand(float z, float w) {
@@ -65,14 +71,15 @@ const TURF = /* glsl */`
     return clamp(s / max(w * 0.63, 0.03), -1.0, 1.0);
   }
   /** \`fibre\` is 0 to 1 blade texture, \`eye\` points from the turf to the camera. */
-  vec3 tlTurf(vec2 at, vec2 w, float fibre, vec3 patches, vec3 eye) {
+  vec3 tlTurf(vec2 at, vec2 w, float fibre, vec4 patches, vec3 eye) {
     float band = tlBand(at.y, w.y);
     vec3 grass = mix(vec3(0.036, 0.074, 0.018), vec3(0.108, 0.186, 0.050), fibre);
     grass = mix(grass, grass * vec3(1.25, 1.06, 0.85), smoothstep(0.35, 0.75, patches.z) * 0.55);
     // Blades lean away in one band and towards you in the next.
     grass *= 1.0 + band * (0.05 + 0.24 * eye.z);
     grass = mix(grass, vec3(0.115, 0.108, 0.045) * (0.55 + 0.9 * fibre), patches.x * mix(0.6, 0.25, fibre));
-    float paint = tlLines(at, w);
+    grass = mix(grass, vec3(0.105, 0.070, 0.038) * (0.45 + 0.9 * fibre), patches.w * 0.85);
+    float paint = tlLines(at, w) * (1.0 - 0.8 * patches.w);
     grass = mix(grass, vec3(0.62, 0.64, 0.60) * (0.72 + 0.4 * fibre), paint * (0.72 + 0.28 * smoothstep(0.25, 0.6, fibre)));
     vec2 out2 = abs(at) - vec2(${(PITCH.halfWidth + APRON).toFixed(1)}, ${(PITCH.halfLength + PITCH.inGoal + APRON - 0.8).toFixed(1)});
     float apron = clamp(max(out2.x, out2.y) / max(max(w.x, w.y), 0.02) + 0.5, 0.0, 1.0);
@@ -97,8 +104,10 @@ const RIPPLES = /* glsl */`
 
 export function createPitch(seed: number, quality: QualityPreset): Pitch {
   const rng = createRng(seed).fork('pitch');
-  const turf = turfTexture(rng.fork('blades')), ground = groundTexture(rng.fork('ground'));
-  const shared = { uTurf: { value: turf }, uGround: { value: ground }, uWet: { value: 0 }, uTime: { value: 0 } };
+  const turf = turfTexture(rng.fork('blades')), ground = cloudTexture(rng.fork('ground'));
+  const wear = createTurfWear(), worn = new THREE.DataTexture(wear.data, TURF_WEAR.across, TURF_WEAR.along, THREE.RedFormat, THREE.UnsignedByteType); let seen = wear.version;
+  worn.minFilter = worn.magFilter = THREE.LinearFilter; worn.needsUpdate = true;
+  const shared = { uTurf: { value: turf }, uGround: { value: ground }, uWear: { value: worn }, uWet: { value: 0 }, uTime: { value: 0 } };
   const group = new THREE.Group();
 
   const material = new THREE.MeshStandardMaterial({ roughness: 0.95 });
@@ -112,7 +121,7 @@ export function createPitch(seed: number, quality: QualityPreset): Pitch {
       '#include <common>': `#include <common>\nvarying vec3 vAt;\n${TURF}${RIPPLES}`,
       '#include <map_fragment>': /* glsl */`
         vec2 tlAt = vAt.xz, tlW = max(fwidth(tlAt), vec2(1e-4));
-        vec3 tlEye = normalize(cameraPosition - vAt), tlPatch = tlPatches(tlAt);
+        vec3 tlEye = normalize(cameraPosition - vAt); vec4 tlPatch = tlPatches(tlAt);
         vec4 near = texture2D(uTurf, tlAt / ${TILE.toFixed(2)}), wide = texture2D(uTurf, vec2(tlAt.y, -tlAt.x) / 7.3 + 0.21);
         float tlFibre = clamp(near.b * 0.72 + wide.b * 0.42 - 0.05, 0.0, 1.0);
         diffuseColor.rgb = tlTurf(tlAt, tlW, tlFibre, tlPatch, tlEye);
@@ -135,11 +144,11 @@ export function createPitch(seed: number, quality: QualityPreset): Pitch {
   if (blades) group.add(blades);
 
   return {
-    mesh: group,
+    mesh: group, wear,
     setWet(v) { shared.uWet.value = v; },
-    update(t) { shared.uTime.value = t; },
+    update(t) { shared.uTime.value = t; if (seen !== wear.version) { seen = wear.version; worn.needsUpdate = true; } },
     dispose() {
-      plane.geometry.dispose(); material.dispose(); turf.dispose(); ground.dispose();
+      plane.geometry.dispose(); material.dispose(); turf.dispose(); ground.dispose(); worn.dispose();
       if (blades) { blades.geometry.dispose(); (blades.material as THREE.Material).dispose(); }
       group.removeFromParent();
     },
@@ -179,8 +188,8 @@ function createBlades(radius: number, rng: Rng, shared: Record<string, { value: 
         vec2 root = tuft.xy + floor((cameraPosition.xz - tuft.xy) / tile + 0.5) * tile;
         float away = distance(cameraPosition, vec3(root.x, 0.0, root.y));
         vec2 inside = step(abs(root), vec2(${(PITCH.halfWidth + APRON - 0.1).toFixed(1)}, ${(PITCH.halfLength + PITCH.inGoal + APRON - 0.9).toFixed(1)}));
-        vec3 patches = tlPatches(root);
-        float size = smoothstep(uRadius, uRadius * 0.6, away) * inside.x * inside.y * (1.0 - 0.75 * patches.x);
+        vec4 patches = tlPatches(root);
+        float size = smoothstep(uRadius, uRadius * 0.6, away) * inside.x * inside.y * (1.0 - 0.75 * patches.x) * (1.0 - 0.9 * patches.w);
         float turn = own * 40.0 + position.z * 2.1, tall = mix(0.022, 0.044, fract(own * 17.0 + position.z * 0.37)) * size;
         vec2 dir = vec2(cos(turn), sin(turn));
         // Blades widen a little with distance so that they never fall between pixels.
@@ -231,32 +240,4 @@ function turfTexture(rng: Rng): THREE.DataTexture {
     out[o + 2] = h(x, y); out[o + 3] = 255;
   }
   return repeating(out, SIZE);
-}
-
-/** Three independent layers of soft cloudy noise that tile. */
-function groundTexture(rng: Rng): THREE.DataTexture {
-  const size = 256, out = new Uint8Array(size * size * 4).fill(255);
-  for (let c = 0; c < 3; c++) {
-    const sum = new Float32Array(size * size);
-    for (const [cells, weight] of [[4, 0.5], [9, 0.28], [21, 0.15], [47, 0.07]]) {
-      const grid = Float32Array.from({ length: cells * cells }, () => rng.next());
-      const at = (x: number, y: number) => grid[(y % cells) * cells + (x % cells)], ease = (t: number) => t * t * (3 - 2 * t);
-      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-        const gx = (x / size) * cells, gy = (y / size) * cells, ix = Math.floor(gx), iy = Math.floor(gy), fx = ease(gx - ix), fy = ease(gy - iy);
-        const top = at(ix, iy) * (1 - fx) + at(ix + 1, iy) * fx, low = at(ix, iy + 1) * (1 - fx) + at(ix + 1, iy + 1) * fx;
-        sum[y * size + x] += weight * (top * (1 - fy) + low * fy);
-      }
-    }
-    // Stretch to the full range so that thresholds mean the same for every seed.
-    const sorted = sum.slice().sort(), lo = sorted[Math.floor(sorted.length * 0.01)], hi = sorted[Math.floor(sorted.length * 0.99)];
-    for (let i = 0; i < sum.length; i++) out[i * 4 + c] = Math.max(0, Math.min(255, ((sum[i] - lo) / (hi - lo)) * 255));
-  }
-  return repeating(out, size);
-}
-
-function repeating(data: Uint8Array, size: number): THREE.DataTexture {
-  const t = new THREE.DataTexture(data, size, size, THREE.RGBAFormat, THREE.UnsignedByteType);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
-  t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
-  return t;
 }

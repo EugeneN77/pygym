@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LIGHT, rainfall, type Weather } from '../config/light';
+import { DAY, LIGHT, rainfall, type Weather } from '../config/light';
 import type { QualityPreset } from '../config/quality';
 import { createRng } from '../core/rng';
 
@@ -21,7 +21,7 @@ export function createWeather(scene: THREE.Scene, weather: Weather, lamps: reado
     m.name = name; m.frustumCulled = false; m.renderOrder = order; m.matrixAutoUpdate = false;
     group.add(m); own.push(m);
   };
-  if (weather !== 'clear') {
+  if (!DAY[weather]) {
     if (q.lightShafts) add(beams(lamps), beamMaterial(look.shafts), 'light beams', 30);
     add(glows(lamps), glowMaterial(look.shafts), 'lamp glow', 31);
   }
