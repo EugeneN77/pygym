@@ -1,6 +1,7 @@
 /** A whole match, one sixtieth of a second at a time. No graphics, no clock on the wall, and no chance that is not seeded. */
 import { rules } from '../config/rules';
 import { stream } from '../core/rng';
+import { moveBall } from './ball';
 import { useStick } from './buttons';
 import { enter, onward, STEP } from './flow';
 import { move, separate } from './movement';
@@ -58,7 +59,7 @@ export function createMatch(setup: MatchSetup): Match {
       state.time += STEP; state.phaseTime += STEP;
       if (state.phase === 'halfTime' && state.phaseTime >= rules.halfTimePause) startSecondHalf(state);
       if (!setup.autoplay) useStick(state, input);
-      move(state); separate(state.players, STEP);
+      move(state); separate(state.players, STEP); moveBall(state, STEP);
       tick(state);
     },
     buttons(): Buttons { return { main: null, left: null, right: null, read: null }; },

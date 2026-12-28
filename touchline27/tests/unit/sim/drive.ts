@@ -3,9 +3,11 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { expect } from 'vitest';
 import { hypot } from '../../../src/core/math';
+import { stream } from '../../../src/core/rng';
+import { gather, launch, reachable, stepBall } from '../../../src/sim/ball';
 import { createMatch, endPlay, enter, IDLE, STEP } from '../../../src/sim/match';
 import { move, separate, steer, topSpeed } from '../../../src/sim/movement';
-import type { Input, Match, MatchSetup, MatchState, Phase, PlayerState, SimEvent } from '../../../src/sim/types';
+import type { BallState, Input, Match, MatchSetup, MatchState, Phase, PlayerState, SimEvent } from '../../../src/sim/types';
 
 declare module 'vitest' {
   interface Matchers<R extends void | Promise<void> = void | Promise<void>, T = unknown> { toBeWithin(min: number, max: number): R }
@@ -96,6 +98,43 @@ export function settledSpeed(input: Partial<Input>): number {
   Object.assign(p, { x: 0, z: 40 }); Object.assign(m.state.ball, { holder: 1, state: 'held' }); m.state.selected = 1;
   play(m, 5, input); return hypot(p.vx, p.vz);
 }
+
+// The ball
+
+const freshBall = (seed = 27): BallState => Object.assign(openPlayWith({}).state.ball, { odd: stream(seed, 'bounce'), state: 'kick' });
+interface Flight { ball: BallState; aim: { x: number; z: number }; seconds: number; gravity: number; highest: number; landing: { x: number; z: number; after: number }; before: { up: number; forward: number } }
+/** A ball kicked from the hand towards the left, followed until the step in which it lands. */
+export function kicked(range: number, height: number, seed?: number): Flight {
+  const ball = freshBall(seed), aim = { x: -range * 0.6, z: -range * 0.8 }, seconds = launch(ball, [0, 0.6, 0], aim.x, aim.z, height);
+  let highest = 0, gravity = 0, after = 0, was = { ...ball };
+  while (ball.bounces === 0) { was = { ...ball }; stepBall(ball, STEP); after += STEP; if (ball.bounces === 0) { gravity = (ball.vy - was.vy) / STEP; highest = Math.max(highest, ball.y); } }
+  // Where the straight line from the step before meets the ground.
+  const u = (was.y - 0.095) / -was.vy;
+  return { ball, aim, seconds, gravity, highest, landing: { x: was.x + was.vx * u, z: was.z + was.vz * u, after: after - STEP + u }, before: { up: was.vy - 9.81 * u, forward: hypot(was.vx, was.vz) } };
+}
+export function bounce({ ball, before }: Flight): { up: number; forward: number } {
+  // Speed upwards at the ground, from the height and speed at the end of the step.
+  return { up: Math.sqrt(ball.vy ** 2 + 2 * 9.81 * (ball.y - 0.095)) / -before.up, forward: hypot(ball.vx, ball.vz) / before.forward };
+}
+/** How far to the right of its first path the ball comes to rest, metres. */
+export function hopsOf(seed: number): number {
+  const { ball } = kicked(30, 12, seed); for (let i = 0; i < 900; i++) stepBall(ball, STEP);
+  return ball.x * 0.8 - ball.z * 0.6;
+}
+export function rolling(speed: number): { stopsAfter: number; height: number } {
+  const ball = Object.assign(freshBall(), { x: 0, y: 0.095, z: 0, vx: speed, vy: 0, vz: 0, bounces: 1, state: 'loose' }); let t = 0;
+  while (hypot(ball.vx, ball.vy, ball.vz) > 0 && t < 30) { stepBall(ball, STEP); t += STEP; }
+  return { stopsAfter: t, height: ball.y };
+}
+export function pickedUpBy({ away, height = 0.095, ...player }: { away: number; height?: number } & Partial<PlayerState>): boolean {
+  const { state } = openPlayWith({}), p = Object.assign(state.players[3], { x: 0, z: 0 }, player);
+  Object.assign(state.ball, { x: away, y: height, z: 0, holder: -1, state: 'loose' });
+  if (!reachable(state, p)) return false;
+  gather(state, p, 'pickUp'); return state.ball.holder === 3 && state.ball.state === 'held';
+}
+/** The user's shirt 10 runs up the screen with the ball. */
+export function running(seconds: number): Match { const m = openPlayWith({}); Object.assign(m.state.ball, { holder: 1, state: 'held' }); return play(m, seconds, { y: 1, x: 0.3 }); }
+export function gapToHolder({ state: { ball, players } }: Match): number { const p = players[ball.holder]; return hypot(ball.x - p.x, ball.z - p.z); }
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 export function sources(folder: string): [file: string, text: string][] {

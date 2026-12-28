@@ -26,3 +26,21 @@ export const running = defineConfig('running', {
   fastest: [7, 11], slow: [0.4, 1], byPace: [0, 0.01], speedUp: [2, 12], brake: [3, 15], grip: [3, 20], cutAngle: [20, 90], cutSpeed: [2, 9], cutTime: [0.1, 0.5],
   cutCost: [0, 0.6], cutCostMore: [0, 0.8], cutGrip: [1, 10], shuffle: [0, 5], turning: [2, 20], room: [0.4, 1.2], roomDown: [0.2, 1], tiredCost: [0, 0.4], tires: [10, 600], rests: [10, 600], deadZone: [0, 0.4],
 });
+
+/** The ball in the air, on the turf and in the hands. Metres and seconds. */
+export const handling = defineConfig('handling', {
+  gravity: 9.81,
+  /** Shares of its speed that a bounce keeps, and how far a later bounce throws it aside, as a share of its speed. */
+  bounceUp: 0.42, bounceOn: 0.51, hop: 0.45,
+  /** Height of the middle of a ball that lies on its side. */
+  lies: 0.095,
+  /** What the grass takes from a rolling ball, m/s², and the upward speed below which it no longer bounces. */
+  rolls: 3.2, settles: 0.9,
+  /** How near a ball has to be to pick it up, how high up hands go for it, and how long it takes. */
+  reach: 0.9, high: 2.3, pickUp: 0.25,
+  /** Where a carrier holds it: ahead, to the right, and up. */
+  holdAhead: 0.2, holdRight: 0.16, holdHeight: 1.05,
+}, {
+  gravity: [9, 10.5], bounceUp: [0, 0.9], bounceOn: [0, 1], hop: [0, 1], lies: [0.05, 0.2], rolls: [0.5, 10], settles: [0.1, 3], reach: [0.3, 2], high: [1.5, 3], pickUp: [0.05, 1],
+  holdAhead: [0, 0.5], holdRight: [0, 0.4], holdHeight: [0.7, 1.4],
+});
