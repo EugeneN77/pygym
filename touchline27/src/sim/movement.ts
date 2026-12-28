@@ -1,0 +1,73 @@
+/** Running with weight: nobody is at top speed at once, stops dead or turns on the spot. */
+import { running } from '../config/play';
+import { clamp, hypot, smooth, wrapAngle } from '../core/math';
+import { emit, STEP } from './flow';
+import type { MatchState, PlayerState } from './types';
+
+const CUT = running.cutAngle * Math.PI / 180;
+
+/** m/s for a Pace rating. */
+export const topSpeed = (pace: number, factor = 1): number => running.fastest * (running.slow + running.byPace * pace) * factor;
+
+/**
+ * Changes a player's velocity and facing for one step towards the velocity they wish for, m/s. `face` is a heading they want to
+ * look along when they are slow, or null for the way they go.
+ */
+export function steer(p: PlayerState, wishX: number, wishZ: number, face: number | null, dt: number): void {
+  const wish = hypot(wishX, wishZ), speed = hypot(p.vx, p.vz);
+  if (speed < 0.5) {
+    // From standing, anybody can set off any way.
+    const dx = wishX - p.vx, dz = wishZ - p.vz, off = hypot(dx, dz), most = (wish > speed ? running.speedUp : running.brake) * dt, k = off > most ? most / off : 1;
+    p.vx += dx * k; p.vz += dz * k;
+  } else {
+    const way = Math.atan2(p.vx, -p.vz), turn = wish > 0.05 ? wrapAngle(Math.atan2(wishX, -wishZ) - way) : 0, wide = Math.abs(turn);
+    if (p.plant <= 0 && wide > CUT && speed > running.cutSpeed) p.plant = running.cutTime;
+    const planted = p.plant > 0, turned = Math.min(wide, running.grip * (planted ? running.cutGrip : 1) / speed * dt) * Math.sign(turn);
+    // A foot that pushes sideways cannot push ahead, and whoever wants to go back has to brake first.
+    const ahead = 1 - smooth((wide - 0.6) / 1.2), want = wish * ahead, top = topSpeed(p.pace);
+    let now = speed;
+    if (planted) now = Math.max(0, now - speed * (running.cutCost + running.cutCostMore * clamp((wide - CUT) / (Math.PI - CUT), 0, 1)) / running.cutTime * dt);
+    else if (want > now) now = Math.min(want, now + running.speedUp * Math.max(0, 1 - (now / top) ** 2) * (1 - Math.min(1, wide / 1.2)) * dt);
+    if (want < now) now = Math.max(want, now - running.brake * dt);
+    p.vx = Math.sin(way + turned) * now; p.vz = -Math.cos(way + turned) * now;
+  }
+  if (p.plant > 0) p.plant = Math.max(0, p.plant - dt);
+  const pace = hypot(p.vx, p.vz), aim = face !== null && pace < running.shuffle ? face : pace > 0.3 ? Math.atan2(p.vx, -p.vz) : p.facing;
+  p.facing = wrapAngle(p.facing + clamp(wrapAngle(aim - p.facing), -running.turning * dt, running.turning * dt));
+}
+
+/** How fast somebody can go now, m/s, given how spent they are. */
+export const canRun = (p: PlayerState, factor = 1): number => topSpeed(p.pace, factor) * (1 - running.tiredCost * p.tired);
+
+/** Moves everybody who is on their own feet by one step, and lets time pass for all. */
+export function move(state: MatchState): void {
+  for (const p of state.players) {
+    if (p.lock > 0) p.lock = Math.max(0, p.lock - STEP);
+    const pace = hypot(p.vx, p.vz) / topSpeed(p.pace);
+    p.tired = clamp(p.tired + (pace > 0.45 ? pace * pace * pace / running.tires : -(1 - pace) / running.rests) * STEP, 0, 1);
+    if (p.mode !== 'free' && p.mode !== 'busy') continue;
+    const before = p.plant;
+    const turn = Math.atan2(p.wishX, -p.wishZ) - Math.atan2(p.vx, -p.vz);
+    steer(p, p.wishX, p.wishZ, p.look, STEP);
+    if (p.plant > before) emit(state, { type: 'evade', player: p.id, how: 'cut', side: Math.sin(turn) > 0 ? 'R' : 'L' });
+    p.x += p.vx * STEP; p.z += p.vz * STEP;
+  }
+}
+
+/** Nobody runs through anybody: bodies push each other aside, and whoever is on the ground stays where they are. */
+export function separate(players: PlayerState[], dt: number): void {
+  const most = 2.5 * dt;
+  for (let i = 0; i < players.length; i++) {
+    const a = players[i], movesA = a.mode === 'free' || a.mode === 'busy';
+    for (let j = i + 1; j < players.length; j++) {
+      const b = players[j], movesB = b.mode === 'free' || b.mode === 'busy';
+      if (!movesA && !movesB) continue;
+      const dx = b.x - a.x, dz = b.z - a.z, room = a.mode === 'down' || b.mode === 'down' ? running.roomDown : running.room, d2 = dx * dx + dz * dz;
+      if (d2 >= room * room) continue;
+      const far = Math.sqrt(d2), nx = far > 1e-6 ? dx / far : 1, nz = far > 1e-6 ? dz / far : 0, closing = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;
+      const push = Math.min(room - far, most) / (movesA && movesB ? 2 : 1), stop = closing < 0 ? closing / (movesA && movesB ? 2 : 1) : 0;
+      if (movesA) { a.x -= nx * push; a.z -= nz * push; a.vx += nx * stop; a.vz += nz * stop; }
+      if (movesB) { b.x += nx * push; b.z += nz * push; b.vx -= nx * stop; b.vz -= nz * stop; }
+    }
+  }
+}

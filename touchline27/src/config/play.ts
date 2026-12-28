@@ -1,0 +1,28 @@
+import { defineConfig } from './define';
+
+/** Running. Metres, seconds, degrees. */
+export const running = defineConfig('running', {
+  /** Top speed is this × (slow + byPace × Pace), m/s. */
+  fastest: 9.0, slow: 0.70, byPace: 0.0037,
+  /** Speeding up from standing, braking, and turning, m/s². */
+  speedUp: 6, brake: 7.5, grip: 8,
+  /** A turn over this many degrees above this speed plants a foot for this long. */
+  cutAngle: 50, cutSpeed: 5, cutTime: 0.22,
+  /** Shares of speed that a cut costs: at cutAngle, and what a turn right round adds. */
+  cutCost: 0.2, cutCostMore: 0.55,
+  /** How much better than usual a planted foot grips. */
+  cutGrip: 4.5,
+  /** Below this speed players face what they look at instead of the way they go, m/s. */
+  shuffle: 2.5,
+  /** How fast they turn their body, radians a second. */
+  turning: 9,
+  /** Room between two bodies, and between a runner and somebody on the ground. */
+  room: 0.62, roomDown: 0.5,
+  /** What being spent costs at top speed, and seconds of sprinting until it is so, and of rest until it is over. */
+  tiredCost: 0.08, tires: 90, rests: 70,
+  /** A stick pushed less than this does nothing. */
+  deadZone: 0.12,
+}, {
+  fastest: [7, 11], slow: [0.4, 1], byPace: [0, 0.01], speedUp: [2, 12], brake: [3, 15], grip: [3, 20], cutAngle: [20, 90], cutSpeed: [2, 9], cutTime: [0.1, 0.5],
+  cutCost: [0, 0.6], cutCostMore: [0, 0.8], cutGrip: [1, 10], shuffle: [0, 5], turning: [2, 20], room: [0.4, 1.2], roomDown: [0.2, 1], tiredCost: [0, 0.4], tires: [10, 600], rests: [10, 600], deadZone: [0, 0.4],
+});

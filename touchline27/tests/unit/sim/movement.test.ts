@@ -1,0 +1,16 @@
+import { expect, test } from 'vitest';
+import { topSpeed } from '../../../src/sim/movement';
+import { closestPair, crowded, evadesIn, facingAfter, longestStride, reversed, settledSpeed, speedAfterTurn, stoppingDistance, timeTo } from './drive';
+
+test('pace 99 tops out near 9.6 m/s', () => { expect(topSpeed(99)).toBeCloseTo(9.6, 1); expect(topSpeed(82)).toBeCloseTo(9.03, 2); });
+test('nobody reaches top speed at once or stops dead', () => { expect(timeTo(0.95, 90)).toBeGreaterThan(1.8); expect(timeTo(0.95, 90)).toBeLessThan(3.5); expect(stoppingDistance(9)).toBeGreaterThan(4); });
+test('a sharp cut above 5 m/s costs speed, a gentle curve does not', () => { expect(speedAfterTurn(8, 80)).toBeLessThan(6.4); expect(speedAfterTurn(8, 15)).toBeGreaterThan(7.6); });
+test('a sharp cut is told once, with its side', () => {
+  expect(evadesIn(8, 80)).toEqual([{ type: 'evade', player: 1, how: 'cut', side: 'R' }]); expect(evadesIn(8, -80)).toMatchObject([{ side: 'L' }]);
+  expect(evadesIn(8, 30)).toEqual([]); expect(evadesIn(3, 80)).toEqual([]);
+});
+test('turning right round ends in a run the other way, without a jump', () => { const r = reversed(8, 3); expect(r.vz).toBeGreaterThan(6); expect(r.mostChange).toBeLessThan(1); });
+test('bodies never share the same ground', () => { expect(closestPair(crowded(14, 5))).toBeGreaterThan(0.55); expect(longestStride(14, 5)).toBeLessThan(0.3); });
+test('half the stick is half the speed', () => expect(settledSpeed({ y: 0.5 }) / settledSpeed({ y: 1 })).toBeCloseTo(0.5, 1));
+test('a thumb that only rests on the stick moves nobody', () => expect(settledSpeed({ y: 0.1 })).toBeLessThan(0.01));
+test('somebody slow faces what they look at, somebody fast the way they run', () => { expect(facingAfter({ speed: 1.5, look: 1 })).toBeCloseTo(1, 1); expect(facingAfter({ speed: 7, look: 1 })).toBeCloseTo(0, 1); });
