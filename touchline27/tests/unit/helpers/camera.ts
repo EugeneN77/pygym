@@ -10,7 +10,9 @@ import { planStadium, type StadiumPlan } from '../../../src/world/stadiumPlan';
 import { breakaway, opponentsAtGoal, untilConversion } from '../sim/drive';
 
 type P = readonly [number, number, number];
-export interface Frame { mode: CameraMode; at: number; open: boolean; eye: Vector3; target: Vector3; fov: number; carrier: P | null; ball: P; flying: boolean; landing: P | null; players: P[]; cut: boolean }
+export interface Frame { mode: CameraMode; at: number; open: boolean; eye: Vector3; target: Vector3; fov: number; carrier: P | null; ball: P; flying: boolean; landing: P | null; players: P[]; cut: boolean;
+  /** Feet of the player whom the user controls, and what the picture is of: the wait for an opponent's kick-off or drop-out, a kick in play, the wait after a conversion, or the end of a half. */
+  you: P; what: 'theirRestart' | 'kick' | 'converted' | 'end' | null }
 export type Film = Frame[] & { fastest: number; sharpest: number; lowest: number; insideStand: number };
 const plan = planStadium(1, stadium), DIFFICULTY = ['easy', 'medium', 'hard', 'expert'] as const;
 
@@ -28,16 +30,20 @@ export function* fullMatch(seed: number, more: Partial<MatchSetup> = {}): Genera
 export function* highBalls(): Generator<Match> { for (let seed = 1; seed <= 6; seed++) yield* fullMatch(seed); }
 
 export function cameraOver(match: Iterable<Match>): Film {
-  let camera = createMatchCamera(plan), last: Match | null = null; const film = Object.assign([] as Frame[], { fastest: 0, sharpest: 0, lowest: 99, insideStand: 0 }), was = [new Vector3(), new Vector3()]; let since = 0;
+  let camera = createMatchCamera(plan), last: Match | null = null; const film = Object.assign([] as Frame[], { fastest: 0, sharpest: 0, lowest: 99, insideStand: 0 }), was = [new Vector3(), new Vector3()]; let since = 0, converted = false;
   for (const m of match) {
     const { state, events } = m, { ball } = state; if (m !== last) { camera = createMatchCamera(plan); last = m; since = 0; }
     camera.update(state, events, STEP);
-    const cut = since === 0 || events.some((e: SimEvent) => e.type === 'setPiece'), eye = camera.eye.clone(); if (cut) since = 0;
+    // It cuts when everybody has been moved, and to the wide picture at the end of a half.
+    const cut = since === 0 || events.some((e: SimEvent) => e.type === 'setPiece') || camera.mode === 'end' && film[film.length - 1]?.mode !== 'end', eye = camera.eye.clone(); if (cut) since = 0;
     if (since > 0) film.fastest = Math.max(film.fastest, eye.distanceTo(was[0]) / STEP);
     if (since > 1) film.sharpest = Math.max(film.sharpest, eye.clone().sub(was[0]).sub(was[0].clone().sub(was[1])).length() / STEP ** 2);
     since++; was[1].copy(was[0]); was[0].copy(eye); film.lowest = Math.min(film.lowest, eye.y); film.insideStand += Number(inStand(plan, eye));
     const at = (i: number): P => [state.players[i].x, 1, state.players[i].z];
+    if (state.phase === 'conversion') converted = true; else if (cut || state.phase === 'open') converted = false;
+    const { restart, kick, phase } = state, ends = phase === 'halfTime' || phase === 'fullTime', theirs = phase === 'restart' && restart?.team === 1 && !kick?.launched && !state.next;
     film.push({
+      you: [state.players[state.selected].x, 0, state.players[state.selected].z], what: ends ? 'end' : converted && phase !== 'conversion' ? 'converted' : theirs ? 'theirRestart' : ball.state === 'kick' && phase === 'open' ? 'kick' : null,
       mode: camera.mode, at: state.time, open: state.phase === 'open' || state.phase === 'tackle', eye, target: camera.target.clone(), fov: camera.fov, carrier: ball.state === 'held' && ball.holder >= 0 ? at(ball.holder) : null,
       ball: [ball.x, ball.y, ball.z], flying: ball.state === 'kick' && ball.bounces === 0 && Math.abs(ball.z) < PITCH.halfLength + PITCH.inGoal, landing: state.landing ? [state.landing.x, 0, state.landing.z] : null, players: state.players.map((_, i) => at(i)), cut,
     });
@@ -79,4 +85,20 @@ export function cameraAt(x: number, z: number, phase: Match['state']['phase'] = 
   for (let i = 0; i < 300; i++) camera.update(state, [], STEP);
   const f = { eye: camera.eye, target: camera.target, fov: camera.fov } as Frame;
   return { yaw: Math.atan2(camera.target.x - camera.eye.x, camera.eye.z - camera.target.z) * 180 / Math.PI, eye: camera.eye, inPicture: inside(f, [x, 1, z], 0.97) };
+}
+
+/** In how many of the pictures of one kind the user sees their own player down to the feet, on the phone. */
+export function shareWithYou(film: Film, what: Frame['what']): number {
+  const all = film.filter(f => f.what === what), wide = 19.5 / 16; expect0(all.length);
+  return all.filter(f => { const [x, y] = seen(f, f.you); return Math.abs(x) <= wide && Math.abs(y) <= 0.98; }).length / all.length;
+}
+/** The furthest that the camera goes during one stretch of pictures of one kind, metres, and how many such stretches there are. */
+export function strays(film: Film, what: Frame['what']): { most: number; times: number } {
+  let from: Vector3 | null = null, most = 0, times = 0;
+  for (const f of film) { if (f.what !== what) { from = null; continue; } if (!from) { from = f.eye; times++; } most = Math.max(most, f.eye.distanceTo(from)); }
+  return { most, times };
+}
+/** How close the camera is to the nearer of the posts at which that side kicks, seen from above, metres. */
+export function fromPosts(film: Film): number {
+  const { eye, ball } = film[film.length - 1], z = Math.sign(ball[2]) * PITCH.halfLength; return Math.min(...[-1, 1].map(s => Math.hypot(eye.x - s * POSTS.gap / 2, eye.z - z)));
 }

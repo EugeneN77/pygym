@@ -10,6 +10,8 @@ const BOARD = 8, BOARD_HEIGHT = 0.95;
 /** Sheet of sponsor boards (2 across, 5 down) with the big screen underneath. */
 const SHEET = { width: 2048, height: 1024, row: 128, rows: 5 };
 
+/** How far from the camera a post is gone, and from where on it is whole, metres. */
+export const POSTS_FADE = [9, 12] as const;
 export interface Stadium {
   group: THREE.Group;
   /** Brightness of the boards and screens, of the floodlight lamps, and of the light that reaches the stands. */
@@ -38,6 +40,12 @@ export function buildStadium(plan: StadiumPlan): Stadium {
   const seatPaint = new THREE.MeshStandardMaterial({ map: seatRow, roughness: 0.6 });
   const glow = new THREE.MeshBasicMaterial({ map: sheet }), lamp = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 });
+  // The match camera passes the posts from above when a kick goes deep. One right before the lens gives way, bit by bit. The shot from behind the posts keeps further away.
+  paint.onBeforeCompile = shader => {
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWhere;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWhere = position;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWhere;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      if (cameraPosition.y > 3.5 && smoothstep(${POSTS_FADE[0].toFixed(1)}, ${POSTS_FADE[1].toFixed(1)}, distance(vWhere.xz, cameraPosition.xz)) < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) + 0.001) discard;`);
+  };
 
   const group = new THREE.Group();
   const add = (b: MeshBuilder, m: THREE.Material, name: string, shadow: boolean) => {

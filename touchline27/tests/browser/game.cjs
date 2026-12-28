@@ -110,6 +110,18 @@ async function display() {
   all('the meter only for the own kick at goal', l => l.meterShown === l.aims); all('its green part is as wide as the goal', l => Math.abs(l.green - Math.min(1, 2.72 / l.meter.spread)) < 0.01, looks.filter(l => l.meterShown));
   all('no power without a kick', l => l.bar === l.power > 0); all('nothing on the buttons, on each other or off the screen', l => l.overlaps.length === 0); all('nobody is drawn with bones that were not moved', l => !l.coarse);
 
+  // No match is sure to have a scrum. So somebody takes the ball back over their own dead-ball line, once on each side.
+  for (const team of [0, 1]) {
+    await go('?still=1&auto=1&seed=7'); await page.click('.ball');
+    const seen = await page.evaluate(team => {
+      const seenSign = () => { const e = document.querySelector('.hud .call'); return e && !e.hidden ? e.textContent : ''; }, { play, advance } = window.__tl27, s = play.session.match.state, list = [], theirs = () => s.phase === 'open' && s.ball.state === 'held' && s.players[s.ball.holder].team !== team;
+      for (let n = 0; n < 7200 && !theirs(); n++) advance(1); if (!theirs()) return list;
+      const p = s.players[s.ball.holder]; p.x = s.ball.x = 6; p.z = s.ball.z = team === 0 ? -57.5 : 57.5;
+      for (let n = 0; n < 60 && (n < 8 || s.phase === 'scrum'); n++) { advance(15); if (s.setPiece?.kind === 'scrum') list.push({ ...window.look(), sign: seenSign(), bound: s.setPiece.who.length, held: s.setPiece.who.every(i => s.players[i].mode === 'bound') }); } return list;
+    }, team), side = ['South Africa', 'New Zealand'][team];
+    all(`scoreboard in a scrum for ${side}`, l => l.status.includes('Scrum') && l.score === l.real, seen); all('six players hold on to each other', l => l.bound === 6 && l.held, seen);
+    all('nothing on the buttons, on each other or off the screen', l => l.overlaps.length === 0, seen); all('nobody is drawn with bones that were not moved', l => !l.coarse, seen); check('a sign says whose scrum it is', seen.some(l => l.sign === `Scrum${['RSA', 'NZL'][team]}`), seen.map(l => l.sign).join('|'));
+  }
   // A real key makes a real kick.
   await go('?still=1&seed=2&receive=1'); await page.click('.ball');
   const ready = await page.evaluate(() => { const { play, advance } = window.__tl27, m = play.session.match; for (let n = 0; n < 7200; n++) { if (m.state.phase === 'open' && m.state.ball.holder >= 0 && m.buttons().main?.id === 'kick' && m.buttons().main.enabled) return true; advance(1); } return false; });

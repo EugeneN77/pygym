@@ -28,7 +28,7 @@ export function guideOf(state: MatchState): { fromX: number; fromZ: number; toX:
 }
 
 /** Every mark is drawn twice by the same call: once on the turf, and faintly in front of whatever hides it. */
-const MOST = 6, THROUGH = 0.25;
+const MOST = 6, THROUGH = 0.12;
 /** So much brighter than the turf that the colour comes through the grading as it was meant. */
 const BRIGHT = 1.5;
 

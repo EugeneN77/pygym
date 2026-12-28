@@ -37,7 +37,7 @@ class Following implements MatchCamera {
   private readonly at = new Vector3(); private readonly speed = new Vector3(); private readonly want = new Vector3();
   /** Which way it looks: radians to the right and up, how fast that changes, and what it wants. */
   private yaw = 0; private pitch = 0; private yawing = 0; private pitching = 0; private toYaw = 0; private toPitch = 0; private toFov: number = c.fov;
-  private jump = true; private time = 0; private hitAt = -9; private hits = 0;
+  private jump = true; private waits = false; private time = 0; private hitAt = -9; private hits = 0;
   /** The place of a kick at goal or a restart, and seconds since a try. */
   private markX = 0; private markZ = 0; private tryFor = 0; private side = 1; private restX = 0; private restZ = 0;
 
@@ -50,7 +50,11 @@ class Following implements MatchCamera {
       else if (e.type === 'hit' && this.time - this.hitAt >= c.shakes) { const heavy = clamp((e.speed - HEAVY.from) / (HEAVY.most - HEAVY.from), 0, 1); if (heavy > 0) { this.hitAt = this.time; this.hits = c.shake * heavy; } }
     }
     this.tryFor = state.phase === 'try' ? this.tryFor + dt : 0;
-    const was = this.mode; this.mode = this.choose(state);
+    const was = this.mode;
+    // After a kick at goal it waits for the cut to the kick-off.
+    if (state.next && (was === 'kick' || was === 'goal')) this.waits = true; else { this.waits = false; this.mode = this.choose(state); }
+    // Play may stop in any corner. From there it would pan over empty grass.
+    if (this.mode === 'end' && was !== 'end') this.jump = true;
     if (this.mode === 'try' && was !== 'try') this.side = this.at.x > state.players[state.scored!.player].x ? 1 : -1;
     // Evenly, however fast the phone draws.
     for (let left = this.jump ? STEP : dt; left > 1e-9; left -= STEP) this.move(state, Math.min(left, STEP));
@@ -68,7 +72,7 @@ class Following implements MatchCamera {
   /** Decides where to be, goes there, and turns towards what there is to see from where it is. */
   private move(state: MatchState, dt: number): void {
     const { at, speed, want, jump } = this;
-    this.place(state); this.keepOut(state);
+    if (!this.waits) { this.place(state); this.keepOut(state); }
     if (jump) { at.copy(want); speed.set(0, 0, 0); }
     else {
       // A spring that never swings back, with a limit to how hard it pulls and how fast it lets go.
@@ -76,7 +80,7 @@ class Following implements MatchCamera {
       speed.x += ax * pull * dt; speed.y += ay * pull * dt; speed.z += az * pull * dt;
       const less = Math.min(1, c.fastest / (speed.length() + 1e-9)); speed.multiplyScalar(less); at.addScaledVector(speed, dt);
     }
-    this.look(state);
+    if (!this.waits) this.look(state);
     if (jump) { this.yaw = this.toYaw; this.pitch = this.toPitch; this.yawing = this.pitching = 0; this.fov = this.toFov; this.jump = false; return; }
     const w = 2 / c.turns;
     this.yawing += (w * w * (this.toYaw - this.yaw) - 2 * w * this.yawing) * dt; this.yaw += this.yawing * dt;
@@ -86,7 +90,10 @@ class Following implements MatchCamera {
 
   private place(state: MatchState): void {
     const { want, mode, plan } = this, { ball, kick, landing, players, scored } = state, end = mode === 'end'; let x = clamp(ball.x, -PITCH.halfWidth - 2, PITCH.halfWidth + 2), z = clamp(ball.z, -PITCH.halfLength - PITCH.inGoal, PITCH.halfLength + PITCH.inGoal);
-    if (end) { x = z = 0; for (const p of players) { x += p.x / players.length; z += p.z / players.length; } this.restX = x = clamp(x, -REST.x, REST.x); this.restZ = z = clamp(z, -REST.z, REST.z); }
+    if (end) {
+      if (this.jump) { x = z = 0; for (const p of players) { x += p.x / players.length; z += p.z / players.length; } this.restX = clamp(x, -REST.x, REST.x); this.restZ = clamp(z, -REST.z, REST.z); }
+      x = this.restX; z = this.restZ;
+    }
     this.toFov = mode === 'kick' ? c.kickFov : mode === 'goal' ? c.goalFov : mode === 'try' ? c.tryFov : c.fov;
     if (mode === 'try') { const p = players[scored!.player]; want.set(p.x + this.side * c.trySide, c.tryUp, p.z + c.tryBack); return; }
     if (mode === 'kick' || mode === 'goal') {
@@ -97,7 +104,9 @@ class Following implements MatchCamera {
       const behind = plan.inner.z - FROM_SEATS; want.set(dx * (behind - this.markZ) / -dz + this.markX, c.goalUp, behind); return;
     }
     // Behind the play, or behind where a kick comes down. A kick by an opponent is on its way there from the run-up on.
-    let nearest = z; if (landing) nearest = Math.max(z, landing.z); else if (kick && !kick.launched) nearest = Math.max(z, z - kick.range * Math.cos(kick.way));
+    let nearest = z; const you = players[state.selected].z; if (ball.state === 'kick') nearest = Math.max(z, landing?.z ?? z, you); else if (kick && !kick.launched) nearest = Math.max(z, z - kick.range * Math.cos(kick.way));
+    // While they get ready to kick off, it is with those who will catch.
+    if (state.phase === 'restart' && state.restart?.team === 1) nearest = Math.max(nearest, you);
     let eyeZ = nearest + c.back; const eyeX = x * c.across + c.right, most = nearest + c.backMost;
     if (end) eyeZ = most;
     else {
@@ -130,6 +139,11 @@ class Following implements MatchCamera {
   private look(state: MatchState): void {
     const { at, mode } = this, { ball, players, scored, selected, landing, pass } = state;
     const yawTo = (x: number, z: number): number => Math.atan2(x - at.x, Math.max(0.5, at.z - z)), pitchTo = (x: number, y: number, z: number): number => Math.atan2(y - at.y, Math.max(0.5, hypot(x - at.x, at.z - z)));
+    if (mode === 'high') {
+      // A ball high above a player near the camera: it zooms out until both fit.
+      const p = players[selected], apart = pitchTo(ball.x, Math.max(ball.y, ball.y + ball.vy * c.turns), ball.z) - pitchTo(p.x, 0, p.z);
+      this.toFov = clamp(2 * apart / RAD / (EDGE.ball + EDGE.other), c.fov, c.highFov);
+    }
     const high = this.toFov / 2 * RAD, wide = Math.atan(Math.tan(high) * WIDE);
     if (mode === 'try') { const p: PlayerState = players[scored!.player]; this.toYaw = yawTo(p.x, p.z); this.toPitch = pitchTo(p.x, 0.8, p.z); return; }
     if (mode === 'end') { this.toYaw = yawTo(this.restX, this.restZ - c.ahead); this.toPitch = pitchTo(this.restX, 0.9, this.restZ - c.ahead); return; }
@@ -141,7 +155,7 @@ class Following implements MatchCamera {
     };
     if (mode === 'play' || mode === 'high') {
       if (landing) see(landing.x, 0, landing.z, EDGE.other);
-      see(players[selected].x, 1, players[selected].z, EDGE.other); if (pass) see(pass.toX, 1, pass.toZ, EDGE.other);
+      see(players[selected].x, 0, players[selected].z, EDGE.other); if (pass) see(pass.toX, 1, pass.toZ, EDGE.other);
     }
     if (ball.holder >= 0) see(players[ball.holder].x, 1, players[ball.holder].z, EDGE.carrier); else {
       // It turns this much later than it wants to. So it looks to where a kick will be by then, or a ball that shoots up would leave the picture.
