@@ -15,12 +15,14 @@ const PRESSED = -0.015;
 const LANDS = { hang: 0.5, from: 0.4 };
 /** How much the way that a hand was turned out of the turf a frame ago counts against where the fingers point. */
 const KEEP = 1;
+/** Fastest that the turf lifts fingers which are above it, m/s, such as those that have just let go of a ball. */
+const LIFTS = 2;
 const FINGERS = ['L', 'R'].map(s => BONES.map((_, i) => i).filter(i => i !== BONE.ballSocket && i !== BONE[`hand${s}`] && under(i, BONE[`hand${s}`])));
 function under(bone: number, top: number): boolean { for (let b = bone; b >= 0; b = BONES[b].parent) if (b === top) return true; return false; }
 /** Fastest that a hand turns back to where the movement has it once the turf is out of its way, radians a second. */
 const BACK = 14;
-/** What `layHand` remembers of a hand: which way its fingers went, x and z, on which side of the shoulder it was, 0 for off the turf, and how the turf had it turned, a quaternion. */
-export const PALM_SIZE = 7;
+/** What `layHand` remembers of a hand: which way its fingers went, x and z, on which side of the shoulder it was, 0 for off the turf, how the turf had it turned, a quaternion, and how high its lowest finger was. */
+export const PALM_SIZE = 8;
 /** Added to the side, so that none is 0. */
 const SIDE = 10;
 const t = new Float64Array(16);
@@ -37,6 +39,9 @@ export function layHand(q: Floats, p: Floats, bind: Floats, limb: Limb, side: 0 
   }
   raise(q, p, bind, limb, side, onBall, lands && !onBall, way, o, dt);
   for (let c = 0; c < 4; c++) way[w + c] = t[8 + c];
+  let low = Infinity;
+  for (const b of FINGERS[side]) low = Math.min(low, p[b * 3 + 1]);
+  way[o + 7] = low;
 }
 const IDENTITY = Float64Array.of(0, 0, 0, 1);
 
@@ -47,7 +52,7 @@ function raise(q: Floats, p: Floats, bind: Floats, limb: Limb, side: 0 | 1, onBa
   way[o] = way[o + 1] = 0;
   if (onBall || p[h + 1] > LOWEST.look) way[o + 2] = 0; else place(q, p, bind, limb, fingers, way, o + 2, dt);
   if (p[h + 1] > (lands ? LANDS.from : LOWEST.look)) return;
-  const lowest = lands ? Math.max(turf, p[h + 1] - (p[h + 1] - turf) * LANDS.hang) : turf;
+  const lowest = lands ? Math.max(turf, Math.min(way[o + 7] + LIFTS * dt, p[h + 1] - (p[h + 1] - turf) * LANDS.hang)) : turf;
   // The deepest joint comes up first. Turning the hand for it may leave another one below.
   for (let round = 0; round < 3; round++) {
     let low = -1;

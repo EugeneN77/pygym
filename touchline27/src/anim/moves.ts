@@ -46,6 +46,8 @@ export interface Move {
   arms: 0 | 1 | 2 | 3;
   /** A whole-body move that ends on the ground. */
   lies: boolean;
+  /** A move whose last frame is held until another one begins or it is stopped. */
+  stays: boolean;
   /** Which blend time brings the move in. */
   blend: keyof typeof blend;
   /** Moments that matter, in seconds from the start. */
@@ -85,7 +87,7 @@ export function loadMoves(buffer: ArrayBuffer): MoveSet {
   const { meta, arrays } = readPack(buffer), all = new Map<string, Move>();
   for (const m of meta.moves) {
     const part = (n: string) => arrays[`${m.key}.${n}`];
-    all.set(m.key, { ...m, lies: m.part === 'full' && part('root')[m.frames * 3 - 2] < LYING, travel: part('travel'), rot: part('rot'), root: part('root'), curl: part('curl'), contact: part('contact'), fingers: arrays.fingers } as Move);
+    all.set(m.key, { ...m, lies: m.part === 'full' && part('root')[m.frames * 3 - 2] < LYING, stays: m.id === 'scrumBind', travel: part('travel'), rot: part('rot'), root: part('root'), curl: part('curl'), contact: part('contact'), fingers: arrays.fingers } as Move);
   }
   const key = (id: string, track: Track) => (track === 'self' ? id : `${id}.${track}`);
   return {

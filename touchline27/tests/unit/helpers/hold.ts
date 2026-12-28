@@ -17,12 +17,13 @@ const USUAL: Record<Kind, readonly number[]> = { ruck: [3, 1, 3, 0, 1, 2, 3, 4],
 /** Seconds into the drive that follows a scrum's bind. */
 const BIND = 1;
 
-export interface FormedSetup { builds?: readonly number[]; hz?: number; seed?: number; /** Metres a second that all of them move together. */ speed?: number; /** Other places than those in `HOLDS`. */ slots?: readonly Slot[] }
+export interface FormedSetup { builds?: readonly number[]; hz?: number; seed?: number; /** Metres a second that all of them move together. */ speed?: number; /** Other places than those in `HOLDS`. */ slots?: readonly Slot[]; /** When a scrum starts to drive. */ drive?: number }
 export class Formation {
   readonly agents: AgentState[]; readonly animator: Animator; readonly slots: readonly Slot[];
   readonly bound: Bound[] = []; readonly pairs: [number, number][] = [];
   time = 0;
-  constructor(readonly kind: Kind, { builds = USUAL[kind], hz = 60, seed = 1, speed = 0, slots = HOLDS[kind] }: FormedSetup = {}) {
+  constructor(readonly kind: Kind, { builds = USUAL[kind], hz = 60, seed = 1, speed = 0, slots = HOLDS[kind], drive = BIND }: FormedSetup = {}) {
+    this.drives = drive;
     this.slots = slots; this.hz = hz; this.speed = speed;
     this.agents = this.slots.map((s, i) => newAgent({ build: builds[i % builds.length], x: s.x, z: s.z, heading: s.turn, crouch: 0.4 }));
     this.animator = new Animator(clips, moves, players, this.slots.length, seed);
@@ -33,14 +34,14 @@ export class Formation {
       for (let j = 0; j < i; j++) this.pairs.push([j, i]);
     });
   }
-  private readonly hz: number; private readonly speed: number;
+  private readonly hz: number; private readonly speed: number; private readonly drives: number;
   private start(s: Slot, i: number, move: Slot['move']): void {
     if (move === 'idle') return;
     if (s.on === undefined) this.animator.play(i, move, { mirror: false }); else this.animator.bind(i, move, s.on, 0, s.also, s.grips);
   }
   step(): void {
     const dt = 1 / this.hz;
-    if (this.kind === 'scrum' && this.time < BIND && this.time + dt >= BIND - 1e-9) this.slots.forEach((s, i) => this.start(s, i, 'scrumDrive'));
+    if (this.kind === 'scrum' && this.time < this.drives && this.time + dt >= this.drives - 1e-9) this.slots.forEach((s, i) => this.start(s, i, 'scrumDrive'));
     this.time += dt;
     // Everybody who is bound goes the way of the first team, as in a drive.
     this.agents.forEach((a, i) => { if (this.slots[i].on !== undefined) a.z -= this.speed * dt; a.speed = 0; });

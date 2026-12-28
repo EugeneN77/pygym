@@ -11,6 +11,8 @@ const N = BONES.length;
 const ON_TURF = { ball: 0.095, finger: 0.012 };
 /** Seconds an arm takes to come into or out of its hold, the grip to change, and the ball to change hands. */
 const TIME = { arm: 0.2, grip: 0.2, second: 0.14, again: 0.4, swap: 0.24, settle: 0.12 };
+/** How fast a hand sinks that the ball had kept up over the turf, m/s. */
+const SINKS = 0.5;
 const under = (top: string) => BONES.map((_, i) => i).filter(i => { for (let b = i; b >= 0; b = BONES[b].parent) if (BONES[b].name === top) return i !== BONE.ballSocket; return false; });
 const ARMS = ['L', 'R'].map(s => under(`clavicle${s}`));
 const HANDS = ['L', 'R'].map(s => BONE[`hand${s}`]);
@@ -32,6 +34,7 @@ export class Carrying {
   private readonly grip: Float32Array; // 0 tucked, 1 between the palms
   private readonly second: Float32Array; // how firmly the other hand is on the ball
   private readonly slow: Uint8Array; // 1 while the other hand comes back to the ball after a fall
+  private readonly lifted: Float32Array; // how far the turf has the hand and the ball up, metres
   private readonly on: Uint8Array;
   private readonly coming: Uint8Array; // 1 until a ball from elsewhere has been taken into the hands
   private readonly at: Float64Array; // ball position and rotation
@@ -42,7 +45,7 @@ export class Carrying {
   constructor(count: number, private readonly moves: MoveSet, sample: (move: Move, out: Float64Array) => void) {
     this.holds = new Uint8Array(count * 2); this.tucked = new Uint8Array(count); this.main = new Uint8Array(count).fill(1);
     this.next = new Uint8Array(count); this.swap = new Float32Array(count); this.arm = new Float32Array(count * 2);
-    this.grip = new Float32Array(count).fill(1); this.second = new Float32Array(count); this.on = new Uint8Array(count); this.slow = new Uint8Array(count); this.coming = new Uint8Array(count);
+    this.grip = new Float32Array(count).fill(1); this.second = new Float32Array(count); this.on = new Uint8Array(count); this.slow = new Uint8Array(count); this.lifted = new Float32Array(count); this.coming = new Uint8Array(count);
     this.at = new Float64Array(count * 7); this.left = new Float64Array(count * 8);
     this.poses = (['carryL', 'carryR', 'carryBoth'] as const).map(id => { const out = new Float64Array(N * 4); sample(moves.get(id), out); return out; });
   }
@@ -66,14 +69,17 @@ export class Carrying {
     this.holds[i * 2 + hand] = Number(on); this.next[i] = 0;
   }
 
-  /** Arms that something else had moved go back into their hold from where they are. The ball stays in the hand. */
-  loosen(i: number): void { this.arm[i * 2] = this.arm[i * 2 + 1] = this.second[i] = 0; this.slow[i] = 1; }
+  /** One hand throws the ball, so the other one goes. */
+  throws(i: number, hand: 0 | 1): void { if (this.hands(i) > 0) { this.hold(i, hand, true); this.hold(i, (1 - hand) as 0 | 1, false); } }
 
-  /** Lays the holding arms over the local rotations. */
-  pose(i: number, move: Move | null, dt: number, local: Floats): void {
+  /** Arms that something else had moved go back into their hold from where they are. The ball stays in the hand. */
+  loosen(i: number): void { this.arm[i * 2] = this.arm[i * 2 + 1] = this.second[i] = this.lifted[i] = 0; this.slow[i] = 1; }
+
+  /** Lays the holding arms over the local rotations. A move may need arms for itself, `own`: 1 left, 2 right, 3 both. */
+  pose(i: number, own: number, dt: number, local: Floats): void {
     const { holds, arm, grip, poses } = this;
     if (this.next[i] && (this.swap[i] += dt) > TIME.swap) { const side = this.next[i] - 1; this.next[i] = 0; holds[i * 2 + side] = 1; holds[i * 2 + 1 - side] = 0; this.tucked[i] = 1; }
-    const own = move?.arms ?? 0, wanted = this.tucked[i] && !(own & (1 << this.main[i])) ? 0 : 1;
+    const wanted = this.tucked[i] && !(own & (1 << this.main[i])) ? 0 : 1;
     grip[i] += clamp(wanted - grip[i], -dt / TIME.grip, dt / TIME.grip);
     for (let h = 0; h < 2; h++) {
       const k = i * 2 + h, want = holds[k] && !(own & (1 << h)) ? 1 : 0;
@@ -88,12 +94,14 @@ export class Carrying {
     }
   }
 
-  /** Fixes the ball to the main hand and brings the other one onto it. Bones are world rotations and positions. When `free`, as in a fall, the arms stay where they are and the ball goes with the main hand. */
-  place(i: number, build: number, free: boolean, dt: number, q: Floats, p: Floats, bind: Floats, arms: readonly [Limb, Limb], hang: (bone: number) => void): void {
+  /** Fixes the ball to the main hand and brings the other one onto it. Bones are world rotations and positions. When `free`, as in a fall, the arms stay where they are and the ball goes with the main hand, unless a move `acts` with it. */
+  place(i: number, build: number, free: boolean, acts: boolean, dt: number, q: Floats, p: Floats, bind: Floats, arms: readonly [Limb, Limb], hang: (bone: number) => void): void {
     const { holds, t, at, left, moves: { grips, clear } } = this, a = i * 7, l = i * 8;
-    if (!holds[i * 2] && !holds[i * 2 + 1]) { this.on[i] = 0; this.second[i] = 0; return; }
+    // A second hand comes away from where the ball was bit by bit, and a hand that had it over the turf goes down so, even if the ball has gone by then.
+    const has = holds[i * 2] + holds[i * 2 + 1] > 0;
+    if (!has && this.lifted[i] <= 0 && (free || this.second[i] <= 0)) { this.on[i] = this.second[i] = this.lifted[i] = 0; return; }
     const g = smooth(this.grip[i]);
-    if (!holds[i * 2 + this.main[i]]) {
+    if (has && !holds[i * 2 + this.main[i]]) {
       // The other hand has it now. What it has to make up for fades out.
       this.main[i] = 1 - this.main[i];
       if (this.on[i]) {
@@ -108,7 +116,7 @@ export class Carrying {
       for (let c = 0; c < 3; c++) left[l + c] = at[a + c] - t[c];
       qMulInv(left, l + 4, at, a + 3, t, 4); left[l + 3] = 0; this.coming[i] = 0;
     }
-    this.on[i] = 1;
+    this.on[i] = Number(has);
     const h = this.main[i], other = 1 - h, hand = HANDS[h], tuck = free ? 0 : (1 - g) * smooth(this.arm[i * 2 + h]);
     if (tuck > 0) {
       // Wider bodies hold a tucked ball further out.
@@ -120,10 +128,12 @@ export class Carrying {
       for (const b of FINGERS[h]) hang(b);
     }
     this.held(h, g, q, p, 0);
-    if (!free) {
+    if (!free || acts || this.lifted[i] > 0) {
       // Ball and knuckles stay on top of the turf.
-      let deep = ON_TURF.ball - t[1];
-      for (const b of FINGERS[h]) deep = Math.max(deep, ON_TURF.finger - p[b * 3 + 1]);
+      const moved = has && (!free || acts);
+      let deep = moved ? ON_TURF.ball - t[1] : this.lifted[i] - SINKS * dt;
+      if (moved) for (const b of FINGERS[h]) deep = Math.max(deep, ON_TURF.finger - p[b * 3 + 1]);
+      this.lifted[i] = Math.max(0, deep);
       if (deep > 0) {
         for (let c = 0; c < 4; c++) t[8 + c] = q[hand * 4 + c];
         bendLimb(q, p, bind, arms[h], p[hand * 3], p[hand * 3 + 1] + deep, p[hand * 3 + 2], 0.99);

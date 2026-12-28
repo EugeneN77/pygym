@@ -15,12 +15,13 @@ import { FootLock, type FootWish } from './footlock';
 import { fadeSeconds, Inertia } from './inertia';
 import { glances, heaves } from './life';
 import { gaitFor, newGait, type Gait } from './locomotion';
+import { Overlays } from './overlays';
 import { Look } from './look';
 import { Rise } from './rise';
 import { MOVE_IDS, sampleMove, type Move, type MoveId, type MoveSet } from './moves';
 import { isPaired, LEG_GIVES, Pairs, placeOf } from './pairs';
 import type { PlayerPack } from './playerPack';
-import { armLimbs, bendLimb, LEG_LIMBS, type Limb } from './reach';
+import { armLimbs, bendLimb, LEG_LIMBS, rejoin, type Limb } from './reach';
 import { BONE, BONES, LEVEL_BONES } from './skeleton';
 
 export type { Carry } from './carry';
@@ -67,8 +68,14 @@ const MAX_PEEL = 0.7;
 const PEEL_SPEED = 9;
 /** Two players whose hips are less than this far ahead of each other stand side by side, metres. */
 const ABREAST = 0.45;
+/** Each arm from the chest down to the hand. */
+const ARM_BONES = (['L', 'R'] as const).map(s => [BONE[`clavicle${s}`], BONE[`upperArm${s}`], BONE[`foreArm${s}`], BONE[`hand${s}`]]);
 /** In a tackle a joint takes longer to change over from this turn on, radians: it starts at a sprint and hardly has time. */
 const HARD_TURN = 0.85;
+/** A move over a fall has an arm for as long as it keeps wrist and elbow this high, metres, and gives it back within so much further down. */
+const OVER_TURF = { wrist: 0.12, elbow: 0.06, within: 0.25 };
+/** Fastest that such a move swings an arm, and that falling and getting up do, radians a second. */
+const SWINGS = 22, THROWN = 28;
 /** Fastest that toes bend up on the turf, and let go again, radians per second. */
 const TOE_SPEED = { bend: 14, release: 3 };
 
@@ -199,6 +206,12 @@ export class Animator {
   private readonly fadeRoot: Float32Array;
   private readonly fadeTime: Float32Array; // for each bone
   private lastDt = 1 / 60;
+  private readonly overlays: Overlays;
+  /** Whether arms still have to catch up with where they should be. */
+  private readonly behind: Uint8Array;
+  /** Arms before such a move had them: local rotations, and turns in the world. */
+  private readonly own = new Float64Array(N * 4);
+  private readonly fallen = new Float64Array(N * 4);
   private falls: Falls | null = null;
   private readonly fallTo: Float64Array; // speed x and z, then the place, for a fall that begins at the next frame; NaN for none
   /** What someone who got up is still drawn away from their place: x, z, heading, seconds so far, how long it lasts. */
@@ -233,7 +246,7 @@ export class Animator {
     this.joints = new Float32Array(count * N * 3);
     this.feet = new FootLock(count); this.planted = this.feet.planted;
     this.inertia = new Inertia(count);
-    this.actions = new Actions(count); this.watch = new Look(count);
+    this.actions = new Actions(count); this.watch = new Look(count); this.overlays = new Overlays(count, ARMS); this.behind = new Uint8Array(count);
     const every = BONES.map((_, i) => i), nowhere = new Float64Array(3);
     this.carrying = new Carrying(count, moves, (move, out) => sampleMove(move, 0, every, out, nowhere));
     const { left, right, back } = clips.sideways, idle = clips.loops[0];
@@ -243,7 +256,7 @@ export class Animator {
     this.phases = new Float64Array(count); this.idle = new Float64Array(count); this.life = new Float64Array(count);
     this.rhythm = new Float32Array(count); this.carriage = new Float32Array(count * 4);
     this.tilt = new Float32Array(count * 2); this.drop = new Float32Array(count); this.heel = new Float32Array(count * 2); this.toes = new Float32Array(count * 2);
-    this.cloth = new Float32Array(count * KIT.length * 2); this.palms = new Float32Array(count * 2 * PALM_SIZE); for (let k = PALM_SIZE - 1; k < this.palms.length; k += PALM_SIZE) this.palms[k] = 1; this.twisted = new Float32Array(count * TWISTS.length * 2);
+    this.cloth = new Float32Array(count * KIT.length * 2); this.palms = new Float32Array(count * 2 * PALM_SIZE); for (let k = 6; k < this.palms.length; k += PALM_SIZE) this.palms[k] = 1; this.twisted = new Float32Array(count * TWISTS.length * 2);
     this.builds = new Uint8Array(count); this.drawn = new Float64Array(count * 3); this.turn = new Uint8Array(count);
     const shapes = createShapes(pack);
     this.pairs = new Pairs(count, shapes, moves); this.rise = new Rise(count, shapes);
@@ -273,8 +286,13 @@ export class Animator {
    */
   play(agent: number, id: MoveId, { at = 0, rate = 1, mirror = id === 'digPass' ? false : undefined }: { at?: number; rate?: number; mirror?: boolean } = {}): void {
     const { moves } = this, move = moves.get(id), other = moves.has(id, 'mirror') ? moves.get(id, 'mirror') : null;
+    if (id === 'offloadL' || id === 'offloadR') this.carrying.throws(agent, id === 'offloadL' ? 0 : 1);
+    if (move.part === 'upper' && this.goingDown(agent)) { this.overlays.play(agent, move, at, rate); return; }
+    this.overlays.drop(agent);
     this.actions.play(agent, !other || mirror === false ? move : mirror || this.nearer(agent, move, other, at) === other ? other : move, at, rate);
   }
+  /** Whether the player is being tackled, falls or lies on the ground. Then only the arms are free for other moves. */
+  private goingDown(agent: number): boolean { const { down, move } = this.actions; return down[agent] === 1 || isPaired(move[agent]?.id ?? ''); }
 
   /**
    * Has a player bind on to others in a ruck, a scrum or a lineout. The left hand goes to `partner`, the right one to `also`.
@@ -304,15 +322,19 @@ export class Animator {
 
   /**
    * One player tackles another. `at` is how many seconds of it are already over. Someone who is already being tackled goes on
-   * with that, and the new tackler joins in where they are.
+   * with that, and the new tackler joins in where they are. False means that the carrier is already on the way down: nobody
+   * tackles them any more, and both go on with what they do.
    */
-  hit(carrier: number, tackler: number, id: HitId | 'heldUp', at = 0): void {
-    const { actions, moves } = this, now = actions.move[carrier];
-    if (now && placeOf(now.id) && this.pairs.partner[carrier] < 0 && actions.time[carrier] < timing.fallAfter) at = Math.max(at, actions.time[carrier]);
-    else this.actions.play(carrier, moves.get(id), at, 1);
+  hit(carrier: number, tackler: number, id: HitId | 'heldUp', at = 0): boolean {
+    const { actions, moves } = this, now = actions.move[carrier], tackled = now !== null && placeOf(now.id) !== null && this.pairs.partner[carrier] < 0;
+    if (actions.down[carrier] || tackled && actions.time[carrier] >= timing.fallAfter) return false;
+    const late = tackled ? actions.time[carrier] : 0;
+    if (tackled) at = Math.max(at, late); else { this.overlays.drop(carrier); actions.play(carrier, moves.get(id), at, 1); }
+    this.overlays.drop(tackler);
     const move = moves.get(id, 'partner');
     actions.play(tackler, move, at, 1);
-    this.pairs.join(tackler, carrier, move, placeOf(id) ?? placeOf('hitFrontChest'));
+    this.pairs.join(tackler, carrier, move, placeOf(id) ?? placeOf('hitFrontChest'), late);
+    return true;
   }
 
   /** Turns physics on or off. Without it, everybody falls the animated way. */
@@ -344,7 +366,7 @@ export class Animator {
   }
 
   /** Goes back to standing or running. */
-  stop(agent: number): void { this.actions.stop(agent); }
+  stop(agent: number): void { this.overlays.drop(agent); this.actions.stop(agent); }
   current(agent: number): MoveId | null { return (this.actions.move[agent]?.id ?? null) as MoveId | null; }
 
   /** What the player watches, in world metres. Holds until changed; `weight` 0 lets go. */
@@ -421,6 +443,7 @@ export class Animator {
   /** `dt` is what running and springs move on by, `whole` the full time since the last frame, which moves follow. */
   private animate(i: number, told: AgentState, dt: number, whole: number): void {
     const { local, last, root, actions } = this, body = this.bodies[told.build], l = i * 4;
+    this.overlays.advance(i, whole);
     const changed = actions.advance(i, whole), move = actions.move[i], other = this.pairs.partner[i];
     const a = Object.assign(this.seen, told), scale = other < 0 ? 1 : (body.legs + this.bodies[this.builds[other]].legs) / 2;
     this.pairs.settle(i, move, actions.time[i], dt, scale, this.drawn, a);
@@ -476,20 +499,26 @@ export class Animator {
     if (fresh || dt > 2 * MAX_STEP || moved > a.speed * dt * 1.5 + 0.5) this.feet.reset(i);
 
     const owned = move?.part === 'full';
-    this.carrying.pose(i, move, dt, local);
+    if (this.overlays.share(i) > 0) { this.own.set(local); this.overlays.apply(i, set.clip, local); }
+    this.carrying.pose(i, (move?.arms ?? 0) | this.overlays.owned(i), dt, local);
     if (!owned) this.settle(i);
     this.wake(i, move, dt);
     this.lean(i, a, dt, owned);
     this.stand(i, a, body, set.body, dt);
-    if (this.falls && this.tumble(i, a.build, set.body)) {
-      this.carrying.place(i, a.build, true, dt, this.q, this.p, body.bind, body.arms, this.hangBone);
-      this.lay(i, body);
+    if (this.falls && this.tumble(i, a.build, set.body, dt)) {
+      this.carrying.place(i, a.build, true, this.overlays.share(i) > 0, dt, this.q, this.p, body.bind, body.arms, this.hangBone);
+      this.lay(i, body, dt);
       this.finish(i, a, body, set.extra, dt, fresh);
       last[l] = a.x; last[l + 1] = a.z; last[l + 2] = a.speed; last[l + 3] = this.p[BONE.pelvis * 3 + 1];
       this.write(i, body, set.bones);
       return;
     }
-    const paired = move !== null && isPaired(move.id), time = actions.time[i];
+    const paired = move !== null && isPaired(move.id), time = actions.time[i], acts = this.overlays.share(i);
+    if (acts > 0) {
+      for (const h of SIDES) for (const b of ARM_BONES[h]) qMul(this.q, b * 4, this.q, BONES[b].parent * 4, this.own, b * 4);
+      this.moveArms(acts);
+    }
+    if (acts > 0 || this.behind[i]) this.behind[i] = this.slowArms(i, SWINGS * dt);
     this.pairs.press(i, a.build, other < 0 ? 0 : this.builds[other], time, dt, this.q, this.p, this.turns, this.joints);
     this.pairs.apart(i, this.builds, this.count, this.turn, this.came[0], this.came[1], dt, this.q, this.p, this.turns, this.joints);
     this.pairs.rest(i, a.build, paired, dt, this.q, this.p);
@@ -500,8 +529,8 @@ export class Animator {
     this.grasp(i, a, body, move);
     this.pairs.hands(i, this.builds, time, dt, this.q, this.p, body.bind, body.arms, this.turns, this.joints, this.late, this.hangHand);
     this.makeRoom(i, a, other, dt);
-    this.carrying.place(i, a.build, false, dt, this.q, this.p, body.bind, body.arms, this.hangBone);
-    this.lay(i, body);
+    this.carrying.place(i, a.build, false, false, dt, this.q, this.p, body.bind, body.arms, this.hangBone);
+    this.lay(i, body, dt);
     this.finish(i, a, body, set.extra, dt, fresh);
     if (!Number.isNaN(this.fallTo[l])) this.letFall(i, a.build, dt);
     last[l] = a.x; last[l + 1] = a.z; last[l + 2] = a.speed; last[l + 3] = this.p[BONE.pelvis * 3 + 1];
@@ -518,13 +547,56 @@ export class Animator {
   }
 
   /** Swaps the body that the move wants for the one that the physics has. False when the physics has none. */
-  private tumble(i: number, build: number, bones: readonly number[]): boolean {
+  private tumble(i: number, build: number, bones: readonly number[], dt: number): boolean {
     const falls = this.falls!, state = falls.state(i);
     if (state !== 'falling' && state !== 'resting') return false;
-    falls.aim(i, this.q);
+    const acts = this.overlays.share(i);
+    falls.aim(i, this.q, acts > 0);
     falls.hold(i, Math.min(falls.holds(i), this.carrying.hands(i)), this.t);
     falls.pose(i, this.q, this.p, this.local, this.bodies[build].bind, bones);
+    if (acts > 0) this.moveArms(acts);
+    if (acts > 0 || this.behind[i]) this.behind[i] = this.slowArms(i, SWINGS * dt);
     return true;
+  }
+
+  /** Arms take their time to get there, seen from the chest. Tells whether they are still behind. */
+  private slowArms(i: number, most: number): 0 | 1 {
+    const { t, q, p, turns, drawing: { bind, arms } } = this, chest = BONE.spine4 * 4, from = i * N * 4;
+    let behind: 0 | 1 = 0;
+    for (const h of SIDES) {
+      let late = false;
+      for (let n = 0; n < 3; n++) {
+        const b = (n === 0 ? arms[h].upper : n === 1 ? arms[h].lower : arms[h].end) * 4;
+        for (let c = 0; c < 4; c++) { t[c] = (c < 3 ? -1 : 1) * turns[from + chest + c]; t[4 + c] = (c < 3 ? -1 : 1) * q[chest + c]; }
+        qMul(t, 0, t, 0, turns, from + b); qMul(t, 4, t, 4, q, b);
+        const angle = 2 * Math.acos(Math.min(1, Math.abs(t[0] * t[4] + t[1] * t[5] + t[2] * t[6] + t[3] * t[7])));
+        if (angle <= most) continue;
+        qBlend(t, 0, t, 0, t, 4, most / angle); qMul(q, b, q, chest, t, 0); late = true;
+      }
+      if (late) { rejoin(q, p, bind, arms[h]); this.hangHand(h); behind = 1; }
+    }
+    return behind;
+  }
+
+  /** Moves the arms from where the fall has them towards where a move over it wants them, in `local`, unless the turf is there. */
+  private moveArms(share: number): void {
+    const { q, p, fallen } = this;
+    for (const h of SIDES) {
+      const { lower, end } = this.drawing.arms[h];
+      for (const b of ARM_BONES[h]) for (let c = 0; c < 4; c++) fallen[b * 4 + c] = q[b * 4 + c];
+      this.moveArm(ARM_BONES[h], 1);
+      const over = Math.min(p[end * 3 + 1] - OVER_TURF.wrist, p[lower * 3 + 1] - OVER_TURF.elbow);
+      this.moveArm(ARM_BONES[h], share * smooth(1 + over / OVER_TURF.within)); this.hangHand(h);
+    }
+  }
+  private moveArm(arm: readonly number[], share: number): void {
+    const { t, q, p, local, fallen, drawing: { bind } } = this;
+    for (const b of arm) {
+      const { parent } = BONES[b];
+      qMul(t, 0, q, parent * 4, local, b * 4); qBlend(q, b * 4, fallen, b * 4, t, 0, share);
+      qApply(t, 4, q, parent * 4, bind[b * 3] - bind[parent * 3], bind[b * 3 + 1] - bind[parent * 3 + 1], bind[b * 3 + 2] - bind[parent * 3 + 2]);
+      for (let c = 0; c < 3; c++) p[b * 3 + c] = p[parent * 3 + c] + t[4 + c];
+    }
   }
 
   /** Draws someone who got up from a fall where they lay, and brings them to their place as they rise. */
@@ -574,16 +646,20 @@ export class Animator {
     this.fade[i] = this.fadeEnd[i];
     this.feet.reset(i); this.drop[i] = 0; this.heel.fill(0, i * 2, i * 2 + 2); this.toes.fill(0, i * 2, i * 2 + 2); this.tilt.fill(0, i * 2, i * 2 + 2);
     // What the turf did to the hands is part of what is on screen by now.
-    this.palms.fill(0, i * 2 * PALM_SIZE, (i + 1) * 2 * PALM_SIZE); for (const h of SIDES) this.palms[(i * 2 + h + 1) * PALM_SIZE - 1] = 1;
-    this.pairs.release(i); this.carrying.loosen(i); this.falls?.release(i); this.fallTo.fill(NaN, l, l + 4);
+    this.palms.fill(0, i * 2 * PALM_SIZE, (i + 1) * 2 * PALM_SIZE); for (const h of SIDES) this.palms[(i * 2 + h) * PALM_SIZE + 6] = 1;
+    this.pairs.leave(i); this.pairs.release(i); this.carrying.loosen(i); this.overlays.clear(i); this.behind[i] = 0; this.falls?.release(i); this.fallTo.fill(NaN, l, l + 4);
     // Whoever has got up is no longer down. A fall that the physics gave up goes on, and so does lying in another way.
     if (move === null || !isPaired(move.id) && !move.lies) actions.down[i] = 0;
   }
 
   /** Hands stay on top of the turf, where there are fingers to be seen. */
-  private lay(i: number, body: Body): void {
+  private lay(i: number, body: Body, dt: number): void {
     if (this.detail[i] > 0) return;
-    for (const h of SIDES) layHand(this.q, this.p, body.bind, body.arms[h], h, this.carrying.busy(i, h), this.falls?.state(i) === 'falling', this.palms, (i * 2 + h) * PALM_SIZE, this.lastDt);
+    const falling = this.falls?.state(i) === 'falling';
+    for (const h of SIDES) layHand(this.q, this.p, body.bind, body.arms[h], h, this.carrying.busy(i, h), falling, this.palms, (i * 2 + h) * PALM_SIZE, this.lastDt);
+    // Nor do arms jump out of the turf's way.
+    if (this.carrying.hands(i)) return;
+    if (this.behind[i] || this.overlays.share(i) > 0) this.behind[i] |= this.slowArms(i, SWINGS * dt); else if (falling || this.actions.move[i]?.blend === 'getUp') this.slowArms(i, THROWN * dt);
   }
 
   /** Free arms and legs get out of the way of whoever the player is locked together with. */

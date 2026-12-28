@@ -44,6 +44,8 @@ const CALM = { from: 0.45, over: 0.45, lands: 0.3 }, REST = { from: 0.75, over: 
 const BALL = { radius: 0.1, mass: 0.44 };
 /** Fastest that a part turns, radians a second. */
 const MOST_SPIN = 18;
+/** Fastest that legs go compared with the hips, m/s. */
+const KICKED = 7;
 /** Hardest push along the ground towards the place where the fall should end, m/s², until when, seconds, and how close is good enough, metres. */
 const GUIDE = { push: 9, until: 0.7, near: 0.06 };
 /** Seconds in which hands, feet and neck go from where they were to where the move has them. */
@@ -161,6 +163,8 @@ interface Slot {
   arms: Float64Array; hug: Float64Array;
   /** Bit 1 for the left and 2 for the right arm: those that hug the ball, and those that go on as the move has them. */
   hugs: number; keeps: number;
+  /** Whether a move over the fall has the arms. */
+  acts: boolean;
   /** What each hand hangs on to: another player, −1 for nobody, which part of them, and where on it, as the part has it. How firmly, 0–1. */
   holds: Int16Array; part: Uint8Array; spot: Float64Array; grasp: Float64Array;
   /** Both arms as they hang on, as the chest sees them. */
@@ -225,7 +229,7 @@ export class Falls {
     });
     this.slots = Array.from({ length: MAX_FALLS }, () => ({
       agent: -1, state: 'free', bodies: [], joints: [], ball: null, clasp: null, reach: new Float64Array(JOINTS * 6), build: 0, time: 0, still: 0, toX: 0, toZ: 0, at: new Float64Array(COUNT * 3), turn: new Float64Array(COUNT * 4), atWas: new Float64Array(COUNT * 3),
-      turnWas: new Float64Array(COUNT * 4), speed: new Float64Array(COUNT * 3), spin: new Float64Array(COUNT * 3), aim: new Float64Array(COUNT * 4), heart: new Float64Array(COUNT * 3), pivot: new Float64Array(JOINTS * 3), drawn: new Float64Array(COUNT * 4), first: new Float64Array(N * 4), arms: new Float64Array(16), hug: new Float64Array(16), hugs: 0, keeps: 0, holds: new Int16Array(2).fill(-1), part: new Uint8Array(2), spot: new Float64Array(6), grasp: new Float64Array(2), held: new Float64Array(16), low: 0, life: 0, heaves: 0, glances: 0,
+      turnWas: new Float64Array(COUNT * 4), speed: new Float64Array(COUNT * 3), spin: new Float64Array(COUNT * 3), aim: new Float64Array(COUNT * 4), heart: new Float64Array(COUNT * 3), pivot: new Float64Array(JOINTS * 3), drawn: new Float64Array(COUNT * 4), first: new Float64Array(N * 4), arms: new Float64Array(16), hug: new Float64Array(16), hugs: 0, keeps: 0, acts: false, holds: new Int16Array(2).fill(-1), part: new Uint8Array(2), spot: new Float64Array(6), grasp: new Float64Array(2), held: new Float64Array(16), low: 0, life: 0, heaves: 0, glances: 0,
     }));
     this.reset();
   }
@@ -308,7 +312,7 @@ export class Falls {
       for (let c = 0; c < 3; c++) s.spin[k * 3 + c] = t[4 + c] * fit;
       mx += s.speed[k * 3] * share; mz += s.speed[k * 3 + 2] * share;
     }
-    s.atWas.set(s.at); s.turnWas.set(s.turn); s.drawn.set(s.turn); s.holds.fill(-1); s.grasp.fill(0); s.hugs = s.keeps = s.low = s.life = s.heaves = s.glances = 0;
+    s.atWas.set(s.at); s.turnWas.set(s.turn); s.drawn.set(s.turn); s.holds.fill(-1); s.grasp.fill(0); s.acts = false; s.hugs = s.keeps = s.low = s.life = s.heaves = s.glances = 0;
     ARMS.forEach(([upper, fore], side) => { this.seen(s.turn, PART.chest * 4, upper * 4, 0); this.seen(s.turn, PART.chest * 4, fore * 4, 4); s.arms.set(t.subarray(0, 8), side * 8); });
     for (let k = 0; k < COUNT; k++) {
       const e = k * 6, x = ends[e + 3] - ends[e], y = ends[e + 4] - ends[e + 1], z = ends[e + 5] - ends[e + 2], long = Math.max(0.01, hypot(x, y, z)), S = k * 3, Q = k * 4;
@@ -392,9 +396,10 @@ export class Falls {
     (joint as unknown as { rawSet: RawJoints }).rawSet.jointSetLimits(joint.handle, FIRST_AXIS + axis, min, max);
   }
 
-  /** The pose that a falling player should hold, world rotations of all bones. */
-  aim(agent: number, q: Floats): void {
+  /** The pose that a falling player should hold, world rotations of all bones. `acts` when they do something with their arms, which then follow it. */
+  aim(agent: number, q: Floats, acts: boolean): void {
     const s = this.slot(agent);
+    if (s) s.acts = acts;
     if (s?.state === 'falling') for (let k = 0; k < COUNT; k++) for (let c = 0; c < 4; c++) s.aim[k * 4 + c] = q[PART_BONE[k] * 4 + c];
   }
 
@@ -494,7 +499,7 @@ export class Falls {
       qMul(s.aim, thigh * 4, s.aim, PART.pelvis * 4, t, 8); qMul(s.aim, calf * 4, s.aim, thigh * 4, t, 12); qMul(s.aim, foot * 4, s.aim, calf * 4, t, 16);
     }
     for (let side = 0; side < 2; side++) {
-      if (s.keeps & 1 << side) continue;
+      if (s.acts || s.keeps & 1 << side) continue;
       const [upper, fore] = ARMS[side], hugs = s.hugs & 1 << side, w = hugs ? smooth(s.time / HUG_IN) : s.low;
       if (!hugs) readyArm(frame, chest, side as 0 | 1, t, 0);
       for (let k = 0; k < 8; k += 4) {
@@ -540,7 +545,7 @@ export class Falls {
       const muscle = MUSCLES[j.child], firm = strength * (muscle || LEGS * (1 - 0.7 * tires) * awake), pace = PACES[j.child];
       // The upper arm comes just before its forearm, which goes by it. Nobody gives up the ball.
       const side = ARMS[0][0] === j.child ? 0 : ARMS[1][0] === j.child ? 1 : -1;
-      if (side >= 0) free = (s.hugs | s.keeps) & 1 << side ? 1 : 1 - smooth((hypot(t[28], t[29], t[30]) - BLOCKED.from) / BLOCKED.over); else if (!IS_ARM[j.child]) free = 1;
+      if (side >= 0) free = s.acts || (s.hugs | s.keeps) & 1 << side ? 1 : 1 - smooth((hypot(t[28], t[29], t[30]) - BLOCKED.from) / BLOCKED.over); else if (!IS_ARM[j.child]) free = 1;
       if (free < 1 && IS_ARM[j.child]) {
         const e = j.child * 6; qApply(t, 36, turn, C, ends[e + 3] - ends[e], ends[e + 4] - ends[e + 1], ends[e + 5] - ends[e + 2]);
         const long = Math.max(0.01, hypot(t[36], t[37], t[38])), down = BLOCKED.pace / 12 / long;
@@ -576,6 +581,12 @@ export class Falls {
         px = 2 * dx / left - vx; pz = 2 * dz / left - vz;
         const push = hypot(px, pz), fit = Math.min(1, GUIDE.push * STEP / Math.max(1e-6, push)); px *= fit; pz *= fit;
       }
+    }
+    // Somebody who walks through their legs does not send those flying.
+    const hips = PART.pelvis * 3;
+    for (let k = PART.thighL; k < COUNT; k++) {
+      const S = k * 3, x = speed[S] - speed[hips], y = speed[S + 1] - speed[hips + 1], z = speed[S + 2] - speed[hips + 2], over = Math.min(1, KICKED / Math.max(1e-6, hypot(x, y, z)));
+      speed[S] = speed[hips] + x * over; speed[S + 1] = speed[hips + 1] + y * over; speed[S + 2] = speed[hips + 2] + z * over;
     }
     const rest = REST.keep + (1 - REST.keep) * awake, keep = (1 - 0.14 * calm) * rest;
     for (let k = 0; k < COUNT; k++) {

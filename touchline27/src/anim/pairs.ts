@@ -52,8 +52,8 @@ const WRIST = 1.3;
 const EASY = 1.7;
 /** How far it crosses the chest: the sine of the angle past straight ahead. */
 const ACROSS = 0.4;
-/** Fastest that any part of an arm turns while it gets hold of somebody, radians a second. */
-const ARM_SPEED = 21;
+/** Fastest that any part of an arm turns while it gets hold of somebody, and in the first moment of that, radians a second. */
+const ARM_SPEED = 21, ARM_STARTS = 32;
 /** How deep an arm or leg may lie in the other player before it gives way, metres, how fast it then swings, radians a second, and how far. */
 const LIMB_GIVE = 0.02, TURF_GIVE = 0.004, SWING_SPEED = 9, SWING_MOST = 0.9;
 /** Whole arms and legs, left and right, by the bones that swing with them. */
@@ -98,6 +98,8 @@ export class Pairs {
   /** Which way each elbow points from its shoulder, as the chest sees it, and whether that still has to be found out. */
   private readonly elbow: Float64Array;
   private readonly fresh: Uint8Array;
+  /** Seconds of the hit that were over when the player joined in. */
+  private readonly late: Float64Array;
   /** What holding on did to upper arm, forearm and hand, and seconds since it ended. */
   private readonly undo: Float64Array;
   private readonly last: Float64Array;
@@ -134,10 +136,12 @@ export class Pairs {
     this.partner = new Int16Array(count).fill(-1); this.holder = new Int16Array(count).fill(-1); this.swung = new Float64Array(count * 12); this.move = Array<Move | null>(count).fill(null); this.place = Array<Hit | null>(count).fill(null);
     this.line = new Int16Array(count); this.shift = new Float64Array(count * 3); this.push = new Float64Array(count * 3); this.lift = new Float64Array(count);
     this.elbow = new Float64Array(count * 6); this.fresh = new Uint8Array(count * 2); this.undo = new Float64Array(count * 24); this.last = new Float64Array(count * 24); this.wrist = new Float64Array(count * 2); this.since = new Float64Array(count).fill(BACK); this.aside = new Float64Array(count * 6);
-    this.whose = new Int16Array(count * 2).fill(-1); this.grips = new Float64Array(count * 12); this.asMoved = new Uint8Array(count * 2); this.from = new Float64Array(count); this.taken = new Float64Array(count * 2); this.pull = new Float64Array(count * 2); this.short = new Float64Array(count * 4); this.bound = new Uint8Array(count);
+    this.whose = new Int16Array(count * 2).fill(-1); this.grips = new Float64Array(count * 12); this.asMoved = new Uint8Array(count * 2); this.from = new Float64Array(count); this.taken = new Float64Array(count * 2); this.pull = new Float64Array(count * 2); this.short = new Float64Array(count * 4); this.bound = new Uint8Array(count); this.late = new Float64Array(count);
   }
 
-  join(i: number, partner: number, move: Move, place: Hit | null): void {
+  /** `late` is how much of the hit was over by the time this player came in. They are brought to their place from then on. */
+  join(i: number, partner: number, move: Move, place: Hit | null, late: number): void {
+    this.late[i] = late;
     this.fresh.fill(1, i * 2, i * 2 + 2); this.aside.fill(0, i * 6, i * 6 + 6);
     if (this.holder[partner] < 0 || this.partner[this.holder[partner]] !== partner) this.holder[partner] = i;
     this.partner[i] = partner; this.move[i] = move; this.place[i] = place; this.line[i] = PAIRED.indexOf(move.id as (typeof PAIRED)[number]);
@@ -164,6 +168,9 @@ export class Pairs {
     this.fresh.fill(1, i * 2, i * 2 + 2); this.aside.fill(0, i * 6, i * 6 + 6); this.taken.fill(0, i * 2, i * 2 + 2); this.pull.fill(0, i * 2, i * 2 + 2); this.short.fill(0, i * 4, i * 4 + 4);
   }
 
+  /** Everybody lets go of this player and stays where they are. */
+  leave(i: number): void { for (let k = 0; k < this.partner.length; k++) if (this.partner[k] >= 0 && (this.partner[k] === i || this.whose[k * 2] === i || this.whose[k * 2 + 1] === i)) this.partner[k] = -1; }
+
   /** Lets go of everybody at once, without a fade. */
   release(i: number): void {
     this.partner[i] = -1; this.since[i] = BACK; this.lift[i] = 0;
@@ -177,7 +184,7 @@ export class Pairs {
     const other = this.partner[i];
     if (other >= 0 && place) {
       // Told in the carrier's frame, so that the two stay together however the game moves them.
-      const c = Math.cos(drawn[other * 3 + 2]), s = Math.sin(drawn[other * 3 + 2]), x = place.x * scale, z = place.z * scale, w = smooth(time / timing.align);
+      const c = Math.cos(drawn[other * 3 + 2]), s = Math.sin(drawn[other * 3 + 2]), x = place.x * scale, z = place.z * scale, w = smooth((time - this.late[i]) / timing.align);
       shift[k] = (drawn[other * 3] + x * c - z * s - out.x) * w; shift[k + 1] = (drawn[other * 3 + 1] + x * s + z * c - out.z) * w;
       shift[k + 2] = wrapAngle(drawn[other * 3 + 2] + place.turn - out.heading) * w;
     } else if (shift[k] !== 0 || shift[k + 1] !== 0 || shift[k + 2] !== 0 || push[k] !== 0) {
@@ -198,7 +205,7 @@ export class Pairs {
     const { mine, theirs, near, push, shapes, t, moves: { holds } } = this, k = i * 3, other = this.partner[i];
     if (other >= 0 && this.bound[i]) return;
     if (other >= 0) {
-      const own = shapes[build], their = shapes[otherBuild], line = this.line[i] * HOLD_SIZE, w = smooth(time / timing.align);
+      const own = shapes[build], their = shapes[otherBuild], line = this.line[i] * HOLD_SIZE, w = smooth((time - this.late[i]) / timing.align);
       placeShape(own, q, p, 0, mine); placeShape(their, turns, joints, other * N, theirs);
       // Arms are laid round the partner afterwards, so the elbows are taken where that put them a moment ago.
       for (const h of HANDS) if (!this.fresh[i * 2 + h]) {
@@ -356,7 +363,7 @@ export class Pairs {
       }
       const o = i * 12 + h * 6;
       if (this.bound[i]) this.reachFor(i * 2 + h, o, arms[h], h, palm, other, radius, time >= from[i] ? dt : 0, q, p, bind, turns);
-      const share = (this.bound[i] ? smooth(taken[i * 2 + h]) : smooth(time / (timing.align * 0.9))) * (1 - smooth((time - grips[o + 5]) / LET_GO));
+      const share = (this.bound[i] ? smooth(taken[i * 2 + h]) : smooth((time - this.late[i]) / (timing.align * 0.9))) * (1 - smooth((time - grips[o + 5]) / LET_GO));
       const part = grips[o], e = part * 6, k = (i * 2 + h) * 3;
       const limb = arms[h], { upper, lower, end } = limb, w = end * 3, u4 = i * 24 + h * 12;
       // The arm as the move has it.
@@ -401,6 +408,7 @@ export class Pairs {
         this.clearElbow(build, (holds ? BOUND_ELBOW : ELBOW_SPEED) * dt, this.bound[i] === 1, !holds, q, p, bind, limb, radius, this.bound[i] && this.asMoved[i * 2 + h] ? 0 : share);
         into(elbow, k, q, chest, p[lower * 3] - p[upper * 3], p[lower * 3 + 1] - p[upper * 3 + 1], p[lower * 3 + 2] - p[upper * 3 + 2]);
       }
+      if (first) this.drawn(i, h, limb, turns);
       this.slow(i, h, time, dt, q, p, bind, limb, first);
       into(elbow, k, q, chest, p[lower * 3] - p[upper * 3], p[lower * 3 + 1] - p[upper * 3 + 1], p[lower * 3 + 2] - p[upper * 3 + 2]);
       hang(h);
@@ -552,21 +560,32 @@ export class Pairs {
 
   /** Arms move no faster than arms can. `last` keeps where each of the three bones was, as the chest sees it. */
   private slow(i: number, h: 0 | 1, time: number, dt: number, q: Floats, p: Floats, bind: Floats, limb: Limb, first: boolean): void {
-    const { t, last } = this, most = ARM_SPEED * dt * (0.55 + 0.45 * smooth(time / 0.1)), chest = BONE.spine4 * 4;
+    const { t, last } = this, most = (first ? ARM_STARTS : ARM_SPEED * (0.55 + 0.45 * smooth(time / 0.1))) * dt, chest = BONE.spine4 * 4;
     t[0] = -q[chest]; t[1] = -q[chest + 1]; t[2] = -q[chest + 2]; t[3] = q[chest + 3];
     let late = false;
     for (let n = 0; n < 3; n++) {
       const o = i * 24 + h * 12 + n * 4, b = (n === 0 ? limb.upper : n === 1 ? limb.lower : limb.end) * 4;
       qMul(t, 4, t, 0, q, b);
       const angle = 2 * Math.acos(Math.min(1, Math.abs(last[o] * t[4] + last[o + 1] * t[5] + last[o + 2] * t[6] + last[o + 3] * t[7])));
-      if (first || angle <= most) { for (let c = 0; c < 4; c++) last[o + c] = t[4 + c]; continue; }
+      if (angle <= most) { for (let c = 0; c < 4; c++) last[o + c] = t[4 + c]; continue; }
       qBlend(last, o, last, o, t, 4, most / angle); qMul(q, b, q, chest, last, o); late = true;
     }
     if (!late) return;
     // The hand may have fallen behind the forearm further than a wrist turns.
     this.easeWrist(i * 2 + h, 0, q, bind, limb);
-    qMul(last, i * 24 + h * 12 + 8, t, 0, q, limb.end * 4);
+    // Nor does it make up for that all at once.
+    const o = i * 24 + h * 12 + 8, hand = limb.end * 4;
+    t[0] = -q[chest]; t[1] = -q[chest + 1]; t[2] = -q[chest + 2]; t[3] = q[chest + 3]; qMul(t, 4, t, 0, q, hand);
+    const angle = 2 * Math.acos(Math.min(1, Math.abs(last[o] * t[4] + last[o + 1] * t[5] + last[o + 2] * t[6] + last[o + 3] * t[7])));
+    qBlend(last, o, last, o, t, 4, Math.min(1, most / 2 / Math.max(1e-6, angle))); qMul(q, hand, q, chest, last, o);
     rejoin(q, p, bind, limb);
+  }
+
+  /** Has an arm that takes hold start from where it was drawn a moment ago. */
+  private drawn(i: number, h: 0 | 1, limb: Limb, turns: Floats): void {
+    const { t, last } = this, from = i * N, chest = (from + BONE.spine4) * 4;
+    t[0] = -turns[chest]; t[1] = -turns[chest + 1]; t[2] = -turns[chest + 2]; t[3] = turns[chest + 3];
+    for (let n = 0; n < 3; n++) qMul(last, i * 24 + h * 12 + n * 4, t, 0, turns, (from + (n === 0 ? limb.upper : n === 1 ? limb.lower : limb.end)) * 4);
   }
 
   /** Lets the arms sink back into the movement after the two have parted. */

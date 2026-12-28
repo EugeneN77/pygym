@@ -1,6 +1,7 @@
 import type { MoveId, MoveSet } from '../anim/moves';
 import { HITS, type HitId } from '../core/hits';
 import { castFor, tackle, type Cast, type ViewName } from './casts';
+import type { Actor } from './show';
 
 /** One piece of a film, from `from` to `to` seconds of its show. */
 export interface Scene { label: string; cast: Cast; from: number; to: number; view: ViewName }
@@ -25,6 +26,14 @@ const hit = (id: HitId, from: number, to: number): Scene => {
   return { label, from, to, view: HITS[id].side === 'left' || HITS[id].side === 'right' ? 'front' : 'side', cast: { actors: tackle(id, HIT_AT, speed, carrier, tackler), seconds: to, radius: 1.5, centre: [0, 0.75, 0] } };
 };
 
+/** The carrier is brought down and still gets the ball away to somebody who runs along. */
+function inTackle(moves: MoveSet): Scene {
+  const speed = 5, away = -2, late = 0.28, leaves = HIT_AT + late + moves.get('offloadL').marks.release, arrives = leaves + 0.26, [carrier, tackler] = tackle('hitRightWaist', HIT_AT, speed, 3, 1);
+  const actors: Actor[] = [{ ...carrier, plays: [['offloadL', HIT_AT + late]], gives: [[leaves, 2]] }, tackler,
+    { state: { x: away, z: 0.7 - speed * HIT_AT, speed, build: 5 }, paces: [[0, speed], [HIT_AT, speed], [arrives, 3], [arrives + 0.6, 6]], team: 0, number: 11, plays: [['catchChest', arrives - moves.get('catchChest').marks.catch]], gets: [[arrives, 'air']] }];
+  return { label: 'Offload in the tackle', from: 0, to: 2.6, view: 'front', cast: { actors, seconds: 2.6, centre: [-0.9, 0.85, -0.6], radius: 1.95 } };
+}
+
 /** What the owner is asked to look at. */
 export function filmOf(name: Film, moves: MoveSet): Scene[] {
   const scenes = scenesOf(name, moves);
@@ -32,7 +41,7 @@ export function filmOf(name: Film, moves: MoveSet): Scene[] {
   return scenes;
 }
 function scenesOf(name: Film, moves: MoveSet): Scene[] {
-  if (name === 'passKick') return [...PASSES, ...KICKS].map(m => whole(moves, m));
+  if (name === 'passKick') return [...PASSES, ...KICKS].map(m => whole(moves, m)).toSpliced(3, 0, inTackle(moves));
   if (name === 'tackles') return (Object.keys(TACKLES) as HitId[]).map(id => hit(id, 0, 2.7));
   if (name === 'getUps') return (['hitFrontWaist', 'hitLeftLegs', 'hitBehindChest'] as const).map(id => hit(id, 0.8, 4.8));
   const go = 0.8, runs = go + moves.get('start').seconds, brakes = 5.2, cuts = 6.1, away = cuts + moves.get('cutL').seconds;

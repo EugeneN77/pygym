@@ -39,7 +39,7 @@ test.each(['explodes', 'never settles', 'loses its numbers'] as const)('a fall t
 // The first stands behind the tackler, the others come walking from the side.
 test.each([[1.5, 0], [1.3, 2], [0.9, 3]])('nobody falls through a player on their feet %s m ahead who walks at %s m/s, or is kicked away', (ahead, pace) => {
   const f = fallingAt(ahead, pace);
-  expect(f.nearest).toBeGreaterThan(0.06); expect(f.fastest).toBeLessThan(12); expect(f.rests).toBe(true);
+  expect(f.nearest).toBeGreaterThan(0.06); expect(f.fastest).toBeLessThan(11); expect(f.rests).toBe(true);
 });
 test.each(gridOf(HIT_IDS, [true, false]) as [HitId, boolean][])('after %s, with physics: %s, the ball is laid back from wherever the fall left the body', (id, physics) => {
   for (const [speed, carrier] of [[2, 2], [6, 4], [9, 0]]) {

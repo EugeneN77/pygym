@@ -34,7 +34,7 @@ export class Actions {
     const move = this.move[agent];
     this.previousTime[agent] += dt * this.previousRate[agent];
     if (move && (this.time[agent] += dt * this.rate[agent]) > move.seconds) {
-      if (this.down[agent]) this.time[agent] = move.seconds; else this.change(agent, null);
+      if (this.down[agent] || move.stays) this.time[agent] = move.seconds; else this.change(agent, null);
     }
     const changed = this.changed[agent] === 1;
     this.changed[agent] = 0;
