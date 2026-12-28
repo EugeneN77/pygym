@@ -1,5 +1,5 @@
 /** The side with the ball: where the carrier runs, when they pass or kick, and the line that supports them. */
-import { minds, running, shapes } from '../../config/play';
+import { drops, minds, running, shapes } from '../../config/play';
 import { PITCH } from '../../config/rules';
 import type { Skill } from '../../config/skill';
 import { clamp, hypot, wrapAngle } from '../../core/math';
@@ -9,14 +9,14 @@ import { dir, holderOf, lawsOf, shirt } from '../flow';
 import { canRun } from '../movement';
 import { flightTime, pass, receiverOn } from '../passing';
 import type { MatchState, PlayerState, Side } from '../types';
-import { endIt, kickAway } from './kicker';
+import { dropAway, endIt, kickAway, wantsDrop } from './kicker';
 
 const DEG = Math.PI / 180, WAYS = [0, -22, 22, -45, 45, -66, 66].map(a => a * DEG), LINE = PITCH.halfWidth - 1.2, DEAD = PITCH.halfLength + PITCH.inGoal - 1;
 /** The best way ahead from somewhere: heading, metres gained until somebody is there, and in how many seconds that is. */
 const best = { way: 0, gain: 0, time: 0 };
 
 /** Looks at a few ways ahead. Whoever starts later loses that time. */
-export function outlook(state: MatchState, p: PlayerState, x: number, z: number, wait: number): typeof best {
+function outlook(state: MatchState, p: PlayerState, x: number, z: number, wait: number): typeof best {
   const d = dir(p.team), pace = canRun(p, running.carrying), quick = hypot(p.vx, p.vz) > 3, now = Math.atan2(p.vx, p.vz * d); best.gain = -Infinity;
   for (const way of WAYS) {
     const vx = Math.sin(way) * pace, vz = Math.cos(way) * d * pace, turn = quick ? Math.abs(wrapAngle(way - now)) : 0; let time = minds.looks as number;
@@ -59,7 +59,7 @@ export function carry(state: MatchState, p: PlayerState, skill: Skill, rng: Stre
   const d = dir(p.team), { way, gain, time } = outlook(state, p, p.x, p.z, 0), pace = canRun(p);
   Object.assign(p.go, { x: p.x, z: p.z, vx: Math.sin(way) * pace, vz: Math.cos(way) * d * pace, pace: 1, chase: false });
   if (state.pass || state.kick) return;
-  if (endIt(state, p)) return;
+  if (endIt(state, p) || dropAway(state, p, time, skill, rng)) return;
   if (state.heldFor < skill.firstPass) { p.thinks = Math.min(p.thinks, skill.firstPass - state.heldFor + 0.001); return; }
   const left = worth(state, p, 'L'), right = worth(state, p, 'R'), other = Math.max(left, right), need = time < minds.caughtIn ? minds.gain : minds.gainAlways;
   if (other > gain + need) { pass(state, left > right ? 'L' : 'R', false); return; }
@@ -102,12 +102,15 @@ function placeAside(state: MatchState, p: PlayerState, x: number): number {
 /** Runs in a line that is flat near the ball and deeper further out, on both sides of it as far as there is room. */
 export function support(state: MatchState, p: PlayerState): void {
   const { ball, players, pass: thrown, ruck, landing } = state, d = dir(p.team), c = thrown ? players[thrown.to] : holderOf(state);
+  const drop = wantsDrop(state, p.team);
+  // Whoever is to kick for goal stands still for it.
+  if (p.id === thrown?.to && drop && p.shirt === 10) { Object.assign(p.go, { x: p.x, z: p.z, vx: 0, vz: 0, pace: 1, chase: false }); return; }
   if (p.id === thrown?.to) { Object.assign(p.go, { x: p.x, z: p.z, vx: p.vx, vz: Math.abs(p.vz) > 2 ? p.vz : d * 5, pace: 1, chase: false }); return; }
   const x = ruck ? ruck.x : c ? c.x : landing ? landing.x : ball.x, z = ruck ? ruck.z : c ? c.z : landing ? landing.z : ball.z;
   const still = ruck || !c, slope = still ? minds.deeperRuck : minds.deeper, near = still ? minds.behindRuck : minds.behind;
   if (lawsOf(state).full) {
     // The scrum-half is always near the ball.
-    const nine = p.shirt === 9, aside = nine ? 0 : placeAside(state, p, x), back = nine ? shapes.nine : near + shapes.deeper * Math.abs(aside), toZ = clamp(z - d * back, -DEAD, DEAD);
+    const nine = p.shirt === 9, ten = p.shirt === 10, plain = nine ? 0 : placeAside(state, p, x), pocket = drop && still, aside = !pocket || nine ? plain : Math.sign(plain) * (ten ? drops.pocketAside : Math.abs(plain) + drops.wider), back = pocket && ten ? drops.pocketBack : nine ? shapes.nine : near + shapes.deeper * Math.abs(aside), toZ = clamp(z - d * back, -DEAD, DEAD);
     Object.assign(p.go, { x: clamp(x + aside, -LINE, LINE), z: toZ, vx: 0, vz: c && !ruck && Math.abs(toZ) < DEAD ? c.vz * 0.95 : 0, pace: ruck ? 0.75 : 1, chase: false }); return;
   }
   // How many run further left and further right than this one.

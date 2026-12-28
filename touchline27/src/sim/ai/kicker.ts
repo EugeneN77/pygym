@@ -1,10 +1,15 @@
 /** When the computer kicks out of the hand, and where to. */
-import { minds, penalties, shapes } from '../../config/play';
+import { drops, minds, penalties, shapes } from '../../config/play';
 import { PITCH, rules } from '../../config/rules';
+import { timing } from '../../config/timing';
+import type { Skill } from '../../config/skill';
+import { hypot } from '../../core/math';
 import { roll, type Stream } from '../../core/rng';
 import { chance, dir, inOwn22, lawsOf, other } from '../flow';
+import { canDrop, dropNow } from '../dropGoal';
 import { ready, startKick } from '../kicking';
 import { canRun } from '../movement';
+import { meterOf } from '../scoring';
 import { canChoose, toPosts, type Choice } from '../penalty';
 import type { MatchState, PlayerState, Team } from '../types';
 
@@ -16,6 +21,22 @@ export function endIt(state: MatchState, p: PlayerState): boolean {
   if (Math.abs(p.x) > minds.outFrom && ready(state)) startKick(state, 'punt', side, 1);
   else { const pace = canRun(p); p.go.vx = side * pace * 0.9; p.go.vz = -dir(p.team) * pace * 0.3; }
   return true;
+}
+
+/** Whether three points win the match near its end, and the ball is where they can be had. */
+export function wantsDrop(state: MatchState, team: Team): boolean {
+  if (!lawsOf(state).full || state.half === 1 || state.clock >= drops.late) return false;
+  const { ruck, ball } = state, ahead = state.score[team] - state.score[other(team)], { x, z } = ruck ?? ball;
+  return ahead <= 0 && ahead > -rules.penaltyPoints && hypot(x, PITCH.halfLength - z * dir(team)) < drops.furthest - drops.pocketBack;
+}
+/** A drop goal by the computer: when three points win it near the end, and now and then when nothing else works. `time` is how soon somebody will have them. */
+export function dropAway(state: MatchState, p: PlayerState, time: number, skill: Skill, rng: Stream): boolean {
+  if (!canDrop(state, p.team) || meterOf(p.x, p.goal, 0, p.z * dir(p.team)).green < drops.green) return false;
+  const wants = wantsDrop(state, p.team);
+  if (!ready(state)) { if (wants) { p.go.vx = p.go.vz = 0; p.thinks = Math.min(p.thinks, timing.upright - state.heldFor + 0.001); } return wants; }
+  // For the win they try it even with somebody on their way to them.
+  if (time < timing.dropKick * (wants ? 0.4 : 1) || !wants && (state.phaseCount <= drops.after || roll(rng) >= drops.likes)) return false;
+  dropNow(state, p, skill.goalKickError); return true;
 }
 
 /** Kicks if they are stuck: long out of the own 22, and now and then a chip over the line in front of them. `time` is how soon somebody will have them. */

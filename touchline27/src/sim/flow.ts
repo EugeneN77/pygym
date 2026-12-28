@@ -38,7 +38,7 @@ export function enter(state: MatchState, phase: Phase): void { state.phase = pha
 /** Play has come to a stop. Ends the half if time is up, and nothing else does. A penalty is always taken, with the lineout or the kick at goal that comes of it. */
 export function endPlay(state: MatchState): void {
   if (!state.lastPlay || state.penalty) return;
-  state.restart = state.next = state.setPiece = null; state.meter = null; state.landing = null; state.queued = null; state.power = 0;
+  state.restart = state.next = state.setPiece = null; state.aiming = null; state.meter = null; state.landing = null; state.queued = null; state.power = 0;
   const done = state.half === 2;
   enter(state, done ? 'fullTime' : 'halfTime'); emit(state, { type: 'whistle', why: done ? 'fullTime' : 'halfTime' });
 }

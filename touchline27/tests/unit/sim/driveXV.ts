@@ -12,6 +12,7 @@ import { choiceOf } from '../../../src/sim/ai/kicker';
 import { award, choose, type Choice } from '../../../src/sim/penalty';
 import { enterRuck, stepRuck } from '../../../src/sim/ruck';
 import { scoreTry, shoot } from '../../../src/sim/scoring';
+import { running } from '../../../src/config/play';
 import { PITCH } from '../../../src/config/rules';
 import type { Format } from '../../../src/config/laws';
 import type { Hold, Match, MatchSetup, MatchState, Next, PlayerState, Press } from '../../../src/sim/types';
@@ -24,11 +25,11 @@ export const xv = (more: Partial<MatchSetup> = {}): Match => createMatch({ ...XV
 /** Open play in which nobody makes up their own mind. */
 export const openIn = (format: Format, values: Partial<MatchState> = {}): Match => openPlayWith(values, { ...XV, format });
 
-/** Who stands beside the pitch, further than a kicker near the touchline, or closer to somebody than two bodies need. Bound players are left out: they touch. */
+/** Who stands beside the pitch, further than the boards are, or closer to somebody than two bodies need. Bound players are left out: they touch. */
 export function crammed({ state }: Match, room = 0.9): string[] {
   const found: string[] = [], { players } = state;
   for (const p of players) {
-    if (Math.abs(p.x) > PITCH.halfWidth + 1.5 || Math.abs(p.z) > PITCH.halfLength + PITCH.inGoal) found.push(`${p.team}/${p.shirt} at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);
+    if (Math.abs(p.x) > PITCH.halfWidth + running.boards || Math.abs(p.z) > PITCH.halfLength + PITCH.inGoal) found.push(`${p.team}/${p.shirt} at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);
     for (const q of players) if (q.id < p.id && !(p.mode === 'bound' && q.mode === 'bound') && hypot(p.x - q.x, p.z - q.z) < room) found.push(`${q.team}/${q.shirt} and ${p.team}/${p.shirt} ${hypot(p.x - q.x, p.z - q.z).toFixed(2)} m apart`);
   }
   return found;
@@ -226,4 +227,39 @@ export function timeIsUpAt(what: string): string {
 /** What the computer makes of a penalty, near the end of the match. */
 export function chosenBy1({ far, behind, left, x = 0 }: { far: number; behind: number; left: number; x?: number }): Choice {
   const m = penaltyAt(x, 50 - far, 1), { state } = m; Object.assign(state, { half: 2, clock: left, lastPlay: left <= 0 }); state.score = [behind, 0]; if (behind < 0) state.score = [0, -behind]; return choiceOf(state, 1);
+}
+
+/** The user's fly-half with the ball in front of the posts, and nobody near. */
+export function inPocket(x = 0, z = -25, format: Format = 'fifteens'): Match {
+  const m = openIn(format), { state } = m; for (const p of state.players) Object.assign(p, { x: p.x * 0.3, z: p.team ? 30 : 34 + p.id % 9, thinks: 1e9 }); carrier(m, 0, 10, x, z); shirt(state, 0, 10).goal = 80; state.heldFor = 9; state.turnedFor = 9; m.step(IDLE); return m;
+}
+export const offered = ({ out, format = 'fifteens' as Format }: { out: number; format?: Format }): boolean => inPocket(0, out - 50 + 0.1, format).buttons().read?.id === 'dropGoal';
+export function aimOut(): { seconds: number; moved: boolean; swings: boolean; button: string | undefined } {
+  const m = inPocket(0, -8), { state } = m, p = shirt(state, 0, 10), from = p.z; m.step({ ...IDLE, y: 0.4, read: true }); const began = state.time, seen: number[] = []; expect(m.buttons().read?.id).toBe('shootDrop');
+  while (state.aiming) { m.step({ ...IDLE, y: 0.4 }); if (state.meter) seen.push(state.meter.error); } return { seconds: state.time - began, moved: p.z < from - 3, swings: Math.max(...seen) > 3 && Math.min(...seen) < -3, button: m.buttons().read?.id };
+}
+export function dropFrom(how: 'good' | 'wide', x = 0, z = -25): { score: number[]; next: string; by: number; inside: boolean } {
+  const m = inPocket(x, z), { state } = m, move = { ...IDLE, y: 0.5 }; m.step({ ...move, read: true }); playUntil(m, s => s.aiming !== null && s.aiming.left < 3.3 && (how === 'good' ? Math.abs(s.meter!.error) < 0.6 : Math.abs(s.meter!.error) > 4), 3.4, { y: 0.5 });
+  m.step({ ...move, read: true }); let was = { x: 0, z: 0 }, inside = false; for (let t = 0; t < 6 && !state.next; t += 1 / 60) { was = { x: state.ball.x, z: state.ball.z }; m.step(move); if (was.z > -50 && state.ball.z <= -50) { const u = (was.z + 50) / (was.z - state.ball.z); inside = Math.abs(was.x + (state.ball.x - was.x) * u) < 2.8 && state.ball.y > 3; } }
+  return { score: [...state.score], next: state.next!.kind, by: state.next!.team, inside };
+}
+export function tackledWhile(when: 'aiming' | 'runUp'): Pick<MatchState, 'phase' | 'aiming' | 'kick' | 'meter'> {
+  const m = inPocket(), { state } = m, p = shirt(state, 0, 10), q = shirt(state, 1, 7); m.step({ ...IDLE, read: true }); play(m, 0.3); if (when === 'runUp') { m.step({ ...IDLE, read: true }); expect(state.kick).not.toBeNull(); }
+  Object.assign(q, { x: p.x, z: p.z - 1.2, vx: 0, vz: 4, facing: Math.PI, tackle: 99, mode: 'free', onside: true }); playUntil(m, s => s.phase !== 'open', 0.6); const { phase, aiming, kick, meter } = state; return { phase, aiming, kick, meter };
+}
+export function passWhileAiming(): Match { const m = inPocket(), { state } = m; Object.assign(shirt(state, 0, 12), { x: 8, z: -22 }); m.step({ ...IDLE, read: true }); play(m, 0.3); expect(state.aiming).not.toBeNull(); m.step({ ...IDLE, right: true }); expect(state.pass).not.toBeNull(); m.step(IDLE); return m; }
+/** What follows when the user has time up, holds the stick back and taps Kick. */
+export function kickOutOf(format: Format, x: number, z: number): string {
+  const m = inPocket(x, z, format), { state } = m; Object.assign(state, { half: 2, clock: 0, lastPlay: true }); for (const p of state.players) if (p.team) { p.thinks = 0; Object.assign(p, { x: x > 0 ? 33 - (p.id % 7) * 3 : (p.id % 7) * 3 - 33, z: z - 15 - p.id % 5 }); }
+  playUntil(m, () => m.buttons().main?.id === 'kickOut' && m.buttons().main!.enabled, 1, { y: -1 }); m.step({ ...IDLE, y: -1, main: true }); playUntil(m, s => s.phase !== 'open', 6); return state.phase;
+}
+export function mainButton({ back, late }: { back: boolean; late: boolean }): string | undefined { const m = inPocket(0, 0); m.state.lastPlay = late; if (late) m.state.clock = 0; play(m, 0.3, { y: back ? -1 : 0.2 }); return m.buttons().main?.id; }
+/** Share of attacks in front of the posts in which the computer kicks for a drop goal within a while. */
+export function dropsWhen({ behind, left }: { behind: number; left: number }, n = 16): number {
+  let kicked = 0;
+  for (let i = 0; i < n; i++) {
+    const m = ruckAt(i % 5 * 4 - 8, i % 2 ? 26 : -26, i % 2 ? 1 : 0, 20 + i), { state } = m, us = i % 2; Object.assign(state, { half: 2, clock: left }); state.score = us ? [behind, 0] : [0, behind];
+    for (let t = 0; t < 45 && state.phase !== 'fullTime' && !state.next; t += 1 / 60) { m.step(IDLE); if (state.events.some(e => e.type === 'windUp' && e.kick === 'dropKick') && state.kick!.goal !== null) { kicked++; break; } }
+  }
+  return kicked / n;
 }

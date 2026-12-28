@@ -43,7 +43,7 @@ function slow(p: PlayerState): void {
 
 const MARK = new Float64Array(2), LOST = new Float64Array(2);
 /** Heading from a place to the middle of the posts. */
-const wayTo = (team: Team, x: number, z: number): number => Math.atan2(-x, z - dir(team) * PITCH.halfLength);
+export const wayTo = (team: Team, x: number, z: number): number => Math.atan2(-x, z - dir(team) * PITCH.halfLength);
 /** The ground that a kicker who stands still covers until the boot is at the ball: they set off from standing, which costs them the ground of half the time it takes to be up to speed. */
 function runUp(kind: KickKind): void { kickerAt(kind, kickTimes(kind).contact, MARK); kickerAt(kind, kicks.settles / 2, LOST); MARK[0] -= LOST[0]; MARK[1] -= LOST[1]; }
 
@@ -84,10 +84,13 @@ export function shoot(state: MatchState): void {
   const { meter } = state, { team, kicker, x, z } = state.shot!;
   startGoalKick(state, state.players[kicker], lawsOf(state).tee ? 'placeKick' : 'dropKick', meter!.error, wayTo(team, x, z));
 }
-/** The kick at goal is over, one way or another. */
-function over(state: MatchState, { team, x, z, points }: Shot, how: 'good' | 'wide' | 'late'): void {
+/** A kick at goal is over, one way or another. */
+export function settle(state: MatchState, { team, kicker, x, z, points }: Shot, how: 'good' | 'wide' | 'late', type: 'conversion' | 'shot' | 'dropGoal'): void {
+  const good = how === 'good';
+  if (good) { state.score[team] += points === 2 ? rules.conversionPoints : rules.penaltyPoints; state.stats[type === 'conversion' ? 'conversions' : type === 'shot' ? 'penalties' : 'dropGoals'][team]++; }
+  emit(state, type === 'shot' ? { type, player: kicker, good, points: 3 } : { type, player: kicker, good });
   const { scorersKickOff } = lawsOf(state), theirs = other(team); state.shot = null; state.kick = null; state.meter = null;
-  if (points === 2 || how === 'good') goOnWith(state, { kind: 'kickOff', team: scorersKickOff ? team : theirs, x: 0, z: 0, in: scoring.watch });
+  if (points === 2 || good) goOnWith(state, { kind: 'kickOff', team: scorersKickOff ? team : theirs, x: 0, z: 0, in: scoring.watch });
   else if (how === 'wide') goOnWith(state, { kind: 'dropOut', team: theirs, x: 0, z: dir(team) * PITCH.twentyTwo, in: scoring.watch });
   else goOnWith(state, scrumAt(theirs, x, z));
 }
@@ -105,17 +108,15 @@ export function stepScoring(state: MatchState): void {
     return;
   }
   if (phase !== 'conversion' && phase !== 'shot' || !shot) return;
-  const { team, kicker, points } = shot, tell = (good: boolean): void => emit(state, points === 2 ? { type: 'conversion', player: kicker, good } : { type: 'shot', player: kicker, good, points });
+  const { team, points } = shot, type = points === 2 ? 'conversion' : 'shot';
   if (!kick) {
     if (!state.meter) return;
     aim(state);
-    if (state.phaseTime >= lawsOf(state).shotTime) { tell(false); over(state, shot, 'late'); return; }
+    if (state.phaseTime >= lawsOf(state).shotTime) { settle(state, shot, 'late', type); return; }
     if ((team === 1 || state.setup.autoplay) && state.phaseTime >= state.kicksAt) shoot(state);
     return;
   }
   // It counts as it passes the posts, and they watch it down.
   if (!kick.launched || ball.z * dir(team) < PITCH.halfLength) return;
-  const good = isGood(kick.goal!);
-  if (good) { state.score[team] += points === 2 ? rules.conversionPoints : rules.penaltyPoints; state.stats[points === 2 ? 'conversions' : 'penalties'][team]++; }
-  tell(good); over(state, shot, good ? 'good' : 'wide');
+  settle(state, shot, isGood(kick.goal!) ? 'good' : 'wide', type);
 }

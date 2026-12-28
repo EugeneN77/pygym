@@ -4,7 +4,8 @@ import { hypot } from '../core/math';
 import { chase, markBall, timeTo } from './chase';
 import { STEP } from './flow';
 import { canTap, tapContest } from './contest';
-import { callCatch, canKick, charge, startKick } from './kicking';
+import { canDrop, canShootDrop, shootDrop, startAim } from './dropGoal';
+import { callCatch, canKick, charge, putOut, ready, startKick } from './kicking';
 import { canRun } from './movement';
 import { pass, receiverOn, tryIntercept } from './passing';
 import { canChoose, choose } from './penalty';
@@ -31,10 +32,12 @@ export function buttonsOf(state: MatchState): Buttons {
   if (canShoot(state, 0)) return { ...none, main: slot(state.phase === 'conversion' ? 'convert' : 'shoot') };
   if (canChoose(state, 0, 'tap')) { const can = state.phaseTime >= penalties.settles; return { ...none, main: slot('penaltyPosts', can && canChoose(state, 0, 'posts')), left: slot('penaltyTap', can), right: slot('penaltyTouch', can) }; }
   if (state.phase !== 'open') return none;
-  if (state.kick?.restart === 'penaltyTouch') return none;
+  // A ball on its way to touch or to the posts is out of reach.
+  if (state.kick?.launched && (state.kick.out || state.kick.goal !== null)) return none;
   if (ball.holder < 0 && ball.state === 'kick') return { ...none, read: slot('catch') };
   if (state.pass && ours) return { ...none, main: slot('kick', false), left: slot('passL', receiverOn(state, 'L') >= 0), right: slot('passR', receiverOn(state, 'R') >= 0) };
-  if (ball.holder >= 0 && ours) return { ...none, main: slot('kick', rested && canKick(state, 0)), left: slot('passL', !state.kick && receiverOn(state, 'L') >= 0), right: slot('passR', !state.kick && receiverOn(state, 'R') >= 0) };
+  const ends = state.lastPlay && state.stickY < -kicks.pullBack;
+  if (ball.holder >= 0 && ours) return { ...none, main: slot(ends ? 'kickOut' : 'kick', rested && canKick(state, 0) && (!ends || ready(state))), read: state.aiming ? slot('shootDrop', canShootDrop(state)) : canDrop(state, 0) ? slot('dropGoal', rested && ready(state)) : null, left: slot('passL', !state.kick && receiverOn(state, 'L') >= 0), right: slot('passR', !state.kick && receiverOn(state, 'R') >= 0) };
   if (!ours) return { ...none, main: slot('tackle', rested), read: slot('intercept') };
   return none;
 }
@@ -49,6 +52,9 @@ function press(state: MatchState, id: ButtonId): void {
     case 'offloadL': case 'offloadR': if (pass(state, id === 'offloadL' ? 'L' : 'R', true)) state.hold!.offloaded = true; return;
     case 'kickOff': startKick(state, 'dropKick', state.stickX, state.stickY < -kicks.pullBack ? 0 : 1); return;
     case 'kick': state.power = kicks.charge * STEP; return;
+    case 'kickOut': putOut(state, state.players[state.ball.holder]); return;
+    case 'dropGoal': startAim(state); return;
+    case 'shootDrop': shootDrop(state); return;
     case 'convert': case 'shoot': shoot(state); return;
     case 'penaltyTap': choose(state, 'tap'); return;
     case 'penaltyTouch': choose(state, 'touch'); return;

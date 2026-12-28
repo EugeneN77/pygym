@@ -5,10 +5,10 @@ import { el } from './theme';
 export const LABELS: Record<ButtonId, string> = {
   kickOff: 'Kick off', passL: 'Pass left', passR: 'Pass right', kick: 'Kick', offloadL: 'Offload left', offloadR: 'Offload right',
   tackle: 'Tackle', intercept: 'Intercept', catch: 'Catch', secure: 'Secure', steal: 'Steal', convert: 'Convert', drive: 'Drive', jump: 'Jump',
-  penaltyTap: 'Tap', penaltyTouch: 'Touch', penaltyPosts: 'Posts', shoot: 'Shoot',
+  penaltyTap: 'Tap', penaltyTouch: 'Touch', penaltyPosts: 'Posts', shoot: 'Shoot', dropGoal: 'Drop goal', shootDrop: 'Shoot', kickOut: 'Kick out',
 };
 const PRESSES: readonly Press[] = ['main', 'left', 'right', 'read'];
-const KEYS: Record<string, Press> = { Space: 'main', KeyQ: 'left', KeyE: 'right', KeyF: 'read' };
+const KEYS: Record<string, Press> = { Space: 'main', KeyQ: 'left', KeyE: 'right', KeyF: 'read', KeyG: 'read' };
 /** The shapes: a ball for what you do with your body, arrows for the way a pass goes, and a plain one for reading the other side's ball. Width, height and outline. */
 const ARROW = 'M3 38 24 8Q28 3 34 3H94Q102 3 102 11V65Q102 73 94 73H34Q28 73 24 68Z';
 export const SHAPES: Record<Press, readonly [number, number, string]> = {

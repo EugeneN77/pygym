@@ -1,5 +1,5 @@
 /** Kicks from the hand: how far they go, the run of the kicker, and who may go after them. */
-import { handling, kicks, scoring } from '../config/play';
+import { drops, handling, kicks, scoring } from '../config/play';
 import { PITCH } from '../config/rules';
 import { timing } from '../config/timing';
 import { kickerAt, kickTimes, launchPoint, type KickKind } from '../core/kickPath';
@@ -37,23 +37,30 @@ export function startKick(state: MatchState, kind: KickKind, aimX: number, power
   const p = holderOf(state), restart = state.phase === 'restart' ? state.restart!.kind : null;
   if (!p || state.kick) return;
   const range = !restart ? kickRange(p.punt, power) : power < 0.5 ? between(state, 'kick', kicks.shortFrom, kicks.shortTo) : between(state, 'kick', kicks.deepFrom, kicks.deepTo);
-  state.kick = { by: p.id, kind, restart, time: 0, launched: false, way: wayOf(p.team, aimX, restart ? kicks.asideRestart : kicks.aside), range, vx: p.vx, vz: p.vz, fromX: p.x, fromZ: p.z, home: false, half: false, goal: null };
+  state.kick = { by: p.id, kind, restart, time: 0, launched: false, way: wayOf(p.team, aimX, restart ? kicks.asideRestart : kicks.aside), range, vx: p.vx, vz: p.vz, fromX: p.x, fromZ: p.z, home: false, half: false, goal: null, out: false };
   const { contact } = kickTimes(kind);
   p.mode = 'busy'; p.act = 'kick'; p.busy = contact + timing.followThrough; p.plant = p.dodge = 0; state.power = 0;
   emit(state, { type: 'windUp', player: p.id, kick: kind, launchIn: contact });
 }
 
-/** Somebody who stands still begins a kick that way. */
+/** Somebody begins a kick that way, whatever the stick says. */
 function begin(state: MatchState, p: PlayerState, kind: KickKind, way: number, range: number, restart: Kick['restart'], goal: number | null): void {
   const { contact } = kickTimes(kind);
-  state.kick = { by: p.id, kind, restart, time: 0, launched: false, way, range, vx: 0, vz: 0, fromX: p.x, fromZ: p.z, home: false, half: false, goal };
-  p.mode = 'busy'; p.act = 'kick'; p.busy = contact + timing.followThrough;
+  state.kick = { by: p.id, kind, restart, time: 0, launched: false, way, range, vx: p.vx, vz: p.vz, fromX: p.x, fromZ: p.z, home: false, half: false, goal, out: goal === null };
+  p.mode = 'busy'; p.act = 'kick'; p.busy = contact + timing.followThrough; p.plant = p.dodge = 0; state.power = 0;
   emit(state, { type: 'windUp', player: p.id, kick: kind, launchIn: contact });
 }
 /** A kick at goal that is to pass so far beside the middle of the posts, metres to the right of the screen. The boot meets the ball where the kicker's `mark` is. */
 export const startGoalKick = (state: MatchState, p: PlayerState, kind: KickKind, error: number, way: number): void => begin(state, p, kind, way, 0, null, error);
-/** A punt that way and so far, whatever the stick says. */
+/** A punt into touch, that way and so far. */
 export const kickOut = (state: MatchState, p: PlayerState, way: number, range: number, restart: Kick['restart']): void => begin(state, p, 'punt', way, range, restart, null);
+
+/** With time up: over the nearer touchline, wherever they are. */
+export function putOut(state: MatchState, p: PlayerState): void {
+  const d = dir(p.team), side = Math.sign(p.x || 1), dx = side * PITCH.halfWidth - p.x, at = p.z * d, line = PITCH.halfLength;
+  // Not into an in-goal, neither the own one nor the other.
+  const on = clamp(Math.sqrt(Math.max(0, drops.outOver ** 2 - dx * dx)), Math.max(0, 4 - line - at), Math.max(1, line - 4 - at)); kickOut(state, p, Math.atan2(dx, -on * d), hypot(dx, on) + drops.outBeyond, null);
+}
 
 /** The ball has left the hands of the kicker, so that a tackle comes too late. */
 export const ballGone = (kick: Kick): boolean => kick.launched || kick.time > (kickTimes(kick.kind).drop ?? 0);
@@ -75,7 +82,7 @@ function strike(state: MatchState, p: PlayerState, kick: Kick): void {
   emit(state, { type: 'launch', player: p.id, kick: kick.kind }); kick.launched = true; kick.fromX = fromX; kick.fromZ = fromZ;
   if (kick.goal !== null) {
     // Over the bar at the place that the meter gave.
-    const far = dir(p.team) * PITCH.halfLength - fromZ, seconds = hypot(kick.goal - fromX, far) / scoring.speed;
+    const far = dir(p.team) * PITCH.halfLength - fromZ, seconds = Math.max(drops.quickest, hypot(kick.goal - fromX, far) / scoring.speed);
     Object.assign(ball, { x: fromX, y, z: fromZ, vx: (kick.goal - fromX) / seconds, vz: far / seconds, vy: (scoring.height - y) / seconds + handling.gravity / 2 * seconds, holder: -1, bounces: 0, state: 'kick', last: p.id });
     return;
   }

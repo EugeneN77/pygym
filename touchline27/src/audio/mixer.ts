@@ -72,7 +72,7 @@ export function createMixer(sounds: Record<SoundId, AudioBuffer>, { context = ne
       case 'grounded': playAt('thud1', LOUD.land, e.x, e.z, camera, 0.25, 0.85); return;
       case 'catch': playAt('catch', LOUD.catch, ball.x, ball.z, camera, e.in, 0.92 + (e.player % 4) * 0.05); return;
       case 'try': { const ours = players[e.player].team === 0; play(ours ? 'roar' : 'groan', ours ? LOUD.roar : LOUD.groan, 0, e.in); rose = context.currentTime; return; }
-      case 'conversion': case 'shot': { const ours = players[e.player].team === 0; if (ours) play(e.good ? 'roar' : 'groan', e.good ? LOUD.goodKick : LOUD.missedKick, 0, 0.1, 1.05); return; }
+      case 'conversion': case 'shot': case 'dropGoal': { const ours = players[e.player].team === 0; if (ours) play(e.good ? 'roar' : 'groan', e.good ? LOUD.goodKick : LOUD.missedKick, 0, 0.1, 1.05); return; }
       case 'turnover': if (e.team === 0) rise(LOUD.turnover); return;
     }
   };

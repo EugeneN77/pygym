@@ -12,8 +12,8 @@ test('keys match the spec', () => expect(keysHeld(['KeyW', 'KeyA', 'Space', 'Key
 test('opposite keys cancel out, and one key is full speed', () => {
   expect(keysHeld(['KeyA', 'KeyD'])).toMatchObject({ x: 0, y: 0, main: false }); expect(keysHeld(['KeyS'])).toMatchObject({ x: 0, y: -1 }); expect(keysHeld([])).toMatchObject({ x: 0, y: 0 });
 });
-test('every button of a match has a label of its own', () => {
+test('every button of a match has a label of its own, and both that shoot are called Shoot', () => {
   const seen = new Set<string>();
   for (const match of fullMatch(1, { difficulty: 'medium' })) for (const slot of Object.values(buttonsOf(match.state))) if (slot) seen.add(slot.id);
-  expect([...seen].filter(id => !LABELS[id as keyof typeof LABELS])).toEqual([]); expect(new Set(Object.values(LABELS)).size).toBe(Object.keys(LABELS).length);
+  expect([...seen].filter(id => !LABELS[id as keyof typeof LABELS])).toEqual([]); expect(new Set(Object.values(LABELS)).size).toBe(Object.keys(LABELS).length - 1);
 });

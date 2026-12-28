@@ -22,7 +22,7 @@ export function scrumAt(team: Team, x: number, z: number): Next {
 /** Play is dead, wherever the ball is. */
 export function halt(state: MatchState): void {
   state.ball.state = state.ball.holder >= 0 ? 'held' : 'dead';
-  state.dropped = null; state.pass = null; state.kick = null; state.landing = null; state.queued = null; state.power = 0; state.phaseCount = 1;
+  state.dropped = null; state.aiming = null; state.meter = null; state.pass = null; state.kick = null; state.landing = null; state.queued = null; state.power = 0; state.phaseCount = 1;
   emit(state, { type: 'whistle', why: 'stoppage' });
 }
 

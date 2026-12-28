@@ -29,7 +29,7 @@ export interface MatchSetup {
 export interface Input { x: number; y: number; main: boolean; left: boolean; right: boolean; read: boolean }
 export type Press = 'main' | 'left' | 'right' | 'read';
 
-export type ButtonId = 'kickOff' | 'passL' | 'passR' | 'kick' | 'offloadL' | 'offloadR' | 'tackle' | 'intercept' | 'catch' | 'secure' | 'steal' | 'convert' | 'drive' | 'jump' | 'penaltyTap' | 'penaltyTouch' | 'penaltyPosts' | 'shoot';
+export type ButtonId = 'kickOff' | 'passL' | 'passR' | 'kick' | 'offloadL' | 'offloadR' | 'tackle' | 'intercept' | 'catch' | 'secure' | 'steal' | 'convert' | 'drive' | 'jump' | 'penaltyTap' | 'penaltyTouch' | 'penaltyPosts' | 'shoot' | 'dropGoal' | 'shootDrop' | 'kickOut';
 export interface Slot { id: ButtonId; enabled: boolean }
 export type Buttons = Record<Press, Slot | null>;
 
@@ -120,6 +120,8 @@ export interface Kick {
   half: boolean;
   /** For a kick at goal: how far beside the middle of the posts it passes, to the right of the screen. Null for all others. */
   goal: number | null;
+  /** It is to find touch, and nobody gets a hand on it. */
+  out: boolean;
 }
 
 /** Somebody whose hands are on their way to a free ball. */
@@ -192,7 +194,7 @@ export interface Penalty { team: Team; x: number; z: number; left: number }
 /** A kick at goal, from the moment everybody is in place until it is over or past the posts: where the ball is struck, and what it is worth. */
 export interface Shot { team: Team; kicker: number; x: number; z: number; points: 2 | 3 }
 
-export type StatName = 'passes' | 'offloads' | 'tackles' | 'kicks' | 'interceptions' | 'tries' | 'conversions' | 'penalties' | 'conceded';
+export type StatName = 'passes' | 'offloads' | 'tackles' | 'kicks' | 'interceptions' | 'tries' | 'conversions' | 'penalties' | 'dropGoals' | 'conceded';
 export type StreamName = 'pass' | 'tackle' | 'ruck' | 'kick' | 'setPiece' | 'attack' | 'defence';
 
 export interface MatchState {
@@ -250,6 +252,8 @@ export interface MatchState {
   scored: Scored | null;
   shot: Shot | null;
   penalty: Penalty | null;
+  /** A carrier with the pointer of a drop goal running, and seconds left. */
+  aiming: { player: number; left: number } | null;
   /** The pointer of a kick at goal from −1 to 1, how far from the middle of the posts that is at the moment and at most, metres, and the time left. */
   meter: { x: number; error: number; spread: number; secondsLeft: number } | null;
   /** Seconds after which an opponent kicks at goal. */
@@ -301,7 +305,8 @@ export type SimEvent =
   | { type: 'setPiece'; kind: PieceKind | 'conversion'; team: Team; x: number; z: number }
   | { type: 'try'; player: number; x: number; z: number; how: 'dive' | 'touchDown' | 'tackled'; in: number }
   | { type: 'conversion'; player: number; good: boolean }
-  | { type: 'shot'; player: number; good: boolean; points: 3 };
+  | { type: 'shot'; player: number; good: boolean; points: 3 }
+  | { type: 'dropGoal'; player: number; good: boolean };
 
 export interface Match {
   readonly setup: MatchSetup;

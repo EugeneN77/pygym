@@ -200,6 +200,24 @@ export const penalties = defineConfig('penalties', {
   likes: [0, 1], reach: [10, 55], taps: [0, 1], tapsFrom: [0, 30], late: [0, 600],
 });
 
+/** Drop goals in Fifteens, and the kick that ends the match in both formats. Metres, seconds, shares. */
+export const drops = defineConfig('drops', {
+  /** On offer up to this far from the posts, and not so close to the line. */
+  furthest: 42, closest: 5,
+  /** So long the pointer runs, and so long a kicker still moves before the boot meets the ball, more or less. */
+  aims: 3.5, runs: 0.4,
+  /** The computer drops for goal in the last seconds of a match when three points win it, and this often otherwise after many phases, whenever the kick is good by itself in this share of a swing. */
+  late: 120, likes: 0.02, after: 5, green: 0.25,
+  /** For that the fly-half waits so far aside and behind the ruck, and the others stand so much wider. */
+  pocketAside: 4, pocketBack: 10, wider: 7,
+  /** The ball is no quicker at the posts than this. */
+  quickest: 0.6,
+  /** With time up, Kick with the stick back sends the ball out so far on, or further to get out of the in-goal, and so far beyond the line. */
+  outOver: 18, outBeyond: 5,
+}, {
+  furthest: [20, 60], closest: [0, 15], aims: [1, 10], runs: [0, 1], late: [0, 600], likes: [0, 1], after: [0, 20], green: [0, 1], pocketAside: [1, 10], pocketBack: [4, 20], wider: [0, 15], quickest: [0.2, 2], outOver: [8, 40], outBeyond: [1, 10],
+});
+
 /** Scrums of eight and lineouts of seven, and the tap that can win them. Seconds from when everybody is in place, metres, shares. */
 export const fullPieces = defineConfig('fullPieces', {
   /** The middle of the green band, how far from it a tap is still well timed, when the first one can come, and when the ball is won. */

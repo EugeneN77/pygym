@@ -25,7 +25,7 @@ export function createStands(crowd: Pick<Crowd, 'react' | 'setMood'>): Stands {
   const answer = (e: SimEvent, { players, score, ball }: MatchState): void => {
     switch (e.type) {
       case 'try': crowd.react('try', e.x, e.z, players[e.player].team, e.in); return;
-      case 'conversion': case 'shot': { const { team } = players[e.player]; crowd.react('kick', 0, team === 0 ? -PITCH.halfLength : PITCH.halfLength, e.good ? team : team === 0 ? 1 : 0, 0.1); return; }
+      case 'conversion': case 'shot': case 'dropGoal': { const { team } = players[e.player]; crowd.react('kick', 0, team === 0 ? -PITCH.halfLength : PITCH.halfLength, e.good ? team : team === 0 ? 1 : 0, 0.1); return; }
       case 'hit': if (e.speed >= HIT.speed && now - hitAt > HIT.rest) { hitAt = now; const { x, z } = players[e.carrier]; crowd.react('hit', x, z, players[e.tackler].team); } return;
       case 'whistle': if (e.why === 'fullTime' && score[0] !== score[1]) crowd.react('late', ball.x, ball.z, score[0] > score[1] ? 0 : 1, 0.6); return;
     }

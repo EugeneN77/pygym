@@ -47,6 +47,7 @@ function callOf(e: SimEvent, match: Match, codes: readonly string[]): Call | nul
     case 'try': return { title: 'Try', more: nameOf(e.player), for: rules.tryPause };
     case 'conversion': return { title: e.good ? 'Conversion good' : 'Conversion missed', more: '', for: 1.8 };
     case 'shot': return { title: e.good ? 'Penalty good' : 'Penalty missed', more: '', for: 1.8 };
+    case 'dropGoal': return { title: e.good ? 'Drop goal' : 'Drop goal missed', more: '', for: 1.8 };
     case 'turnover': return { title: 'Turnover', more: codes[e.team], for: 1.4 };
     case 'setPiece': return e.kind === 'conversion' || e.kind === 'kickOff' ? null : { title: PIECES[e.kind], more: codes[e.team], for: 1.8 };
     case 'whistle': return e.why === 'halfTime' ? { title: 'Half-time', more: '', for: 2.5 } : null;
@@ -109,7 +110,7 @@ export function createHud(root: HTMLElement): Hud {
       set.name(plateOf(squads[0][state.selected])); set.plateAt(`translate(${px}px, ${py}px)`);
       set.bar(state.power > 0); if (state.power > 0) set.power(`scaleX(${state.power.toFixed(2)})`);
 
-      const aims = state.meter && state.shot?.team === 0 && !state.kick ? state.meter : null; set.prompt(promptFor(state)); set.meter(aims !== null);
+      const aims = state.meter && (state.shot ? state.shot.team === 0 : state.players[state.aiming!.player].team === 0) && !state.kick ? state.meter : null; set.prompt(promptFor(state)); set.meter(aims !== null);
       if (aims) { set.green(`${(Math.min(1, rules.goalWidth / aims.spread) * 100).toFixed(1)}%`); set.pointer(`translateX(${fine(aims.x * 150)}px)`); set.left(String(Math.ceil(aims.secondsLeft))); }
 
       for (const e of events) { const c = callOf(e, match, teams); if (c) { said = c; until = state.time + c.for; call.toggleAttribute('data-big', c.title === 'Try'); } }
