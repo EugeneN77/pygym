@@ -8,7 +8,7 @@ import type { MatchState, SetPiece, Team } from './types';
 /** Half the width of the green band, where 1 is the way of the pointer from the edge to the middle. */
 export const GREEN = full.green / full.centre;
 /** Where the pointer is: −1 when everybody is in place, 0 in the middle of the green band. */
-export const pointerOf = ({ time }: SetPiece): number => clamp(time / full.centre - 1, -1, 1);
+export const pointerOf = ({ time }: Pick<SetPiece, 'time'>): number => clamp(time / full.centre - 1, -1, 1);
 
 const LEVEL: Readonly<Record<Difficulty, number>> = { easy: -1, medium: 0, hard: 1, expert: 2 };
 export type Timing = 'well' | 'badly' | 'none';

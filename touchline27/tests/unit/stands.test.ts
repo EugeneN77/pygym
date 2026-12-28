@@ -24,6 +24,10 @@ test('only a big hit gets the crowd going, and not twice in a row', () => {
   const hit = (speed: number): SimEvent => ({ type: 'hit', carrier: 3, tackler: 10, hit: 'hitFrontWaist', speed }), state = open(0, 0);
   expect(after(state, [hit(4)]).calls).toEqual([]); expect(after(state, [hit(8), hit(9)]).calls).toMatchObject([{ kind: 'hit', team: 1, x: state.players[3].x }]);
 });
+test('a 50:22 is cheered by the side that kicked it, and a ball held up by the side that kept it off the turf', () => {
+  expect(after(open(-30, 1), [{ type: 'fiftyTwentyTwo', team: 1 }]).calls).toMatchObject([{ kind: 'break', team: 1, z: -30 }]);
+  expect(after(open(0, 0), [{ type: 'heldUp', player: 9 }]).calls).toMatchObject([{ kind: 'kick', team: 0 }]);
+});
 test('an attack that gets close brings its supporters to their feet once', () => {
   const t = told(); for (let z = -10; z > -45; z -= 0.5) t.stands.update(open(z, 0), [], 0.1);
   expect(t.calls.filter(c => c.kind === 'break')).toMatchObject([{ team: 0 }]); expect(t.mood).toBeGreaterThan(0.25);

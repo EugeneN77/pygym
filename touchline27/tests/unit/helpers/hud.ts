@@ -32,32 +32,30 @@ function fake(): any {
   const style = inner(), dataset = inner(), read: Record<string, unknown> = { style, dataset, clientWidth: 891, clientHeight: 411, offsetWidth: 80, offsetHeight: 20, getBoundingClientRect: () => ({ left: 0, top: 0, right: 0, bottom: 0, width: 80, height: 20 }) };
   return new Proxy({}, { get: (_, k) => k in kept ? kept[k] : k in read ? read[k as string] : () => { writes++; return null; }, set: (_, k, v) => { writes++; kept[k] = v; return true; } });
 }
-type Moment = { match: Match; step(i: number): void };
-/** How much is written to the page in so many pictures after the first. */
-export function pageWrites(pictures: number, { match, step }: Moment): number {
+/** Does something with a page of that sort in the place of the real one. */
+export function onFakePage<T>(work: (root: HTMLElement) => T): T {
   const had = { document: globalThis.document, addEventListener: globalThis.addEventListener };
   Object.assign(globalThis, { document: { createElement: fake }, addEventListener: () => {} });
-  try {
-    const hud = createHud(fake()), camera = new PerspectiveCamera(40, 2.17, 0.1, 500); camera.position.set(0, 7, 20); camera.lookAt(0, 0, 0); camera.updateMatrixWorld();
-    hud.update(match, camera); writes = 0;
-    for (let i = 0; i < pictures; i++) { step(i); hud.update(match, camera); }
-    return writes;
-  } finally { Object.assign(globalThis, had); }
+  try { return work(fake()); } finally { Object.assign(globalThis, had); }
 }
+type Moment = { match: Match; step(i: number): void };
+/** How much is written to the page in so many pictures after the first. */
+export const pageWrites = (pictures: number, { match, step }: Moment): number => onFakePage(root => {
+  const hud = createHud(root), camera = new PerspectiveCamera(40, 2.17, 0.1, 500); camera.position.set(0, 7, 20); camera.lookAt(0, 0, 0); camera.updateMatrixWorld();
+  hud.update(match, camera); writes = 0;
+  for (let i = 0; i < pictures; i++) { step(i); hud.update(match, camera); }
+  return writes;
+});
 const open = (): Match => inPlay({ carrier: [0, 0], mates: [[-9, 3], [8, 3]], foes: [[0, -14]] });
 export const still = (): Moment => ({ match: open(), step() {} });
 export function moving(): Moment { const match = open(); return { match, step(i) { match.state.clock = 80 - i / 60; match.state.players[match.state.selected].x = i * 0.1; } }; }
 
 /** Everything that is called out in a match, as `title|name`. */
-export function callsOf(seed: number): string[] {
-  const calls: string[] = [], had = { document: globalThis.document, addEventListener: globalThis.addEventListener };
-  Object.assign(globalThis, { document: { createElement: fake }, addEventListener: () => {} });
-  try {
-    const hud = createHud(fake()), camera = new PerspectiveCamera(); let last = '';
-    for (const m of fullMatch(seed, { difficulty: 'medium' })) { hud.update(m, camera); if (hud.call !== last) { last = hud.call; if (last) calls.push(last); } }
-  } finally { Object.assign(globalThis, had); }
+export const callsOf = (seed: number): string[] => onFakePage(root => {
+  const calls: string[] = [], hud = createHud(root), camera = new PerspectiveCamera(); let last = '';
+  for (const m of fullMatch(seed, { difficulty: 'medium' })) { hud.update(m, camera); if (hud.call !== last) { last = hud.call; if (last) calls.push(last); } }
   return calls;
-}
+});
 
 /** Where the guide says that a kick with this aim and power comes down, and where it does. */
 export function guided(x: number, power: number): { shown: { x: number; z: number }; landed: { x: number; z: number } } {

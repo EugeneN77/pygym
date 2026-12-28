@@ -28,6 +28,8 @@ async function sounds() {
 
   // Far too much at once.
   const storm = await rehearse(4, Array.from({ length: 40 }, (_, i) => ({ at: 0.5 + i * 0.03, events: [ALONE.hit, ALONE.launch, ALONE.start, TRY(2)[0].events[0]] })), true); check('at most twelve sounds at once, and still no clipping', storm.most <= 12 && storm.most > 9 && storm.peak <= CEILING, `${storm.most}, ${n(dB(storm.peak), 1)} dB`);
+  // Eight a side meet 0.95 s after everybody was put in place. Three a side do so without a sound.
+  for (const [places, heard] of [['pack', true], ['scrum', false]]) { const { levels } = await rehearse(2.5, [{ at: 0.5, events: [{ type: 'setPiece', kind: 'scrum', team: 0, x: 0, z: 0 }], state: { setPiece: { places } } }], false); const first = levels.findIndex(v => v > 0.003) / 200; check(heard ? 'a pack is heard when it meets' : 'a scrum of three is not', heard ? Math.abs(first - 1.45) < 0.05 : first < 0, `${n(first)} s`); }
   const left = await rehearse(1.5, [{ at: 0.2, events: [{ type: 'grounded', player: 8, x: -25, z: 0 }] }], false); check('what happens on the left is heard on the left', left.left > left.right * 1.4, `${n(left.left / left.right)}`);
   check('no errors in the page', errors.length === 0, errors.join('\n')); await close();
 }

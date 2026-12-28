@@ -24,7 +24,7 @@ export interface MixerOptions { context?: BaseAudioContext; /** Without the crow
 /** Most sounds at once, and as loud as it ever gets: −1 dB. */
 const MOST = 12, CEILING = 0.891;
 /** How loud each thing is next to the others. */
-const LOUD = { whistle: 0.3, boot: 0.75, thud: 0.8, catch: 0.32, land: 0.3, roar: 1.5, groan: 0.8, swell: 0.6, turnover: 0.45, goodKick: 0.9, missedKick: 0.6 };
+const LOUD = { whistle: 0.3, boot: 0.75, thud: 0.8, catch: 0.32, land: 0.3, roar: 1.5, groan: 0.8, swell: 0.6, turnover: 0.45, pack: 0.7, goodKick: 0.9, missedKick: 0.6 };
 /** The murmur while nothing goes on, how much a chance to score adds, and its share while somebody kicks at goal. */
 const MURMUR = { calm: 0.15, tense: 0.16, hush: 0.45 };
 /** Metres from which a sound gets quieter, and the least that is left of it. */
@@ -58,7 +58,7 @@ export function createMixer(sounds: Record<SoundId, AudioBuffer>, { context = ne
   };
   const rise = (loud: number): void => { if (context.currentTime - rose > RISES) { rose = context.currentTime; play('swell', loud); } };
 
-  const answer = (e: SimEvent, events: readonly SimEvent[], { players, score, ball }: MatchState, camera: Camera): void => {
+  const answer = (e: SimEvent, events: readonly SimEvent[], { players, score, ball, setPiece }: MatchState, camera: Camera): void => {
     switch (e.type) {
       case 'whistle': {
         // Nobody blows for a try before the ball is down.
@@ -73,7 +73,10 @@ export function createMixer(sounds: Record<SoundId, AudioBuffer>, { context = ne
       case 'catch': playAt('catch', LOUD.catch, ball.x, ball.z, camera, e.in, 0.92 + (e.player % 4) * 0.05); return;
       case 'try': { const ours = players[e.player].team === 0; play(ours ? 'roar' : 'groan', ours ? LOUD.roar : LOUD.groan, 0, e.in); rose = context.currentTime; return; }
       case 'conversion': case 'shot': case 'dropGoal': { const ours = players[e.player].team === 0; if (ours) play(e.good ? 'roar' : 'groan', e.good ? LOUD.goodKick : LOUD.missedKick, 0, 0.1, 1.05); return; }
-      case 'turnover': if (e.team === 0) rise(LOUD.turnover); return;
+      case 'turnover': case 'penalty': case 'fiftyTwentyTwo': if (e.team === 0) rise(LOUD.turnover); return;
+      case 'heldUp': if (players[e.player].team === 0) play('groan', LOUD.missedKick, 0, 0.1, 1.05); else rise(LOUD.turnover); return;
+      // Eight a side meet when the front rows have bound.
+      case 'setPiece': if (setPiece?.places === 'pack') playAt('thud3', LOUD.pack, e.x, e.z, camera, 0.95, 0.8); return;
     }
   };
 

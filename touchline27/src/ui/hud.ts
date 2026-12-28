@@ -3,12 +3,14 @@ import { Vector3, type Camera } from 'three';
 import { PITCH, rules } from '../config/rules';
 import { clamp } from '../core/math';
 import { buttonsOf } from '../sim/buttons';
+import { GREEN, pointerOf } from '../sim/contest';
 import { inTime } from '../sim/selection';
 import type { Match, MatchState, Phase, PieceKind, SimEvent, SquadPlayer, Team } from '../sim/types';
 import { other } from '../game/nations';
 import { el } from './theme';
 
 const PIECES: Record<PieceKind, string> = { kickOff: 'Kick-off', dropOut: '22 drop-out', goalDropOut: 'Goal line drop-out', freeKick: 'Free kick', lineout: 'Lineout', scrum: 'Scrum', penalty: 'Penalty', penaltyTap: 'Tap', penaltyTouch: 'Kick to touch', shot: 'Kick at goal' };
+const OFFENCES = { holdingOn: 'Holding on' } as const;
 const PHASES: Partial<Record<Phase, string>> = { lineout: 'Lineout', scrum: 'Scrum', tap: 'Tap and go', try: 'Try', conversion: 'Conversion', penalty: 'Penalty', shot: 'Kick at goal' };
 
 /** The line under the score. The distance is what the side with the ball still has to go. */
@@ -31,7 +33,12 @@ export function promptFor(state: MatchState): string {
     case 'shoot': return 'Tap Shoot in the green';
     case 'secure': return 'Tap Secure';
     case 'steal': return 'Tap Steal';
+    case 'drive': return 'Tap Drive in the green';
+    case 'jump': return 'Tap Jump in the green';
+    case 'kickOut': return `Tap Kick out to end the ${state.half === 1 ? 'half' : 'match'}`;
   }
+  if (left?.id === 'penaltyTap' && left.enabled) return main?.enabled ? 'Tap and run, kick to touch, or go for the posts' : 'Tap and run, or kick to touch';
+  if (read?.id === 'shootDrop' && read.enabled) return 'Tap Shoot in the green';
   if (left?.id === 'offloadL' && (left.enabled || right?.enabled)) return 'Offload before you go down';
   return read?.id !== 'catch' ? '' : inTime(state, state.players[state.selected]) ? 'Get under it, then tap Catch' : 'Chase the ball';
 }
@@ -39,6 +46,18 @@ export function promptFor(state: MatchState): string {
 export function clockText(seconds: number): string { const s = Math.max(0, Math.ceil(seconds)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
 export const plateOf = ({ shirt, name }: SquadPlayer): string => `${shirt} ${name}`;
 
+/** A pointer that has to be stopped in the green: where it is, −1 to 1, how much of the way to either end is green, the seconds left, if they matter, and how it went, once somebody has tapped. */
+export interface Pointer { readonly x: number; readonly green: number; readonly left: string; readonly tapped: '' | 'well' | 'badly' }
+/** The pointer that waits for the user's thumb now. Null while there is none. */
+export function pointerFor(state: MatchState): Pointer | null {
+  const { setPiece, meter, shot, aiming, kick, setup } = state, contest = setPiece?.contest;
+  if (contest) {
+    if (state.next || setup.autoplay || contest.decided) return null;
+    const tapped = contest.at < 0 ? '' : contest.well ? 'well' : 'badly'; return { x: pointerOf(tapped ? { time: contest.at } : setPiece), green: GREEN, left: '', tapped };
+  }
+  if (!meter || kick || (shot ? shot.team : state.players[aiming!.player].team) !== 0) return null;
+  return { x: meter.x, green: Math.min(1, rules.goalWidth / meter.spread), left: String(Math.ceil(meter.secondsLeft)), tapped: '' };
+}
 /** What is called out, and for how many seconds. */
 interface Call { title: string; more: string; for: number }
 function callOf(e: SimEvent, match: Match, codes: readonly string[]): Call | null {
@@ -46,8 +65,12 @@ function callOf(e: SimEvent, match: Match, codes: readonly string[]): Call | nul
   switch (e.type) {
     case 'try': return { title: 'Try', more: nameOf(e.player), for: rules.tryPause };
     case 'conversion': return { title: e.good ? 'Conversion good' : 'Conversion missed', more: '', for: 1.8 };
-    case 'shot': return { title: e.good ? 'Penalty good' : 'Penalty missed', more: '', for: 1.8 };
-    case 'dropGoal': return { title: e.good ? 'Drop goal' : 'Drop goal missed', more: '', for: 1.8 };
+    case 'shot': return { title: e.good ? 'Penalty goal' : 'Penalty missed', more: e.good ? nameOf(e.player) : '', for: 1.8 };
+    case 'dropGoal': return { title: e.good ? 'Drop goal' : 'Drop goal missed', more: e.good ? nameOf(e.player) : '', for: 1.8 };
+    case 'penalty': return { title: 'Penalty', more: OFFENCES[e.why], for: 1.8 };
+    case 'knockOn': return { title: 'Knock-on', more: nameOf(e.player), for: 1.8 };
+    case 'heldUp': return { title: 'Held up', more: nameOf(e.player), for: 1.8 };
+    case 'fiftyTwentyTwo': return { title: '50:22', more: codes[e.team], for: 1.8 };
     case 'turnover': return { title: 'Turnover', more: codes[e.team], for: 1.4 };
     case 'setPiece': return e.kind === 'conversion' || e.kind === 'kickOff' ? null : { title: PIECES[e.kind], more: codes[e.team], for: 1.8 };
     case 'whistle': return e.why === 'halfTime' ? { title: 'Half-time', more: '', for: 2.5 } : null;
@@ -84,7 +107,7 @@ export function createHud(root: HTMLElement): Hud {
 
   const set = {
     codes: codes.map(text), points: points.map(text), clock: text(clock), status: text(status), spot: styled(spot, 'transform'), name: text(name), plateAt: styled(plate, 'transform'), plate: shown(plate), bar: shown(bar), power: styled(power, 'transform'),
-    prompt: text(prompt), meter: shown(meter), green: styled(green, 'width'), pointer: styled(pointer, 'transform'), left: text(left), call: shown(call), title: text(title), more: text(more), last: false,
+    prompt: text(prompt), meter: shown(meter), tapped: (now: string): void => { if (now !== meter.dataset.tapped) meter.dataset.tapped = now; }, green: styled(green, 'width'), pointer: styled(pointer, 'transform'), left: text(left), call: shown(call), title: text(title), more: text(more), last: false,
   };
   // The part of the screen that belongs to the right thumb, and the size of everything, looked up only when the screen changes.
   let wide = 1, high = 1, thumbX = 0, thumbY = 0, stale = true, nations = '', said: Call | null = null, until = -1, saidAs = '';
@@ -105,13 +128,13 @@ export function createHud(root: HTMLElement): Hud {
       set.spot(`translateX(${fine(clamp(0.5 - state.ball.z / PITCH.halfLength / 2, 0, 1) * 110)}px)`);
 
       const { x, z } = places[state.selected], { squads } = match; at.set(x, HEAD, z).project(camera);
-      const px = fine((at.x + 1) / 2 * wide), py = fine((1 - at.y) / 2 * high) - 6, clear = !(px > thumbX - 60 && py > thumbY), { phase } = state, inPlay = phase !== 'fullTime' && phase !== 'halfTime' && phase !== 'try' && phase !== 'conversion' && phase !== 'shot';
+      const px = fine((at.x + 1) / 2 * wide), py = fine((1 - at.y) / 2 * high) - 6, clear = !(px > thumbX - 60 && py > thumbY), { phase } = state, inPlay = phase !== 'fullTime' && phase !== 'halfTime' && phase !== 'try' && phase !== 'conversion' && phase !== 'shot' && !state.setPiece?.contest;
       set.plate(inPlay && clear && at.z < 1 && Math.abs(at.x) < 0.97 && Math.abs(at.y) < 0.97);
       set.name(plateOf(squads[0][state.selected])); set.plateAt(`translate(${px}px, ${py}px)`);
       set.bar(state.power > 0); if (state.power > 0) set.power(`scaleX(${state.power.toFixed(2)})`);
 
-      const aims = state.meter && (state.shot ? state.shot.team === 0 : state.players[state.aiming!.player].team === 0) && !state.kick ? state.meter : null; set.prompt(promptFor(state)); set.meter(aims !== null);
-      if (aims) { set.green(`${(Math.min(1, rules.goalWidth / aims.spread) * 100).toFixed(1)}%`); set.pointer(`translateX(${fine(aims.x * 150)}px)`); set.left(String(Math.ceil(aims.secondsLeft))); }
+      const aims = pointerFor(state); set.prompt(promptFor(state)); set.meter(aims !== null);
+      if (aims) { set.green(`${(aims.green * 100).toFixed(1)}%`); set.pointer(`translateX(${fine(aims.x * 150)}px)`); set.left(aims.left); set.tapped(aims.tapped); }
 
       for (const e of events) { const c = callOf(e, match, teams); if (c) { said = c; until = state.time + c.for; call.toggleAttribute('data-big', c.title === 'Try'); } }
       if (said && state.time >= until) said = null;
