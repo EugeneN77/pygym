@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CAP_STYLE } from '../anim/playerPack';
 import { createRng } from '../core/rng';
 import { cloudTexture } from './clouds';
 import { drawKitLayer, drawNumberAtlas, KIT_SIZE, KITS } from './kits';
@@ -9,7 +10,8 @@ export interface PlayerTextures {
   /** Fold direction in red and green, soft shadow in blue. */
   cloth: THREE.Texture;
   boots: THREE.Texture;
-  hair: THREE.Texture;
+  /** One layer per style, then the scrum cap: how bright in red, how much hair in green. */
+  hair: THREE.DataArrayTexture;
   /** Where eyebrows (red), beard (green) and scalp hair (blue) grow. */
   face: THREE.Texture;
   /** One layer per team, laid out in kit space. */
@@ -41,22 +43,26 @@ function layers(images: CanvasImageSource[], size: number): THREE.DataArrayTextu
   return finish(new THREE.DataArrayTexture(data, size, size, images.length), true);
 }
 
+/** Hair, two numbers a texel: how bright, and how much of the spot is hair. Pictures have the one above the other. */
+function strands(images: ImageBitmap[]): THREE.DataArrayTexture {
+  const size = images[0].width, layer = size * size, data = new Uint8Array(layer * 2 * images.length), pen = new OffscreenCanvas(size, size * 2).getContext('2d', { willReadFrequently: true })!;
+  images.forEach((image, i) => { pen.drawImage(image, 0, 0); const from = pen.getImageData(0, 0, size, size * 2).data; for (let t = 0; t < layer; t++) { data[(i * layer + t) * 2] = from[t * 4]; data[(i * layer + t) * 2 + 1] = from[(layer + t) * 4]; } });
+  const t = new THREE.DataArrayTexture(data, size, size, images.length); t.format = THREE.RGFormat;
+  return finish(t, false);
+}
+
 export async function loadPlayerTextures(): Promise<PlayerTextures> {
-  const [cloth, boots, hair, face, ...skins] = await Promise.all([
-    ...['cloth', 'boots', 'hair', 'face', 'skin0', 'skin1', 'skin2', 'skin3'].map(n => bitmap(`assets/${n}.webp`)),
-    document.fonts.load('700 100px Barlow') as Promise<never>,
-  ]);
-  skins.pop();
-  const skin = layers(skins, skins[0].width);
-  for (const s of skins) s.close();
+  const several = (name: string, count: number) => Promise.all(Array.from({ length: count }, (_, i) => bitmap(`assets/${name}${i}.webp`)));
+  const [cloth, boots, face, skins, styles] = await Promise.all([bitmap('assets/cloth.webp'), bitmap('assets/boots.webp'), bitmap('assets/face.webp'), several('skin', 4), several('hair', CAP_STYLE + 1), document.fonts.load('700 100px Barlow')]);
+  const skin = layers(skins, skins[0].width), hair = strands(styles);
+  for (const s of [...skins, ...styles]) s.close();
   const numbers = finish(new THREE.CanvasTexture(drawNumberAtlas()), false);
   numbers.wrapS = numbers.wrapT = THREE.ClampToEdgeWrapping;
   return {
-    skin, numbers,
+    skin, hair, numbers,
     kit: layers([drawKitLayer(KITS.RSA), drawKitLayer(KITS.NZL)], KIT_SIZE),
     cloth: finish(new THREE.Texture(cloth), false),
     boots: finish(new THREE.Texture(boots), true),
-    hair: finish(new THREE.Texture(hair), true),
     face: finish(new THREE.Texture(face), false),
     dirt: cloudTexture(createRng(5), 128),
   };

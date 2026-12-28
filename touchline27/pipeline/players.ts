@@ -5,21 +5,24 @@
  * on the mean build and replayed on the others, so a build is just a table of offsets.
  */
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
-import { packNormal } from '../src/anim/playerPack';
+import { NO_HEAD, packBend, packNormal } from '../src/anim/playerPack';
 import { BONE, BONES, LEVEL_BONES, PART } from '../src/anim/skeleton';
 import { writePack, type TypedArray } from '../src/core/pack';
-import { BUILDS, fitClothes, gameWeights, packWeights, shapeBody, type Base, type Face } from './makehuman';
+import { BODY_VERTICES, BUILDS, fitClothes, gameWeights, packWeights, shapeBody, type Base, type Face } from './makehuman';
+import { readContact } from './contact';
+import { capOn, HAIR_BONES, HEAD_BUILD, headOffsets, HEADS, STYLES, styleOn, type Worn } from './variety';
 
 const SUIT = 'clothes/male_casualsuit06/male_casualsuit06.mhclo';
 const BOOTS = 'clothes/shoes05/shoes05.mhclo';
-const HAIR = 'hair/short04/short04.mhclo';
+/** The style that all hair looks like from far away. */
+const FAR_HAIR = 'swept';
 
 type PartId = (typeof PART)[keyof typeof PART];
 type Influence = Map<number, number>;
 
-/** An editable mesh whose vertices hold a position for every build. */
+/** An editable mesh whose vertices hold a position for every build, and at the end for every head on one of them. */
 interface Soft {
-  /** Per build, xyz per vertex. */
+  /** Per shape, xyz per vertex. */
   pos: number[][];
   uv: number[];
   weight: Influence[];
@@ -30,12 +33,12 @@ interface Soft {
   tris: number[];
 }
 
-const empty = (): Soft => ({ pos: BUILDS.map(() => []), uv: [], weight: [], weld: [], source: [], tris: [] });
+const empty = (shapes: number): Soft => ({ pos: Array.from({ length: shapes }, () => []), uv: [], weight: [], weld: [], source: [], tris: [] });
 const count = (m: Soft) => m.weld.length;
-const mean = (m: Soft, v: number, c: number) => m.pos.reduce((s, p) => s + p[v * 3 + c], 0) / m.pos.length;
+const mean = (m: Soft, v: number, c: number) => { let s = 0; for (let b = 0; b < BUILDS.length; b++) s += m.pos[b][v * 3 + c]; return s / BUILDS.length; };
 
 function fromFaces(faces: Face[], positions: Float32Array[], uvs: Float32Array, weights: (v: number) => Influence, body: boolean): Soft {
-  const m = empty(), ids = new Map<string, number>();
+  const m = empty(positions.length), ids = new Map<string, number>();
   const vertex = (v: number, vt: number) => {
     const key = `${v}/${vt}`;
     let id = ids.get(key);
@@ -150,8 +153,6 @@ async function dress(base: Base) {
   const highest = new Map<number, number>();
   bootPiece.forEach((p, v) => highest.set(p, Math.max(highest.get(p) ?? 0, boots.positions[3][v * 3 + 1])));
   const boot = fromFaces(boots.faces.filter(f => highest.get(bootPiece[f.v[0]])! < 0.16), boots.positions, boots.uvs, boots.weights, false);
-  const cut = await fit(HAIR);
-  const hair = fromFaces(cut.faces, cut.positions, cut.uvs, cut.weights, false);
 
   // Skin: drop what the shirt hides, and keep only the strip of leg between shorts and socks.
   const isLeg = (v: number) => bodies[3][v * 3 + 1] < 1.0 && Math.abs(bodies[3][v * 3]) < 0.4;
@@ -171,13 +172,48 @@ async function dress(base: Base) {
   swing(shirt, shorts, at);
   const parts: [PartId, Soft][] = [
     [PART.skin, skin], [PART.shirt, shirt], [PART.shorts, shorts], [PART.sock, sock],
-    [PART.boot, boot], [PART.hair, hair], [PART.eye, eye],
+    [PART.boot, boot], [PART.eye, eye],
   ];
   // Soles are thicker than bare feet, so everyone is lifted to stand on them.
   const sole = BUILDS.map((_, b) => -Math.min(...boot.tris.map(v => boot.pos[b][v * 3 + 1])));
   for (const [, m] of parts) m.pos.forEach((p, b) => { for (let i = 1; i < p.length; i += 3) p[i] += sole[b]; });
   const bind = shaped.map(({ bindPositions }, b) => bindPositions.map((x, i) => (i % 3 === 1 && i > 2 ? x + sole[b] : x)));
-  return { parts, sole, bind };
+
+  // The eight heads, all on one build. Whatever is not part of the body stays as it is.
+  const offsets = await headOffsets(base, shaped[HEAD_BUILD]);
+  for (const [, m] of parts) for (const by of offsets) m.pos.push(m.pos[HEAD_BUILD].map((x, i) => { const v = m.source[Math.floor(i / 3)]; return v < 0 ? x : x + by[v * 3 + i % 3]; }));
+
+  const body = shaped[HEAD_BUILD].positions, shapes = [...bodies, ...offsets.map(by => body.map((x, i) => x + by[i]))], lift = shapes.map((_, k) => sole[k] ?? sole[HEAD_BUILD]);
+  const heads = shapes.map((_, k) => (shaped[k] ?? shaped[HEAD_BUILD]).bindPositions[BONE.head * 3 + 1]), joint = heads.slice(0, BUILDS.length).reduce((s, y) => s + y, 0) / BUILDS.length;
+  const wear = ({ positions, uvs, faces, keep }: Worn): Soft => {
+    const all = fromFaces(faces, positions, uvs, hairWeights(positions[HEAD_BUILD], body, influence), false), m = keep ? clip(all, v => keep(mean(all, v, 0), mean(all, v, 1) - joint, mean(all, v, 2))) : all;
+    m.pos.forEach((p, k) => { for (let i = 1; i < p.length; i += 3) p[i] += lift[k]; });
+    return m;
+  };
+  const hair = await Promise.all(STYLES.map(async s => wear(await styleOn(s, base, shapes, heads))));
+  hair.push(wear(capOn(base, shapes, heads)));
+  return { parts, sole, bind, hair };
+}
+
+/** Hair moves with the skin of the head or neck that is nearest to it. */
+function hairWeights(hair: Float32Array, body: Float32Array, influence: (v: number) => Influence): (v: number) => Influence {
+  const near: [number, Influence][] = [];
+  for (let v = 0; v < BODY_VERTICES; v++) {
+    const own: Influence = new Map(); let total = 0;
+    for (const [bone, w] of influence(v)) { const b = bone === BONE.jaw ? BONE.head : bone; if (HAIR_BONES.has(b)) { own.set(b, (own.get(b) ?? 0) + w); total += w; } }
+    if (total < 0.5) continue;
+    for (const [b, w] of own) own.set(b, w / total); near.push([v, own]);
+  }
+  return v => {
+    const best: [number, Influence][] = [];
+    for (const [w, own] of near) {
+      const d = Math.hypot(hair[v * 3] - body[w * 3], hair[v * 3 + 1] - body[w * 3 + 1], hair[v * 3 + 2] - body[w * 3 + 2]);
+      if (best.length < 4 || d < best[3][0]) { best.push([d, own]); best.sort((a, b) => a[0] - b[0]); best.length = Math.min(4, best.length); }
+    }
+    const out: Influence = new Map(), sum = best.reduce((s, [d]) => s + 1 / (0.004 + d), 0);
+    for (const [d, own] of best) for (const [b, w] of own) out.set(b, (out.get(b) ?? 0) + w / (0.004 + d) / sum);
+    return out;
+  };
 }
 
 /** Body faces lying wholly under the shirt, more than one face in from its openings. */
@@ -336,12 +372,14 @@ function swing(shirt: Soft, shorts: Soft, at: Landmarks) {
   }
 }
 
-/** Triangles for each part, near to far. What a part cannot use goes to skin. */
+/** Triangles for each part, near to far. What a part cannot use goes to skin. Near and at middle distance hair is drawn by itself. */
 const SHARE: Record<PartId, [number, number, number]> = {
   [PART.skin]: [5300, 1900, 420], [PART.shirt]: [2500, 1000, 330], [PART.shorts]: [1000, 400, 130],
-  [PART.sock]: [600, 260, 90], [PART.boot]: [1200, 440, 120], [PART.hair]: [1050, 420, 110], [PART.eye]: [280, 60, 0],
+  [PART.sock]: [600, 260, 90], [PART.boot]: [1200, 440, 120], [PART.hair]: [0, 0, 110], [PART.eye]: [280, 60, 0],
 };
-const BUDGET = [12000, 4500, 1200];
+/** Triangles for one hairstyle. */
+const HAIR_BUDGET = [1650, 530];
+const BUDGET = [12000 - HAIR_BUDGET[0], 4500 - HAIR_BUDGET[1], 1200];
 
 const KIT_ROWS: Partial<Record<PartId, [number, number]>> = {
   [PART.shirt]: [0.30, 1], [PART.shorts]: [0.15, 0.30], [PART.sock]: [0, 0.15],
@@ -417,6 +455,17 @@ function finish(part: PartId, m: Soft): Flat {
   return { part, m, kitUv, normals, meanPos };
 }
 
+/** Turns the normals of loose strands outwards, so that light sees one head of hair. */
+function fluff({ m, normals }: Flat): void {
+  m.pos.forEach((p, k) => {
+    let top = -Infinity; for (const v of m.tris) top = Math.max(top, p[v * 3 + 1]);
+    for (let v = 0; v < count(m); v++) {
+      const n = normals[k], out = [p[v * 3], p[v * 3 + 1] - top + 0.13, p[v * 3 + 2] + 0.04], far = Math.hypot(...out) || 1, sum = out.map((x, c) => x / far * 1.3 + n[v * 3 + c]), len = Math.hypot(...sum) || 1;
+      for (let c = 0; c < 3; c++) n[v * 3 + c] = sum[c] / len;
+    }
+  });
+}
+
 function reduce(f: Flat, triangles: number, far: boolean): Uint32Array {
   const index = Uint32Array.from(f.m.tris);
   if (triangles === 0) return new Uint32Array(0);
@@ -434,10 +483,11 @@ function reduce(f: Flat, triangles: number, far: boolean): Uint32Array {
 
 export interface BuiltLevel { arrays: Record<string, TypedArray>; vertices: number; triangles: number; source: Int32Array }
 
-export async function buildLevels(base: Base): Promise<{ levels: BuiltLevel[]; sole: number[]; bind: Float32Array[] }> {
+export async function buildLevels(base: Base): Promise<{ levels: BuiltLevel[]; hair: [BuiltLevel, BuiltLevel][]; sole: number[]; bind: Float32Array[] }> {
   await MeshoptSimplifier.ready; await MeshoptEncoder.ready;
-  const { parts, sole, bind } = await dress(base);
-  const flats = parts.map(([part, m]) => finish(part, m));
+  const { parts, sole, bind, hair } = await dress(base);
+  const styles = hair.map((m, s) => { const f = finish(PART.hair, m); if (s < STYLES.length) fluff(f); return f; }), flats = parts.map(([part, m]) => finish(part, m));
+  flats.push(styles[STYLES.findIndex(s => s.id === FAR_HAIR)]);
   const levels = [0, 1, 2].map(l => {
     const chosen = new Map<PartId, Uint32Array>();
     let spare = BUDGET[l];
@@ -448,7 +498,8 @@ export async function buildLevels(base: Base): Promise<{ levels: BuiltLevel[]; s
     }
     return assemble(flats, chosen, l);
   });
-  return { levels, sole, bind };
+  const worn = styles.map(f => [0, 1].map(l => assemble([f], new Map([[PART.hair, reduce(f, HAIR_BUDGET[l], false)]]), l)) as [BuiltLevel, BuiltLevel]);
+  return { levels, hair: worn, sole, bind };
 }
 
 function assemble(flats: Flat[], chosen: Map<PartId, Uint32Array>, l: number): BuiltLevel {
@@ -480,10 +531,20 @@ function assemble(flats: Flat[], chosen: Map<PartId, Uint32Array>, l: number): B
     uv.set([f.m.uv[v * 2], f.m.uv[v * 2 + 1]], i * 2);
     kitUv.set([f.kitUv[v * 2], f.kitUv[v * 2 + 1]], i * 2);
     part[i] = f.part; source[i] = f.m.source[v];
-    f.m.pos.forEach((p, b) => {
-      const d = (b * n + i) * 4, nrm = f.normals[b];
+    for (let b = 0; b < BUILDS.length; b++) {
+      const p = f.m.pos[b], d = (b * n + i) * 4, nrm = f.normals[b];
       for (let c = 0; c < 3; c++) delta[d + c] = p[v * 3 + c] - f.meanPos[v * 3 + c];
       delta[d + 3] = packNormal(nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]);
+    }
+  });
+  // Only what differs from head to head is kept.
+  const plain = ([f, v]: [Flat, number], h: number) => [0, 1, 2].map(c => f.m.pos[BUILDS.length + h][v * 3 + c] - f.m.pos[HEAD_BUILD][v * 3 + c]);
+  const moving = sorted.flatMap((s, i) => (HEADS.some((_, h) => plain(s, h).some(x => Math.abs(x) > 1e-5)) ? [i] : [])), headAt = new Uint16Array(n).fill(NO_HEAD), headDelta = new Float32Array(HEADS.length * moving.length * 4);
+  moving.forEach((i, at) => {
+    const [f, v] = sorted[i]; headAt[i] = at;
+    HEADS.forEach((_, h) => {
+      const to = (h * moving.length + at) * 4, was = f.normals[HEAD_BUILD], is = f.normals[BUILDS.length + h]; headDelta.set(plain(sorted[i], h), to);
+      headDelta[to + 3] = packBend(is[v * 3] - was[v * 3], is[v * 3 + 1] - was[v * 3 + 1], is[v * 3 + 2] - was[v * 3 + 2]);
     });
   });
   const { index: skinIndex, weight } = packWeights(influences);
@@ -493,12 +554,12 @@ function assemble(flats: Flat[], chosen: Map<PartId, Uint32Array>, l: number): B
     for (let k = 3; k > 0; k--) { skinWeight[v * 4 + k] = Math.round(weight[v * 4 + k] * 255); left -= skinWeight[v * 4 + k]; }
     skinWeight[v * 4] = left; // the strongest bone absorbs the rounding
   }
-  return { arrays: { position, uv, kitUv, part, skinIndex, skinWeight, index: order, delta }, vertices: n, triangles: order.length / 3, source };
+  return { arrays: { position, uv, kitUv, part, skinIndex, skinWeight, index: order, delta, headAt, headDelta }, vertices: n, triangles: order.length / 3, source };
 }
 
 /** The players pack, plus the bind pose of every build for fitting motion to. */
 export async function packPlayers(base: Base): Promise<{ bytes: Uint8Array; bind: Float32Array[] }> {
-  const { levels, bind } = await buildLevels(base);
+  const { levels, hair, bind } = await buildLevels(base);
   const N = BONES.length, inverseBind = new Float32Array(bind.length * N * 12), bindLocal = new Float32Array(bind.length * N * 3);
   bind.forEach((p, b) => BONES.forEach((bone, i) => {
     const m = (b * N + i) * 12;
@@ -510,6 +571,15 @@ export async function packPlayers(base: Base): Promise<{ bytes: Uint8Array; bind
   }));
   const arrays: Record<string, TypedArray> = { inverseBind, bindLocal };
   levels.forEach((lv, l) => { for (const [name, a] of Object.entries(lv.arrays)) arrays[`${name}${l}`] = a; });
-  const bytes = writePack({ builds: BUILDS.map(b => b.id), levels: levels.map(({ vertices, triangles }) => ({ vertices, triangles })) }, arrays);
+  hair.forEach((style, s) => style.forEach(({ arrays: a, vertices: n }, l) => {
+    const move = new Int16Array((BUILDS.length + HEADS.length) * n * 3), normal = new Float32Array(n), at = a.headAt, columns = a.headDelta.length / 4 / HEADS.length;
+    for (let i = 0; i < move.length; i++) {
+      const k = Math.floor(i / 3 / n), v = Math.floor(i / 3) % n, c = i % 3, h = k - BUILDS.length;
+      move[i] = Math.round((h < 0 ? a.delta[(k * n + v) * 4 + c] : at[v] === NO_HEAD ? 0 : a.headDelta[(h * columns + at[v]) * 4 + c]) * 1e5);
+    }
+    for (let v = 0; v < n; v++) normal[v] = a.delta[(HEAD_BUILD * n + v) * 4 + 3];
+    Object.assign(arrays, Object.fromEntries(Object.entries({ position: a.position, uv: a.uv, skinIndex: a.skinIndex, skinWeight: a.skinWeight, index: Uint16Array.from(a.index), move, normal }).map(([name, x]) => [`hair${s}${name}${l}`, x])));
+  }));
+  const bytes = writePack({ builds: BUILDS.map(b => b.id), contact: await readContact(), heads: HEADS.map(h => h.id), hair: [...STYLES.map(s => s.id), 'scrumcap'], levels: levels.map(({ vertices, triangles }) => ({ vertices, triangles })) }, arrays);
   return { bytes, bind };
 }

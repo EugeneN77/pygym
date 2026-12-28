@@ -19,7 +19,7 @@ export interface Base {
   weights: Record<string, [number, number][]>;
   targets: Map<string, Target>;
 }
-interface Target { index: Uint32Array; delta: Float32Array }
+export interface Target { index: Uint32Array; delta: Float32Array }
 
 export interface BuildSpec { id: string; heightM: number; muscle: number; weight: number; height: number }
 
@@ -65,6 +65,9 @@ function parseTarget(text: string): Target {
   return { index: Uint32Array.from(index), delta: Float32Array.from(delta) };
 }
 
+/** One of MakeHuman's morphs: the vertices it moves, and how far in its own units. */
+export const readTarget = async (name: string): Promise<Target> => parseTarget((await readFromZip('makehuman', `targets/${name}.target`)).toString('utf8'));
+
 /** Splits 0–1 into weights for the min, average and max shapes. */
 const split = (v: number) => {
   const lo = Math.max(0, 1 - 2 * v), hi = Math.max(0, 2 * v - 1);
@@ -99,7 +102,7 @@ export async function loadBase(): Promise<Base> {
 
   const names = new Set(BUILDS.flatMap(b => recipe(b).map(([n]) => n)));
   const targets = new Map<string, Target>();
-  for (const n of names) targets.set(n, parseTarget(await text(`targets/macrodetails/${n}.target`)));
+  for (const n of names) targets.set(n, await readTarget(`macrodetails/${n}`));
   return { ...obj, groups, bones, weights, targets };
 }
 
@@ -157,7 +160,7 @@ export function packWeights(sums: Map<number, number>[]): { index: Uint8Array; w
   return { index, weight };
 }
 
-export interface ShapedBody { positions: Float32Array; bindPositions: Float32Array }
+export interface ShapedBody { positions: Float32Array; bindPositions: Float32Array; /** Metres for one of MakeHuman's units. */ scale: number }
 
 export function shapeBody(base: Base, build: BuildSpec): ShapedBody {
   const p = Float32Array.from(base.positions);
@@ -172,7 +175,7 @@ export function shapeBody(base: Base, build: BuildSpec): ShapedBody {
   for (let v = 0; v < p.length; v += 3) {
     p[v] *= -s; p[v + 1] = (p[v + 1] - min) * s; p[v + 2] *= -s;
   }
-  return { positions: p, bindPositions: bindPositions(base, p) };
+  return { positions: p, bindPositions: bindPositions(base, p), scale: s };
 }
 
 type Vec = [number, number, number];

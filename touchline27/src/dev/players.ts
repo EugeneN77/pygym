@@ -3,8 +3,9 @@ import { Animator, newAgent, type AgentState } from '../anim/animator';
 import { loadAssets } from '../assets';
 import { createRng } from '../core/rng';
 import { hooks } from '../debug';
+import { looksFor } from '../game/looks';
 import { pickLevels } from '../render/levels';
-import { PlayerRenderer, type PlayerLook } from '../render/players';
+import { PlayerRenderer } from '../render/players';
 import { stage } from './stage';
 
 /** Thirty players on flat ground, stepped by hand. Used by tests/browser/players.cjs. */
@@ -14,9 +15,7 @@ export async function playersScene(canvas: HTMLCanvasElement, query: URLSearchPa
   const { players: pack, clips, moves, textures } = await loadAssets();
   const players = new PlayerRenderer(pack, textures, count), animator = new Animator(clips, moves, pack, count, 27), rng = createRng(27);
   scene.add(players.group);
-  const looks: PlayerLook[] = Array.from({ length: count }, (_, i) => ({
-    build: i % 6, team: (i % 2) as 0 | 1, number: i % 15 + 1, skin: (Math.floor(i / 2) % 4) as 0 | 1 | 2 | 3, hairColor: [0x1a120c, 0x3b2616, 0x6b4a2a][i % 3], bald: i % 7 === 3,
-  }));
+  const looks = looksFor(createRng(27).fork('looks'), Array.from({ length: count }, (_, i) => ({ build: i % 6, team: (i % 2) as 0 | 1, number: i % 15 + 1 })));
   players.setLooks(looks);
   const agents: AgentState[] = Array.from({ length: count }, (_, i) => newAgent({
     x: ((i % 6) - 2.5) * (2.2 + Math.floor(i / 6) * 0.8), z: 4 - Math.floor(i / 6) * 9, heading: rng.range(-0.5, 0.5) + (i % 2 ? Math.PI : 0),
@@ -44,7 +43,7 @@ export async function playersScene(canvas: HTMLCanvasElement, query: URLSearchPa
   Object.assign(hooks, {
     step(n: number) { for (let i = 0; i < n; i++) frame(1 / 60); draw(); },
     show(on: boolean) { players.group.visible = on; },
-    stats: stats.read,
+    stats: () => ({ ...stats.read(), hair: players.hairDraws }),
     triangles: () => players.triangles,
     smooth() {
       const gl = renderer.getContext();
@@ -60,13 +59,13 @@ export async function playersScene(canvas: HTMLCanvasElement, query: URLSearchPa
       });
     },
     sweep() {
-      let calls = 0, fades = 0;
+      let calls = 0, bodies = 0, fades = 0;
       for (let k = 0; k < 24; k++) {
         aim(14 - k * 1.2); for (let i = 0; i < 6; i++) frame(1 / 60);
         fades += players.fading;
-        draw(); calls = Math.max(calls, stats.read().calls);
+        draw(); const now = stats.read().calls; calls = Math.max(calls, now); bodies = Math.max(bodies, now - players.hairDraws);
       }
-      return { calls, fades };
+      return { calls, bodies, fades };
     },
     look(x: number, y: number, z: number, tx: number, ty: number, tz: number, fov: number) {
       camera.fov = fov; camera.updateProjectionMatrix(); camera.position.set(x, y, z); camera.lookAt(tx, ty, tz); camera.updateMatrixWorld();

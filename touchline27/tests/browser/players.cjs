@@ -19,7 +19,9 @@ const raw = png => sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: 
   const { data } = await raw(png);
   await run(() => window.__tl27.show(true));
 
-  check('draw calls for 30 players with shadows', steady.calls - hidden.calls <= 8, steady.calls - hidden.calls);
+  const all = steady.calls - hidden.calls;
+  check('draw calls for 30 bodies with shadows', all - steady.hair <= 8, all - steady.hair);
+  check('one draw call for each hairstyle at each of two distances, at most', steady.hair > 0 && steady.hair <= 22, steady.hair);
   const near = await run(() => window.__tl27.triangles());
   check('player triangles before shadows', near <= 180_000, near);
   check('thirty boxes', boxes.length === 30, boxes.length);
@@ -38,7 +40,8 @@ const raw = png => sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: 
 
   // Walk the camera through the group so that many players change detail, and look for the busiest frame.
   const peak = await run(() => window.__tl27.sweep());
-  check('draw calls while detail cross-fades', peak.calls - hidden.calls <= 12, peak.calls - hidden.calls);
+  check('draw calls for bodies while detail cross-fades', peak.bodies - hidden.calls <= 12, peak.bodies - hidden.calls);
+  check('draw calls for everything while detail cross-fades', peak.calls - hidden.calls <= 34, peak.calls - hidden.calls);
   check('some players did change detail', peak.fades > 5, peak.fades);
   check('players are shaded smoothly', await run(() => window.__tl27.smooth()));
   check('no console errors', errors.length === 0, errors.join('\n'));

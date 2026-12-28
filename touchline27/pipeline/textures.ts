@@ -5,6 +5,7 @@ import { PART } from '../src/anim/skeleton';
 import { clamp } from '../src/core/math';
 import { createRng } from '../src/core/rng';
 import { readFromZip } from './sources';
+import { STYLES } from './variety';
 
 const SKINS = [
   'skins/young_african_male/young_darkskinned_male_diffuse.png',
@@ -32,8 +33,38 @@ export async function buildTextures(out: string): Promise<void> {
     <circle cx="150" cy="95" r="14" fill="#262626"/></g></svg>`);
   const grey = await sharp(await readFromZip('mhAssets', 'clothes/shoes05/shoes05_diffuse.png')).removeAlpha().resize(512, 512).grayscale().png().toBuffer();
   await sharp(grey).composite([{ input: panels }]).webp({ quality: 86 }).toFile(`${out}boots.webp`);
-  await sharp(await readFromZip('mhAssets', 'hair/short04/short04_diffuse.png')).ensureAlpha().resize(512, 512)
-    .webp({ quality: 86, alphaQuality: 90 }).toFile(`${out}hair.webp`);
+  await Promise.all(STYLES.map(({ from }, s) => buildHair(from, `${out}hair${s}.webp`)));
+  await buildCap(`${out}hair${STYLES.length}.webp`);
+}
+
+const HAIR_SIZE = 512;
+/**
+ * Strands as grey, all styles equally bright on average, for the game to colour.
+ *
+ * The upper half says how bright a spot is and the lower half how much of it is hair, because a browser forgets the colour of anything see-through.
+ */
+async function buildHair(style: string, to: string): Promise<void> {
+  const file = `hair/${style}/${style === 'afro01' ? 'afro' : style}_diffuse.png`;
+  const { data } = await sharp(await readFromZip('mhAssets', file)).ensureAlpha().resize(HAIR_SIZE, HAIR_SIZE).raw().toBuffer({ resolveWithObject: true });
+  const light = (i: number) => (data[i] * 0.3 + data[i + 1] * 0.59 + data[i + 2] * 0.11) / 255;
+  let sum = 0, square = 0, n = 0; for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 200) { const x = light(i); sum += x; square += x * x; n++; }
+  const average = sum / n, spread = Math.sqrt(square / n - average * average);
+  const texels = data.length / 4, both = Buffer.alloc(texels * 2);
+  for (let i = 0; i < texels; i++) { both[i] = data[i * 4 + 3] < 8 ? 128 : Math.round(255 * clamp(0.5 + (light(i * 4) - average) / spread * 0.17, 0.08, 1)); both[texels + i] = data[i * 4 + 3]; }
+  await grey(both, to);
+}
+const grey = (both: Buffer, to: string) => sharp(both, { raw: { width: HAIR_SIZE, height: HAIR_SIZE * 2, channels: 1 } }).webp({ quality: 88 }).toFile(to);
+
+/** The scrum cap seen from above with its sides laid out flat: the brow at the bottom, an ear left and right. The dark corner is the strap. */
+async function buildCap(to: string): Promise<void> {
+  const pad = (d: string) => `<path d="${d}"/>`, ear = (x: number) => [[0, -26], [0, 0], [0, 26], [x < 256 ? -22 : 22, -13], [x < 256 ? -22 : 22, 13]].map(([dx, dy]) => `<circle cx="${x + dx}" cy="${268 + dy}" r="8"/>`).join('');
+  const stripes = [-1, 0, 1].map(i => pad(`M${256 + i * 62 - 25} 92 h50 v330 h-50 Z`)).join('');
+  const sides = [-1, 1].map(s => { const x = (d: number) => 256 + s * d; return pad(`M${x(98)} 118 L${x(136)} 96 L${x(196)} 172 L${x(172)} 190 L${x(98)} 190 Z`) + pad(`M${x(98)} 202 L${x(236)} 202 L${x(240)} 330 L${x(98)} 330 Z`) + pad(`M${x(98)} 342 L${x(176)} 342 L${x(196)} 356 L${x(140)} 424 L${x(98)} 398 Z`); }).join('');
+  const picture = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><filter id="f"><feGaussianBlur stdDeviation="3"/></filter>
+    <rect width="512" height="512" fill="#5c5c5c"/><circle cx="256" cy="256" r="250" fill="none" stroke="#a0a0a0" stroke-width="14"/>
+    <g fill="#9c9c9c" stroke="#8a8a8a" stroke-width="7" stroke-linejoin="round" filter="url(#f)">${stripes}${sides}</g><g fill="#1c1c1c">${ear(76)}${ear(436)}</g><rect width="40" height="40" y="472" fill="#707070"/></svg>`);
+  const shade = await sharp(picture).removeAlpha().grayscale().raw().toBuffer();
+  await grey(Buffer.concat([shade, Buffer.alloc(shade.length, 255)]), to);
 }
 
 /** Joins points given as [x, y] with straight lines. */
@@ -46,6 +77,10 @@ function line(points: [number, number][], x: number): number {
 /** 1 inside, 0 outside, soft across `soft` metres. `d` grows inwards. */
 const edge = (d: number, soft: number) => { const t = clamp(d / soft + 0.5, 0, 1); return t * t * (3 - 2 * t); };
 
+/** Height of the hairline on the average head, all the way round, metres. */
+export const hairline = (x: number, z: number): number =>
+  line([[0, 1.843], [0.45, 1.846], [0.8, 1.836], [1, 1.805], [1.12, 1.772], [1.4, 1.768], [1.5, 1.79], [2, 1.735], [2.5, 1.708], [3.2, 1.702]], Math.atan2(Math.abs(x), -(z + 0.05)));
+
 /** How much eyebrow, beard and scalp hair grows at a point on the average head, in metres. */
 function growth(px: number, y: number, z: number): [brow: number, beard: number, scalp: number] {
   const x = Math.abs(px);
@@ -56,9 +91,7 @@ function growth(px: number, y: number, z: number): [brow: number, beard: number,
   const cheek = line([[0, 1.7145], [0.024, 1.711], [0.034, 1.698], [0.052, 1.702], [0.066, 1.722], [0.074, 1.748]], x);
   const lips = edge(1 - Math.hypot(x / 0.027, (y - 1.6945) / 0.0105), 0.25);
   const beard = z < -0.045 ? edge(cheek - y, 0.016) * edge(y - line([[-0.16, 1.645], [-0.1, 1.632], [-0.045, 1.66]], z), 0.014) * (1 - lips) : 0;
-  const around = Math.atan2(x, -(z + 0.05));
-  const hairline = line([[0, 1.843], [0.45, 1.846], [0.8, 1.836], [1, 1.805], [1.12, 1.772], [1.4, 1.768], [1.5, 1.79], [2, 1.735], [2.5, 1.708], [3.2, 1.702]], around);
-  return [brow, beard, edge(y - hairline, 0.01)];
+  return [brow, beard, edge(y - hairline(x, z), 0.01)];
 }
 
 /** Paints eyebrows (red), beard (green) and scalp hair (blue) for the game to tint. */

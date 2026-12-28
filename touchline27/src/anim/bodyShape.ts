@@ -1,4 +1,4 @@
-/** Every body as thirteen capsules, measured from the mesh. Contact between players is worked out with these. */
+/** Every body as thirteen capsules. Contact between players is worked out with these. */
 import { qApply, type Floats } from '../core/math';
 import type { PlayerPack } from './playerPack';
 import { BONE, BONES } from './skeleton';
@@ -31,61 +31,15 @@ export function palmOfBind(bind: ArrayLike<number>, s: 'L' | 'R'): { centre: num
   return { centre: along.map((x, c) => x * 0.6 + normal[c] * PALM), normal, fingers: along.map(x => x / long) };
 }
 
-/** Which capsule a patch of skin belongs to. */
-function partOf(bone: string): number {
-  const name = bone.replace('Twist', '');
-  if (/^(spine[34]|clavicle)/.test(name)) return PART.chest;
-  if (/^(pelvis|spine[12])/.test(name)) return PART.pelvis;
-  return PART[name.replace(/^toe/, 'foot') as PartName] ?? -1;
-}
-
-export function createShapes(pack: PlayerPack): BodyShapes {
-  const l = pack.levels[1], owner = new Int8Array(l.vertices);
-  for (let v = 0; v < l.vertices; v++) {
-    let best = 0;
-    for (let k = 1; k < 4; k++) if (l.skinWeight[v * 4 + k] > l.skinWeight[v * 4 + best]) best = k;
-    owner[v] = partOf(BONES[l.skinIndex[v * 4 + best]].name);
-  }
+/** Every build's capsules as the pack has them. `pipeline/contact.ts` measured them. */
+export function createShapes(pack: Pick<PlayerPack, 'builds' | 'bindLocal' | 'contact'>): BodyShapes {
   return pack.builds.map((_, build) => {
     const bind = new Float64Array(N * 3);
     BONES.forEach((b, i) => { for (let c = 0; c < 3; c++) bind[i * 3 + c] = pack.bindLocal[(build * N + i) * 3 + c] + (b.parent < 0 ? 0 : bind[b.parent * 3 + c]); });
-    const skin: number[][][] = PARTS.map(() => []);
-    for (let v = 0; v < l.vertices; v++) if (owner[v] >= 0) skin[owner[v]].push([0, 1, 2].map(c => l.position[v * 3 + c] + l.delta[(build * l.vertices + v) * 4 + c]));
-    const shape: BodyShape = { ends: new Float64Array(COUNT * 6), radius: new Float64Array(COUNT), palm: new Float64Array(12) };
-    PARTS.forEach((part, k) => {
-      const at = PART_BONE[k] * 3, joint = [bind[at], bind[at + 1], bind[at + 2]], [a, b, r] = fit(part, skin[k], joint, bind);
-      for (let c = 0; c < 3; c++) { shape.ends[k * 6 + c] = a[c] - joint[c]; shape.ends[k * 6 + 3 + c] = b[c] - joint[c]; }
-      shape.radius[k] = r;
-    });
-    // Both sides alike, so that a tackle and its mirror image work the same.
-    for (const k of [PART.upperArmL, PART.foreArmL, PART.thighL, PART.calfL, PART.footL]) {
-      const other = PARTS.indexOf(PARTS[k].replace(/L$/, 'R') as PartName);
-      shape.radius[k] = shape.radius[other] = (shape.radius[k] + shape.radius[other]) / 2;
-    }
+    const { ends, radius } = pack.contact[build], shape: BodyShape = { ends: Float64Array.from(ends), radius: Float64Array.from(radius), palm: new Float64Array(12) };
     (['L', 'R'] as const).forEach((s, h) => { const { centre, normal } = palmOfBind(bind, s); shape.palm.set([...centre, ...normal], h * 6); });
     return shape;
   });
-}
-
-const share = (list: number[], k: number) => list.sort((a, b) => a - b)[Math.round((list.length - 1) * k)];
-/** Both ends and the radius of the capsule that follows this skin best. */
-function fit(part: PartName, skin: number[][], joint: number[], bind: Float64Array): [number[], number[], number] {
-  const range = (c: number, trim = 0.03) => { const v = skin.map(p => p[c]); return [share(v, trim), share(v, 1 - trim)]; };
-  const [x0, x1] = range(0), [y0, y1] = range(1), [z0, z1] = range(2), x = (x0 + x1) / 2, y = (y0 + y1) / 2, z = (z0 + z1) / 2;
-  if (part === 'chest' || part === 'pelvis') {
-    // Trunks are wider than deep, so these lie across the body.
-    const r = (z1 - z0) / 2, wide = Math.max(0.01, (x1 - x0) / 2 - r);
-    return [[-wide, y, z], [wide, y, z], r];
-  }
-  if (part === 'head') { const r = (x1 - x0 + z1 - z0) / 4; return [[0, y0 + r, z], [0, y1 - r, z], r]; }
-  if (part.startsWith('foot')) { const r = (y1 - y0) / 2; return [[x, y, z1 - r], [x, y, z0 + r], r]; }
-  const next = BONE[part.replace('upperArm', 'x').replace('foreArm', 'hand').replace('x', 'foreArm').replace('thigh', 'y').replace('calf', 'foot').replace('y', 'calf')] * 3;
-  const end = [bind[next], bind[next + 1], bind[next + 2]], d = end.map((e, c) => e - joint[c]), long = d.reduce((s, e) => s + e * e, 0);
-  const off = skin.map(p => {
-    const u = Math.min(1, Math.max(0, p.reduce((s, e, c) => s + (e - joint[c]) * d[c], 0) / long));
-    return Math.hypot(...p.map((e, c) => e - joint[c] - d[c] * u));
-  });
-  return [joint, end, share(off, 0.5)];
 }
 
 /** Puts a body's capsules where its bones are: 13 × 6 numbers in the world, from `at` on. `q` and `p` start at bone `from`. */

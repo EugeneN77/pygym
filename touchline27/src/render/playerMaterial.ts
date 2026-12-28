@@ -11,45 +11,56 @@ export interface PlayerUniforms {
   uSkin: { value: THREE.DataArrayTexture };
   uCloth: { value: THREE.Texture };
   uBoots: { value: THREE.Texture };
-  uHair: { value: THREE.Texture };
+  /** Ten hairstyles and the scrum cap, as `PlayerTextures` has them. */
+  uHair: { value: THREE.DataArrayTexture };
   uFace: { value: THREE.Texture };
   uKit: { value: THREE.DataArrayTexture };
   uNumbers: { value: THREE.Texture };
   uDirt: { value: THREE.Texture };
   uNumberColour: { value: THREE.Color[] };
+  uCaps: { value: THREE.Color[] };
+  /** Where tape goes on the average body, on its right side: wrist and elbow, then both ends of two finger joints. */
+  uTape: { value: THREE.Vector3[] };
   /** 0 fresh, 1 glistening. */
   uSweat: { value: number };
   /** 0 dry, 1 soaked. */
   uWet: { value: number };
 }
 
+/** Where socks end that have slipped or been pushed down, metres above the ground on the average body. */
+const SOCKS = { half: 0.345, ankle: 0.215 };
+
 /** Texels in one row of a delta texture. */
 export const DELTA_WIDTH = 1024;
 
-export function playerUniforms(pose: THREE.DataTexture, looks: THREE.DataTexture, t: PlayerTextures): PlayerUniforms {
+/** Black, white, red and blue scrum caps. */
+const CAPS = [0x23262c, 0xdedfda, 0x9c1f26, 0x1d3f8a];
+
+export function playerUniforms(pose: THREE.DataTexture, looks: THREE.DataTexture, t: PlayerTextures, tape: THREE.Vector3[]): PlayerUniforms {
   return {
     uPose: { value: pose }, uLooks: { value: looks },
     uSkin: { value: t.skin }, uCloth: { value: t.cloth }, uBoots: { value: t.boots }, uHair: { value: t.hair },
     uFace: { value: t.face }, uKit: { value: t.kit }, uNumbers: { value: t.numbers }, uDirt: { value: t.dirt },
     uNumberColour: { value: [new THREE.Color(KITS.RSA.number), new THREE.Color(KITS.NZL.number)] },
+    uCaps: { value: CAPS.map(c => new THREE.Color(c)) }, uTape: { value: tape },
     uSweat: { value: 0.35 }, uWet: { value: 0 },
   };
 }
 
 /**
- * Bends one shared mesh into any player: add the build's offset, then blend up to four bones.
+ * Bends one shared mesh into any player: add the offsets of the build and of the head, then blend up to four bones.
  *
  * `who` holds the player's row in the pose texture and how far a detail change has got:
  * 2 is solid, 0 to 1 is fading in, -1 to -2 is fading out.
  */
 const SKINNING = /* glsl */`
-  uniform highp sampler2D uPose, uDelta, uLooks;
-  uniform int uVertices;
-  attribute float part;
+  uniform highp sampler2D uPose, uDelta, uHeads, uLooks;
+  uniform int uVertices, uHeadWidth;
+  attribute float part, headAt;
   attribute vec2 kitUv, who;
   attribute vec4 bones, weights;
 
-  vec4 tlLook, tlHair, tlExtra, tlWear, tlBody;
+  vec4 tlLook, tlHair, tlExtra, tlWear, tlGear, tlBody;
 
   void tlSkin(out vec3 place, out vec3 facing) {
     int row = int(who.x + 0.5);
@@ -57,6 +68,7 @@ const SKINNING = /* glsl */`
     tlHair = texelFetch(uLooks, ivec2(1, row), 0);
     tlExtra = texelFetch(uLooks, ivec2(2, row), 0);
     tlWear = texelFetch(uLooks, ivec2(3, row), 0);
+    tlGear = texelFetch(uLooks, ivec2(4, row), 0);
     int k = int(tlLook.x + 0.5) * uVertices + gl_VertexID;
     vec4 delta = texelFetch(uDelta, ivec2(k % ${DELTA_WIDTH}, k / ${DELTA_WIDTH}), 0);
     vec4 r0 = vec4(0.0), r1 = vec4(0.0), r2 = vec4(0.0);
@@ -68,17 +80,28 @@ const SKINNING = /* glsl */`
       r1 += w * texelFetch(uPose, ivec2(b + 1, row), 0);
       r2 += w * texelFetch(uPose, ivec2(b + 2, row), 0);
     }
-    vec4 v = vec4(position + delta.xyz, 1.0);
-    place = vec3(dot(r0, v), dot(r1, v), dot(r2, v));
-
+    vec3 bend = vec3(0.0);
+    if (headAt < 65534.5) {
+      int h = int(tlGear.x + 0.5) * uHeadWidth + int(headAt + 0.5);
+      vec4 head = texelFetch(uHeads, ivec2(h % ${DELTA_WIDTH}, h / ${DELTA_WIDTH}), 0);
+      delta.xyz += head.xyz; bend = (mod(floor(head.w / vec3(1.0, 256.0, 65536.0)), 256.0) - 128.0) / 100.0;
+    }
     vec2 o = vec2(mod(delta.w, 4096.0), floor(delta.w / 4096.0)) / 4095.0 * 2.0 - 1.0;
     vec3 n = vec3(o, 1.0 - abs(o.x) - abs(o.y));
     if (n.z < 0.0) n.xy = (1.0 - abs(n.yx)) * vec2(n.x < 0.0 ? -1.0 : 1.0, n.y < 0.0 ? -1.0 : 1.0);
+    n = normalize(n + bend);
+    vec4 v = vec4(position + delta.xyz, 1.0);
+    if (part > 2.5 && part < 3.5 && tlGear.z > 0.5) {
+      // Socks pushed down: what was sock above the fold closes on the leg, and the fold stands off it.
+      float up = position.y - (tlGear.z > 1.5 ? ${SOCKS.ankle} : ${SOCKS.half});
+      v.xyz += n * (up > 0.0 ? -0.0055 : 0.006 * smoothstep(-0.09, -0.02, up));
+    }
+    place = vec3(dot(r0, v), dot(r1, v), dot(r2, v));
     tlBody = vec4(position, -n.z);
     facing = vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n));
 
     // Shaved heads: fold the hair away to nothing.
-    if (part > 4.5 && part < 5.5 && tlHair.w > 0.5) place = vec3(0.0, -50.0, 0.0);
+    if (part > 4.5 && part < 5.5 && tlHair.w > 0.5 && tlGear.w < 0.5) place = vec3(0.0, -50.0, 0.0);
   }
 `;
 
@@ -87,7 +110,8 @@ const VARYINGS = /* glsl */`
   flat varying float vPart, vFade;
   flat varying vec4 vLook; // build, team, number, skin
   flat varying vec4 vHair; // colour, then 1 if shaved
-  flat varying vec4 vExtra; // beard, then boot colour
+  flat varying vec4 vExtra; // beard, with 2 more if it only goes round the mouth, then boot colour
+  flat varying vec4 vGear; // head, tape, socks, scrum cap
   flat varying vec4 vWear; // dirt in front, behind and on the knees, sweat
   varying vec4 vBody; // place on the body at rest, metres, and how far this spot looks forwards
 `;
@@ -98,11 +122,11 @@ const FADE = /* glsl */`
 `;
 
 const SURFACE_PARS = /* glsl */`
-  uniform highp sampler2DArray uSkin, uKit;
-  uniform sampler2D uCloth, uBoots, uHair, uFace, uNumbers, uDirt;
-  uniform vec3 uNumberColour[2];
-  uniform float uSweat, uWet;
-  float tlRough, tlFlesh = 0.0, tlShade = 1.0;
+  uniform highp sampler2DArray uSkin, uKit, uHair;
+  uniform sampler2D uCloth, uBoots, uFace, uNumbers, uDirt;
+  uniform vec3 uNumberColour[2], uCaps[4], uTape[6];
+  uniform float uSweat, uWet, uStyle;
+  float tlRough, tlFlesh = 0.0, tlShade = 1.0, tlRaised = 0.0;
   vec3 tlFold = vec3(0.0, 0.0, 1.0);
 
   /** How much of a printed number covers this spot. p runs 0 to 1 across the number. */
@@ -114,6 +138,11 @@ const SURFACE_PARS = /* glsl */`
     float w = clamp(fwidth(ink), 0.05, 0.5);
     return smoothstep(0.5 - w, 0.5 + w, ink);
   }
+  /** 1 on a band round the limb from a to b, between two shares of its length. */
+  float tlBand(vec3 p, vec3 a, vec3 b, float from, float to, float reach) {
+    vec3 d = b - a; float t = dot(p - a, d) / dot(d, d), w = max(fwidth(t), 0.004);
+    return smoothstep(from - w, from + w, t) * smoothstep(to + w, to - w, t) * step(length(p - a - d * t), reach);
+  }
   /** Bends the normal by a texture laid along uv. */
   vec3 tlBend(vec3 n, vec3 bend, vec2 uv) {
     vec3 px = dFdx(vViewPosition), py = dFdy(vViewPosition);
@@ -122,6 +151,11 @@ const SURFACE_PARS = /* glsl */`
     vec3 t = a * ux.x + b * uy.x, s = a * ux.y + b * uy.y;
     float big = max(dot(t, t), dot(s, s));
     return big <= 0.0 ? n : normalize((t * bend.x + s * bend.y) * -inversesqrt(big) * (gl_FrontFacing ? 1.0 : -1.0) + n * bend.z);
+  }
+  /** Bends the normal over padding of this height, metres. */
+  vec3 tlPad(vec3 n, float high) {
+    vec3 px = dFdx(vViewPosition), py = dFdy(vViewPosition), a = cross(py, n), b = cross(n, px); float det = dot(px, a) * (gl_FrontFacing ? 1.0 : -1.0);
+    return normalize(abs(det) * n + sign(det) * (dFdx(high) * a + dFdy(high) * b));
   }
 `;
 
@@ -134,16 +168,29 @@ const SURFACE = /* glsl */`
   if (tlPart == 0) {
     vec3 skin = texture(uSkin, vec3(tlUv, vLook.w)).rgb, grows = texture2D(uFace, tlUv).rgb;
     skin = mix(skin, vHair.rgb * 0.7, grows.r * 0.82);
-    skin = mix(skin, skin * 0.35 + vHair.rgb * 0.25, grows.g * vExtra.x);
-    skin = mix(skin, skin * 0.4 + vHair.rgb * 0.3, grows.b * (vHair.w > 0.5 ? 0.35 : 1.0));
+    float beard = vExtra.x > 1.5 ? (vExtra.x - 2.0) * mix(0.3, 1.0, smoothstep(0.037, 0.028, abs(vBody.x))) : vExtra.x;
+    skin = mix(skin, skin * 0.35 + vHair.rgb * 0.25, grows.g * beard);
+    skin = mix(skin, skin * 0.28 + vHair.rgb * 0.45 + 0.01, grows.b * (vHair.w > 0.5 ? 0.35 : 1.0));
     diffuseColor.rgb = skin * (1.0 - 0.12 * uWet);
     tlRough = mix(0.55, 0.35, max(tlSweat, uWet)); tlFlesh = 1.0;
+    if (vGear.y > 0.5) {
+      // Tape on the wrists, both thighs, one knee and two fingers.
+      int bits = int(vGear.y + 0.5); vec3 p = vec3(abs(vBody.x), vBody.yz); float tape = 0.0, side = mod(vLook.z, 2.0) * 2.0 - 1.0, w = max(fwidth(vBody.y), 0.001);
+      if ((bits & 1) != 0) tape = tlBand(p, uTape[0], uTape[1], 0.05, 0.27, 0.07);
+      if ((bits & 2) != 0) tape = max(tape, smoothstep(0.685 - w, 0.685 + w, p.y) * smoothstep(0.765 + w, 0.765 - w, p.y) * step(p.x, 0.32));
+      if ((bits & 4) != 0 && vBody.x * side > 0.0) tape = max(tape, smoothstep(0.505 - w, 0.505 + w, p.y) * smoothstep(0.655 + w, 0.655 - w, p.y) * step(p.x, 0.32));
+      if ((bits & 8) != 0 && vBody.x * side > 0.0) tape = max(tape, max(tlBand(p, uTape[2], uTape[3], 0.2, 0.85, 0.02), tlBand(p, uTape[4], uTape[5], 0.2, 0.85, 0.02)));
+      float weave = 0.9 + 0.1 * sin(vBody.y * 900.0);
+      diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.72, 0.70, 0.66), vec3(0.05), step(2.5, mod(vLook.z, 4.0))) * weave, tape); tlRough = mix(tlRough, 0.85, tape); tlFlesh *= 1.0 - tape;
+    }
   }
   else if (tlPart == 5) {
-    vec4 strand = texture2D(uHair, tlUv);
-    if (strand.a < 0.4) discard;
-    diffuseColor.rgb = vHair.rgb * (0.35 + 1.3 * strand.g);
-    tlRough = mix(0.6, 0.35, uWet);
+    vec2 strand = texture(uHair, vec3(tlUv, uStyle)).rg;
+    if (strand.g < 0.4) discard;
+    bool cap = vGear.w > 0.5;
+    if (cap && uStyle > 9.5) tlRaised = strand.r * 0.012;
+    diffuseColor.rgb = (cap ? uCaps[int(vGear.w - 0.5)] : vHair.rgb) * (0.35 + 1.6 * strand.r * strand.r);
+    tlRough = mix(cap ? 0.8 : 0.6, 0.35, uWet);
   }
   else if (tlPart == 4) {
     float grey = texture2D(uBoots, tlUv).r;
@@ -164,6 +211,13 @@ const SURFACE = /* glsl */`
     if (tlPart == 1) {
       vec2 m = vec2((tlKit.x - 0.75) / ${SHIRT.across.toFixed(5)}, (tlKit.y - ${SHIRT.row.toFixed(2)}) / ${SHIRT.up.toFixed(5)} + ${SHIRT.bottom.toFixed(3)});
       cloth = mix(cloth, uNumberColour[int(vLook.y + 0.5)], tlNumber(vec2(m.x / 0.24 + 0.5, (m.y - 1.18) / 0.33), vLook.z));
+    }
+    if (tlPart == 3 && vGear.z > 0.5) {
+      // Pushed down: bare leg above a thick fold.
+      float top = vGear.z > 1.5 ? ${SOCKS.ankle} : ${SOCKS.half}, w = max(fwidth(vBody.y), 0.002), above = smoothstep(top - w, top + w, vBody.y);
+      vec3 leg = textureLod(uSkin, vec3(0.5, 0.5, vLook.w), 9.0).rgb;
+      cloth *= 1.0 - 0.45 * exp(-pow((vBody.y - top + 0.035) / 0.006, 2.0)) - 0.35 * exp(-pow((vBody.y - top + 0.062) / 0.008, 2.0));
+      cloth = mix(cloth, leg * (1.0 - 0.4 * exp((top - vBody.y) / 0.012)), above); tlFlesh = above;
     }
     if (tlPart != 3) {
       vec3 fold = texture2D(uCloth, tlUv).rgb;
@@ -210,7 +264,7 @@ const FLESH = /* glsl */`
   #define RE_Direct tlDirect
 `;
 
-export interface LevelUniforms { uDelta: { value: THREE.DataTexture }; uVertices: { value: number } }
+export interface LevelUniforms { uDelta: { value: THREE.DataTexture }; uVertices: { value: number }; uHeads: { value: THREE.DataTexture }; /** Vertices that differ from head to head. */ uHeadWidth: { value: number }; /** Layer of `uHair`. */ uStyle: { value: number } }
 
 export function createPlayerMaterial(shared: PlayerUniforms, level: LevelUniforms): { surface: THREE.MeshStandardMaterial; depth: THREE.MeshDepthMaterial } {
   const surface = new THREE.MeshStandardMaterial({ metalness: 0, side: THREE.DoubleSide });
@@ -220,12 +274,12 @@ export function createPlayerMaterial(shared: PlayerUniforms, level: LevelUniform
     v = put(v, '#include <beginnormal_vertex>', /* glsl */`
       vec3 tlPlace, objectNormal;
       tlSkin(tlPlace, objectNormal);
-      vSurface = vec4(uv.x, 1.0 - uv.y, kitUv); vPart = part; vFade = who.y; vLook = tlLook; vHair = tlHair; vExtra = tlExtra; vWear = tlWear; vBody = tlBody;`);
+      vSurface = vec4(uv.x, 1.0 - uv.y, kitUv); vPart = part; vFade = who.y; vLook = tlLook; vHair = tlHair; vExtra = tlExtra; vWear = tlWear; vGear = tlGear; vBody = tlBody;`);
     shader.vertexShader = put(v, '#include <begin_vertex>', 'vec3 transformed = tlPlace;');
     let f = put(shader.fragmentShader, '#include <common>', `#include <common>\n${VARYINGS}${SURFACE_PARS}`);
     f = put(f, '#include <map_fragment>', FADE + SURFACE);
     f = put(f, '#include <roughnessmap_fragment>', 'float roughnessFactor = tlRough;');
-    f = put(f, '#include <normal_fragment_maps>', 'normal = tlBend(normal, tlFold, tlUv);');
+    f = put(f, '#include <normal_fragment_maps>', 'normal = tlPad(tlBend(normal, tlFold, tlUv), tlRaised);');
     f = put(f, '#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${FLESH}`);
     f = put(f, '#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= tlShade; reflectedLight.indirectSpecular *= tlShade; reflectedLight.directDiffuse *= mix(1.0, tlShade, 0.5);');
     shader.fragmentShader = f;

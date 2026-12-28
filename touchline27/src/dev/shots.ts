@@ -6,6 +6,7 @@ import { QUALITY, type QualityName } from '../config/quality';
 import { SHOTS, type CameraShot, type ShotName } from '../config/shots';
 import { createRng } from '../core/rng';
 import { hooks } from '../debug';
+import { looksFor } from '../game/looks';
 import { createMatchView, type MatchView } from '../render/matchView';
 import type { PlayerLook } from '../render/players';
 import { createStats } from '../render/stats';
@@ -21,10 +22,7 @@ const PLAY: [number, number, number, number][] = [
 
 export function sampleLooks(count: number, seed: number): PlayerLook[] {
   const rng = createRng(seed).fork('squad');
-  return Array.from({ length: count }, (_, i) => ({
-    build: rng.int(0, 5), team: (i % 2) as 0 | 1, number: (i >> 1) + 1, skin: rng.int(0, 3) as 0 | 1 | 2 | 3,
-    hairColor: rng.pick([0x14100c, 0x1a120c, 0x3b2616, 0x6b4a2a]), bald: rng.next() < 0.18,
-  }));
+  return looksFor(rng.fork('faces'), Array.from({ length: count }, (_, i) => ({ build: rng.int(0, 5), team: (i % 2) as 0 | 1, number: (i >> 1) + 1 })));
 }
 
 /** The five camera shots in every weather and preset. Used by tests/browser/shots.cjs. */

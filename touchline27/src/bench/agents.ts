@@ -1,5 +1,6 @@
 import { newAgent, type AgentState } from '../anim/animator';
 import { clamp, hypot } from '../core/math';
+import { looksFor } from '../game/looks';
 import { createRng } from '../core/rng';
 import type { PlayerLook } from '../render/players';
 import { PITCH } from '../world/pitchPlan';
@@ -26,13 +27,12 @@ export interface Agents {
 /** Players for the phone test. They play phase after phase: support lines in attack, a rushing line in defence. */
 export function createAgents(count: 14 | 30, seed: number): Agents {
   const rng = createRng(seed).fork('agents'), roles = lineUp(count, rng.fork('roles'));
-  const looks: PlayerLook[] = [], hair = [0x14100c, 0x1a120c, 0x3b2616, 0x6b4a2a], squad = rng.fork('squad'), numbers = [0, 0];
-  for (const r of roles) {
+  const numbers = [0, 0], looks = looksFor(rng.fork('squad'), roles.map(r => {
     const number = ++numbers[r.team];
     // Props and locks are bigger than backs.
     const build = number <= 5 ? [4, 5, 4, 5, 3][number - 1] : number <= 8 ? 3 : (number + r.team) % 3;
-    looks.push({ build, team: r.team, number, skin: squad.int(0, 3) as 0 | 1 | 2 | 3, hairColor: squad.pick(hair), bald: squad.next() < 0.16 });
-  }
+    return { build, team: r.team, number };
+  }));
 
   const path = rng.fork('path'), centre = { x: 0, z: 4 }, goal = { x: 0, z: 0 };
   const line = (r: Role, stage: 'set' | 'met') => {

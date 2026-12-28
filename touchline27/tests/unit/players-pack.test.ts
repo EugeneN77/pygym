@@ -20,8 +20,9 @@ const verticesOf = (level: number, part: number) =>
 
 test('levels stay inside the triangle budget and are not needlessly thin', () => {
   [12000, 4500, 1200].forEach((max, l) => {
-    expect(pack.levels[l].triangles).toBeLessThanOrEqual(max);
-    expect(pack.levels[l].triangles).toBeGreaterThan(max * 0.8);
+    const hair = l < 2 ? Math.max(...pack.hair.map(h => h.levels[l].triangles)) : 0;
+    expect(pack.levels[l].triangles + hair).toBeLessThanOrEqual(max);
+    expect(pack.levels[l].triangles + hair).toBeGreaterThan(max * 0.8);
     expect(pack.levels[l].index.length).toBe(pack.levels[l].triangles * 3);
   });
 });
@@ -35,8 +36,8 @@ test.each([0, 1, 2])('level %i only uses its own bones, with weights adding to o
     expect(skinWeight[v * 4] + skinWeight[v * 4 + 1] + skinWeight[v * 4 + 2] + skinWeight[v * 4 + 3]).toBe(255);
 });
 
-test.each([0, 1, 2])('level %i has skin, shirt, shorts, socks, boots and hair', l =>
-  expect([...new Set(pack.levels[l].part)]).toEqual(expect.arrayContaining([0, 1, 2, 3, 4, 5])));
+test.each([0, 1, 2])('level %i has skin, shirt, shorts, socks and boots, and hair of its own only far away', l =>
+  expect([...new Set(pack.levels[l].part)].filter(p => p !== PART.eye).sort()).toEqual(l < 2 ? [0, 1, 2, 3, 4] : [0, 1, 2, 3, 4, 5]));
 
 test('no body skin is left under the shirt', () => {
   const hidden = verticesOf(0, PART.skin).filter(v => {
