@@ -888,9 +888,9 @@ export function passInRunUp(): string[] {
   for (let i = 0; i < 60; i++) { m.step({ ...IDLE, y: 1, left: i < 4 }); note(); } return seen;
 }
 /** How often opponents who have the ball after time end the half with a kick within eight seconds, given how far they are ahead. */
-export function afterTime(ahead: number, half: 1 | 2 = 2): number {
+export function afterTime(ahead: number, half: 1 | 2 = 2, late = 0): number {
   let out = 0; const n = 40;
-  for (let seed = 1; seed <= n; seed++) { const m = attackBy1(seed, {}, seed % 40 - 20, 0, WALL, 25), { state } = m; Object.assign(state, { clock: 0, lastPlay: true, half, score: ahead > 0 ? [0, ahead] : [-ahead, 0] }); let kicked = false; for (let t = 0; t < 8 && state.phase !== 'fullTime' && state.phase !== 'halfTime'; t += STEP) { m.step(IDLE); if (events(m, 'windUp').length) kicked = true; } if (kicked && (state.phase === 'fullTime' || state.phase === 'halfTime')) out++; }
+  for (let seed = 1; seed <= n; seed++) { const m = attackBy1(seed, {}, seed % 40 - 20, 0, WALL, 25), { state } = m; Object.assign(state, { clock: 0, lastPlay: true, late, half, score: ahead > 0 ? [0, ahead] : [-ahead, 0] }); let kicked = false; for (let t = 0; t < 8 && state.phase !== 'fullTime' && state.phase !== 'halfTime'; t += STEP) { m.step(IDLE); if (events(m, 'windUp').length) kicked = true; } if (kicked && (state.phase === 'fullTime' || state.phase === 'halfTime')) out++; }
   return out / n;
 }
 /** How far from the middle the user's teammates get while the user runs from their 22 to just before the dead-ball line. */

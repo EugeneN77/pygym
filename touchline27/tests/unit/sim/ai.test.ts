@@ -16,5 +16,6 @@ test('whoever runs beside the carrier or right behind them goes for them, and mo
 test.each([[0, 8], [2.5, 8], [-2.5, 8], [4, 12], [-4, 12], [5, 20]])('a lone defender %d m aside and %d m ahead gets to a carrier who comes at full speed', (x, z) => expect(reached(x, z, false)).toBeGreaterThan(0.95));
 test.each([[0, 10], [2, 14], [-3, 14]])('and to most of those who veer off, from %d m aside and %d m ahead', (x, z) => expect(reached(x, z, true)).toBeGreaterThan(0.7));
 test('with time up, the side in front puts the ball into touch and the side behind plays on', () => { expect(afterTime(3)).toBeGreaterThan(0.8); expect(afterTime(-3)).toBeLessThan(0.2); expect(afterTime(0, 1)).toBeGreaterThan(0.8); });
+test('a draw is played on for a while, and then they settle for it', () => { expect(afterTime(0)).toBeLessThan(0.2); expect(afterTime(0, 2, 50)).toBeGreaterThan(0.8); });
 test('support stays on the pitch behind a carrier who runs back into their own in-goal', () => expect(deepestSupport()).toBeLessThan(57));
 test.each([['up', 0, 1], ['down', 0, -1], ['left', -1, 0], ['right', 1, 0], ['not at all', 0, 0]])('teammates take a kick-off when the user pushes the stick %s', (_, x, y) => expect(receives(x, y)).toBeGreaterThan(0.9));

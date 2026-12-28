@@ -39,7 +39,7 @@ const playerOf = ({ shirt, build, pace, tackle, punt, goal }: SquadPlayer, id: n
 function newState(setup: MatchSetup, squads: [SquadPlayer[], SquadPlayer[]]): MatchState {
   const first: Team = setup.userKicks ? 0 : 1;
   return {
-    setup, time: 0, half: 1, clock: setup.minutes * 30, phase: 'restart', phaseTime: 0, phaseCount: 1, lastPlay: false, attacking: first, score: [0, 0],
+    setup, time: 0, half: 1, clock: setup.minutes * 30, phase: 'restart', phaseTime: 0, phaseCount: 1, lastPlay: false, late: 0, attacking: first, score: [0, 0],
     players: squads.flatMap((squad, team) => squad.map((p, i) => playerOf(p, team * rules.perSide + i, team as Team, setup.autoplay ? SKILL.medium.pace : team === 0 ? 1 : SKILL[setup.difficulty].pace))),
     ball: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, holder: -1, state: 'dead', last: -1, bounces: 0, odd: stream(setup.seed, 'bounce') },
     selected: 1, chosenFor: 9, power: 0, landing: null, pass: null, kick: null, take: null, called: 9, brought: false, onsideIn: 0, hold: null, lunge: null, ruck: null, heldFor: 0, turnedFor: 9, queued: null, scored: null, meter: null, kicksAt: 0, pressed: { main: false, left: false, right: false, read: false }, stickX: 0, stickY: 0, restart: null, next: { kind: 'kickOff', team: first, x: 0, z: 0, in: 0 }, setPiece: null,
@@ -51,12 +51,13 @@ function newState(setup: MatchSetup, squads: [SquadPlayer[], SquadPlayer[]]): Ma
 /** Whoever received first kicks off now. */
 function startSecondHalf(state: MatchState): void {
   const team: Team = state.setup.userKicks ? 1 : 0;
-  Object.assign(state, { half: 2, clock: state.setup.minutes * 30, lastPlay: false, phaseCount: 1, attacking: team, next: { kind: 'kickOff', team, x: 0, z: 0, in: 0 } });
+  Object.assign(state, { half: 2, clock: state.setup.minutes * 30, lastPlay: false, late: 0, phaseCount: 1, attacking: team, next: { kind: 'kickOff', team, x: 0, z: 0, in: 0 } });
   enter(state, 'restart');
 }
 
 function tick(state: MatchState): void {
-  if (!RUNS[state.phase] || state.lastPlay) return;
+  if (!RUNS[state.phase]) return;
+  if (state.lastPlay) { state.late += STEP; return; }
   state.clock = Math.max(0, state.clock - STEP);
   if (state.clock < 1e-6) { state.clock = 0; state.lastPlay = true; }
 }

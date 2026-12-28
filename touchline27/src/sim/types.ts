@@ -189,6 +189,8 @@ export interface MatchState {
   phaseCount: number;
   /** Time is up, and the half ends when play does. */
   lastPlay: boolean;
+  /** Seconds since then. */
+  late: number;
   attacking: Team;
   score: [number, number];
   players: PlayerState[];

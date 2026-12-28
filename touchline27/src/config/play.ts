@@ -220,6 +220,8 @@ export const minds = defineConfig('minds', {
   outFrom: 10,
   /** Before half-time they do so up to this far into the other side's half. */
   lastTry: 15,
+  /** Seconds after time at which a side is content with a draw. */
+  settles: 45,
   /** Nobody kicks this close to the other side's line. */
   noKick: 25,
   /** Chance of an offload in a tackle, and how long after the hit. */
@@ -230,5 +232,5 @@ export const minds = defineConfig('minds', {
   stepsIn: 0.16,
 }, {
   apart: [4, 14], behind: [0.5, 6], deeper: [0, 1], square: [3, 30], comesUp: [0, 6], near: [2, 30], alert: [0.1, 1], behindRuck: [0.5, 10], deeperRuck: [0, 1], lineApart: [5, 14], lineGap: [0, 6], lineGapRuck: [1, 10], lineUp: [0.3, 1], together: [0, 0.3], sweeps: [6, 25], sweeperGoes: [0.5, 4], second: [0, 4],
-  looks: [1, 6], caughtIn: [0.3, 2.5], gain: [-5, 10], gainAlways: [0, 40], turnTime: [0, 1.5], turnCost: [0, 15], risk: [0, 10], kicksDeep: [0, 1], chips: [0, 0.3], outFrom: [0, 30], lastTry: [-50, 50], noKick: [5, 50], offloads: [0, 1], offloadAt: [0.05, 0.4], commits: [0, 1], commitAt: [0.1, 1.4], stepsIn: [0, 1],
+  looks: [1, 6], caughtIn: [0.3, 2.5], gain: [-5, 10], gainAlways: [0, 40], turnTime: [0, 1.5], turnCost: [0, 15], risk: [0, 10], kicksDeep: [0, 1], chips: [0, 0.3], outFrom: [0, 30], lastTry: [-50, 50], settles: [0, 300], noKick: [5, 50], offloads: [0, 1], offloadAt: [0.05, 0.4], commits: [0, 1], commitAt: [0.1, 1.4], stepsIn: [0, 1],
 });

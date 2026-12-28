@@ -7,9 +7,10 @@ import { startKick } from '../kicking';
 import { canRun } from '../movement';
 import type { MatchState, PlayerState } from '../types';
 
-/** With time up and nothing to win any more, or before half-time far from a try, somebody kicks the ball into touch, from near enough to it. */
+/** With time up, somebody kicks the ball into touch, from near enough to it: when their side leads, before half-time when they are far from a try, and in the end when it is a draw. */
 export function endIt(state: MatchState, p: PlayerState): boolean {
-  if (!state.lastPlay || state.score[p.team] <= state.score[other(p.team)] && (state.half === 2 || p.z * dir(p.team) > minds.lastTry)) return false;
+  const ahead = state.score[p.team] - state.score[other(p.team)];
+  if (!state.lastPlay || !(ahead > 0 || state.half === 1 && p.z * dir(p.team) <= minds.lastTry || ahead === 0 && state.late > minds.settles)) return false;
   const side = Math.sign(p.x || 1);
   if (Math.abs(p.x) > minds.outFrom) startKick(state, 'punt', side, 1);
   else { const pace = canRun(p); p.go.vx = side * pace * 0.9; p.go.vz = -dir(p.team) * pace * 0.3; }
