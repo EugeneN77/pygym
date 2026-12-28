@@ -37,13 +37,18 @@ async function inTheGame() {
     await p.exposeFunction('tapped', k => { taps.push(k); });
     await p.addInitScript(() => { window.tl27Touch = { feel: k => window.tapped(k) }; window.hiddenNow = false; Object.defineProperty(document, 'hidden', { get: () => window.hiddenNow }); window.setHidden = v => { window.hiddenNow = v; document.dispatchEvent(new Event('visibilitychange')); }; localStorage.tl27 ??= JSON.stringify({ minutes: 1, quality: 'performance' }); });
   } });
+  const playing = () => page.evaluate(() => window.__tl27.mixer.playing);
   await go('?still=1&auto=1&seed=1&pixels=40000'); const silent = want => page.waitForFunction(w => window.__tl27.mixer?.silent === w, want, { timeout: 60_000 }).then(() => true, () => false), advance = k => page.evaluate(k => window.__tl27.advance(k), k);
   check('nothing sounds before the first tap', await page.evaluate(() => !window.__tl27.mixer)); await page.click('.ball'); check('then the stadium does', await silent(false)); await advance(120);
   await page.click('.pause'); check('a pause is silent', await silent(true)); await page.click('.ball'); check('and ends', await silent(false));
   await page.evaluate(() => window.setHidden(true)); check('a hidden page is silent', await silent(true)); await page.evaluate(() => window.setHidden(false)); await advance(5); check('and stays so until the match goes on', await silent(true)); await page.click('.ball'); check('with sound', await silent(false));
-  await page.click('.pause'); await page.locator('.choice', { hasText: 'Sound' }).getByText('Off').click(); await page.click('.ball'); await advance(60); check('sound off is silent', await silent(true)); await page.click('.pause'); await page.locator('.choice', { hasText: 'Sound' }).getByText('On').click(); await page.click('.ball'); check('sound on is not', await silent(false));
+  await page.click('.pause'); await page.locator('.choice', { hasText: 'Sound' }).getByText('Off').click(); await page.click('.ball'); await advance(1500); check('sound off is silent', await silent(true)); check('and keeps nothing for later', (await playing()) === 1, `${await playing()} sounds`); await page.click('.pause'); await page.locator('.choice', { hasText: 'Sound' }).getByText('On').click(); await page.click('.ball'); check('sound on is not', await silent(false));
   await advance(3000); check('kicks and tackles of the own player are felt', taps.includes('kick') && taps.includes('tackle') && taps.every(t => t === 'kick' || t === 'tackle'), `${taps.length}`);
   await page.click('.pause'); await page.locator('.choice', { hasText: 'Vibration' }).getByText('Off').click(); await page.click('.ball'); const was = taps.length; await advance(2000); check('and not when that is off', taps.length === was);
+  const cheered = await page.evaluate(() => { const t = window.__tl27; t.mixer.hear(t.play.session.match, [{ type: 'try', player: 2, x: 0, z: -52, how: 'dive', in: 0.1 }], t.play.picture.view.camera); return t.mixer.playing; });
+  await page.click('.pause'); await page.click('text=Restart'); await page.click('[data-asks]'); check('the cheers for the last match end with it', cheered > 1 && (await playing()) === 1, `${cheered}, then ${await playing()}`);
+  // Android may refuse. The match does not depend on it.
+  await page.evaluate(() => { for (const f of ['suspend', 'resume']) AudioContext.prototype[f] = () => Promise.reject(new DOMException('no', 'InvalidStateError')); }); await page.click('.pause'); await page.click('.ball'); await page.waitForTimeout(100); check('no sound does not stop the match', (await page.evaluate(() => window.__tl27.screen)) === 'match');
   check('no errors in the page', errors.length === 0, errors.join('\n')); await close();
 }
 (async () => { await sounds(); await inTheGame(); finish(); })().catch(e => { console.error(e); process.exit(1); });

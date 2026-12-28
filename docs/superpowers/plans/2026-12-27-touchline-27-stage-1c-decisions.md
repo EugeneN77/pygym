@@ -108,8 +108,29 @@ Each line says what was decided, why, and what it costs if it was wrong.
 - The camera stays with the user's own player during every kick and while the other side gets ready to kick off, zooms out (up to 58 degrees) for a high ball, waits where it is after a conversion, and cuts to the wide picture at the end of a half — before, users saw their own player down to the feet in 66% of the pictures of a kick and 1% before a kick-off by the others; now 97% or more — the catch by the other side is further away than it was.
 - Goal posts within 12 m of a camera that looks from above fade out, gone at 9 m — the camera passes them when a kick goes deep, and one stood right before the lens — none; the shot from behind the posts is 13.2 m away, tested.
 - The faint copy of a ring in front of whoever hides it goes from 25% to 12% — it looked like a hoop round the body — the carrier in a crowd is a little harder to find.
+- In play, tackles and rucks the camera also keeps room below the user's own player — before, they stood at or below the edge in 1.3% of those pictures, now under 1% — the ball is a little farther up the picture.
+
+## After the independent review
+
+- fixed old balls stayed in the stadium, one more with every match or changed choice — game.cjs 'choosing leaves nothing behind in the stadium', 'without anything of the last one' RED→GREEN, suite 2419/2419
+- fixed the pause icon and Resume did nothing while the left thumb steers — thumbs.cjs RED→GREEN, suite 2419/2419
+- fixed a call while Kick is held kicked the ball away after Resume — thumbs.cjs and session.test.ts RED→GREEN, suite 2419/2419
+- fixed (graded up from minor: the match is lost) Back on 'The graphics were reset' closed the app — game.cjs 'Back does not close the app then' RED→GREEN, suite 2419/2419
+- fixed (graded up: up to 11 sounds at once in the ear) sounds of the time without sound came all together afterwards, and the cheers ran on into the next match — sound.cjs RED→GREEN, suite 2419/2419
+- fixed (graded up: it would end the game) a refused sound call opened the problem screen — sound.cjs 'no sound does not stop the match' RED→GREEN, suite 2419/2419
+- fixed (graded up: the owner's phone has a 120 Hz screen) the game drew as often as the screen could, now at most every 10 ms, which is 60 even pictures at 120 Hz — pace.test.ts and thumbs.cjs RED→GREEN, suite 2419/2419
+- fixed small texts: package.json says 0.2.0, and the README says what src/config/match.ts sets
+- a match is lost when Android closes the app — a match lasts 2 to 14 minutes and saving belongs to the season in stage 3 — somebody whose phone is short of memory starts again.
+- no tutorial and no countdown after Resume — the buttons carry words, the tutorial is stage 3 — the first second after Resume may come as a surprise.
+- the user's own kick-off waits for the user, with the clock standing — nobody should lose the ball for looking away — none.
+- music from other apps plays on next to the game — most people want that — somebody may have to stop it by hand.
+- developer scenes stay inside the app, reachable only by address — the phone has no address bar, and the checks run on the very files of the app — a few KB.
+- high scores in 14-minute matches stand — the rules were balanced on two-minute matches in stage 1B — long matches may feel too easy to score in; to be judged on the phone.
 
 ## Small things left as they are
 
 - Far-level faces have a dark wedge at the nose; not visible at 30 m, where that level starts.
 - Scrums hardly ever happen (0 in 60 two-minute matches): only when a side takes the ball back over its own line and it is made dead there.
+- The camera waits in the middle of the pitch when the graphics are lost while a conversion is in the air, until the next cut.
+- A thumb that stayed on the glass through a pause steers only after it was lifted once.
+- The screen stays on in the menus and the pause too, which costs battery if the phone is put down.

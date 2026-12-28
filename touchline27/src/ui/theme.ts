@@ -16,8 +16,10 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = ''
   e.append(...children);
   return e;
 }
+/** A tap makes a click, but not while another finger is on the glass. Then it counts when the finger leaves the button. */
 export function button(label: string, className: string, press: () => void): HTMLButtonElement {
   const b = el('button', className, label);
   b.type = 'button'; b.addEventListener('click', press);
+  b.addEventListener('pointerup', e => { if (!e.isPrimary && b.contains(document.elementFromPoint(e.clientX, e.clientY))) b.click(); });
   return b;
 }

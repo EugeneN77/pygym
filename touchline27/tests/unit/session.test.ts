@@ -7,6 +7,7 @@ test('the same inputs give the same match at any frame rate', () => expect(diges
 test('movement is even at 120 Hz', () => expect(unevenness(pictures(120))).toBeLessThan(0.05));
 test('at most six steps a picture: a slow phone slows the game', () => { const s = session(); s.frame(0.9); expect(steps(s)).toBe(6); s.frame(1 / 60); expect(steps(s)).toBe(7); });
 test('no step runs while paused, and none is made up for afterwards', () => { const s = session(); s.pause(); s.frame(5); s.resume(); s.frame(1 / 60); expect(steps(s)).toBe(1); });
+test('a pause calls off a kick that is being held', () => { const s = session(); s.match.state.power = 0.45; s.pause(); expect(s.match.state.power).toBe(0); });
 test('while paused the picture stands still', () => { const p = blank(), s = session(SCRIPT, p); run(s, 1); s.pause(); s.frame(1); expect(p.shown.at(-1)).toMatchObject({ dt: 0, events: [], x: p.shown.at(-2)!.x }); });
 test('a new picture carries on with the same match', () => { const old = blank(), s = session(SCRIPT, old); run(s, 3); const d = digest(s.match.state); s.replacePicture(blank()); expect(digest(s.match.state)).toBe(d); expect(old.gone).toBe(true); run(s, 1); expect(steps(s)).toBe(240); });
 test('every event reaches the picture once, however slow it is', () => { for (const hz of [120, 60, 24]) { const t = told(hz); expect(t.match.length).toBeGreaterThan(8); expect(t.picture).toEqual(t.match); } });

@@ -13,6 +13,8 @@ const canHide = page => page.addInitScript(() => {
   window.hiddenNow = false; Object.defineProperty(document, 'hidden', { get: () => window.hiddenNow });
   window.setHidden = v => { window.hiddenNow = v; document.dispatchEvent(new Event('visibilitychange')); };
 });
+/** How many things there are in the stadium. One match after another must not leave any behind. */
+const things = page => page.evaluate(() => { let n = 0; window.__tl27.play.ground.view.scene.traverse(() => { n++; }); return n; });
 const SIZE = { width: 891, height: 411, phone: 1782 };
 
 async function screens() {
@@ -20,6 +22,7 @@ async function screens() {
   // --- Start screen
   check('it opens on the start screen', (await screenOf(page)) === 'start'); check('Back closes the app there', (await back(page)) === false && (await screenOf(page)) === 'start');
   const small = await page.evaluate(() => [...document.querySelectorAll('.ui button')].filter(b => { const r = b.getBoundingClientRect(); return r.width < 48 || r.height < 48 || r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight; }).map(b => b.textContent)); check('every button is big enough for a thumb and on the screen', small.length === 0, small.join());
+  const alone = await things(page); for (const label of ['3', 'Easy', 'New Zealand', 'South Africa']) await page.locator('.options button', { hasText: new RegExp(`^${label}$`) }).click(); check('choosing leaves nothing behind in the stadium', (await things(page)) === alone, `${alone}, then ${await things(page)}`);
   for (const label of ['New Zealand', '5', 'Hard', 'They', 'Rain']) await page.locator('.options button', { hasText: new RegExp(`^${label}$`) }).click();
   await page.click('text=Settings'); await page.click('text=Performance'); await page.locator('.choice', { hasText: 'Sound' }).getByText('Off').click(); await page.click('text=Done');
   const WANTED = { nation: 'NZL', minutes: 5, difficulty: 'hard', userKicks: false, weather: 'rain', quality: 'performance' }, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -38,8 +41,9 @@ async function screens() {
   check('hiding the page pauses on the spot, and showing it waits for Resume', away.now === 'paused' && away.screen === 'paused' && away.later === away.was, JSON.stringify(away)); await page.click('.ball'); check('Resume goes on', (await screenOf(page)) === 'match'); await page.evaluate(() => window.__tl27.advance(5)); check('with the same match', (await digest(page)) !== away.was);
   await page.evaluate(() => dispatchEvent(new Event('blur'))); check('so does a call that covers the game', (await screenOf(page)) === 'paused'); await back(page);
   await page.click('.pause'); await page.locator('.choice', { hasText: 'Vibration' }).getByText('Off').click(); check('sound and vibration change in the pause too', (await page.evaluate(() => JSON.parse(localStorage.tl27).vibration)) === false && (await screenOf(page)) === 'paused');
-  await page.click('text=Restart'); check('Restart asks first', (await screenOf(page)) === 'paused' && (await page.locator('[data-asks]').textContent()) === 'Lose this match?'); await page.click('[data-asks]');
+  const before = await things(page); await page.click('text=Restart'); check('Restart asks first', (await screenOf(page)) === 'paused' && (await page.locator('[data-asks]').textContent()) === 'Lose this match?'); await page.click('[data-asks]');
   const fresh = await page.evaluate(() => ({ screen: window.__tl27.screen, time: window.__tl27.play.session.match.state.time })); check('and starts the match again', fresh.screen === 'match' && fresh.time === 0 && same(await setupOf(page), played), JSON.stringify(fresh));
+  check('without anything of the last one', (await things(page)) === before, `${before}, then ${await things(page)}`);
   await until(page, 's.time > 2'); await page.click('.pause'); await page.click('text=Exit'); await page.click('[data-asks]'); check('Exit goes to the start screen', (await screenOf(page)) === 'start'); check('and the next match waits behind it', await page.evaluate(() => { const t = window.__tl27; t.advance(30); return t.play.session.match.state.time === 0 && !t.play.begun; }));
 
   // --- A conversion in the background, and full time
@@ -55,7 +59,7 @@ async function screens() {
   for (const at of ['start', 'match', 'paused']) {
     if (at === 'match') { await page.click('.ball'); await until(page, 's.time > 6'); } if (at === 'paused') { await until(page, 's.time > 9'); await back(page); } const was = await digest(page);
     await page.evaluate(() => { document.querySelector('#view').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext(); }); await page.waitForFunction(() => window.__tl27.screen === 'message');
-    check(`graphics lost (${at}): it says so`, (await page.textContent('.ui')) === 'The graphics were reset. Tap to continue.'); await page.click('.big'); check('and a tap goes on with the same match', (await screenOf(page)) === at && (await digest(page)) === was, await screenOf(page));
+    check(`graphics lost (${at}): it says so`, (await page.textContent('.ui')) === 'The graphics were reset. Tap to continue.'); const how = at === 'match' ? 'Back' : 'a tap'; if (at === 'match') check('Back does not close the app then', await back(page)); if ((await screenOf(page)) === 'message') await page.click('.big'); check(`and ${how} goes on with the same match`, (await screenOf(page)) === at && (await digest(page)) === was, await screenOf(page));
     const drawn = await page.evaluate(async () => { const t = window.__tl27; t.advance(30); t.draw(); const c = document.querySelector('#view'), k = document.createElement('canvas'); k.width = 64; k.height = 32; const g = k.getContext('2d'); g.drawImage(c, 0, 0, 64, 32); const d = g.getImageData(0, 0, 64, 32).data, seen = new Set(); for (let i = 0; i < d.length; i += 4) seen.add(`${d[i] >> 4},${d[i + 1] >> 4},${d[i + 2] >> 4}`); return { colours: seen.size, error: c.getContext('webgl2').getError() }; });
     check('with a picture again', drawn.colours > 20 && drawn.error === 0, JSON.stringify(drawn));
   }

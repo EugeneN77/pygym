@@ -48,7 +48,7 @@ export function createBall(): Ball {
     mesh,
     place(position, rotation) { mesh.position.fromArray(position); mesh.quaternion.fromArray(rotation as number[]); },
     setWet(v) { wet.value = v; },
-    dispose() { geometry.dispose(); material.dispose(); },
+    dispose() { mesh.removeFromParent(); geometry.dispose(); material.dispose(); },
   };
 }
 

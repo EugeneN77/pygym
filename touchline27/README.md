@@ -190,6 +190,7 @@ The browser checks use Playwright, which has to be installed separately. Each re
 | `node tests/browser/match.cjs` | Plays a whole match of 14 minutes and checks draw calls, triangles, textures and memory |
 | `node tests/browser/game.cjs` | Start screen, settings, a match, pause, full time, and every sign on the display |
 | `node tests/browser/touch.cjs` | Thumbs on the stick and the buttons |
+| `node tests/browser/thumbs.cjs` | Two thumbs in the game, a call in the middle of a kick, a 120 Hz screen |
 | `node tests/browser/sound.cjs` | What is heard, and when it goes quiet |
 | `node tests/browser/crowd.cjs` | The crowd at rest, after a try, and settling down |
 | `node tests/browser/faults.cjs` | Missing files, refused shaders, slow starts and memory growth |
@@ -251,6 +252,6 @@ All but `shots.ts` and `match.ts` check their numbers at start-up, so a typo fai
 | `src/config/light.ts` | Sun, floodlights, fog and exposure per weather |
 | `src/config/shots.ts` | Cameras |
 | `src/config/stadium.ts` | Pitch and stands |
-| `src/config/match.ts` | Seed and starting weather |
+| `src/config/match.ts` | Seed of the stadium, and weather of the phone test |
 
 [Credits and licences](CREDITS.md). Decisions made while building: [phone test](../docs/superpowers/plans/2026-12-27-touchline-27-stage-0-decisions.md), [movement](../docs/superpowers/plans/2026-12-27-touchline-27-stage-1a-decisions.md), [rules](../docs/superpowers/plans/2026-12-27-touchline-27-stage-1b-decisions.md), [match](../docs/superpowers/plans/2026-12-27-touchline-27-stage-1c-decisions.md).

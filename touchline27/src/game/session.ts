@@ -16,6 +16,7 @@ export interface Session {
   frame(dt: number): void;
   /** Draws the match where it stands, while the players breathe and look round for so many seconds. */
   wait(dt: number): void;
+  /** Nothing moves until `resume`. A kick that is being held is called off, or it would go off as soon as the match goes on. */
   pause(): void;
   resume(): void;
   /** After the graphics were reset. The match itself does not notice. */
@@ -46,7 +47,7 @@ export function createSession({ setup, input, picture }: { setup: MatchSetup; in
       shown.frame(match, before, left / STEP, passed, events);
     },
     wait(dt) { shown.frame(match, before, left / STEP, dt, NONE); },
-    pause() { paused = true; }, resume() { paused = false; },
+    pause() { paused = true; state.power = 0; }, resume() { paused = false; },
     replacePicture(p) { shown.dispose(); shown = p; },
   };
 }

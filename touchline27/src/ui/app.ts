@@ -11,6 +11,7 @@ import { feel } from '../haptics';
 import { bot } from '../dev/bot';
 import { createGround, type Ground } from '../game/ground';
 import { createPlay, type Play } from '../game/play';
+import { createPacer } from '../render/pace';
 import { ResolutionScaler } from '../render/resolution';
 import { createStats } from '../render/stats';
 import { loadSettings, saveSettings, type Settings } from '../save/store';
@@ -37,8 +38,8 @@ const NOTE = 'Building the stadium…';
  */
 export async function startGame(first: HTMLCanvasElement, query: URLSearchParams): Promise<void> {
   applyTheme();
-  const root = el('div', 'game'), screens = new Screens(), phone = describePhone(), pause = button('', 'pause', () => { hold(); }); let canvas = first;
-  pause.setAttribute('aria-label', 'Pause'); pause.append(el('i'), el('i')); first.after(root);
+  const root = el('div', 'game'), screens = new Screens(), phone = describePhone(), pause = button('', 'pause', hold); let canvas = first;
+  pause.setAttribute('aria-label', 'Pause'); pause.append(el('i'), el('i')); pause.addEventListener('pointerdown', hold); first.after(root);
   let screen: Screen = 'loading', stopped = false, warning = CLOSED[query.get('closed') ?? ''] ?? '', settings!: Settings;
   let renderer!: THREE.WebGLRenderer, assets!: Assets, falls!: Falls, ground!: Ground, play!: Play, scaler = new ResolutionScaler(FRAME_MS), over = 0, idle = 0;
   /** Another stadium is wanted. `begins` when the match should start as soon as it stands. */
@@ -65,11 +66,11 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
       warning = 'This phone could not draw part of the picture. Run the phone test under Settings and send the results.'; if (screen === 'start') home();
     };
   };
-  let before: Screen = 'start';
+  let before: Screen = 'start', onward: (() => void) | null = null;
   /** Android took the graphics away. The match itself is safe, so it goes on with new ones. */
   const lost = (): void => {
     if (stopped || screen === 'message') return;
-    before = screen; play?.session.pause(); go('message'); screens.message(MESSAGES.lostMatch, before === 'loading' ? () => location.reload() : recover);
+    before = screen; play?.session.pause(); go('message'); onward = before === 'loading' ? () => location.reload() : recover; screens.message(MESSAGES.lostMatch, onward);
   };
   const recover = (): void => {
     const fresh = canvas.cloneNode() as HTMLCanvasElement; canvas.replaceWith(fresh); canvas = fresh;
@@ -94,7 +95,7 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
   // --- One match after another
   const setup = (): MatchSetup => ({ seed: Number(query.get('seed')) || 1 + Math.floor(Math.random() * 0x7ffffffe), minutes: settings.minutes, difficulty: settings.difficulty, nation: settings.nation, userKicks: settings.userKicks, autoplay: false });
   /** Puts the next match in the stadium. It waits there until it begins. */
-  const prepare = (): void => { play?.dispose(); play = createPlay(ground, assets, falls, root, setup(), { input: query.has('auto') ? m => ({ ...IDLE, ...bot(m) }) : undefined, hear }); root.append(pause); hooks.play = play; };
+  const prepare = (): void => { play?.dispose(); mixer?.clear(); play = createPlay(ground, assets, falls, root, setup(), { input: query.has('auto') ? m => ({ ...IDLE, ...bot(m) }) : undefined, hear }); root.append(pause); hooks.play = play; };
   const begin = (): void => {
     if (stale) { begins = true; return; }
     warning = ''; over = 0; renew(); screens.hide(); delete root.dataset.over; play.begin(); go('match');
@@ -121,7 +122,7 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
 
   // False means that there is nowhere to go back to, so the app may close.
   hooks.back = (): boolean => {
-    if (screen === 'match') hold(); else if (screen === 'paused') resume(); else if (screen === 'fullTime') toStart(); else if (screen === 'settings' || screen === 'credits') home(); else return false;
+    if (screen === 'match') hold(); else if (screen === 'paused') resume(); else if (screen === 'fullTime') toStart(); else if (screen === 'settings' || screen === 'credits') home(); else if (screen === 'message' && onward) onward(); else return false;
     return true;
   };
   hooks.digest = () => digest(play.session.match.state);
@@ -141,10 +142,10 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
     if (screen === 'match' && play.session.match.state.phase === 'fullTime') { if (!over) root.dataset.over = ''; if ((over += dt) > AFTER) ended(); }
     return true;
   };
-  let last = NaN;
+  let last = NaN; const due = createPacer();
   const tick = (now: number): void => {
     if (stopped) return;
-    requestAnimationFrame(tick); if (document.hidden) { last = NaN; return; }
+    requestAnimationFrame(tick); if (document.hidden) { last = NaN; return; } if (!due(now)) return;
     const took = Number.isNaN(last) ? FRAME_MS : now - last; last = now;
     if (!frame(Math.min(took / 1000, MOST))) return;
     if (screen !== 'paused') ground.view.setScale(scaler.push(took)); play.draw();

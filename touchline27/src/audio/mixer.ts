@@ -12,6 +12,8 @@ export interface Mixer {
   /** Silence, at once, until `resume`. */
   stop(): void;
   resume(): void;
+  /** Ends every sound but the murmur: another match begins. */
+  clear(): void;
   /** How many sounds there are now, the crowd's murmur among them. */
   readonly playing: number;
   readonly silent: boolean;
@@ -37,14 +39,16 @@ export function createMixer(sounds: Record<SoundId, AudioBuffer>, { context = ne
   for (let i = 0; i < curve.length; i++) { const x = i / 512 - 1; curve[i] = CEILING * Math.tanh(x / CEILING * 1.15); } edge.curve = curve;
   master.connect(press).connect(edge).connect(context.destination);
 
-  interface Voice { source: AudioBufferSourceNode; loud: number }
+  interface Voice { source: AudioBufferSourceNode; gain: GainNode; loud: number }
   const voices: Voice[] = [], crowd = context.createGain(); let level = MURMUR.calm, told = -1, toldAt = -9, rose = -99, near = 0, on = true, stopped = false;
   crowd.gain.value = level; crowd.connect(master);
   if (murmur) { const bed = context.createBufferSource(); bed.buffer = sounds.bed; bed.loop = true; bed.connect(crowd); bed.start(); }
 
   const play = (id: SoundId, loud: number, side = 0, wait = 0, rate = 1): void => {
+    // Time stands still while it is silent, so everything would sound at once afterwards.
+    if (!on || stopped) return;
     if (voices.length >= MOST - 1) { let least = 0; for (let i = 1; i < voices.length; i++) if (voices[i].loud < voices[least].loud) least = i; if (voices[least].loud >= loud) return; voices[least].source.stop(); voices.splice(least, 1); }
-    const source = context.createBufferSource(), gain = context.createGain(), pan = context.createStereoPanner(), voice: Voice = { source, loud };
+    const source = context.createBufferSource(), gain = context.createGain(), pan = context.createStereoPanner(), voice: Voice = { source, gain, loud };
     source.buffer = sounds[id]; source.playbackRate.value = rate; gain.gain.value = loud; pan.pan.value = side; source.connect(gain).connect(pan).connect(master);
     source.onended = () => { const i = voices.indexOf(voice); if (i >= 0) voices.splice(i, 1); pan.disconnect(); }; voices.push(voice); source.start(context.currentTime + Math.max(0, wait));
   };
@@ -73,7 +77,9 @@ export function createMixer(sounds: Record<SoundId, AudioBuffer>, { context = ne
     }
   };
 
-  const settle = (): void => { if (!('suspend' in context) || !(context instanceof AudioContext)) return; if (on && !stopped) void context.resume(); else void context.suspend(); };
+  const settle = (): void => { if (!('suspend' in context) || !(context instanceof AudioContext)) return; (on && !stopped ? context.resume() : context.suspend()).catch(() => { /* The game goes on without sound. */ }); };
+  // Fades out where it can be heard, or it would click.
+  const clear = (): void => { const now = context.currentTime, fade = context.state === 'running' ? 0.1 : 0; for (const { source, gain } of voices.splice(0)) { gain.gain.setTargetAtTime(0, now, 0.02); source.stop(now + fade); } };
   return {
     hear({ state }, events, camera) {
       for (let i = 0; i < events.length; i++) answer(events[i], events, state, camera);
@@ -81,7 +87,7 @@ export function createMixer(sounds: Record<SoundId, AudioBuffer>, { context = ne
       level = state.phase === 'conversion' ? MURMUR.calm * MURMUR.hush : MURMUR.calm + MURMUR.tense * near;
       if (Math.abs(level - told) > 0.015 && now - toldAt > 0.12) { told = level; toldAt = now; crowd.gain.setTargetAtTime(level, now, 0.6); }
     },
-    setOn(value) { on = value; settle(); }, stop() { stopped = true; settle(); }, resume() { stopped = false; settle(); },
+    setOn(value) { on = value; if (!on) clear(); settle(); }, stop() { stopped = true; settle(); }, resume() { stopped = false; settle(); }, clear,
     get playing() { return voices.length + (murmur ? 1 : 0); }, get silent() { return context.state !== 'running'; },
     dispose() { if (context instanceof AudioContext) void context.close(); },
   };
