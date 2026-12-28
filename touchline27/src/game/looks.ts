@@ -2,7 +2,8 @@
 import { createRng, type Rng } from '../core/rng';
 import { BOOTS, STRAP, type PlayerLook } from '../render/players';
 import { squadOf } from '../sim/squads';
-import type { Nation, SquadPlayer } from '../sim/types';
+import type { Format } from '../config/laws';
+import type { Nation } from '../sim/types';
 
 /** The eight faces, each with the skins that go with it. */
 const FACES: readonly (readonly PlayerLook['skin'][])[] = [[0, 1], [0, 1], [0, 1], [2], [2], [2, 3], [3, 1], [3]];
@@ -39,10 +40,10 @@ export function facesFor(rng: Rng, teams: readonly (readonly boolean[])[]): Face
 }
 
 /** What the players of a squad look like. The first kit is South Africa's, the second New Zealand's. */
-export function looksOf(seed: number, nation: Nation, squad: readonly SquadPlayer[]): PlayerLook[] {
+export function looksOf(seed: number, nation: Nation, format?: Format): PlayerLook[] {
   // Both teams are drawn every time, so that a player does not depend on which side the user picked.
-  const nations: readonly Nation[] = ['RSA', 'NZL'], team = nations.indexOf(nation) as 0 | 1, faces = facesFor(createRng(seed).fork('looks'), nations.map(n => squadOf(n).map(p => p.build < 3)));
-  return squad.map(({ build, shirt }, i) => ({ build, team, number: shirt, ...faces[team][i] }));
+  const nations: readonly Nation[] = ['RSA', 'NZL'], team = nations.indexOf(nation) as 0 | 1, faces = facesFor(createRng(seed).fork('looks'), nations.map(n => squadOf(n, format).map(p => p.build < 3 || p.shirt === 8)));
+  return squadOf(nation, format).map(({ build, shirt }, i) => ({ build, team, number: shirt, ...faces[team][i] }));
 }
 
 /** Any number of players in two teams, for scenes without a match. */

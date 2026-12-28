@@ -5,13 +5,15 @@
 import { newAgent, type AgentState, type Animator, type Carry } from '../anim/animator';
 import type { MoveId } from '../anim/moves';
 import { BONE } from '../anim/skeleton';
-import { pieces } from '../config/play';
+import { fullPieces, pieces } from '../config/play';
 import { timing } from '../config/timing';
 import { BALL } from '../core/ball';
 import { HOLDS, type Slot } from '../core/holds';
 import { ballInKick, kickTimes } from '../core/kickPath';
 import { clamp, hypot, qApply, qAxis, qBetween, qBlend, qMul, smooth, wrapAngle } from '../core/math';
 import { STEP } from '../sim/match';
+import { other } from '../sim/flow';
+import { lastsFor } from '../sim/setPieces';
 import { ahead } from '../sim/taking';
 import type { Match, MatchState, PlayerState, SimEvent } from '../sim/types';
 import { CATCHES, commandFor, type Meets } from './commands';
@@ -191,7 +193,11 @@ class Directing implements Director {
       case 'bind': if (this.bound[e.player] === Bound.Ruck) { const s: Slot = HOLDS.ruck[this.slot[e.player]]; animator.rebind(e.player, e.on, s.also === undefined ? e.on : e.also, s.grips); } return;
       case 'conversion': case 'shot': case 'dropGoal': this.cheer(state, players[e.player].team, e.good, e.player); return;
       case 'whistle': if (e.why === 'fullTime' && state.score[0] !== state.score[1]) this.cheer(state, state.score[0] > state.score[1] ? 0 : 1, true, -1); return;
-      case 'launch': case 'turnover': case 'setPiece': case 'contest': case 'penalty': case 'fiftyTwentyTwo': return;
+      // Hands that failed, and whoever gave the penalty away.
+      case 'knockOn': case 'penalty': this.cheer(state, players[e.player].team, false, e.player); return;
+      case 'heldUp': this.cheer(state, other(players[e.player].team), true, -1); return;
+      case 'fiftyTwentyTwo': this.cheer(state, e.team, true, -1); return;
+      case 'launch': case 'turnover': case 'setPiece': case 'contest': return;
     }
     const i = e.player, a = agents[i], to = e.type === 'pass' || e.type === 'dig' ? players[e.to] : null, right = to !== null && this.rightOf(i, to.x, to.z), c = commandFor(e, right, a.speed < SLOW);
     if (!c) { if (e.type === 'try') this.scored(state, i); return; }
@@ -246,7 +252,7 @@ class Directing implements Director {
     for (let i = 0; i < this.n; i++) {
       const kind = this.bound[i]; if (kind === Bound.None || players[i].mode === 'bound') continue;
       // Jumpers and lifters come down first.
-      if (kind === Bound.Lineout && this.animator.current(i) === 'lineoutJump') continue;
+      const id = this.animator.current(i); if (kind === Bound.Lineout && (id === 'lineoutJump' || id === 'lineoutLift')) continue;
       this.bound[i] = Bound.None; this.animator.stop(i);
     }
   }
@@ -258,21 +264,21 @@ class Directing implements Director {
       const from = pieces.tap - TAPS, age = state.phaseTime - this.lag - from; if (age >= 0 && animator.current(this.holder) !== 'tapAndGo') this.play(this.holder, 'tapAndGo', age);
     }
     if (!piece) return;
-    const t = piece.time - this.lag, scrum = piece.kind === 'scrum';
+    const t = piece.time - this.lag, scrum = piece.kind === 'scrum', { feeds, throws: thrown, caught } = piece.contest ? fullPieces : pieces;
     piece.who.forEach((i, n) => {
       // They have to be drawn once before anybody can take hold of them.
       if (this.frames[i] < 1) return;
-      const s: Slot = HOLDS[piece.kind][n], on = s.on === undefined ? -1 : piece.who[s.on], also = s.also === undefined ? on : piece.who[s.also], doing = animator.current(i);
+      const s: Slot = HOLDS[piece.places][n], on = s.on === undefined ? -1 : piece.who[s.on], also = s.also === undefined ? on : piece.who[s.also], doing = animator.current(i);
       if (scrum) {
-        const drives = t >= pieces.feeds, move = drives ? 'scrumDrive' : 'scrumBind';
-        if (doing !== move && this.slot[i] !== (drives ? 200 : 100)) { animator.bind(i, move, on, t - (drives ? pieces.feeds : 0) - this.dt, also, s.grips); this.bound[i] = Bound.Scrum; this.slot[i] = drives ? 200 : 100; }
+        const drives = t >= feeds, move = !drives ? s.move as MoveId : s.move === 'packBind' ? 'packDrive' : 'scrumDrive';
+        if (doing !== move && this.slot[i] !== (drives ? 200 : 100)) { animator.bind(i, move, on, t - (drives ? feeds : 0) - this.dt, also, s.grips); this.bound[i] = Bound.Scrum; this.slot[i] = drives ? 200 : 100; }
         return;
       }
       if (this.bound[i] === Bound.Lineout) return;
-      const jumps = pieces.caught - this.mark('lineoutJump', 'catch'), throws = pieces.throws - this.mark('lineoutThrow', 'release');
+      const jumps = caught - this.mark('lineoutJump', 'catch'), throws = thrown - this.mark('lineoutThrow', 'release');
       if (n === 0) { if (t >= throws) { this.play(i, 'lineoutThrow', t - throws); this.bound[i] = Bound.Lineout; } return; }
-      if (s.move !== 'lineoutJump' || t < jumps) return;
-      if (on < 0) this.play(i, 'lineoutJump', t - jumps); else animator.bind(i, 'lineoutJump', on, t - jumps - this.dt, on);
+      if (s.move !== 'lineoutJump' && s.move !== 'lineoutLift' || t < jumps) return;
+      if (on < 0) this.play(i, s.move, t - jumps); else animator.bind(i, s.move, on, t - jumps - this.dt, also, s.grips);
       this.bound[i] = Bound.Lineout;
     });
   }
@@ -299,7 +305,7 @@ class Directing implements Director {
       case 'pass': case 'intercept': return pass && pass.wait <= 0 && (this.takes === 'intercept' || pass.to === i) ? pass.flight - pass.time + this.lag : NaN;
       case 'take': return take?.player === i ? take.in + this.lag : NaN;
       case 'ruck': return ruck && ruck.digger === i && ruck.digs >= 0 ? timing.pickUp - ruck.digs + this.lag : NaN;
-      case 'scrum': return setPiece ? pieces.lasts - setPiece.time + this.lag : NaN;
+      case 'scrum': return setPiece ? lastsFor(setPiece) - setPiece.time + this.lag : NaN;
       default: return NaN;
     }
   }
@@ -368,7 +374,9 @@ class Directing implements Director {
     const { players, ball, kick, pass, ruck } = state, was = this.holder; let now = ball.holder;
     // The rules are up to a step ahead.
     if (pass && pass.wait <= 0 && pass.time - this.lag < -1e-9 && now < 0) now = pass.by;
-    if (kick && kick.time - this.lag >= (kickTimes(kick.kind).drop ?? 0) && (now === kick.by || now < 0)) now = -1;
+    // Nobody ever has one in their hands that stands on the tee.
+    const drop = kick ? kickTimes(kick.kind).drop : 0;
+    if (kick && (drop === undefined || kick.time - this.lag >= drop) && (now === kick.by || now < 0)) now = -1;
     else if (kick && !kick.launched) now = kick.by;
     // Laid back in a ruck it is nobody's until somebody fetches it.
     if (ruck && now === ruck.tackled) {
@@ -460,13 +468,15 @@ class Directing implements Director {
   // The ball in the picture
 
   private show(state: MatchState, before: Snapshot, blend: number, moved: boolean): void {
-    const { ball, real, off, away, to, spare: v, dt, holder } = this, { kick, phase } = state, b = state.ball, wasX = real[0], wasY = real[1], wasZ = real[2];
+    const { ball, real, off, away, to, spare: v, dt, holder } = this, { kick, phase, shot } = state, b = state.ball, kind = kick ? kick.kind : b.state === 'tee' ? 'placeKick' : null, wasX = real[0], wasY = real[1], wasZ = real[2];
     let path = false;
-    if (kick && holder < 0) {
-      const t = kick.time - this.lag, { contact } = kickTimes(kick.kind), a = this.agents[kick.by];
-      if (t <= contact + 1e-9 && ballInKick(kick.kind, Math.min(t, contact), v)) {
+    if (kind && holder < 0) {
+      const t = kick ? kick.time - this.lag : 0, { contact, drop } = kickTimes(kind), a = this.agents[kick ? kick.by : shot!.kicker];
+      if (t <= contact + 1e-9 && ballInKick(kind, drop === undefined ? clamp(t, 0, contact) : Math.min(t, contact), v)) {
         const c = Math.cos(a.heading), s = Math.sin(a.heading), x = v[0], z = v[2]; path = true;
         real[0] = a.x + x * c - z * s; real[1] = v[1]; real[2] = a.z + x * s + z * c;
+        // The tee stays where it is, and the kicker comes to it.
+        if (drop === undefined && shot) { real[0] = shot.x; real[2] = shot.z; if (!kick) this.tumbles = 9; }
         qAxis(v, 8, 0, 1, 0, -a.heading); qMul(v, 8, v, 8, v, 3);
       }
     }

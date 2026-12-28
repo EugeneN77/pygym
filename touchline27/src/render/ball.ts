@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { BALL, ballRadius } from '../core/ball';
+import { lawsOf } from '../sim/flow';
+import type { MatchState, SimEvent } from '../sim/types';
 
 const LONG = 40, ROUND = 32;
 /** Panel white, the two print colours and the thread. */
@@ -51,6 +53,23 @@ export function createBall(): Ball {
     dispose() { mesh.removeFromParent(); geometry.dispose(); material.dispose(); },
   };
 }
+
+export interface Tee { readonly mesh: THREE.Mesh; update(state: MatchState, events: readonly SimEvent[]): void; dispose(): void }
+/** What a ball stands on for a kick at goal. It lies there until everybody has been moved on to whatever comes next. */
+export function createTee(): Tee {
+  // A cup on a wide foot, metres from the middle and up.
+  const rings = [[0.001, 0.02], [0.022, 0.05], [0.034, 0.066], [0.040, 0.064], [0.034, 0.03], [0.062, 0.006], [0.062, 0]].map(([r, y]) => new THREE.Vector2(r, y)).reverse();
+  const geometry = new THREE.LatheGeometry(rings, 20), material = new THREE.MeshStandardMaterial({ color: PAINT.second, roughness: 0.55 }), mesh = new THREE.Mesh(geometry, material);
+  mesh.castShadow = mesh.receiveShadow = true; mesh.visible = false; mesh.name = 'tee';
+  return {
+    mesh,
+    update(state, events) {
+      const { shot } = state; if (shot && lawsOf(state).tee) { mesh.position.set(shot.x, 0, shot.z); mesh.visible = true; } else if (!shot && events.some(moved)) mesh.visible = false;
+    },
+    dispose() { mesh.removeFromParent(); geometry.dispose(); material.dispose(); },
+  };
+}
+const moved = (e: SimEvent): boolean => e.type === 'setPiece';
 
 function shape(): THREE.BufferGeometry {
   // Rings closer together towards the points, where the ball curves most.

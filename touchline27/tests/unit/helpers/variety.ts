@@ -6,9 +6,9 @@ import { hairline } from '../../../pipeline/textures';
 import { loadPlayers, type PlayerLevel } from '../../../src/anim/playerPack';
 import { BONES, PART } from '../../../src/anim/skeleton';
 import { looksOf } from '../../../src/game/looks';
+import type { Format } from '../../../src/config/laws';
 import { PlayerRenderer, type PlayerLook } from '../../../src/render/players';
 import type { PlayerTextures } from '../../../src/render/textures';
-import { squadOf } from '../../../src/sim/squads';
 
 type P = [number, number, number];
 const file = readFileSync(new URL('../../../assets/players.bin', import.meta.url));
@@ -92,7 +92,7 @@ export const triangles = (level: 'near' | 'middle' | 'far') => {
   const l = ['near', 'middle', 'far'].indexOf(level);
   return pack.levels[l].triangles + (l < 2 ? Math.max(...pack.hair.map(h => h.levels[l].triangles)) : 0);
 };
-export const looksOfMatch = (seed: number): PlayerLook[] => (['RSA', 'NZL'] as const).flatMap(n => looksOf(seed, n, squadOf(n)));
+export const looksOfMatch = (seed: number, format: Format = 'sevens'): PlayerLook[] => (['RSA', 'NZL'] as const).flatMap(n => looksOf(seed, n, format));
 /** What one tells a player by: the face, and whatever is on top of it. */
 export const signature = (p: PlayerLook) => [p.head, p.skin, p.beard, p.cap ? 'cap' : p.bald ? 'bald' : `${p.hair} ${p.hairColor}`].join('/');
 
@@ -101,7 +101,7 @@ const nothing = new THREE.DataTexture(new Uint8Array(4), 1, 1);
 export function hairDraws(players: number): number {
   let most = 0;
   for (let seed = 1; seed <= 20; seed++) {
-    const looks = looksOfMatch(seed).slice(0, players), textures = new Proxy({}, { get: () => nothing }) as PlayerTextures, shown = new PlayerRenderer(pack, textures, players);
+    const looks = looksOfMatch(seed, players > 14 ? 'fifteens' : 'sevens').slice(0, players), textures = new Proxy({}, { get: () => nothing }) as PlayerTextures, shown = new PlayerRenderer(pack, textures, players);
     shown.setLooks(looks); shown.update(new Float32Array(players * BONES.length * 12), Uint8Array.from(looks, (_, i) => i % 3), 1);
     most = Math.max(most, shown.hairDraws); shown.dispose();
   }

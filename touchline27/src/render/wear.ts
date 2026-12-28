@@ -12,8 +12,8 @@ const FALL = 0.12, KNEEL = 0.1;
 const CHEST = [0.42, 0.75], KNEE = [0.17, 0.32];
 /** Whoever lies on their side gets some of it on both. From this far over on, 1 being flat, only the front or only the back is on the ground. */
 const FLAT = 0.55;
-/** Share of the turf that goes: where somebody joins a ruck, for each second that it lasts, lands, dives over the line, turns sharply, and under a scrum. */
-const TORN = { join: 0.22, ruck: 0.05, land: 0.16, dive: 0.35, turn: 0.12, scrum: 0.3 };
+/** Share of the turf that goes: where somebody joins a ruck, for each second that it lasts, lands, dives over the line, turns sharply, under a scrum of three, and under each of the sixteen in a full one. */
+const TORN = { join: 0.22, ruck: 0.05, land: 0.16, dive: 0.35, turn: 0.12, scrum: 0.3, pack: 0.16 };
 /** Sweat after a whole match at a walk, and how much running hard adds. The last bit always takes longest. */
 const WARM = 0.7, HARD = 2;
 
@@ -33,13 +33,14 @@ export function createWear(count: number, { wet, turf }: { /** 0 dry, 1 soaked. 
   /** `much` tells how much of that part is on the ground, 0 to 1. Only what was not there before since they went down gets dirty. */
   const touch = (player: number, part: 0 | 1 | 2, much: number, share: number): void => { const k = player * 3 + part, fresh = much - down[k]; if (fresh < 0.05) return; down[k] = much; add(player * 4 + part, share * more * fresh); };
   const tear = (x: number, z: number, share: number, radius?: number): void => turf.scuff(x, z, share * more, radius);
-  const mark = (e: SimEvent, { players }: MatchState): void => {
+  const mark = (e: SimEvent, { players, setPiece }: MatchState): void => {
     switch (e.type) {
       case 'join': tear(players[e.player].x, players[e.player].z, TORN.join); return;
       case 'grounded': tear(e.x, e.z, TORN.land); return;
       case 'try': tear(e.x, e.z, e.how === 'dive' ? TORN.dive : TORN.land, e.how === 'dive' ? 0.9 : 0.6); return;
       case 'evade': if (e.how !== 'fend') tear(players[e.player].x, players[e.player].z, TORN.turn, 0.4); return;
-      case 'setPiece': if (e.kind === 'scrum') for (let side = -1; side <= 1; side++) for (const way of [-1, 1]) tear(e.x + side * 0.6, e.z + way * 0.8, TORN.scrum); return;
+      case 'setPiece': if (setPiece?.places === 'pack') { for (const i of setPiece.who) tear(players[i].x, players[i].z, TORN.pack, 0.7); return; }
+        if (e.kind === 'scrum') for (let side = -1; side <= 1; side++) for (const way of [-1, 1]) tear(e.x + side * 0.6, e.z + way * 0.8, TORN.scrum); return;
     }
   };
   return {

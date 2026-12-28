@@ -1,4 +1,5 @@
 /** The game from the first moment to the last: start screen, match, pause and full time, and whatever may come between. */
+import { LAWS } from '../config/laws';
 import * as THREE from 'three';
 import { createMixer, type Mixer } from '../audio/mixer';
 import { renderSounds, type SoundId } from '../audio/sounds';
@@ -77,7 +78,7 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
     try { ground.dispose(); renderer.dispose(); connect(); ground = build(); play.move(ground); } catch (error) { fail(error); return; }
     renew(); if (before === 'match') { screens.hide(); resume(); } else back(before);
   };
-  const build = (): Ground => createGround(renderer, assets, { weather: settings.weather, quality: settings.quality, pixels: Number(query.get('pixels')) || undefined });
+  const build = (): Ground => createGround(renderer, assets, { weather: settings.weather, quality: settings.quality, players: LAWS.fifteens.perSide * 2, pixels: Number(query.get('pixels')) || undefined });
   const renew = (): void => { scaler = new ResolutionScaler(FRAME_MS); };
 
   // --- Sound and touch

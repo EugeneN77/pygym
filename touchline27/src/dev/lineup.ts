@@ -4,7 +4,6 @@ import { createRng } from '../core/rng';
 import { hooks } from '../debug';
 import { looksFor, looksOf } from '../game/looks';
 import { PlayerRenderer, type PlayerLook } from '../render/players';
-import { squadOf } from '../sim/squads';
 import { stage } from './stage';
 
 const APART = 1.05;
@@ -33,7 +32,7 @@ export async function lineupScene(canvas: HTMLCanvasElement): Promise<void> {
     /** Everybody in the match with this seed, with something changed about them if one likes. */
     match(seed: number, heading: number, level: 0 | 1 | 2 = 0, change?: (look: PlayerLook, i: number) => Partial<PlayerLook>) {
       players.setWet(0);
-      const looks = (['RSA', 'NZL'] as const).flatMap(n => looksOf(seed, n, squadOf(n))); show(change ? looks.map((l, i) => ({ ...l, ...change(l, i) })) : looks, heading, level);
+      const looks = (['RSA', 'NZL'] as const).flatMap(n => looksOf(seed, n)); show(change ? looks.map((l, i) => ({ ...l, ...change(l, i) })) : looks, heading, level);
       return looks;
     },
     /** Changes something about everybody while they hold still. */

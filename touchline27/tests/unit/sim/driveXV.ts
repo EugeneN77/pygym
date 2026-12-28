@@ -57,7 +57,8 @@ export function conversionRunsOut(format: Format): number {
   playUntil(m, s => s.phase !== 'conversion', 90); return m.state.time - from;
 }
 /** The conversion of a try in this place, with everybody in place. */
-export function conversionFrom(x: number, team: 0 | 1 = 0): Match { const m = carrier(openIn('fifteens'), team, 11, x, team ? 51 : -51); scoreTry(m.state, shirt(m.state, team, 11)); return playUntil(m, s => s.phase === 'conversion', 10); }
+export function conversionIn(format: Format, x = 0, team: 0 | 1 = 0): Match { const m = carrier(openIn(format), team, 11, x, team ? 51 : -51); scoreTry(m.state, shirt(m.state, team, 11)); return playUntil(m, s => s.phase === 'conversion', 10); }
+export const conversionFrom = (x: number, team: 0 | 1 = 0): Match => conversionIn('fifteens', x, team);
 /** A set piece or restart with everybody in place. */
 export function pieceAt(kind: Parameters<typeof goOnWith>[1]['kind'], x: number, z: number, team: 0 | 1 = 0, format: Format = 'fifteens'): Match { const m = openIn(format); goOnWith(m.state, { kind, team, x, z, in: 0 }); m.step(IDLE); return m; }
 
@@ -168,6 +169,12 @@ function passTo(m: Match, far: number, x = 0, z = 0): { q: PlayerState } {
   const p = Object.assign(shirt(state, 0, 9), { x: x - 6, z: z + 2 }), q = Object.assign(shirt(state, 0, 12), { x, z, vz: -4 }), o = Object.assign(shirt(state, 1, 12), { x: x + far, z, lock: 9 }); o.mode = 'busy'; o.busy = 9; state.attacking = 0; state.selected = p.id;
   Object.assign(state.ball, { holder: -1, last: p.id, state: 'pass', x, y: 1.1, z, bounces: 0 });
   state.pass = { by: p.id, to: q.id, side: 'R', offload: false, wait: 0, time: 0.4, flight: 0.41, fromX: p.x, fromY: 1.1, fromZ: p.z, toX: x, toZ: z }; return { q };
+}
+/** A pass to the right on the run, with an opponent beside whoever it is for. What becomes of it depends on the seed. */
+export function passUnderPressure(seed: number): Match {
+  const m = openPlayWith({}, { ...XV, seed }), { state } = m; for (const p of state.players) Object.assign(p, { x: (p.id % 15) * 2 - 14, z: p.team ? -40 : 40 });
+  carrier(m, 0, 10, -5, 0); const q = Object.assign(shirt(state, 0, 12), { x: 2, z: 2.5, vz: -5 }), o = shirt(state, 1, 12); Object.assign(o, { x: 4.2, z: 1.5, vz: -5, lock: 9 }); for (const p of [q, o]) p.wishZ = -5;
+  for (const p of [shirt(state, 0, 10), q, o]) Object.assign(p.go, { x: p.x, z: -45, vx: 0, vz: 0, pace: 0.6, chase: false }); state.heldFor = 9; m.step({ ...IDLE, y: 0.6 }); m.step({ ...IDLE, y: 0.6, right: true }); return m;
 }
 /** Passes under pressure at a place until one goes to ground, and what comes of it. */
 export function knockOn(x = 0, z = 0): { forwards: boolean; seconds: number; kind: string; team: number; x: number; z: number } {

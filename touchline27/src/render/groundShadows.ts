@@ -73,7 +73,7 @@ export class GroundShadows {
   update(animator: Animator): void {
     const { joint } = this;
     this.used = 0;
-    for (let i = 0; i < this.count; i++) {
+    for (let i = 0, n = Math.min(this.count, animator.count); i < n; i++) {
       let mx = 0, mz = 0;
       for (let f = 0; f < 2; f++) {
         const heel = FEET[f][0], toe = FEET[f][1]; animator.jointWorld(i, heel, joint);

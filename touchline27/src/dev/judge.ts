@@ -6,6 +6,7 @@ import type { Falls } from '../anim/falls';
 import type { MoveSet } from '../anim/moves';
 import type { PlayerPack } from '../anim/playerPack';
 import { BONE, BONES, LEVEL_BONES } from '../anim/skeleton';
+import { LAWS, type Format } from '../config/laws';
 import { timing } from '../config/timing';
 import { ballIn } from '../core/ball';
 import { HOLDS } from '../core/holds';
@@ -27,6 +28,8 @@ export type Measure = keyof typeof LIMITS;
  * picture or two. That may happen this seldom, as a share of all pictures, and never by more than this.
  */
 export const SELDOM: Record<Measure, number> = { footSlip: 0, largestJump: 0.002, ballToHand: 0.002, bootToBall: 0, tacklerHands: 0.005, overlap: 0.03, ballJump: 0.002, offPlace: 0.05 };
+/** Fifteens spends nearly half of a match in rucks and Sevens a quarter, with more players in each, so that bodies touch in more pictures although they do so no more often in a ruck. */
+export const seldom = (of: Measure, format: Format = 'sevens'): number => of === 'overlap' && LAWS[format].full ? 0.045 : SELDOM[of];
 export const WORST: Record<Measure, number> = { footSlip: 0.02, largestJump: 95, ballToHand: 0.3, bootToBall: 0.02, tacklerHands: 0.55, overlap: 0.25, ballJump: 0.3, offPlace: 1.5 };
 export interface Verdict extends Record<Measure, number> {
   /** Share of all pictures in which something was beyond the limit. */
@@ -38,7 +41,7 @@ export interface Verdict extends Record<Measure, number> {
 }
 export interface Kit { clips: ClipSet; moves: MoveSet; players: PlayerPack; falls: Falls | null; shapes: BodyShapes; /** Skin of both boots in the world, three numbers a point. */ boots(animator: Animator, agent: number): Float64Array }
 
-const N = BONES.length, DEG = 180 / Math.PI, PLAYERS = 14;
+const N = BONES.length, DEG = 180 / Math.PI, IN_ALL = (setup: MatchSetup): number => LAWS[setup.format ?? 'sevens'].perSide * 2;
 /** Trunk and head, which nobody ever walks through. */
 const TRUNK = [PART.head, PART.chest, PART.pelvis];
 /** Seconds before and after an event in which its move has to begin, and for how long a cut counts for the next one. */
@@ -68,7 +71,8 @@ function answers(e: SimEvent): { player: number; moves: RegExp } | null {
     case 'windUp': return { player: e.player, moves: new RegExp(`^${e.kick}$`) };
     case 'pass': return { player: e.player, moves: e.offload ? /^offload/ : e.long ? /^passLong/ : /^passShort|^offload/ };
     case 'catch': return { player: e.player, moves: /^catch/ };
-    case 'intercept': return { player: e.player, moves: /^catch/ };
+    // Hands that fail have reached for it first.
+    case 'intercept': case 'knockOn': return { player: e.player, moves: /^catch/ };
     // Whoever stands over the ball already has their hands on it.
     case 'gather': return { player: e.player, moves: e.how === 'dive' ? /^diveOnBall/ : /^pickUp|^stealAttempt/ };
     case 'hit': return { player: e.tackler, moves: new RegExp(`^${e.hit}$`) };
@@ -91,23 +95,24 @@ export class Judged {
   cut = true;
   private before: Float32Array | null = null;
   /** How deep each pair of players was in each other in the last pictures. */
-  private readonly deep = new Float64Array(PLAYERS * PLAYERS * WHILE);
-  private readonly anchors: Float64Array; private readonly levels = new Uint8Array(PLAYERS);
+  private readonly deep: Float64Array; private readonly n: number;
+  private readonly anchors: Float64Array; private readonly levels: Uint8Array; private readonly stood: Uint8Array;
   private readonly balls = new Float64Array(12); private seen = 0;
   private readonly spare = new Float64Array(7); private readonly near = new Float64Array(6);
-  private readonly shapes = Array.from({ length: PLAYERS }, () => new Float64Array(COUNT * 6));
+  private readonly shapes: Float64Array[];
   private readonly asked: { event: SimEvent; player: number; moves: RegExp; at: number; slow: boolean }[] = [];
   private holder = -1; private heldFor = 0;
 
   constructor(private readonly kit: Kit, setup: MatchSetup, thumbs: (match: Match) => object = bot) {
-    this.animator = new Animator(kit.clips, kit.moves, kit.players, PLAYERS, setup.seed); this.animator.setFalls(kit.falls);
+    const n = this.n = IN_ALL(setup); this.deep = new Float64Array(n * n * WHILE); this.levels = new Uint8Array(n); this.stood = new Uint8Array(n * 2); this.shapes = Array.from({ length: n }, () => new Float64Array(COUNT * 6));
+    this.animator = new Animator(kit.clips, kit.moves, kit.players, n, setup.seed); this.animator.setFalls(kit.falls);
     this.log = record(this.animator, () => this.session.match.state.time);
     this.director = createDirector(this.animator);
     this.session = createSession({
       setup, input: () => ({ ...IDLE, ...thumbs(this.session.match) }),
       picture: { dispose() { /* nothing to let go */ }, frame: (match, was, blend, dt, events) => { this.director.update(match, was, blend, dt, events); this.watch(match, was, blend, dt, events); } },
     });
-    this.anchors = new Float64Array(PLAYERS * 4).fill(NaN);
+    this.anchors = new Float64Array(n * 4).fill(NaN);
     const none = <T>(value: T): Record<Measure, T> => Object.fromEntries(Object.keys(LIMITS).map(k => [k, value])) as Record<Measure, T>;
     this.verdict = { ...none(0), often: none(0), where: none(''), unhandled: [] };
   }
@@ -142,8 +147,8 @@ export class Judged {
   }
 
   private watchBodies({ state }: Match, before: Snapshot, blend: number): void {
-    const { animator, kit: { shapes }, director: { agents }, spare: o } = this, { pose, planted } = animator, { players, hold, ruck, setPiece } = state, was = this.before;
-    for (let i = 0; i < PLAYERS; i++) {
+    const { animator, n, kit: { shapes }, director: { agents }, spare: o } = this, { pose, planted } = animator, { players, hold, ruck, setPiece } = state, was = this.before;
+    for (let i = 0; i < n; i++) {
       // Whoever is drawn in more detail than before has bones that nobody has seen yet.
       const { level } = agents[i], seen = Math.max(level, this.levels[i]); this.levels[i] = level;
       if (was) for (const bone of LEVEL_BONES[seen]) if (bone) {
@@ -154,7 +159,8 @@ export class Judged {
       }
       for (const [f, toe] of [BONE.toeL, BONE.toeR].entries()) {
         const k = (i * 2 + f) * 2; animator.bone(i, toe, o);
-        if (!planted[i * 2 + f] || agents[i].level === 2) { this.anchors[k] = NaN; continue; }
+        // In the picture in which it comes down a foot is still on its way.
+        const stood = this.stood[i * 2 + f]; this.stood[i * 2 + f] = planted[i * 2 + f]; if (!planted[i * 2 + f] || !stood || agents[i].level === 2) { this.anchors[k] = NaN; continue; }
         if (Number.isNaN(this.anchors[k])) { this.anchors[k] = o[0]; this.anchors[k + 1] = o[2]; }
         this.worst('footSlip', hypot(o[0] - this.anchors[k], o[2] - this.anchors[k + 1]), () => `${f ? 'right' : 'left'} foot of ${this.who(i)}`);
       }
@@ -165,8 +171,8 @@ export class Judged {
     }
     // Whoever holds on to somebody else must not be inside them anywhere. Everybody else keeps trunk and head out of others.
     const locked = (i: number): number => (hold && (i === hold.carrier || i === hold.tackler || i === hold.second) && hold.time > timing.align ? 1 : ruck && ruck.who.includes(i) && players[i].mode === 'bound' ? 2 : setPiece?.who.includes(i) ? 3 : 0);
-    for (let i = 0; i < PLAYERS; i++) for (let j = i + 1; j < PLAYERS; j++) {
-      const d = (i * PLAYERS + j) * WHILE; if (this.cut) this.deep.fill(0, d, d + WHILE);
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      const d = (i * n + j) * WHILE; if (this.cut) this.deep.fill(0, d, d + WHILE);
       this.deep.copyWithin(d, d + 1, d + WHILE); this.deep[d + WHILE - 1] = 0;
       if (hypot(players[i].x - players[j].x, players[i].z - players[j].z) > 2.4) continue;
       let worst = 0, x = 0, y = 0;
@@ -175,7 +181,7 @@ export class Judged {
         closest(this.shapes[i], a * 6, this.shapes[j], b * 6, this.near);
         const deep = ri[a] + rj[b] - this.near[3]; if (deep > worst) { worst = deep; x = a; y = b; }
       }
-      this.deep[d + WHILE - 1] = worst; let least = worst; for (let n = d; n < d + WHILE; n++) least = Math.min(least, this.deep[n]);
+      this.deep[d + WHILE - 1] = worst; let least = worst; for (let k = d; k < d + WHILE; k++) least = Math.min(least, this.deep[k]);
       this.worst('overlap', least, () => `${PARTS[x]} of ${this.who(i)} in ${PARTS[y]} of ${this.who(j)}`);
     }
     if (hold && hold.time - this.behind >= timing.align && hold.time - this.behind <= timing.fallAfter && animator.current(hold.tackler)?.startsWith('hit')) for (const h of [0, 1] as const)
@@ -237,4 +243,4 @@ export function judgeMatch(kit: Kit, setup: MatchSetup): Verdict {
   return judged.verdict;
 }
 /** Whatever was beyond a limit too often or by too much. */
-export const misses = (v: Verdict): Measure[] => (Object.keys(LIMITS) as Measure[]).filter(k => v[k] >= WORST[k] || v.often[k] > SELDOM[k]);
+export const misses = (v: Verdict, format?: Format): Measure[] => (Object.keys(LIMITS) as Measure[]).filter(k => v[k] >= WORST[k] || v.often[k] > seldom(k, format));

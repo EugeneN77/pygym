@@ -87,7 +87,7 @@ export function loadMoves(buffer: ArrayBuffer): MoveSet {
   const { meta, arrays } = readPack(buffer), all = new Map<string, Move>();
   for (const m of meta.moves) {
     const part = (n: string) => arrays[`${m.key}.${n}`];
-    all.set(m.key, { ...m, lies: m.part === 'full' && part('root')[m.frames * 3 - 2] < LYING, stays: m.id === 'scrumBind' || m.id === 'packBind', travel: part('travel'), rot: part('rot'), root: part('root'), curl: part('curl'), contact: part('contact'), fingers: arrays.fingers } as Move);
+    all.set(m.key, { ...m, lies: m.part === 'full' && part('root')[m.frames * 3 - 2] < LYING, stays: STAYS.has(m.id), travel: part('travel'), rot: part('rot'), root: part('root'), curl: part('curl'), contact: part('contact'), fingers: arrays.fingers } as Move);
   }
   const key = (id: string, track: Track) => (track === 'self' ? id : `${id}.${track}`);
   return {
@@ -103,6 +103,8 @@ export function loadMoves(buffer: ArrayBuffer): MoveSet {
 
 /** Hips this low at the end mean that the player lies there, metres. */
 const LYING = 0.4;
+/** In a scrum they hold on until the ball is out, however long that takes. */
+const STAYS: ReadonlySet<string> = new Set(['scrumBind', 'scrumDrive', 'packBind', 'packDrive']);
 
 /** Curl beyond which fingers dig into the palm. The scale of `Move.curl`. */
 export const FULL_CURL = 1.4;

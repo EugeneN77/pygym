@@ -3,11 +3,12 @@ import { Vector3 } from 'three';
 import { cameras as c } from '../config/camera';
 import { PITCH } from '../config/rules';
 import { clamp, hypot, smooth } from '../core/math';
+import { lawsOf } from '../sim/flow';
 import type { MatchState, PlayerState, SimEvent } from '../sim/types';
 import type { StadiumPlan } from '../world/stadiumPlan';
 
-/** Following the play, a high ball, over the shoulder of a kicker, an opponent's kick at goal, a try, and the end of a half. */
-export type CameraMode = 'play' | 'high' | 'kick' | 'goal' | 'try' | 'end';
+/** Following the play, a high ball, over the shoulder of a kicker, an opponent's kick at goal, a scrum of eight, a full lineout, a try, and the end of a half. */
+export type CameraMode = 'play' | 'high' | 'kick' | 'goal' | 'scrum' | 'line' | 'try' | 'end';
 export interface MatchCamera {
   readonly eye: Vector3; readonly target: Vector3; readonly fov: number; readonly mode: CameraMode;
   /** Point on the turf that gets sharp shadows. */
@@ -61,7 +62,8 @@ class Following implements MatchCamera {
     this.time += dt; this.show(state);
   }
 
-  private choose({ phase, scored, shot, kick, ball, restart }: MatchState): CameraMode {
+  private choose({ phase, scored, shot, kick, ball, restart, setPiece }: MatchState): CameraMode {
+    if (setPiece?.contest) return setPiece.kind === 'scrum' ? 'scrum' : 'line';
     if (phase === 'try' && scored && this.tryFor <= c.tryTime) return 'try';
     if ((phase === 'conversion' || phase === 'shot') && shot) return shot.team === 0 ? 'kick' : 'goal';
     if (phase === 'halfTime' || phase === 'fullTime') return 'end';
@@ -94,12 +96,17 @@ class Following implements MatchCamera {
       if (this.jump) { x = z = 0; for (const p of players) { x += p.x / players.length; z += p.z / players.length; } this.restX = clamp(x, -REST.x, REST.x); this.restZ = clamp(z, -REST.z, REST.z); }
       x = this.restX; z = this.restZ;
     }
-    this.toFov = mode === 'kick' ? c.kickFov : mode === 'goal' ? c.goalFov : mode === 'try' ? c.tryFov : c.fov;
+    this.toFov = mode === 'scrum' ? c.scrumFov : mode === 'line' ? c.lineFov : mode === 'kick' ? c.kickFov : mode === 'goal' ? c.goalFov : mode === 'try' ? c.tryFov : c.fov;
     if (mode === 'try') { const p = players[scored!.player]; want.set(p.x + this.side * c.trySide, c.tryUp, p.z + c.tryBack); return; }
+    if (mode === 'scrum' || mode === 'line') {
+      // From where the backs are, so that one sees the ball go in, or the whole line.
+      const { x: px, z: pz, side } = state.setPiece!; if (mode === 'scrum') want.set(px + side * c.scrumSide, c.scrumUp, pz + c.scrumBack); else want.set(px + side * c.lineIn, c.lineUp, pz + c.lineBack);
+      return;
+    }
     if (mode === 'kick' || mode === 'goal') {
       if (!kick?.launched) { this.markX = ball.x; this.markZ = ball.z; }
       const goal = state.shot !== null, far = goal ? PITCH.halfLength - state.shot!.z * (state.shot!.team === 0 ? -1 : 1) : PITCH.halfLength, away = hypot(goal ? this.markX : 0, far), dx = goal ? -this.markX / away : 0, dz = -far / away;
-      if (mode === 'kick') { want.set(this.markX - dx * c.kickBack - dz * c.kickRight, c.kickUp, this.markZ - dz * c.kickBack + dx * c.kickRight); return; }
+      if (mode === 'kick') { const back = goal && lawsOf(state).tee ? c.teeBack : c.kickBack; want.set(this.markX - dx * back - dz * c.kickRight, c.kickUp, this.markZ - dz * back + dx * c.kickRight); return; }
       // Behind the posts, so that the ball comes towards the camera.
       const behind = plan.inner.z - FROM_SEATS; want.set(dx * (behind - this.markZ) / -dz + this.markX, c.goalUp, behind); return;
     }
@@ -148,6 +155,7 @@ class Following implements MatchCamera {
     const high = this.toFov / 2 * RAD, wide = Math.atan(Math.tan(high) * WIDE);
     if (mode === 'try') { const p: PlayerState = players[scored!.player]; this.toYaw = yawTo(p.x, p.z); this.toPitch = pitchTo(p.x, 0.8, p.z); return; }
     if (mode === 'end') { this.toYaw = yawTo(this.restX, this.restZ - c.ahead); this.toPitch = pitchTo(this.restX, 0.9, this.restZ - c.ahead); return; }
+    if (mode === 'scrum' || mode === 'line') { const { x, z, side } = state.setPiece!, line = mode === 'line', px = line ? x + side * c.lineLooks : x; this.toYaw = yawTo(px, z); this.toPitch = pitchTo(px, line ? 1.5 : 0.7, z); return; }
     if (mode === 'kick') { this.toYaw = yawTo(state.shot ? 0 : this.markX, -PITCH.halfLength); this.toPitch = -2.5 * RAD; } else if (mode === 'goal') { this.toYaw = yawTo(this.markX * 0.5, this.markZ); this.toPitch = -5.5 * RAD; }
     else { this.toYaw = yawTo(ball.x, ball.z - c.ahead); this.toPitch = pitchTo(ball.x, 0.9, ball.z - c.ahead); }
     // Whatever there is to see pulls the picture over until it is inside, and what matters most comes last.

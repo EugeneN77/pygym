@@ -1,6 +1,5 @@
 import { expect, test } from 'vitest';
 import { BUILDS } from '../../pipeline/makehuman';
-import { squadOf } from '../../src/sim/squads';
 import { looksOf } from '../../src/game/looks';
 import { CAP, collar, eyesInSockets, HAIR, hairDraws, HEADS, looksOfMatch, lowest, minHeadDifference, overFace, scalpCovered, signature, triangles } from './helpers/variety';
 
@@ -20,17 +19,18 @@ test('ten hairstyles that cover the scalp and stay out of the face', () => {
 });
 test('a scrum cap covers the head and leaves the face free', () => { expect(scalpCovered(CAP)).toBeGreaterThan(0.95); expect(overFace(CAP)).toBe(0); });
 test('no hair hangs over the number', () => { for (const s of HAIR) for (let b = 0; b < BUILDS.length; b++) expect(lowest(s, b), `style ${s} on ${BUILDS[b].id}`).toBeGreaterThan(collar(b) - 0.09); });
-test('no two players in a match look alike', () => { for (const seed of SEEDS) expect(new Set(looksOfMatch(seed).map(signature)).size).toBe(14); });
+test('no two players in a match look alike', () => { for (const seed of SEEDS) { expect(new Set(looksOfMatch(seed).map(signature)).size).toBe(14); expect(new Set(looksOfMatch(seed, 'fifteens').map(signature)).size).toBe(30); } });
+test('a full side wears the shirts 1 to 15, on bodies that suit them', () => { const all = looksOfMatch(3, 'fifteens'); for (const team of [0, 1]) expect(all.filter(p => p.team === team).map(p => p.number)).toEqual(Array.from({ length: 15 }, (_, i) => i + 1)); expect(all[0].build).toBe(0); expect(all[3].build).toBe(2); });
 test('the budget holds with every style on the pitch', () => {
   expect(triangles('near')).toBeLessThanOrEqual(12_000); expect(triangles('middle')).toBeLessThanOrEqual(4500); expect(triangles('far')).toBeLessThanOrEqual(1200);
-  expect(hairDraws(14)).toBeLessThanOrEqual(28);
+  expect(hairDraws(14)).toBeLessThanOrEqual(28); expect(hairDraws(30)).toBeLessThanOrEqual(28);
 });
 test('a player looks the same whichever side the user picks, and one match differs from the next', () => {
-  expect(looksOf(7, 'NZL', squadOf('NZL'))).toEqual(looksOf(7, 'NZL', squadOf('NZL')));
+  expect(looksOf(7, 'NZL')).toEqual(looksOf(7, 'NZL'));
   expect(new Set(SEEDS.map(s => looksOfMatch(s).map(signature).join())).size).toBe(SEEDS.length);
 });
 test('most wear short hair, some a cap or tape, and only the darker have tight curls', () => {
-  const all = SEEDS.flatMap(looksOfMatch), share = (is: (p: (typeof all)[number]) => boolean) => all.filter(is).length / all.length;
+  const all = SEEDS.flatMap(s => looksOfMatch(s)), share = (is: (p: (typeof all)[number]) => boolean) => all.filter(is).length / all.length;
   expect(share(p => p.hair < 4)).toBeGreaterThan(0.45);
   expect(share(p => p.cap)).toBeGreaterThan(0.06); expect(share(p => p.cap)).toBeLessThan(0.2);
   expect(share(p => p.strap > 0)).toBeGreaterThan(0.4); expect(share(p => p.beard === 0)).toBeGreaterThan(0.2);
