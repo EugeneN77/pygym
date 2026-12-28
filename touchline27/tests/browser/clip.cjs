@@ -1,7 +1,7 @@
 // Records out/match.mp4 (match camera, 8 s) and out/stride.mp4 (jog to run from the side, at a quarter of the speed).
 // With --set movement: the four films of src/dev/films.ts, for judging how players move.
 // Several browsers share the work. Each steps through the whole scene but draws only its own part.
-// Usage: node tests/browser/clip.cjs [match|stride] [seconds], or node tests/browser/clip.cjs --set movement [film]
+// Usage: node tests/browser/clip.cjs [match|stride] [seconds], node tests/browser/clip.cjs play [seconds] [seed] [from second] for a real match, or node tests/browser/clip.cjs --set movement [film]
 const { mkdirSync, rmSync, writeFileSync } = require('node:fs');
 const { execFileSync } = require('node:child_process');
 const { join } = require('node:path');
@@ -11,11 +11,13 @@ const { open, check, finish, out } = require('./helpers.cjs');
 const film = (name, fps, rate) => ({ fps, dt: rate / fps, before: 0, own: true, set: `window.__tl27.movement('${name}', ${rate / fps})` });
 const CLIPS = {
   match: { fps: 60, dt: 1 / 60, before: 40, set: () => window.__tl27.match('floodlit', 'behindCarrier') },
+  play: { fps: 60, dt: 1 / 60, before: 0, set: () => window.__tl27.play(1, 0) },
   sprint: film('sprint', 60, 1), passKick: film('passKick', 60, 1), tackles: film('tackles', 60, 1), getUps: film('getUps', 30, 0.25),
   stride: { fps: 60, dt: 1 / 240, before: 30, set: s => window.__tl27.side('clear', s / 4) },
 };
 const [first, second, third] = process.argv.slice(2), movement = first === '--set';
 if (movement && second !== 'movement') throw new Error(`No set called ${second}.`);
+if (first === 'play') CLIPS.play.set = `window.__tl27.play(${Number(third) || 1}, ${Number(process.argv[5]) || 0})`;
 const names = movement ? [third].filter(Boolean).concat(third ? [] : Object.keys(CLIPS).filter(n => CLIPS[n].own)) : first ? [first] : ['match', 'stride'], seconds = Number((!movement && second) || 8), WORKERS = 4;
 
 async function record(name) {

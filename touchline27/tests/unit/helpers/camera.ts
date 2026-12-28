@@ -1,0 +1,73 @@
+/** Watches whole matches through the match camera. */
+import { PerspectiveCamera, Vector3 } from 'three';
+import { stadium } from '../../../src/config/stadium';
+import { PITCH, POSTS } from '../../../src/config/rules';
+import { bot } from '../../../src/dev/bot';
+import { createMatchCamera, type CameraMode } from '../../../src/render/matchCamera';
+import { createMatch, IDLE, STEP } from '../../../src/sim/match';
+import type { Match, MatchSetup, SimEvent } from '../../../src/sim/types';
+import { planStadium, type StadiumPlan } from '../../../src/world/stadiumPlan';
+import { breakaway, opponentsAtGoal, untilConversion } from '../sim/drive';
+
+type P = readonly [number, number, number];
+export interface Frame { mode: CameraMode; at: number; open: boolean; eye: Vector3; target: Vector3; fov: number; carrier: P | null; ball: P; flying: boolean; landing: P | null; players: P[]; cut: boolean }
+export type Film = Frame[] & { fastest: number; sharpest: number; lowest: number; insideStand: number };
+const plan = planStadium(1, stadium), DIFFICULTY = ['easy', 'medium', 'hard', 'expert'] as const;
+
+/** Whether a place is among the seats or beyond them: they begin at a rounded rectangle. */
+function inStand({ inner: { x, z, radius } }: StadiumPlan, eye: Vector3): boolean {
+  const dx = Math.abs(eye.x) - (x - radius), dz = Math.abs(eye.z) - (z - radius);
+  return Math.abs(eye.x) > x || Math.abs(eye.z) > z || dx > 0 && dz > 0 && Math.hypot(dx, dz) > radius;
+}
+/** A match with an average person at the controls, step by step, until its end. */
+export function* fullMatch(seed: number, more: Partial<MatchSetup> = {}): Generator<Match> {
+  const m = createMatch({ seed, minutes: 3, difficulty: DIFFICULTY[seed % 4], nation: 'RSA', userKicks: true, autoplay: false, ...more });
+  for (yield m; m.state.phase !== 'fullTime'; yield m) m.step({ ...IDLE, ...bot(m) });
+}
+/** The kicks of six matches, from the boot until somebody has the ball or it bounces. */
+export function* highBalls(): Generator<Match> { for (let seed = 1; seed <= 6; seed++) yield* fullMatch(seed); }
+
+export function cameraOver(match: Iterable<Match>): Film {
+  let camera = createMatchCamera(plan), last: Match | null = null; const film = Object.assign([] as Frame[], { fastest: 0, sharpest: 0, lowest: 99, insideStand: 0 }), was = [new Vector3(), new Vector3()]; let since = 0;
+  for (const m of match) {
+    const { state, events } = m, { ball } = state; if (m !== last) { camera = createMatchCamera(plan); last = m; since = 0; }
+    camera.update(state, events, STEP);
+    const cut = since === 0 || events.some((e: SimEvent) => e.type === 'setPiece'), eye = camera.eye.clone(); if (cut) since = 0;
+    if (since > 0) film.fastest = Math.max(film.fastest, eye.distanceTo(was[0]) / STEP);
+    if (since > 1) film.sharpest = Math.max(film.sharpest, eye.clone().sub(was[0]).sub(was[0].clone().sub(was[1])).length() / STEP ** 2);
+    since++; was[1].copy(was[0]); was[0].copy(eye); film.lowest = Math.min(film.lowest, eye.y); film.insideStand += Number(inStand(plan, eye));
+    const at = (i: number): P => [state.players[i].x, 1, state.players[i].z];
+    film.push({
+      mode: camera.mode, at: state.time, open: state.phase === 'open' || state.phase === 'tackle', eye, target: camera.target.clone(), fov: camera.fov, carrier: ball.state === 'held' && ball.holder >= 0 ? at(ball.holder) : null,
+      ball: [ball.x, ball.y, ball.z], flying: ball.state === 'kick' && ball.bounces === 0, landing: state.landing ? [state.landing.x, 0, state.landing.z] : null, players: state.players.map((_, i) => at(i)), cut,
+    });
+  }
+  return film;
+}
+const lens = new PerspectiveCamera(40, 16 / 9, 0.1, 500), v = new Vector3();
+/** Where a point is in the picture, −1 to 1 across and up, on a screen of 16 to 9. A phone shows more at the sides. */
+export function seen(f: { eye: Vector3; target: Vector3; fov: number }, p: P): [number, number] {
+  lens.fov = f.fov; lens.updateProjectionMatrix(); lens.position.copy(f.eye); lens.lookAt(f.target); lens.updateMatrixWorld();
+  v.set(...p).applyMatrix4(lens.matrixWorldInverse); if (v.z > -0.1) return [9, 9];
+  v.applyMatrix4(lens.projectionMatrix); return [v.x, v.y];
+}
+const inside = (f: Frame, p: P, share: number): boolean => { const [x, y] = seen(f, p); return Math.abs(x) <= share && Math.abs(y) <= share; };
+/** In how many of the pictures that have one the carrier, or a ball in the air from a kick, is in the middle part of the screen. */
+export function shareInside(film: Film, what: 'carrier' | 'ball', share: number): number {
+  const all = film.filter(f => what === 'carrier' ? f.carrier : f.flying); expect0(all.length); return all.filter(f => inside(f, what === 'carrier' ? f.carrier! : f.ball, share)).length / all.length;
+}
+const expect0 = (n: number): void => { if (!n) throw new Error('there is nothing to look at'); };
+/** On the phone that the game is made for, which is 19.5 to 9. */
+export function averageVisible(film: Film): number {
+  const all = film.filter(f => f.open), wide = 19.5 / 16; expect0(all.length);
+  return all.reduce((s, f) => s + f.players.filter(p => { const [x, y] = seen(f, p); return Math.abs(x) <= wide && Math.abs(y) <= 1; }).length, 0) / all.length;
+}
+/** What the camera shows a second after everybody has lined up for a conversion of a try at x. */
+export function conversionCamera(x: number, team: 0 | 1 = 0): Film {
+  const m = team ? opponentsAtGoal(x) : untilConversion(breakaway({ x }));
+  return cameraOver(function* () { for (let t = 0; t < 1; t += STEP) { yield m; m.step(IDLE); } }());
+}
+export function inPicture(film: Film, what: readonly ('ball' | 'postL' | 'postR')[]): boolean {
+  const f = film[film.length - 1], z = Math.sign(f.ball[2]) * PITCH.halfLength;
+  return what.every(w => w === 'ball' ? inside(f, f.ball, 0.97) : [0, POSTS.crossbar + 3].every(y => inside(f, [(w === 'postL' ? -1 : 1) * POSTS.gap / 2, y, z], 0.97)));
+}

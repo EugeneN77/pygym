@@ -3,6 +3,11 @@ import { newAgent, type AgentState } from '../anim/animator';
 import { loadFalls } from '../anim/falls';
 import { loadAssets } from '../assets';
 import { createStage } from '../bench/stage';
+import { createMatchPicture } from '../game/picture';
+import { createSession } from '../game/session';
+import { IDLE } from '../sim/match';
+import type { MatchSetup } from '../sim/types';
+import { bot } from './bot';
 import type { Weather } from '../config/match';
 import { QUALITY } from '../config/quality';
 import { SHOTS, type CameraShot } from '../config/shots';
@@ -27,6 +32,14 @@ export async function clipScene(canvas: HTMLCanvasElement): Promise<void> {
       const stage = createStage(renderer, assets, false);
       stage.build({ preset: 'high', players: 30, weather });
       step = dt => stage.update(dt, SHOTS[shot], 1); draw = () => stage.draw();
+    },
+    /** A real match with an average person at the controls, from `from` seconds on. */
+    async play(seed: number, from: number, weather: Weather = 'floodlit', more: Partial<MatchSetup> = {}) {
+      const setup: MatchSetup = { seed, minutes: 3, difficulty: 'medium', nation: 'RSA', userKicks: true, autoplay: false, ...more };
+      const picture = createMatchPicture(renderer, assets, await loadFalls(assets.players), { setup, weather, quality: QUALITY.high }); picture.view.setSize(innerWidth, innerHeight);
+      const session = createSession({ setup, picture, input: () => ({ ...IDLE, ...bot(session.match) }) }); hooks.session = session; hooks.picture_ = picture;
+      while (session.match.state.time < from) session.frame(1 / 60);
+      step = dt => session.frame(dt); draw = () => picture.draw();
     },
     /** Three players from the side, going from a jog to a run. */
     side(weather: Weather, seconds: number, angle: 'side' | 'low' = 'side') {
@@ -62,7 +75,7 @@ export async function clipScene(canvas: HTMLCanvasElement): Promise<void> {
         const { centre = [0, 0.95, 0], radius = 1.25 } = scenes[scene].cast, way = VIEWS[scenes[scene].view], far = radius / Math.sin(FOV / 2 * Math.PI / 180) / Math.hypot(...way), [a] = show.agents;
         view.aim({ name: '', eye: [centre[0] + way[0] * far, Math.max(0.3, centre[1] + way[1] * far), centre[2] + way[2] * far], target: centre, fov: FOV, follow: true, focus: [centre[0], centre[2]] }, a.x, a.z);
         ball.mesh.visible = show.hasBall; if (show.hasBall) ball.place(show.ball, show.ball.subarray(3));
-        view.present(d, show.agents, show.animator);
+        view.choose(show.agents); view.present(d, show.animator);
       };
       draw = () => view.render();
       return long.reduce((sum, n) => sum + n, 0);

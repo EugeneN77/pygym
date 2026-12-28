@@ -13,6 +13,7 @@ import { planStadium } from '../world/stadiumPlan';
 import { GroundShadows } from './groundShadows';
 import { pickLevels } from './levels';
 import { createLighting } from './lighting';
+import type { MatchCamera } from './matchCamera';
 import { PlayerRenderer, type PlayerLook } from './players';
 import { createPost } from './post';
 import { createWeather } from './weather';
@@ -53,7 +54,7 @@ export function createMatchView(renderer: THREE.WebGLRenderer, assets: Assets, {
   };
 
   return {
-    scene, camera, animator, players,
+    scene, camera, animator, players, plan,
     setLooks(looks: readonly PlayerLook[]) { players.setLooks(looks); },
     /** Players who must stay sharp, such as the ball carrier. */
     setPriority(player: number, value: number) { priority[player] = value; },
@@ -69,10 +70,17 @@ export function createMatchView(renderer: THREE.WebGLRenderer, assets: Assets, {
       camera.lookAt(target); camera.updateMatrixWorld();
       focus.set(shot.focus[0] + ox, 0, shot.focus[1] + oz);
     },
+    /** Looks through the camera of the match. Move that on first. */
+    follow({ eye, target: at, fov, focus: sharp }: Pick<MatchCamera, 'eye' | 'target' | 'fov' | 'focus'>) {
+      camera.position.copy(eye); target.copy(at);
+      if (Math.abs(camera.fov - fov) > 1e-3) { camera.fov = fov; camera.updateProjectionMatrix(); }
+      camera.lookAt(target); camera.updateMatrixWorld(); focus.copy(sharp);
+    },
     /** Moves players, crowd and rain on by `dt` seconds. Aim the camera first. */
     update(dt: number, agents: readonly AgentState[]) { pick(agents); animator.update(dt, agents); present(dt, animator); },
-    /** The same for players that have their own animator, which has been moved on already. */
-    present(dt: number, agents: readonly AgentState[], from: Animator) { pick(agents); present(dt, from); },
+    /** The same in two parts, for whoever moves the players in between: how much detail each of them gets, and then the picture. */
+    choose(agents: readonly AgentState[]) { pick(agents); },
+    present(dt: number, from: Animator) { present(dt, from); },
     render() { post.render(); },
     dispose() { for (const part of [post, marks, players, effects, lighting, pitch, crowd, stadium]) part.dispose(); },
   };
