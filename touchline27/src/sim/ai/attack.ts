@@ -1,11 +1,11 @@
 /** The side with the ball: where the carrier runs, when they pass or kick, and the line that supports them. */
-import { minds, running } from '../../config/play';
+import { minds, running, shapes } from '../../config/play';
 import { PITCH } from '../../config/rules';
 import type { Skill } from '../../config/skill';
 import { clamp, hypot, wrapAngle } from '../../core/math';
 import { roll, type Stream } from '../../core/rng';
 import { timeTo } from '../chase';
-import { dir, holderOf } from '../flow';
+import { dir, holderOf, lawsOf, shirt } from '../flow';
 import { canRun } from '../movement';
 import { flightTime, pass, receiverOn } from '../passing';
 import type { MatchState, PlayerState, Side } from '../types';
@@ -79,18 +79,44 @@ function inLine(state: MatchState, q: PlayerState): boolean {
   return q.mode !== 'down' && q.mode !== 'bound' && q.mode !== 'held' && q.id !== ball.holder && q.id !== thrown?.to && !(ruck && (ruck.digger === q.id || ruck.who.includes(q.id)));
 }
 
+const forward = (p: PlayerState): boolean => p.shirt <= 8;
+/**
+ * In Fifteens, how far to the right of the ball somebody runs, negative to the left. Where there is more room the line goes: the
+ * fly-half, a pod of forwards close together, then the backs. On the other side it is a pod first, unless two backs are there.
+ */
+function placeAside(state: MatchState, p: PlayerState, x: number): number {
+  let forwards = 0, backs = 0, forwardsLeft = 0, backsLeft = 0; const open = x > 0 ? -1 : 1, fly = shirt(state, p.team, 10), flies = inLine(state, fly);
+  if (p === fly && flies) return open * shapes.first;
+  for (const q of state.players) if (q.team === p.team && q !== fly && q.shirt !== 9 && inLine(state, q)) { const before = Number(q.x < p.x || q.x === p.x && q.id < p.id); if (forward(q)) { forwards++; forwardsLeft += before; } else { backs++; backsLeft += before; } }
+  // Backs go where there is room, forwards half and half.
+  const share = (LINE + x) / (2 * LINE), someLeft = clamp(Math.round(backs * share), Math.min(1, backs), Math.max(0, backs - 1)), halfLeft = Math.round(forwards * (0.35 + 0.3 * share));
+  const mine = forward(p), n = mine ? forwardsLeft : backsLeft, split = mine ? halfLeft : someLeft, side = n < split ? -1 : 1;
+  const taken = Number(flies && side === open), inside = (side < 0 ? split - n - 1 : n - split) + (mine ? 0 : taken), pod = side < 0 ? halfLeft : forwards - halfLeft, wide = (side < 0 ? someLeft : backs - someLeft) + taken, first = wide > 1 ? 1 : 0;
+  const podFrom = first ? shapes.first + shapes.podApart * 1.6 : shapes.first, podTo = podFrom + shapes.podApart * Math.max(0, pod - 1);
+  const place = (k: number): number => first && k === 0 ? shapes.first : (pod ? podTo : podFrom - shapes.backsApart) + shapes.backsApart * (k + 1 - first);
+  // Everybody comes closer together if the touchline is near.
+  const room = LINE - 1 - side * x, most = wide > 0 ? place(wide - 1) : podTo, k = Math.min(1, room / most);
+  return side * k * (mine ? podFrom + shapes.podApart * inside : place(inside));
+}
+
 /** Runs in a line that is flat near the ball and deeper further out, on both sides of it as far as there is room. */
 export function support(state: MatchState, p: PlayerState): void {
   const { ball, players, pass: thrown, ruck, landing } = state, d = dir(p.team), c = thrown ? players[thrown.to] : holderOf(state);
   if (p.id === thrown?.to) { Object.assign(p.go, { x: p.x, z: p.z, vx: p.vx, vz: Math.abs(p.vz) > 2 ? p.vz : d * 5, pace: 1, chase: false }); return; }
   const x = ruck ? ruck.x : c ? c.x : landing ? landing.x : ball.x, z = ruck ? ruck.z : c ? c.z : landing ? landing.z : ball.z;
+  const still = ruck || !c, slope = still ? minds.deeperRuck : minds.deeper, near = still ? minds.behindRuck : minds.behind;
+  if (lawsOf(state).full) {
+    // The scrum-half is always near the ball.
+    const nine = p.shirt === 9, aside = nine ? 0 : placeAside(state, p, x), back = nine ? shapes.nine : near + shapes.deeper * Math.abs(aside), toZ = clamp(z - d * back, -DEAD, DEAD);
+    Object.assign(p.go, { x: clamp(x + aside, -LINE, LINE), z: toZ, vx: 0, vz: c && !ruck && Math.abs(toZ) < DEAD ? c.vz * 0.95 : 0, pace: ruck ? 0.75 : 1, chase: false }); return;
+  }
   // How many run further left and further right than this one.
   let left = 0, all = 0;
   for (const q of players) if (q.team === p.team && inLine(state, q)) { all++; if (q.x < p.x || q.x === p.x && q.id < p.id) left++; }
   // Places to the left of the ball: half of them, or as many as fit in.
   const room = (side: number) => Math.max(0, Math.floor((LINE - 1 + side * x) / minds.apart)), fits = room(1), fitsRight = room(-1);
   let lefts = clamp(Math.round(all / 2), all - fitsRight, fits); lefts = clamp(lefts, 0, all);
-  const n = left < lefts ? left - lefts : left - lefts + 1, aside = n * minds.apart, wide = Math.abs(aside), still = ruck || !c;
-  const back = still ? minds.behindRuck + minds.deeperRuck * wide : minds.behind + minds.deeper * wide, toZ = clamp(z - d * back, -DEAD, DEAD), vz = c && !ruck && Math.abs(toZ) < DEAD ? c.vz * 0.95 : 0;
+  const n = left < lefts ? left - lefts : left - lefts + 1, aside = n * minds.apart, wide = Math.abs(aside);
+  const back = near + slope * wide, toZ = clamp(z - d * back, -DEAD, DEAD), vz = c && !ruck && Math.abs(toZ) < DEAD ? c.vz * 0.95 : 0;
   Object.assign(p.go, { x: clamp(x + aside, -LINE, LINE), z: toZ, vx: 0, vz, pace: ruck ? 0.75 : 1, chase: false });
 }

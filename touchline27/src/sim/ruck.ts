@@ -37,11 +37,12 @@ const free = (p: PlayerState): boolean => p.mode === 'free' && p.onside;
 
 /** The nearest free player of a team who has no place in the ruck yet, or null if nobody is near enough. */
 function nearest(state: MatchState, r: Ruck, team: Team, x: number, z: number, within: number): PlayerState | null {
-  let best: PlayerState | null = null, least = within;
+  // In Fifteens it is work for forwards.
+  const { full } = lawsOf(state); let best: PlayerState | null = null, least = within;
   for (const p of state.players) {
     if (p.team !== team || !free(p) || r.who.includes(p.id) || r.digger === p.id) continue;
     // Whoever the user controls is left to them if there is somebody else.
-    const far = hypot(p.x - x, p.z - z) + (p.id === state.selected && !state.setup.autoplay ? 6 : 0);
+    const far = hypot(p.x - x, p.z - z) + (p.id === state.selected && !state.setup.autoplay ? 6 : 0) + (full && p.shirt > 8 ? rucks.backsLater : 0);
     if (far < least) { best = p; least = far; }
   }
   return best;
@@ -70,7 +71,7 @@ function rebind(state: MatchState, r: Ruck, n: number): void {
 function digger(state: MatchState, r: Ruck): number {
   const { x, z } = placeOf(r, HALF), p = nearest(state, r, r.team, x, z, Infinity);
   const half = state.players.find(q => q.team === r.team && q.shirt === 9 && free(q) && !r.who.includes(q.id));
-  return half && (!p || hypot(half.x - x, half.z - z) < hypot(p.x - x, p.z - z) + rucks.halfLater) ? half.id : p ? p.id : -1;
+  return half && (!p || hypot(half.x - x, half.z - z) < hypot(p.x - x, p.z - z) + (lawsOf(state).full ? rucks.halfLaterXV : rucks.halfLater)) ? half.id : p ? p.id : -1;
 }
 
 /** A tackle has come to an end with the ball on the ground. */

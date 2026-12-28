@@ -1,13 +1,13 @@
 /** The side without the ball: a line that moves up, somebody behind it, and those who go for the carrier or a free ball. */
-import { minds, passes, tackles } from '../../config/play';
+import { minds, passes, shapes, tackles } from '../../config/play';
 import { PITCH } from '../../config/rules';
 import { clamp, hypot } from '../../core/math';
 import { roll, type Stream } from '../../core/rng';
 import { markBall, timeTo } from '../chase';
-import { dir, holderOf, other, shirt } from '../flow';
+import { dir, holderOf, lawsOf, other, shirt } from '../flow';
 import { tryIntercept } from '../passing';
 import { attemptTackle } from '../tackling';
-import type { MatchState, PlayerState } from '../types';
+import type { MatchState, PlayerState, Team } from '../types';
 
 const LINE = PITCH.halfWidth - 2;
 const ready = (state: MatchState, q: PlayerState): boolean => (q.mode === 'free' || q.mode === 'busy') && q.onside && !(state.ruck && state.ruck.who.includes(q.id));
@@ -43,6 +43,17 @@ function sweeper(state: MatchState, team: PlayerState['team']): number {
   return deepest;
 }
 
+const back: number[] = [];
+/** Who stays back for a kick, the last one first: the sweeper, and in Fifteens the wing further from the ball, unless their own line is near. */
+export function backThree(state: MatchState, team: Team): readonly number[] {
+  back.length = 0; back.push(sweeper(state, team)); if (!lawsOf(state).full) return back;
+  const { x, z } = markBall(state), away = x > 0 ? -1 : 1, d = dir(team), left = shirt(state, team, 11), right = shirt(state, team, 14);
+  // Whoever is on that side, or on their way back already.
+  const wing = (left.x - right.x) * away + (right.z - left.z) * d > 0 ? left : right;
+  if (PITCH.halfLength + z * d > shapes.wingDrops && wing.id !== back[0] && ready(state, wing)) back.push(wing.id);
+  return back;
+}
+
 /** Steps into a pass that comes by. */
 function stepIn(state: MatchState, p: PlayerState, rng: Stream): boolean {
   const { pass, ball } = state;
@@ -63,7 +74,7 @@ function dive(state: MatchState, p: PlayerState, c: PlayerState): boolean {
 export function defend(state: MatchState, p: PlayerState, rng: Stream): void {
   const { players, ruck } = state, d = dir(other(p.team)), c = holderOf(state);
   if (stepIn(state, p, rng) || c && dive(state, p, c)) return;
-  const { x, z, vz } = markBall(state), last = sweeper(state, p.team), past = (z - p.z) * d > 0.5;
+  const { x, z, vz } = markBall(state), full = lawsOf(state).full, [last, wing = -1] = backThree(state, p.team), past = (z - p.z) * d > 0.5;
   if (!ruck) {
     const { sooner, time } = raceOf(state, p, last); let between = 0;
     for (const q of players) if (q.team === p.team && q.id !== last && ready(state, q) && (q.z - z) * d > 0.5 && Math.abs(q.x - x) < 12) between++;
@@ -71,11 +82,12 @@ export function defend(state: MatchState, p: PlayerState, rng: Stream): void {
     // The sweeper waits for as long as there is a line in front.
     if (p.id !== last ? first || second || past && c !== null : between === 0 && time < minds.sweeperGoes || first && time < 0.7) { goAfter(state, p); return; }
   }
-  if (p.id === last) { Object.assign(p.go, { x: clamp(x * 0.85, -LINE, LINE), z: clamp(z + d * minds.sweeps, -PITCH.halfLength + 1, PITCH.halfLength - 1), vx: 0, vz: ruck ? 0 : vz, pace: 1, chase: false }); return; }
+  if (p.id === last) { Object.assign(p.go, { x: clamp(x * 0.85, -LINE, LINE), z: clamp(z + d * (full ? shapes.sweeps : minds.sweeps), -PITCH.halfLength + 1, PITCH.halfLength - 1), vx: 0, vz: ruck ? 0 : vz, pace: 1, chase: false }); return; }
+  if (p.id === wing) { Object.assign(p.go, { x: clamp(-Math.sign(x || 1) * shapes.wingAside, -LINE, LINE), z: clamp(z + d * shapes.wingBack, -PITCH.halfLength + 1, PITCH.halfLength - 1), vx: 0, vz: ruck ? 0 : vz, pace: 1, chase: false }); return; }
   let left = 0, all = 0, depth = 0;
-  for (const q of players) if (q.team === p.team && q.id !== last && ready(state, q)) { all++; depth += q.z * d; if (q.x < p.x || q.x === p.x && q.id < p.id) left++; }
+  for (const q of players) if (q.team === p.team && q.id !== last && q.id !== wing && ready(state, q)) { all++; depth += q.z * d; if (q.x < p.x || q.x === p.x && q.id < p.id) left++; }
   const apart = Math.min(minds.lineApart, 2 * LINE / Math.max(1, all - 1)), half = apart * (all - 1) / 2, middle = clamp(x, half - LINE, LINE - half), goal = PITCH.halfLength - 0.5;
   const line = clamp((z + d * (ruck ? minds.lineGapRuck : minds.lineGap)) * d, -goal, goal) * d, late = (p.z - line) * d < -1;
-  // Those behind the others hurry, those ahead of them wait.
-  Object.assign(p.go, { x: middle + (left - (all - 1) / 2) * apart, z: line, vx: 0, vz: ruck ? 0 : clamp(vz, -2, 2) * 0.5, pace: ruck || late ? 0.95 : clamp(minds.lineUp + minds.together * (p.z * d - depth / Math.max(1, all)), 0.35, 1), chase: false });
+  // Those behind the others hurry, those ahead of them wait. In a short match they give the user more time.
+  Object.assign(p.go, { x: middle + (left - (all - 1) / 2) * apart, z: line, vx: 0, vz: ruck ? 0 : clamp(vz, -2, 2) * 0.5, pace: (ruck || late ? 0.95 : clamp(minds.lineUp + minds.together * (p.z * d - depth / Math.max(1, all)), 0.35, 1)) * (full && state.setup.minutes <= shapes.shortMatch ? shapes.shortPace : 1), chase: false });
 }

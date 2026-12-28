@@ -1,13 +1,15 @@
 /** Situations in Fifteens for the tests of the rules. */
 import { hypot } from '../../../src/core/math';
-import { shirt } from '../../../src/sim/flow';
+import { backThree } from '../../../src/sim/ai/defence';
+import { enter, other, shirt } from '../../../src/sim/flow';
 import { createMatch, IDLE } from '../../../src/sim/match';
+import { receiverOn } from '../../../src/sim/passing';
 import { goOnWith } from '../../../src/sim/restarts';
 import { enterRuck } from '../../../src/sim/ruck';
 import { scoreTry } from '../../../src/sim/scoring';
 import { PITCH } from '../../../src/config/rules';
 import type { Format } from '../../../src/config/laws';
-import type { Match, MatchSetup, MatchState } from '../../../src/sim/types';
+import type { Match, MatchSetup, MatchState, PlayerState } from '../../../src/sim/types';
 import { openPlayWith, playUntil } from './drive';
 
 export const XV: MatchSetup = { format: 'fifteens', seed: 27, minutes: 5, difficulty: 'medium', nation: 'RSA', userKicks: true };
@@ -50,3 +52,51 @@ export function conversionRunsOut(format: Format): number {
 export function conversionFrom(x: number, team: 0 | 1 = 0): Match { const m = carrier(openIn('fifteens'), team, 11, x, team ? 51 : -51); scoreTry(m.state, shirt(m.state, team, 11)); return playUntil(m, s => s.phase === 'conversion', 10); }
 /** A set piece or restart with everybody in place. */
 export function pieceAt(kind: Parameters<typeof goOnWith>[1]['kind'], x: number, z: number, team: 0 | 1 = 0, format: Format = 'fifteens'): Match { const m = openIn(format); goOnWith(m.state, { kind, team, x, z, in: 0 }); m.step(IDLE); return m; }
+
+/** A ruck in the middle of play, once everybody has found their place. */
+export function ruckAt(x: number, z: number, team: 0 | 1 = 0, minutes = 80): Match {
+  const m = xv({ minutes, autoplay: true, userKicks: team === 0 }), { state } = m; state.next = null; goOnWith(state, { kind: 'freeKick', team, x, z, in: 0 }); state.next = null; enter(state, 'open');
+  const d = team ? -1 : 1, p = shirt(state, team, 12), q = shirt(state, team ? 0 : 1, 12); Object.assign(p, { x, z: z - 5 * d, vx: 0, vz: 0, mode: 'down', busy: 5, rise: 1 }); Object.assign(q, { x, z: z - 6 * d, mode: 'down', busy: 5, rise: 1 });
+  Object.assign(state.ball, { holder: p.id, last: p.id, state: 'held' }); state.attacking = team;
+  enterRuck(state, { carrier: p.id, tackler: q.id, second: -1, hit: 'hitFrontWaist', secondHit: null, time: 1, joined: 0, speed: 5, wayX: 0, wayZ: -d, from: [0, 0, 0], secondFrom: [0, 0, 0], offloaded: false, quality: 0.5 });
+  // They start from places that are good for something else.
+  for (let t = 0; t < 4; t += 1 / 60) { state.ruck!.time = 1; m.step(IDLE); }
+  return m;
+}
+interface Moment { forwards: { aside: number; behind: number }; backs: { aside: number; behind: number }; open: number; gap: number; back: number; ahead: number; digger: number }
+/** What a computer match looks like at each ruck, at the moment when it is decided. */
+export function moments(seed: number): Moment[] {
+  const m = createMatch(AUTO_XV(seed, 10)), { state } = m, all: Moment[] = []; let told = false;
+  while (state.phase !== 'fullTime') {
+    m.step(IDLE); const r = state.ruck; if (!r || r.winner === null) { told = false; continue; } if (told) continue; told = true;
+    if (r.winner !== r.team || state.phaseCount < 2) continue;
+    const d = r.team ? -1 : 1, theirs = other(r.team), of = (who: (n: number) => boolean) => { const some = state.players.filter(p => p.team === r.team && p.mode === 'free' && p.id !== r.digger && who(p.shirt)), mean = (f: (p: PlayerState) => number) => some.reduce((s, p) => s + f(p), 0) / some.length; return { aside: mean(p => Math.abs(p.x - r.x)), behind: mean(p => (p.z - r.z) * d) }; };
+    const out = new Set(backThree(state, theirs)), xs = state.players.filter(p => p.team === theirs && p.mode === 'free' && !out.has(p.id) && (r.z - p.z) * d < 9).map(p => p.x).sort((a, b) => a - b), to = receiverOn(state, r.x * d > 0 ? 'L' : 'R', state.players[r.digger]);
+    all.push({ forwards: of(n => n <= 8), backs: of(n => n > 9), open: to < 0 ? 0 : state.players[to].shirt, gap: Math.max(...xs.slice(1).map((x, i) => x - xs[i])), back: state.players.filter(p => p.team === theirs && (r.z - p.z) * d > 9).length, ahead: -r.z * d, digger: state.players[r.digger].shirt });
+  }
+  return all;
+}
+export const median = (all: number[]): number => all.slice().sort((a, b) => a - b)[all.length >> 1];
+/** Computer matches: kicks from the own half that are not from the own 22, and how many of them go straight out. */
+export function kicksForGround(): { all: number; out: number } {
+  let all = 0, out = 0;
+  for (let seed = 1; seed <= 3; seed++) {
+    const m = createMatch(AUTO_XV(seed, 10)), { state } = m;
+    for (let from = 0, bounced = true, flying = false; state.phase !== 'fullTime';) {
+      m.step(IDLE); const { kick, ball } = state;
+      if (kick?.launched && !flying && !kick.restart && kick.kind === 'punt' && !state.lastPlay) { const z = kick.fromZ * (state.players[kick.by].team ? -1 : 1); if (z > 0 && z < 28) { all++; from = 1; bounced = false; } }
+      flying = !!kick?.launched; if (ball.bounces > 0) bounced = true;
+      if (from && state.events.some(e => e.type === 'setPiece' && e.kind === 'lineout')) { if (!bounced) out++; from = 0; } else if (from && ball.holder >= 0) from = 0;
+    }
+  }
+  return { all, out: out / all };
+}
+/** Metres a second at which the defence comes up while a carrier stands still, away from the ball. */
+export function lineSpeed(minutes: number): number {
+  const m = ruckAt(0, 10, 0, minutes), { state } = m; state.ruck!.winner = 0; playUntil(m, s => s.phase === 'open' && s.ball.holder >= 0, 5);
+  const c = state.players[state.ball.holder]; c.z += 12; const out = new Set(backThree(state, 1)), wide = state.players.filter(p => p.team === 1 && !out.has(p.id) && Math.abs(p.x - c.x) > 12), before = wide.map(p => p.z); let t = 0;
+  for (; t < 2; t += 1 / 60) { c.thinks = 9; Object.assign(c.go, { x: c.x, z: c.z, vx: 0, vz: 0, chase: false }); state.heldFor = 0; m.step(IDLE); }
+  return wide.reduce((s, p, i) => s + p.z - before[i], 0) / wide.length / t;
+}
+/** Milliseconds a step of the rules takes on average over a match. */
+export function stepCostXV(): number { const m = createMatch(AUTO_XV(4, 5)); let n = 0; const began = performance.now(); while (m.state.phase !== 'fullTime') { m.step(IDLE); n++; } return (performance.now() - began) / n; }

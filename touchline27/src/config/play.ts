@@ -111,7 +111,9 @@ export const rucks = defineConfig('rucks', {
   /** How many of each side come without being called, and from how far. */
   attackers: 2, defenders: 1, from: 16,
   /** A scrum-half this much further away than the nearest player leaves the ball to them. */
-  halfLater: 8,
+  halfLater: 8, halfLaterXV: 16,
+  /** In Fifteens a back this much nearer than a forward leaves the ruck to them. */
+  backsLater: 7,
   /** Somebody this close to their place takes it. */
   takes: 0.6,
   /** Whoever has won it for the other side bends down for it this far away. */
@@ -123,7 +125,7 @@ export const rucks = defineConfig('rucks', {
   /** Support that gets there within this many seconds is waited for. */
   waits: 0.6,
 }, {
-  keep: [0.3, 1], byStrength: [0, 1], byTackle: [0, 0.5], least: [0, 0.4], most: [0.6, 1], arrival: [0.5, 3], tap: [0, 1.5], attackers: [0, 3], defenders: [0, 3], from: [4, 40], halfLater: [0, 40], takes: [0.2, 1.2], bends: [0.3, 1], round: [1, 3], jam: [1, 6], waits: [0, 1.5],
+  keep: [0.3, 1], byStrength: [0, 1], byTackle: [0, 0.5], least: [0, 0.4], most: [0.6, 1], arrival: [0.5, 3], tap: [0, 1.5], attackers: [0, 3], defenders: [0, 3], from: [4, 40], halfLater: [0, 40], halfLaterXV: [0, 40], backsLater: [0, 30], takes: [0.2, 1.2], bends: [0.3, 1], round: [1, 3], jam: [1, 6], waits: [0, 1.5],
 });
 
 /** Kicks from the hand. Metres, seconds, degrees, shares. */
@@ -182,6 +184,20 @@ export const scoring = defineConfig('scoring', {
 }, {
   dives: [1, 9], near: [0, 10], spread: [1, 10], byWidth: [0, 1], wild: [1, 4], byGoal: [0, 0.02], pointer: [1, 8], pointerByGoal: [0, 0.03], speed: [10, 30], height: [3.5, 15], watch: [0, 5], steadies: [0.5, 10],
 });
+
+/** How fifteen people spread out. Metres, shares of top speed or of all cases. */
+export const shapes = defineConfig('shapes', {
+  /** The first runner on each side of the ball, and between forwards in a pod and between backs. */
+  first: 5.5, podApart: 2.6, backsApart: 8.5,
+  /** How much further back each metre to the side is, and how far behind the ball the scrum-half follows it. */
+  deeper: 0.28, nine: 4,
+  /** Shirt 15 stays this far behind the ball. The wing further from it stays so far back and aside, until it is this near to their own line. */
+  sweeps: 20, wingBack: 13, wingAside: 19, wingDrops: 30,
+  /** After more phases than this in the own half a back kicks for ground, in this share of the decisions they take. */
+  patience: 1, kicksGround: 0.4,
+  /** In a match of so many minutes or less the line comes up at this share of its pace. */
+  shortMatch: 10, shortPace: 0.85,
+}, { first: [2, 10], podApart: [1.2, 6], backsApart: [4, 14], deeper: [0, 1], nine: [1, 10], sweeps: [8, 35], wingBack: [5, 30], wingAside: [5, 32], wingDrops: [0, 100], patience: [0, 10], kicksGround: [0, 1], shortMatch: [0, 80], shortPace: [0.4, 1] });
 
 /** What the user controls. */
 export const control = defineConfig('control', {

@@ -1,8 +1,8 @@
 /** When the computer kicks out of the hand, and where to. */
-import { minds } from '../../config/play';
+import { minds, shapes } from '../../config/play';
 import { PITCH } from '../../config/rules';
 import { roll, type Stream } from '../../core/rng';
-import { dir, inOwn22, other } from '../flow';
+import { dir, inOwn22, lawsOf, other } from '../flow';
 import { ready, startKick } from '../kicking';
 import { canRun } from '../movement';
 import type { MatchState, PlayerState } from '../types';
@@ -20,9 +20,11 @@ export function endIt(state: MatchState, p: PlayerState): boolean {
 /** Kicks if they are stuck: long out of the own 22, and now and then a chip over the line in front of them. `time` is how soon somebody will have them. */
 export function kickAway(state: MatchState, p: PlayerState, time: number, rng: Stream): void {
   const d = dir(p.team), deep = inOwn22(p.team, p.z);
-  if (time > minds.caughtIn * 1.4 || time < 0.35 || PITCH.halfLength - p.z * d < minds.noKick) return;
-  if (!ready(state) || roll(rng) >= (deep ? minds.kicksDeep : minds.chips)) return;
+  // In Fifteens a back who gets nowhere in the own half has it kicked long before that.
+  const ground = !deep && lawsOf(state).full && p.shirt >= 9 && p.z * d < 0 && state.phaseCount > shapes.patience;
+  if (time > minds.caughtIn * 1.4 && !ground || time < 0.35 || PITCH.halfLength - p.z * d < minds.noKick) return;
+  if (!ready(state) || roll(rng) >= (deep ? minds.kicksDeep : ground ? shapes.kicksGround : minds.chips)) return;
   // Long ones go towards the nearer touchline, to come down in the field.
-  if (deep) startKick(state, 'punt', Math.sign(p.x || 1) * (0.2 + 0.4 * roll(rng)) * (Math.abs(p.x) > 22 ? 0.2 : 1), 0.7 + 0.3 * roll(rng));
+  if (deep || ground) startKick(state, 'punt', Math.sign(p.x || 1) * (0.2 + 0.4 * roll(rng)) * (Math.abs(p.x) > 22 ? 0.2 : 1), 0.7 + 0.3 * roll(rng));
   else startKick(state, 'chip', (roll(rng) - 0.5) * 0.8, 0.05 + 0.15 * roll(rng));
 }
