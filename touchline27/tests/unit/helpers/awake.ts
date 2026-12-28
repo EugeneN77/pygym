@@ -1,6 +1,6 @@
 /** Whether somebody who goes to ground looks like a person who is awake: what the head, the arms and the ball do on the way down and on the turf. */
 import type { Carry } from '../../../src/anim/animator';
-import { COUNT, PART, shapeOf } from '../../../src/anim/bodyShape';
+import { closest, COUNT, PART, shapeOf } from '../../../src/anim/bodyShape';
 import type { Falls } from '../../../src/anim/falls';
 import { timing } from '../../../src/config/timing';
 import { HITS, paceAfterHit, type HitId } from '../../../src/core/hits';
@@ -18,16 +18,34 @@ export interface Down {
   handUp: number;
   /** How long a foot is more than 0.3 m above the hips, seconds. */
   feetUp: number;
+  /** Height of the higher ankle over whatever is below it, 1.8 s after the fall began, metres. A leg that lies on the other player does not hang. */
+  hangs: number;
   /** Furthest that the middle of the ball gets from the middle of the chest, metres. */
   ball: number; ballAt: string;
   /** How far the head and the chest move in the last second and a half of lying there, metres, and the longest time that neither does, seconds. */
   headStirs: number; chestStirs: number; frozen: number;
 }
+/** How high an ankle is over the turf, or over the highest thing below it that is not its own leg. 0 when the leg lies on somebody else. */
+function hanging(r: PairRun, i: number, side: 'L' | 'R'): number {
+  const [x, y, z] = r.joint(i, `foot${side}`), own = [PART[`calf${side}`], PART[`foot${side}`]], mine = shapeOf(shapes, r.animator, i), near = new Float64Array(6); let under = 0;
+  for (const n of [0, 1]) {
+    const e = shapeOf(shapes, r.animator, n), { radius } = shapes[r.animator.build(n)];
+    for (let k = 0; k < COUNT; k++) {
+      if (n === i && own.includes(k)) continue;
+      if (n !== i) for (const part of [PART[`thigh${side}`], ...own]) { closest(mine, part * 6, e, k * 6, near); if (near[1] > 0.5 && near[3] < radius[k] + shapes[r.animator.build(i)].radius[part] + 0.02) return 0; }
+      for (let u = 0; u <= 1; u += 0.1) {
+        const [px, py, pz] = [0, 1, 2].map(c => e[k * 6 + c] * (1 - u) + e[k * 6 + 3 + c] * u);
+        if (Math.hypot(px - x, pz - z) < radius[k] + 0.06 && py < y) under = Math.max(under, py + radius[k]);
+      }
+    }
+  }
+  return y - under;
+}
 export interface DownSetup { carry?: Carry; carrier?: number; tackler?: number; physics?: Falls | null }
 /** A hit, the fall of both, and three seconds of lying there: the carrier, then the tackler. */
 export function goingDown(id: HitId, speed: number, { carry = 'both', carrier = 3, tackler = 3, physics = falls }: DownSetup = {}): [Down, Down] {
   const dt = 1 / 60, r = new PairRun(id, carrier, tackler, speed, { carry }), h = HITS[id], v = new Float64Array(3), ball = new Float64Array(7);
-  const out = [0, 1].map((): Down => ({ skullDown: 0, skullLying: 9, droops: -9, handUp: -9, feetUp: 0, ball: 0, ballAt: '', headStirs: 0, chestStirs: 0, frozen: 0 })) as [Down, Down];
+  const out = [0, 1].map((): Down => ({ skullDown: 0, skullLying: 9, droops: -9, handUp: -9, feetUp: 0, hangs: 0, ball: 0, ballAt: '', headStirs: 0, chestStirs: 0, frozen: 0 })) as [Down, Down];
   r.animator.setFalls(physics);
   while (r.time < timing.fallAfter - 1e-6) r.step(dt);
   let far = 0; for (let t = r.time; t < 3; t += dt) far += paceAfterHit(speed, t + dt / 2) * dt;
@@ -44,6 +62,7 @@ export function goingDown(id: HitId, speed: number, { carry = 'both', carrier = 
       r.animator.bone(i, BONE.spine4, chest);
       if (room < 0.01) o.skullDown += dt;
       if (Math.max(r.joint(i, 'footL')[1], r.joint(i, 'footR')[1]) > r.joint(i, 'pelvis')[1] + 0.3) o.feetUp += dt;
+      if (t > 1.8 && t < 1.8 + dt) o.hangs = Math.max(hanging(r, i, 'L'), hanging(r, i, 'R'));
       if (t > 1.5) {
         o.skullLying = Math.min(o.skullLying, room);
         const neck = r.joint(i, 'neck1'), head = r.joint(i, 'head'), long = Math.hypot(head[0] - neck[0], head[1] - neck[1], head[2] - neck[2]);

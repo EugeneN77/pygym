@@ -27,6 +27,12 @@ test('legs come down with the body and do not fly up behind it', () => {
   expect(all.reduce((sum, d) => sum + d.up, 0) / all.length).toBeLessThan(0.02); expect(worst.up, worst.who).toBeLessThan(0.5);
 });
 
+test.each(HIT_IDS)('after %s nobody lies there with a leg in the air', id => {
+  const all = (gridOf(Object.values(CASTS), [2, 5, 9]) as [[Carry, number, number], number][]).flatMap(([[carry, carrier, tackler], speed]) =>
+    goingDown(id, speed, { carry, carrier, tackler }).map((d, i) => ({ hangs: d.hangs, who: `${speed} m/s, builds ${carrier} and ${tackler}, ${i ? 'tackler' : 'carrier'}` })));
+  expect(all.filter(d => d.hangs > 0.26).map(d => `${d.who}: ${d.hangs.toFixed(2)} m`)).toEqual([]);
+});
+
 test.each(gridOf(HIT_IDS, ['both', 'none']) as [HitId, Carry][])('after %s, with %s hands on the ball, both are awake without physics too', (id, carry) => {
   goingDown(id, 6, { carry, physics: null }).forEach((d, i) => {
     const told = `${i ? 'tackler' : 'carrier'}: ${JSON.stringify(d)}`;

@@ -11,6 +11,7 @@ import { glances, heaves } from './life';
 import type { PlayerPack } from './playerPack';
 import { armLimbs } from './reach';
 import { frameOf, holdArm, hugOf, legDown, liftHead, lowness, readyArm, straightBack, type Frame } from './reflex';
+import { Settling } from './settle';
 import { BONE, BONES } from './skeleton';
 
 type Physics = typeof Rapier;
@@ -173,6 +174,8 @@ interface Slot {
   low: number;
   /** Seconds since the player went down, for breath and glances, and what those do now: metres up and radians round. */
   life: number; heaves: number; glances: number;
+  /** How fast each leg that was left in the air comes down once the body lies still, radians a second, −1 when it lies. */
+  lowers: Float64Array;
 }
 
 /** Positions of the pivot between two parts that have more bones between them than the physics: the middle of the bend. */
@@ -208,6 +211,7 @@ export class Falls {
   private readonly posts: Post[] = [];
   private readonly shapes: BodyShapes;
   private readonly builds: Build[];
+  private readonly settling: Settling;
   /** How far the physics is ahead of what is shown, seconds. */
   private ahead = 0;
   /** Seconds since the last update. */
@@ -227,8 +231,9 @@ export class Falls {
       for (let k = 0; k < COUNT; k++) volume += Math.PI * radius[k] ** 2 * (Math.hypot(...[0, 1, 2].map(c => ends[k * 6 + 3 + c] - ends[k * 6 + c])) + 4 / 3 * radius[k]);
       return { bind, joints: jointsOf(bind), weight: volume * DENSITY, frame: frameOf(bind) };
     });
+    this.settling = new Settling(this.shapes, this.builds.map(b => b.joints), MAX_FALLS);
     this.slots = Array.from({ length: MAX_FALLS }, () => ({
-      agent: -1, state: 'free', bodies: [], joints: [], ball: null, clasp: null, reach: new Float64Array(JOINTS * 6), build: 0, time: 0, still: 0, toX: 0, toZ: 0, at: new Float64Array(COUNT * 3), turn: new Float64Array(COUNT * 4), atWas: new Float64Array(COUNT * 3),
+      agent: -1, state: 'free', bodies: [], joints: [], ball: null, clasp: null, reach: new Float64Array(JOINTS * 6), lowers: new Float64Array(2), build: 0, time: 0, still: 0, toX: 0, toZ: 0, at: new Float64Array(COUNT * 3), turn: new Float64Array(COUNT * 4), atWas: new Float64Array(COUNT * 3),
       turnWas: new Float64Array(COUNT * 4), speed: new Float64Array(COUNT * 3), spin: new Float64Array(COUNT * 3), aim: new Float64Array(COUNT * 4), heart: new Float64Array(COUNT * 3), pivot: new Float64Array(JOINTS * 3), drawn: new Float64Array(COUNT * 4), first: new Float64Array(N * 4), arms: new Float64Array(16), hug: new Float64Array(16), hugs: 0, keeps: 0, acts: false, holds: new Int16Array(2).fill(-1), part: new Uint8Array(2), spot: new Float64Array(6), grasp: new Float64Array(2), held: new Float64Array(16), low: 0, life: 0, heaves: 0, glances: 0,
     }));
     this.reset();
@@ -312,7 +317,7 @@ export class Falls {
       for (let c = 0; c < 3; c++) s.spin[k * 3 + c] = t[4 + c] * fit;
       mx += s.speed[k * 3] * share; mz += s.speed[k * 3 + 2] * share;
     }
-    s.atWas.set(s.at); s.turnWas.set(s.turn); s.drawn.set(s.turn); s.holds.fill(-1); s.grasp.fill(0); s.acts = false; s.hugs = s.keeps = s.low = s.life = s.heaves = s.glances = 0;
+    s.atWas.set(s.at); s.turnWas.set(s.turn); s.drawn.set(s.turn); s.holds.fill(-1); s.grasp.fill(0); s.lowers.fill(0); s.acts = false; s.hugs = s.keeps = s.low = s.life = s.heaves = s.glances = 0;
     ARMS.forEach(([upper, fore], side) => { this.seen(s.turn, PART.chest * 4, upper * 4, 0); this.seen(s.turn, PART.chest * 4, fore * 4, 4); s.arms.set(t.subarray(0, 8), side * 8); });
     for (let k = 0; k < COUNT; k++) {
       const e = k * 6, x = ends[e + 3] - ends[e], y = ends[e + 4] - ends[e + 1], z = ends[e + 5] - ends[e + 2], long = Math.max(0.01, hypot(x, y, z)), S = k * 3, Q = k * 4;
@@ -415,6 +420,12 @@ export class Falls {
   /** Somebody who is down gets their breath back and looks about. */
   private live(s: Slot, dt: number): void {
     s.life += dt; s.heaves = heaves(s.life); s.glances = glances(s.agent, s.life);
+    if (s.state !== 'resting' || !this.settling.lower(s, s.lowers, this.slots, dt)) return;
+    const { vec, quat } = this;
+    for (const leg of LEGS_OF) for (const k of leg) {
+      vec.x = s.at[k * 3]; vec.y = s.at[k * 3 + 1]; vec.z = s.at[k * 3 + 2]; s.bodies[k].setTranslation(vec, false);
+      quat.x = s.turn[k * 4]; quat.y = s.turn[k * 4 + 1]; quat.z = s.turn[k * 4 + 2]; quat.w = s.turn[k * 4 + 3]; s.bodies[k].setRotation(quat, false);
+    }
   }
 
   private tick(): void {
