@@ -5,6 +5,7 @@ import { timing } from '../config/timing';
 import { chooseHit, HITS, paceAfterHit, SLIDE, type HitId } from '../core/hits';
 import { clamp, hypot, smooth, wrapAngle } from '../core/math';
 import { between, chance, emit, enter } from './flow';
+import { ballGone } from './kicking';
 import { enterRuck } from './ruck';
 import type { Hold, MatchState, PlayerState } from './types';
 
@@ -35,8 +36,8 @@ export function attemptTackle(state: MatchState, p: PlayerState, manual: boolean
   const { ball, hold } = state, c = ball.holder < 0 ? null : state.players[ball.holder], reach = tackles.reach + (manual ? tackles.reachMore : 0);
   const gap = c ? hypot(c.x - p.x, c.z - p.z) : Infinity;
   // Whoever is passing has got rid of the ball before anybody gets there.
-  const there = c !== null && gap <= reach && !(state.pass && state.pass.by === c.id);
-  if (there && state.phase === 'open' && c.mode === 'free') {
+  const there = c !== null && gap <= reach && !(state.pass && state.pass.by === c.id) && !(state.kick && state.kick.by === c.id && ballGone(state.kick));
+  if (there && state.phase === 'open' && (c.mode === 'free' || c.act === 'kick')) {
     if (chance(state, 'tackle') < chanceOf(p, c, gap, reach)) { begin(state, p, c); return 'hit'; }
     dive(state, p); beat(state, p, c); return 'miss';
   }
@@ -57,7 +58,7 @@ function begin(state: MatchState, p: PlayerState, c: PlayerState): void {
     carrier: c.id, tackler: p.id, second: -1, hit, secondHit: null, time: 0, joined: 0, speed, wayX: moves ? c.vx / speed : Math.sin(c.facing), wayZ: moves ? c.vz / speed : -Math.cos(c.facing),
     from: seenBy(c, p), secondFrom: [0, 0, 0], offloaded: false, quality: clamp(0.4 + 0.01 * (p.tackle - 70) + (HITS[hit].side === 'front' ? 0.15 : 0), 0, 1),
   };
-  seize(c); seize(p); state.power = 0; state.stats.tackles[p.team]++;
+  seize(c); seize(p); state.power = 0; state.kick = null; state.stats.tackles[p.team]++;
   emit(state, { type: 'hit', carrier: c.id, tackler: p.id, hit, speed }); enter(state, 'tackle');
 }
 function join(state: MatchState, hold: Hold, p: PlayerState, c: PlayerState): void {

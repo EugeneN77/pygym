@@ -7,7 +7,7 @@ import { HOLDS } from '../core/holds';
 import { clamp, hypot, wrapAngle } from '../core/math';
 import { gather } from './ball';
 import { across, chance, emit, enter, other, STEP } from './flow';
-import { canRun } from './movement';
+import { canRun, runTo } from './movement';
 import { flightTime, receiverOn } from './passing';
 import type { Hold, MatchState, PlayerState, Ruck, Side, Team } from './types';
 
@@ -78,13 +78,6 @@ export function commit(state: MatchState, team: Team): boolean {
   if (state.phase !== 'ruck' || !r || !canCommit(r, team)) return false;
   r.committed[team] = true; r.strength[team] += rucks.tap; call(state, r, team);
   return true;
-}
-
-/** Runs to a place and slows down in time. */
-function runTo(p: PlayerState, x: number, z: number, facing: number): number {
-  const dx = x - p.x, dz = z - p.z, far = hypot(dx, dz), pace = Math.min(canRun(p), 1 + far * 3.2);
-  p.wishX = dx / (far || 1) * pace; p.wishZ = dz / (far || 1) * pace; p.look = facing;
-  return far;
 }
 
 /** One step for everybody who is in the ruck or on the way there. Says how long the last of those takes who still matter. */

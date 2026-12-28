@@ -1,4 +1,5 @@
 /** Phases, the end of play and the small things that every part of the rules needs. */
+import { PITCH } from '../config/rules';
 import { roll } from '../core/rng';
 import type { MatchState, Phase, PlayerState, SimEvent, Side, StreamName, Team } from './types';
 
@@ -10,6 +11,10 @@ export const dir = (team: Team): -1 | 1 => (team === 0 ? -1 : 1);
 export const other = (team: Team): Team => (team === 0 ? 1 : 0);
 /** Which way across the pitch a side is for a team that faces the way it attacks. */
 export const across = (team: Team, side: Side): -1 | 1 => ((side === 'L') === (team === 0) ? -1 : 1);
+/** Whether a place is behind the team's own 22 m line. */
+export const inOwn22 = (team: Team, z: number): boolean => -z * dir(team) >= PITCH.twentyTwo;
+/** Whether a place is in the team's own in-goal. */
+export const inOwnGoal = (team: Team, z: number): boolean => -z * dir(team) > PITCH.halfLength;
 /** Heading of a player who looks where their team attacks. */
 export const onward = (team: Team): number => (team === 0 ? 0 : Math.PI);
 
@@ -25,7 +30,7 @@ export function enter(state: MatchState, phase: Phase): void { state.phase = pha
 /** Play has come to a stop. Ends the half if time is up, and nothing else does. */
 export function endPlay(state: MatchState): void {
   if (!state.lastPlay) return;
-  state.restart = null; state.meter = null; state.landing = null; state.queued = null; state.power = 0;
+  state.restart = state.next = state.setPiece = null; state.meter = null; state.landing = null; state.queued = null; state.power = 0;
   const done = state.half === 2;
   enter(state, done ? 'fullTime' : 'halfTime'); emit(state, { type: 'whistle', why: done ? 'fullTime' : 'halfTime' });
 }

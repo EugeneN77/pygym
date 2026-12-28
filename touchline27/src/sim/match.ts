@@ -4,11 +4,15 @@ import { stream } from '../core/rng';
 import { moveBall } from './ball';
 import { buttonsOf, useButtons, useStick } from './buttons';
 import { enter, onward, STEP } from './flow';
+import { stepKick } from './kicking';
 import { move, separate } from './movement';
 import { stepPass } from './passing';
+import { lineUp, stepLines, stepRestart } from './restarts';
 import { stepRuck } from './ruck';
+import { stepSetPiece } from './setPieces';
 import { squadOf } from './squads';
 import { stepTackle } from './tackling';
+import { stepTake } from './taking';
 import type { Input, Match, MatchSetup, MatchState, Phase, PlayerState, SquadPlayer, StreamName, Team } from './types';
 
 export { endPlay, enter, STEP } from './flow';
@@ -32,7 +36,7 @@ function newState(setup: MatchSetup, squads: [SquadPlayer[], SquadPlayer[]]): Ma
     setup, time: 0, half: 1, clock: setup.minutes * 30, phase: 'restart', phaseTime: 0, phaseCount: 1, lastPlay: false, attacking: first, score: [0, 0],
     players: squads.flatMap((squad, team) => squad.map((p, i) => playerOf(p, team * rules.perSide + i, team as Team))),
     ball: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, holder: -1, state: 'dead', last: -1, bounces: 0, odd: stream(setup.seed, 'bounce') },
-    selected: 1, power: 0, landing: null, pass: null, hold: null, ruck: null, queued: null, meter: null, pressed: { main: false, left: false, right: false, read: false }, stickX: 0, restart: { kind: 'kickOff', team: first, x: 0, z: 0 },
+    selected: 1, power: 0, landing: null, pass: null, kick: null, take: null, called: 9, brought: false, onsideIn: 0, hold: null, ruck: null, queued: null, meter: null, pressed: { main: false, left: false, right: false, read: false }, stickX: 0, stickY: 0, restart: null, next: { kind: 'kickOff', team: first, x: 0, z: 0, in: 0 }, setPiece: null,
     stats: { passes: [0, 0], offloads: [0, 0], tackles: [0, 0], kicks: [0, 0], interceptions: [0, 0], tries: [0, 0], conversions: [0, 0] },
     events: [], dice: Object.fromEntries(STREAMS.map(name => [name, stream(setup.seed, name)])) as MatchState['dice'],
   };
@@ -41,7 +45,7 @@ function newState(setup: MatchSetup, squads: [SquadPlayer[], SquadPlayer[]]): Ma
 /** Whoever received first kicks off now. */
 function startSecondHalf(state: MatchState): void {
   const team: Team = state.setup.userKicks ? 1 : 0;
-  Object.assign(state, { half: 2, clock: state.setup.minutes * 30, lastPlay: false, phaseCount: 1, attacking: team, restart: { kind: 'kickOff', team, x: 0, z: 0 } });
+  Object.assign(state, { half: 2, clock: state.setup.minutes * 30, lastPlay: false, phaseCount: 1, attacking: team, next: { kind: 'kickOff', team, x: 0, z: 0, in: 0 } });
   enter(state, 'restart');
 }
 
@@ -53,6 +57,8 @@ function tick(state: MatchState): void {
 
 export function createMatch(setup: MatchSetup): Match {
   const squads: [SquadPlayer[], SquadPlayer[]] = [squadOf(setup.nation), squadOf(setup.nation === 'RSA' ? 'NZL' : 'RSA')], state = newState(setup, squads);
+  // In place from the first picture on. The first step says so.
+  const first = state.next!; lineUp(state, first); state.next = first; state.events.length = 0;
   return {
     setup, squads, state,
     get events() { return state.events; },
@@ -61,9 +67,9 @@ export function createMatch(setup: MatchSetup): Match {
       if (state.phase === 'fullTime') return;
       state.time += STEP; state.phaseTime += STEP;
       if (state.phase === 'halfTime' && state.phaseTime >= rules.halfTimePause) startSecondHalf(state);
-      if (!setup.autoplay) { useButtons(state, input); useStick(state, input); }
-      stepRuck(state);
-      move(state); separate(state.players, STEP); stepTackle(state, STEP); moveBall(state, STEP); stepPass(state);
+      if (!setup.autoplay) { useStick(state, input); useButtons(state, input); }
+      stepRestart(state); stepSetPiece(state); stepRuck(state); stepKick(state); stepTake(state);
+      move(state); separate(state.players, STEP); stepTackle(state, STEP); moveBall(state, STEP); stepPass(state); stepLines(state);
       tick(state);
     },
     buttons: () => buttonsOf(state),

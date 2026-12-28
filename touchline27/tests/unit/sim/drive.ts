@@ -8,9 +8,11 @@ import { HOLDS } from '../../../src/core/holds';
 import { hypot, wrapAngle } from '../../../src/core/math';
 import { roll, stream } from '../../../src/core/rng';
 import { gather, launch, reachable, stepBall } from '../../../src/sim/ball';
+import { startKick } from '../../../src/sim/kicking';
 import { createMatch, endPlay, enter, IDLE, STEP } from '../../../src/sim/match';
 import { move, separate, steer, topSpeed } from '../../../src/sim/movement';
 import { pass, tryIntercept } from '../../../src/sim/passing';
+import { goOnWith } from '../../../src/sim/restarts';
 import { attemptTackle } from '../../../src/sim/tackling';
 import type { BallState, Input, Match, MatchSetup, MatchState, Phase, PlayerState, Press, Side, SimEvent, StreamName, Team } from '../../../src/sim/types';
 
@@ -35,7 +37,7 @@ export function playUntil(m: Match, done: (state: MatchState) => boolean, most: 
   return m;
 }
 
-export function inPhase(phase: Phase): Match { const m = createMatch(SETUP); enter(m.state, phase); return m; }
+export function inPhase(phase: Phase): Match { const m = createMatch(SETUP); m.state.next = null; enter(m.state, phase); return m; }
 export function clockRuns(m: Match): boolean { const before = m.state.clock; m.step(IDLE); return m.state.clock < before; }
 export function openPlayWith(values: Partial<MatchState>): Match { const m = inPhase('open'); Object.assign(m.state, { restart: null }, values); return m; }
 /** The match as its second half begins. */
@@ -386,6 +388,155 @@ export function digsAlone() {
   const m = rucking({ fallen: [10, 11, 12, 14, 15] }), digger = m.state.ruck!.digger; fate(m.state, 'ruck', true); playUntil(m, s => s.phase === 'open' && s.ball.holder >= 0, 8);
   return { holder: m.state.ball.holder === digger ? 'digger' : m.state.ball.holder, phase: m.state.phase };
 }
+
+// Kicks
+
+export const SEEDS: readonly number[] = [1, 2, 3, 5, 8, 13, 21, 34];
+/** The user's shirt 10 has the ball at a place, on the way up the screen, and everybody else is out of the way behind them. */
+function kicker(z = 0, x = 0, seed = 1): Match {
+  const m = openPlayWith({ attacking: 0, selected: 1 }), { state } = m; Object.assign(state, { setup: { ...SETUP, seed } }); state.dice.kick = stream(seed, 'kick');
+  state.players.forEach((p, i) => Object.assign(p, { x: (i % 7) * 1.5 - 4, z: p.team === 0 ? 56 : -56, vx: 0, vz: 0 }));
+  Object.assign(state.players[1], { x, z, facing: 0 }); Object.assign(state.ball, { holder: 1, last: 1, state: 'held' }); state.brought = z < 28;
+  return m;
+}
+const launched = (m: Match): Match => playUntil(m, s => s.kick?.launched === true, 3);
+export function powerAfter(seconds: number): number { return play(kicker(), seconds, { main: true }).state.power; }
+export function timeToFullPower(): number { const m = kicker(); playUntil(m, s => s.power >= 1, 3, { main: true }); return m.state.phaseTime; }
+export function chargedRange(seconds: number): number { const m = kicker(); play(m, seconds, { main: true }); m.step(IDLE); return m.state.kick!.range; }
+export function windUp(kind: 'punt' | 'dropKick'): number {
+  const m = kicker(); startKick(m.state, kind, 0, 0.6); const e = m.state.events.find(e => e.type === 'windUp')!, from = m.state.time; launched(m);
+  expect(events(m, 'launch')[0].kick).toBe(kind); expect(m.state.time - from).toBeCloseTo((e as Extract<SimEvent, { type: 'windUp' }>).launchIn, 1.5); return m.state.time - from;
+}
+/** The largest steps of ball and kicker from a run until after the kick. */
+export function kickerStep() {
+  const m = kicker(), p = m.state.players[1], { ball } = m.state; p.vz = -8; play(m, 0.1, { y: 1 }); startKick(m.state, 'punt', 0.5, 0.5); let kickerMost = 0, ballMost = 0;
+  while (m.state.landing === null || m.state.landing.in > 2) { const was = [p.x, p.z, ball.x, ball.y, ball.z]; m.step(IDLE); kickerMost = Math.max(kickerMost, hypot(p.x - was[0], p.z - was[1])); ballMost = Math.max(ballMost, hypot(ball.x - was[2], ball.y - was[3], ball.z - was[4])); }
+  return { kicker: kickerMost, ball: ballMost };
+}
+export function kickBall(power: number, aim: number) {
+  const m = kicker(); startKick(m.state, 'punt', aim, power); launched(m); const ring = { ...m.state.landing! }, { ball } = m.state; let seconds = 0, was = { ...ball };
+  while (ball.bounces === 0) { was = { ...ball }; m.step(IDLE); seconds += STEP; }
+  const u = (was.y - 0.095) / -was.vy; return { seconds, x: ring.x, off: hypot(was.x + was.vx * u - ring.x, was.z + was.vz * u - ring.z) };
+}
+export const airTime = (power: number): number => kickBall(power, 0).seconds;
+export function tackledWhileCharging(): Match {
+  const m = kicker(); play(m, 0.3, { main: true }); expect(m.state.power).toBeGreaterThan(0.2);
+  const foe = Object.assign(m.state.players[7], { x: 0, z: m.state.players[1].z - 1, facing: Math.PI }); fate(m.state, 'tackle', true); attemptTackle(m.state, foe, true); return play(m, 0.2, { main: true });
+}
+/** How far to the side of a kick the user's player can stand and still catch it. */
+export function catchReach({ timed }: { timed: boolean }): number {
+  for (let away = 3; away > 0; away -= 0.02) {
+    const m = kicker(0, 0), { state } = m; startKick(state, 'chip', 0, 0.2); launched(m); const p = Object.assign(state.players[3], { x: state.landing!.x + away, onside: true }), { ball } = state, t = (ball.vy + Math.sqrt(ball.vy ** 2 + 2 * 9.81 * (ball.y - 1.35))) / 9.81; p.z = state.ball.z + state.ball.vz * t; state.selected = 3;
+    while (state.landing && state.ball.holder < 0) { p.onside = true; m.step({ ...IDLE, read: timed && state.landing.in < 0.55 }); }
+    if (state.ball.holder === 3) return away;
+  }
+  return 0;
+}
+/** An opponent waits where a chip comes down. */
+export function waitsForIt() {
+  const m = kicker(), { state } = m; startKick(state, 'chip', 0, 0); launched(m); Object.assign(state.players[8], { x: state.landing!.x + 0.4, z: state.landing!.z, facing: Math.PI }); let from = NaN, how = '';
+  playUntil(m, s => { for (const e of events(m, 'catch')) { from = s.time; how = e.how; } return s.ball.holder >= 0; }, 4);
+  return { holder: state.ball.holder, how, lead: state.time - from };
+}
+const loose = (m: Match, x: number, z: number, vx = 0, vz = 0): BallState => Object.assign(m.state.ball, { holder: -1, last: 1, state: 'loose', x, y: 0.095, z, vx, vy: 0, vz, bounces: 2 });
+export function pickUpRolling() {
+  const m = kicker(), { state } = m, p = state.players[1]; loose(m, 1, -4, 0, 2); p.vz = -5; let largest = 0, from = NaN, lead = NaN;
+  for (let t = 0; t < 3 && state.ball.holder < 0; t += STEP) { const { x, z } = p; m.step({ ...IDLE, x: (state.ball.x - p.x) / 4, y: 0.5 }); largest = Math.max(largest, hypot(p.x - x, p.z - z)); for (const e of events(m, 'gather')) { from = t; expect(e.how).toBe('pickUp'); } if (state.ball.holder === 1) lead = t - from; }
+  return { holder: state.ball.holder === 1, lead, largest };
+}
+export function contested(): string {
+  const m = kicker(20), { state } = m; loose(m, 0, 0); Object.assign(state.players[3], { x: -0.8, z: 0 }); Object.assign(state.players[9], { x: 0.5, z: 0 }); playUntil(m, s => s.ball.holder >= 0, 2); return state.ball.holder === 9 ? 'nearer' : 'further';
+}
+/** A chip over somebody of the own team who waits right where it comes down. */
+function offside(): Match { const m = kicker(), { state } = m; startKick(state, 'chip', 0, 0); launched(m); Object.assign(state.players[1], { mode: 'down', busy: 9 }); Object.assign(state.players[3], { x: state.landing!.x, z: state.landing!.z }); return m; }
+export function offsideCatch(): boolean {
+  const m = kicker(), { state } = m; Object.assign(state.players[3], { x: 0, z: -13.6 }); startKick(state, 'chip', 0, 0); launched(m); Object.assign(state.players[3], { x: state.landing!.x, z: state.landing!.z }); Object.assign(state.players[1], { mode: 'down', busy: 9, rise: 0 });
+  play(m, 3); return state.ball.holder === 3;
+}
+export function onsideAfterKickerPasses(): boolean {
+  const m = kicker(), { state } = m, p = Object.assign(state.players[3], { x: 3, z: -4 }); startKick(state, 'chip', 0, 0.5); launched(m); expect(p.onside).toBe(false); play(m, 2, { y: 1 }); expect(state.players[1].z).toBeLessThan(-4); return p.onside;
+}
+/** An opponent has caught a kick over somebody who was ahead of the kicker. */
+function caughtByFoe(): Match {
+  const m = offside(), { state } = m, p = state.players[3]; p.onside = false; Object.assign(state.players[7], { x: state.landing!.x, z: state.landing!.z, facing: Math.PI }); p.x += 6; Object.assign(state.players[1], { z: 40 });
+  return playUntil(m, s => s.ball.holder === 7, 4);
+}
+export function offsideTackle(): string { const m = caughtByFoe(), { players } = m.state; Object.assign(players[3], { x: players[7].x + 1, z: players[7].z }); return attemptTackle(m.state, players[3], true); }
+export function onsideAfterFiveMetres(): number {
+  const m = caughtByFoe(), { players } = m.state, foe = players[7], start = { x: foe.x, z: foe.z }; players[3].x = 25;
+  while (!players[3].onside && m.state.time < 30) { foe.wishZ = 7; m.step(IDLE); } return hypot(foe.x - start.x, foe.z - start.z);
+}
+
+// Restarts and set pieces
+
+/** A match at a kick-off by a team, everybody in place. */
+function atKickOff(seed = 1, team: Team = 0): Match { const m = createMatch({ ...SETUP, seed, userKicks: team === 0 }); m.step(IDLE); return m; }
+export function kickOff(seed: number, how: 'deep' | 'short'): number {
+  const m = atKickOff(seed); play(m, 0.1, { y: how === 'short' ? -1 : 0 }); m.step({ ...IDLE, y: how === 'short' ? -1 : 0, main: true }); launched(m); const { x, z } = m.state.landing!; return hypot(x, z);
+}
+export function linedUp() { const { players, ball } = atKickOff().state; return { kickersBehindBall: players.every(p => p.team === 1 || p.z >= Math.min(0, ball.z)), receiversBeyond10m: players.every(p => p.team === 0 || p.z <= -10) }; }
+export function opening() {
+  const m = createMatch(SETUP), was = JSON.stringify(m.state.players.map(p => [p.x, p.z])); m.step(IDLE); const { state } = m;
+  return { phase: state.phase, events: m.events.map(e => e.type), moved: JSON.stringify(state.players.map(p => [p.x, p.z])) !== was, holder: state.players[state.ball.holder].shirt };
+}
+export function kickOffWait(team: Team): number { const m = atKickOff(3, team); for (let t = 0; t < 10; t += STEP) { if (m.state.kick) return t; m.step(IDLE); } return Infinity; }
+const untilStopped = (m: Match, seconds = 8): Match => playUntil(m, s => s.next !== null, seconds);
+const inPlace = (m: Match): Match => playUntil(m, s => s.next === null && s.phase !== 'open', 4);
+/** A kick-off by the user that goes somewhere else than it should. */
+function badKickOff(change: (kick: NonNullable<MatchState['kick']>) => void): Match { const m = atKickOff(); m.step({ ...IDLE, main: true }); change(m.state.kick!); return untilStopped(m); }
+export const shortKickOff = (): Match => badKickOff(k => { k.range = 8; });
+export const kickOffIntoTouch = (): Match => badKickOff(k => { k.range = 44; k.way = -60 * DEG; });
+export function defenceGrounds(): Match { const m = kicker(-20), { state } = m; startKick(state, 'punt', 0, 0.55); launched(m); Object.assign(state.players[8], { x: state.landing!.x, z: state.landing!.z }); expect(state.landing!.z).toBeLessThan(-50); return untilStopped(m); }
+export function kickDead(): Match { const m = kicker(-20); startKick(m.state, 'punt', 0, 1); return untilStopped(m); }
+/** An opponent with the ball near their own goal line, on the way back. */
+function backwards(z: number): Match { const m = match({ team: 1, carrier: [3, z] }), [p] = m.state.players.slice(7); Object.assign(p, { vz: -6, wishZ: -6, facing: 0 }); m.state.players.forEach(q => { if (q.team === 1 && q !== p) q.z = -40; }); return m; }
+export const madeDead = (): Match => inPlace(untilStopped(backwards(-47)));
+export function tackledInOwnInGoal(): Match { const m = backwards(-49), { players } = m.state; playUntil(m, () => players[7].z < -52, 3); fate(m.state, 'tackle', true); Object.assign(players[0], { x: 3, z: players[7].z + 0.9, facing: 0 }); attemptTackle(m.state, players[0], true); return untilStopped(m, 2); }
+export function dropOut() {
+  const m = inPlace(kickDead()), { state } = m, phases = [state.phase], behind = state.players.every(p => p.team === 0 || p.z <= -28) && state.players.every(p => p.team === 1 || p.z >= -18) && state.ball.z <= -28;
+  for (let t = 0; t < 3; t += STEP) { m.step(IDLE); if (state.phase !== phases.at(-1)) phases.push(state.phase); } return { behind, phases };
+}
+export function afterTap() {
+  const m = inPlace(shortKickOff()), { state } = m, from = state.time, nearest = Math.min(...state.players.filter(p => p.team === 0).map(p => hypot(p.x - state.restart!.x, p.z - state.restart!.z))); playUntil(m, s => s.phase === 'open', 3);
+  return { after: state.time - from, nearest, holder: state.players[state.ball.holder].shirt };
+}
+/** A lineout or scrum from the moment at which everybody is in place. */
+function setPiece(kind: 'lineout' | 'scrum', team: Team, side: -1 | 1, seed = 1): Match {
+  const m = openPlayWith({}); m.state.dice.setPiece = stream(seed, 'setPiece'); goOnWith(m.state, { kind, team, x: -side * (kind === 'lineout' ? 34 : 20), z: 5, in: 0 }); m.step(IDLE); return m;
+}
+export function setPieceRun(kind: 'lineout' | 'scrum', team: Team, side: -1 | 1) {
+  const m = setPiece(kind, team, side), { state } = m, { players, ball } = state, piece = state.setPiece!, { winner } = piece, bound = players.filter(p => p.mode === 'bound').length, inside = players.every(p => Math.abs(p.x) <= 34); let ballJump = 0, seconds = 0;
+  HOLDS[kind].forEach((slot, n) => { const p = players[piece.who[n]], d = team === 0 ? 1 : -1; expect(p.team).toBe(n < 3 ? team : 1 - team); expect((p.x - piece.x) * side).toBeCloseTo(slot.x, 5); expect((p.z - piece.z) * d).toBeCloseTo(slot.z, 5); expect(p.build).toBeLessThan(3); });
+  while (state.phase === kind && seconds < 5) { const { x, y, z } = ball; m.step(IDLE); seconds += STEP; ballJump = Math.max(ballJump, hypot(ball.x - x, ball.y - y, ball.z - z)); }
+  const h = players[ball.holder]; return { seconds, bound, ballJump, inside, after: { phase: state.phase, shirt: h.shirt, winner: h.team === winner, bound: players.filter(p => p.mode === 'bound').length } };
+}
+export function setPieceShare(kind: 'lineout' | 'scrum'): number { let own = 0; for (let seed = 1; seed <= 1500; seed++) if (setPiece(kind, 0, 1, seed).state.setPiece!.winner === 0) own++; return own / 1500; }
+/** Everybody who moves more than a step can be, in half a minute with some of everything, without an event to say so. */
+export function teleports(): string[] {
+  const found: string[] = [], ms = [atKickOff(5, 1), kicker(-20), backwards(-47), setPiece('scrum', 1, 1), setPiece('lineout', 0, -1)]; startKick(ms[1].state, 'punt', 0, 1);
+  for (const m of ms) for (let t = 0; t < 8; t += STEP) { const { players } = m.state, was = players.map(p => [p.x, p.z]); m.step(IDLE); if (!events(m, 'setPiece').length) players.forEach((p, i) => { const far = hypot(p.x - was[i][0], p.z - was[i][1]); if (far > 0.25) found.push(`${m.state.phase} ${i} ${far.toFixed(2)}`); }); }
+  return found;
+}
+
+// Touch
+
+/** The user's carrier runs out of the field on the right. */
+export function carriedOut({ z }: { z: number }): Match { const m = match({ carrier: [31, z] }), [p] = m.state.players; Object.assign(p, { vx: 6, wishX: 6 }); m.state.selected = 3; return inPlace(untilStopped(m)); }
+export function slidOut(): Match { const m = caught({ speed: 8, from: 0, gap: 1 }), { state } = m, [c] = state.players; const at = 33.2 - c.x; for (const p of state.players) if (p.mode === 'held') p.x += at; Object.assign(state.hold!, { wayX: 1, wayZ: 0 }); return inPlace(untilStopped(m, 2)); }
+/** Where the lineout is after the user's kicker has put the ball out on the full. */
+function outFrom(z: number, brought = z < 28): string {
+  const m = kicker(z, 24), { state } = m; state.brought = brought; startKick(state, 'punt', 1, 1); launched(m); const { fromZ } = state.kick!; let crossed = 0; playUntil(m, s => { crossed = s.ball.z; return s.next !== null; }, 5);
+  expect(state.attacking).toBe(1); expect(state.ball.bounces).toBe(0); expect(crossed).toBeLessThan(fromZ - 5); return whereIs(state.next!.z, fromZ, crossed);
+}
+const whereIs = (z: number, from: number, crossed: number): string => (Math.abs(z - from) < 0.5 ? 'level with the kick' : Math.abs(z - crossed) < 0.5 ? 'where it crossed' : `at ${z}`);
+export const lineoutAfterPunt = (z: number): string => outFrom(z);
+export function broughtBack(): string { const m = match({ carrier: [24, 20] }), [p] = m.state.players; Object.assign(p, { vz: 6, wishZ: 6 }); m.state.selected = 3; playUntil(m, () => p.z > 35, 5); expect(m.state.brought).toBe(true); return outFrom(40, m.state.brought); }
+export function bouncedOut() {
+  const m = kicker(-5, 23), { state } = m; startKick(state, 'punt', 0.5, 0.35); launched(m); const { fromZ } = state.kick!; let crossed = 0; playUntil(m, s => { crossed = s.ball.z; return s.next !== null; }, 9);
+  expect(state.ball.bounces).toBeGreaterThan(0); return { where: whereIs(state.next!.z, fromZ, crossed), attacking: state.attacking };
+}
+export function passedOut(): Match { const m = match({ carrier: [26, 0], mates: [[33, 1]] }); pass(m.state, 'R', false); inTheAir(m); Object.assign(m.state.players[1], { mode: 'down', busy: 3, x: 40 }); return inPlace(untilStopped(m)); }
+export function cornerFlagDive() { const m = match({ carrier: [33.95, -49.95] }), [p] = m.state.players; Object.assign(p, { vx: 5, vz: -5, wishX: 5, wishZ: -5 }); m.state.selected = 3; m.step(IDLE); const { phase, score } = m.state; return { phase, score }; }
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 export function sources(folder: string): [file: string, text: string][] {

@@ -1,11 +1,13 @@
 /** The ball in free flight, bouncing, rolling and in the hands of a carrier. */
 import { handling } from '../config/play';
+import { rules } from '../config/rules';
+import { ballInKick } from '../core/kickPath';
 import { hypot } from '../core/math';
 import { roll } from '../core/rng';
-import { emit, STEP } from './flow';
+import { emit, inOwn22, STEP } from './flow';
 import type { BallState, MatchState, PlayerState } from './types';
 
-const { gravity: G, lies } = handling;
+const { gravity: G, lies } = handling, spot = new Float64Array(3);
 
 /** Sends the ball off to come down at a place, `height` metres up at its highest. Returns the seconds until it lands. */
 export function launch(ball: BallState, from: readonly [number, number, number], toX: number, toZ: number, height: number): number {
@@ -47,14 +49,22 @@ function fall(ball: BallState, dt: number): void {
 
 /** Keeps the ball in its carrier's arm. Somebody on the ground lays it back for their own side. */
 export function carryBall(state: MatchState): void {
-  const { ball, ruck } = state;
+  const { ball, ruck, kick } = state;
   if (ruck && ruck.tackled === ball.holder) {
     const dx = ruck.ballX - ball.x, dy = lies - ball.y, dz = ruck.ballZ - ball.z, off = hypot(dx, dy, dz), k = off > handling.lays * STEP ? handling.lays * STEP / off : 1;
     ball.x += dx * k; ball.y += dy * k; ball.z += dz * k; ball.vx = ball.vy = ball.vz = 0;
     return;
   }
   const p = state.players[ball.holder], s = Math.sin(p.facing), c = Math.cos(p.facing), { holdAhead: a, holdRight: r } = handling;
-  ball.x = p.x + s * a + c * r; ball.z = p.z - c * a + s * r; ball.y = p.mode === 'down' ? 0.25 : handling.holdHeight;
+  if (kick && !kick.launched && kick.by === p.id && ballInKick(kick.kind, kick.time, spot)) {
+    ball.vx = (p.x + c * spot[0] - s * spot[2] - ball.x) / STEP; ball.vz = (p.z + s * spot[0] + c * spot[2] - ball.z) / STEP; ball.vy = (spot[1] - ball.y) / STEP;
+    ball.x += ball.vx * STEP; ball.z += ball.vz * STEP; ball.y = spot[1];
+    return;
+  }
+  const dx = p.x + s * a + c * r - ball.x, dz = p.z - c * a + s * r - ball.z, dy = (p.mode === 'down' ? 0.25 : handling.holdHeight) - ball.y, off = hypot(dx, dy, dz), most = (handling.brings + hypot(p.vx, p.vz)) * STEP;
+  // Taken off the turf or out of the air, it comes up in the arms.
+  const k = off > most && off < 2 ? most / off : 1;
+  ball.x += dx * k; ball.y += dy * k; ball.z += dz * k;
   ball.vx = p.vx; ball.vz = p.vz; ball.vy = 0;
 }
 
@@ -67,15 +77,19 @@ export function reachable(state: MatchState, p: PlayerState): boolean {
 /** The ball is theirs from now on. If it was the other side's, they are the attack. */
 export function gather(state: MatchState, p: PlayerState): void {
   const { ball } = state;
-  ball.holder = p.id; ball.last = p.id; ball.state = 'held'; ball.bounces = 0; state.landing = null; state.queued = null;
+  const { kick } = state, theirs = kick !== null && kick.launched && state.players[kick.by].team !== p.team;
+  ball.holder = p.id; ball.last = p.id; ball.state = 'held'; ball.bounces = 0; state.landing = null; state.queued = null; state.kick = null; state.take = null;
+  if (kick?.launched || state.attacking !== p.team) state.brought = !inOwn22(p.team, p.z);
   if (state.attacking !== p.team) { state.attacking = p.team; state.phaseCount = 1; emit(state, { type: 'turnover', team: p.team }); }
-  for (const q of state.players) q.onside = true;
+  // Whoever was ahead of the kicker stays out of it until somebody has run with the ball.
+  if (theirs) state.onsideIn = rules.onsideRun; else for (const q of state.players) q.onside = true;
   carryBall(state);
 }
 
 /** One step of the ball, whoever has it. */
 export function moveBall(state: MatchState, dt: number): void {
   const { ball } = state;
+  if (state.setPiece && !state.next) return;
   if (ball.holder >= 0) carryBall(state);
-  else if (ball.state === 'kick' || ball.state === 'loose') stepBall(ball, dt);
+  else if (ball.state !== 'pass' && ball.state !== 'held') stepBall(ball, dt);
 }

@@ -36,14 +36,18 @@ export const handling = defineConfig('handling', {
   lies: 0.095,
   /** What the grass takes from a rolling ball, m/s², and the upward speed below which it no longer bounces. */
   rolls: 3.2, settles: 0.9,
-  /** How near a ball has to be to pick it up, how high up hands go for it, and how long it takes. */
-  reach: 0.9, high: 2.3, pickUp: 0.25,
-  /** How fast somebody on the ground lays it back, m/s. */
-  lays: 2.5,
+  /** How near a ball has to be to pick it up, how high up hands go for it. */
+  reach: 0.9, high: 2.3,
+  /** Middle of a ball as the hands close on it after a kick, at the highest and at the lowest, and what a tap of Catch in time adds to their reach. */
+  catches: 1.45, catchesLow: 0.4, timed: 0.7,
+  /** How fast somebody about to take the ball can shift to where it comes down, m/s, on top of their run. */
+  shifts: 4.5,
+  /** How fast somebody on the ground lays it back, and how fast the arms bring it in, m/s. */
+  lays: 2.5, brings: 12,
   /** Where a carrier holds it: ahead, to the right, and up. */
   holdAhead: 0.2, holdRight: 0.16, holdHeight: 1.05,
 }, {
-  gravity: [9, 10.5], bounceUp: [0, 0.9], bounceOn: [0, 1], hop: [0, 1], lies: [0.05, 0.2], rolls: [0.5, 10], settles: [0.1, 3], reach: [0.3, 2], high: [1.5, 3], pickUp: [0.05, 1], lays: [0.5, 8],
+  gravity: [9, 10.5], bounceUp: [0, 0.9], bounceOn: [0, 1], hop: [0, 1], lies: [0.05, 0.2], rolls: [0.5, 10], settles: [0.1, 3], reach: [0.3, 2], high: [1.5, 3], lays: [0.5, 8], brings: [3, 40], catches: [0.8, 2.2], catchesLow: [0.1, 0.8], timed: [0, 1.5], shifts: [1, 8],
   holdAhead: [0, 0.5], holdRight: [0, 0.4], holdHeight: [0.7, 1.4],
 });
 
@@ -101,3 +105,44 @@ export const rucks = defineConfig('rucks', {
 }, {
   keep: [0.3, 1], byStrength: [0, 1], byTackle: [0, 0.5], least: [0, 0.4], most: [0.6, 1], arrival: [0.5, 3], tap: [0, 1.5], attackers: [0, 3], defenders: [0, 3], from: [4, 40], halfLater: [0, 40], takes: [0.2, 1.2], waits: [0, 1.5],
 });
+
+/** Kicks from the hand. Metres, seconds, degrees, shares. */
+export const kicks = defineConfig('kicks', {
+  /** Share of full power that a second of holding the button brings. */
+  charge: 1.12,
+  /** Range at Punt 55 without power, what a point of Punt adds to that, what full power adds, and what a point of Punt adds to that. */
+  shortest: 13, byPunt: 0.05, byPower: 17, byBoth: 0.125,
+  /** Below this power it is a chip. */
+  chip: 0.12,
+  /** Seconds in the air for the shortest and for the longest kick, and how far the longest goes. */
+  hangs: 1.9, hangsMost: 3.4, longest: 45,
+  /** How far aside the stick sends a kick in play, and one that starts it again. */
+  aside: 40, asideRestart: 55,
+  /** Ranges of short and deep kicks that start play again. */
+  shortFrom: 17, shortTo: 22, deepFrom: 34, deepTo: 44,
+  /** A stick pulled back this far asks for a short one. */
+  pullBack: 0.4,
+  /** Seconds until a kicker's run has become the run-up of the kick. */
+  settles: 0.15,
+  /** Seconds before the ball is there in which a tap of Catch counts, and until the next tap can. */
+  calls: 0.5, callsAgain: 1,
+  /** Opponents take their kick after this long, and one in so many is short. */
+  waits: 1.2, short: 0.25,
+}, {
+  charge: [0.3, 4], shortest: [5, 25], byPunt: [0, 0.3], byPower: [0, 40], byBoth: [0, 0.5], chip: [0, 0.4], hangs: [1, 4], hangsMost: [2, 6], longest: [30, 70], aside: [10, 70], asideRestart: [10, 70],
+  shortFrom: [10, 25], shortTo: [10, 30], deepFrom: [25, 50], deepTo: [25, 50], pullBack: [0.1, 0.9], settles: [0.05, 0.4], calls: [0.1, 1], callsAgain: [0.2, 3], waits: [0.3, 10], short: [0, 1],
+});
+
+/** Stops in play, scrums, lineouts and taps. Metres, seconds, shares. */
+export const pieces = defineConfig('pieces', {
+  /** Seconds between the whistle and the moment at which everybody is in place. */
+  pause: 1,
+  /** How long a scrum or lineout takes, and a tap. */
+  lasts: 2.4, tap: 0.8,
+  /** Share of lineouts won by the side that throws in, and of scrums by the side that feeds. */
+  throwWins: 0.90, feedWins: 0.95,
+  /** Seconds at which the ball leaves the thrower, is caught, and leaves for the scrum-half. */
+  throws: 1.12, caught: 1.7, given: 2.1,
+  /** Seconds at which the ball goes into a scrum, is hooked, and lies behind it. */
+  feeds: 0.9, hooked: 1.45, out: 2.04,
+}, { pause: [0, 5], lasts: [1, 10], tap: [0.2, 5], throwWins: [0.5, 1], feedWins: [0.5, 1], throws: [0.62, 3], caught: [0.8, 4], given: [1, 5], feeds: [0.2, 3], hooked: [0.3, 4], out: [0.5, 5] });

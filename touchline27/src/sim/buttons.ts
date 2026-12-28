@@ -1,8 +1,11 @@
 /** What the user's thumbs do: which button means what right now, and what happens when it is pressed. */
-import { running } from '../config/play';
+import { kicks, running } from '../config/play';
 import { hypot } from '../core/math';
+import { STEP } from './flow';
+import { callCatch, canKick, charge, startKick } from './kicking';
 import { canRun } from './movement';
 import { pass, receiverOn, tryIntercept } from './passing';
+import { canStart } from './restarts';
 import { canCommit, commit } from './ruck';
 import { attemptTackle } from './tackling';
 import type { ButtonId, Buttons, Input, MatchState, Press, Slot } from './types';
@@ -18,9 +21,11 @@ export function buttonsOf(state: MatchState): Buttons {
     return { ...none, left: slot('offloadL', can && receiverOn(state, 'L') >= 0), right: slot('offloadR', can && receiverOn(state, 'R') >= 0) };
   }
   if (state.phase === 'ruck' && state.ruck) return { ...none, main: slot(state.ruck.team === 0 ? 'secure' : 'steal', canCommit(state.ruck, 0)) };
+  if (canStart(state, 0)) return { ...none, main: slot('kickOff') };
   if (state.phase !== 'open') return none;
-  if (state.pass && ours) return { ...none, left: slot('passL', receiverOn(state, 'L') >= 0), right: slot('passR', receiverOn(state, 'R') >= 0) };
-  if (ball.holder >= 0 && ours) return { ...none, left: slot('passL', receiverOn(state, 'L') >= 0), right: slot('passR', receiverOn(state, 'R') >= 0) };
+  if (ball.holder < 0 && ball.state === 'kick') return { ...none, read: slot('catch') };
+  if (state.pass && ours) return { ...none, main: slot('kick', false), left: slot('passL', receiverOn(state, 'L') >= 0), right: slot('passR', receiverOn(state, 'R') >= 0) };
+  if (ball.holder >= 0 && ours) return { ...none, main: slot('kick', canKick(state, 0)), left: slot('passL', receiverOn(state, 'L') >= 0), right: slot('passR', receiverOn(state, 'R') >= 0) };
   if (!ours) return { ...none, main: slot('tackle'), read: slot('intercept') };
   return none;
 }
@@ -33,6 +38,9 @@ function press(state: MatchState, id: ButtonId): void {
       return;
     }
     case 'offloadL': case 'offloadR': if (pass(state, id === 'offloadL' ? 'L' : 'R', true)) state.hold!.offloaded = true; return;
+    case 'kickOff': startKick(state, 'dropKick', state.stickX, state.stickY < -kicks.pullBack ? 0 : 1); return;
+    case 'kick': state.power = kicks.charge * STEP; return;
+    case 'catch': callCatch(state); return;
     case 'secure': case 'steal': commit(state, 0); return;
     case 'tackle': attemptTackle(state, state.players[state.selected], true); return;
     case 'intercept': tryIntercept(state, state.players[state.selected]); return;
@@ -41,6 +49,7 @@ function press(state: MatchState, id: ButtonId): void {
 
 /** A button acts when it goes down, and only for what it means at that moment. */
 export function useButtons(state: MatchState, input: Input): void {
+  charge(state, input.main);
   for (const name of PRESSES) {
     const down = input[name], fresh = down && !state.pressed[name];
     state.pressed[name] = down;
@@ -52,7 +61,7 @@ export function useButtons(state: MatchState, input: Input): void {
 
 /** The stick tells the player the user controls where to run. Its speed follows how far it is pushed. */
 export function useStick(state: MatchState, input: Input): void {
-  state.stickX = input.x;
+  state.stickX = input.x; state.stickY = input.y;
   const p = state.players[state.selected], pushed = hypot(input.x, input.y), share = pushed < running.deadZone ? 0 : Math.min(1, pushed) / pushed, pace = canRun(p) * share;
   p.wishX = input.x * pace; p.wishZ = -input.y * pace; p.look = null;
 }

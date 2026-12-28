@@ -93,6 +93,24 @@ export interface Pass {
   toX: number; toZ: number;
 }
 
+/** A kick from the moment the kicker commits to it until somebody has the ball. */
+export interface Kick {
+  by: number; kind: KickKind;
+  /** The restart it is, or null in open play. */
+  restart: Restart['kind'] | null;
+  /** Seconds since it began, and whether the boot has met the ball. */
+  time: number; launched: boolean;
+  /** Which way it goes, as a heading, and how far. */
+  way: number; range: number;
+  /** Speed of the kicker when it began. */
+  vx: number; vz: number;
+  /** Where the boot met the ball, and whether that was inside the own 22 without having brought it there. */
+  fromX: number; fromZ: number; home: boolean;
+}
+
+/** Somebody whose hands are on their way to a free ball. */
+export interface Take { player: number; how: 'chest' | 'low' | 'jump' | 'pickUp' | 'dive'; /** Seconds left, and where it will be. */ in: number; x: number; z: number }
+
 /** A carrier and whoever has hold of them, from the hit until they are on the ground and the ruck begins or the ball is away. */
 export interface Hold {
   carrier: number; tackler: number;
@@ -126,6 +144,22 @@ export interface Ruck {
   digs: number;
 }
 
+/** A scrum or lineout. The places are those of `HOLDS`. */
+export interface SetPiece {
+  kind: 'lineout' | 'scrum';
+  /** Who throws in or feeds, and who gets the ball. */
+  team: Team; winner: Team;
+  x: number; z: number;
+  /** 1 if the touchline or the narrow side is on the left of the screen, −1 if it is on the right. */
+  side: -1 | 1;
+  /** Seconds since everybody was in place, and who has each place. */
+  time: number; who: number[];
+}
+export type PieceKind = 'kickOff' | 'dropOut' | 'freeKick' | 'lineout' | 'scrum';
+export type Stoppage = 'touch' | 'dead' | 'madeDead' | 'groundedInGoal' | 'badRestart';
+/** What play goes on with, and in how many seconds everybody is in place for it. */
+export interface Next { kind: PieceKind; team: Team; x: number; z: number; in: number }
+
 export interface Restart { kind: 'kickOff' | 'dropOut' | 'freeKick'; team: Team; x: number; z: number }
 
 export type StatName = 'passes' | 'offloads' | 'tackles' | 'kicks' | 'interceptions' | 'tries' | 'conversions';
@@ -155,6 +189,14 @@ export interface MatchState {
   /** Where a kick comes down, and in how many seconds. */
   landing: { x: number; z: number; in: number } | null;
   pass: Pass | null;
+  kick: Kick | null;
+  take: Take | null;
+  /** Seconds since the user last called for a catch. */
+  called: number;
+  /** Whether the side with the ball has had it outside its own 22 since it got it. */
+  brought: boolean;
+  /** Metres that an opponent still has to run with a kick until everybody is onside. */
+  onsideIn: number;
   hold: Hold | null;
   ruck: Ruck | null;
   /** The pass that follows the one in the air. */
@@ -162,11 +204,13 @@ export interface MatchState {
   /** The pointer of a kick at goal, metres from the middle of the posts. */
   meter: { x: number; error: number; spread: number; secondsLeft: number } | null;
   restart: Restart | null;
+  next: Next | null;
+  setPiece: SetPiece | null;
   stats: Record<StatName, [number, number]>;
   /** The buttons that were down in the last step. */
   pressed: Record<Press, boolean>;
-  /** How far the stick is pushed to the right, −1 to 1. */
-  stickX: number;
+  /** How far the stick is pushed to the right and up, −1 to 1. */
+  stickX: number; stickY: number;
   /** What happened in this step. */
   events: SimEvent[];
   /** Every kind of chance has its own sequence. */

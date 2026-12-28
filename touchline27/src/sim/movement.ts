@@ -39,6 +39,17 @@ export function steer(p: PlayerState, wishX: number, wishZ: number, face: number
 /** How fast somebody can go now, m/s, given how spent they are. */
 export const canRun = (p: PlayerState, factor = 1): number => topSpeed(p.pace, factor) * (1 - running.tiredCost * p.tired);
 
+/** Runs to a place, slowing down in time, and turns to a heading there. Returns how far away it is. */
+export function runTo(p: PlayerState, x: number, z: number, facing: number | null): number {
+  const dx = x - p.x, dz = z - p.z, far = hypot(dx, dz), pace = Math.min(canRun(p), 1 + far * 3.2);
+  p.wishX = dx / (far || 1) * pace; p.wishZ = dz / (far || 1) * pace; p.look = facing;
+  return far;
+}
+
+/** Puts somebody in a place, on their feet and with nothing to do. */
+export function stand(p: PlayerState, x: number, z: number, facing: number): void {
+  Object.assign(p, { x, z, facing, vx: 0, vz: 0, wishX: 0, wishZ: 0, look: null, mode: 'free', onside: true, act: null, busy: 0, lock: 0, plant: 0, slide: 0, rise: 0, dodge: 0 });
+}
 /** Somebody on the ground slides to a halt, lies there and gets up again. Whoever still has the ball in a ruck stays down. */
 function lie(state: MatchState, p: PlayerState): void {
   if (p.slide > 0) {
@@ -60,7 +71,8 @@ export function move(state: MatchState): void {
     const pace = hypot(p.vx, p.vz) / topSpeed(p.pace);
     p.tired = clamp(p.tired + (pace > 0.45 ? pace * pace * pace / running.tires : -(1 - pace) / running.rests) * STEP, 0, 1);
     if (p.mode === 'down') { lie(state, p); continue; }
-    if (p.mode !== 'free' && p.mode !== 'busy') continue;
+    // A kicker runs as the kick has it.
+    if (p.mode !== 'free' && p.mode !== 'busy' || p.act === 'kick') continue;
     // Somebody who throws themselves at a carrier cannot run on.
     if (p.act === 'tackle') p.wishX = p.wishZ = 0;
     const before = p.plant;
