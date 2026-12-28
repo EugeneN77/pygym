@@ -37,7 +37,7 @@ export function startKick(state: MatchState, kind: KickKind, aimX: number, power
   const p = holderOf(state), restart = state.phase === 'restart' ? state.restart!.kind : null;
   if (!p || state.kick) return;
   const range = !restart ? kickRange(p.punt, power) : power < 0.5 ? between(state, 'kick', kicks.shortFrom, kicks.shortTo) : between(state, 'kick', kicks.deepFrom, kicks.deepTo);
-  state.kick = { by: p.id, kind, restart, time: 0, launched: false, way: wayOf(p.team, aimX, restart ? kicks.asideRestart : kicks.aside), range, vx: p.vx, vz: p.vz, fromX: p.x, fromZ: p.z, home: false, goal: null };
+  state.kick = { by: p.id, kind, restart, time: 0, launched: false, way: wayOf(p.team, aimX, restart ? kicks.asideRestart : kicks.aside), range, vx: p.vx, vz: p.vz, fromX: p.x, fromZ: p.z, home: false, half: false, goal: null };
   const { contact } = kickTimes(kind);
   p.mode = 'busy'; p.act = 'kick'; p.busy = contact + timing.followThrough; p.plant = p.dodge = 0; state.power = 0;
   emit(state, { type: 'windUp', player: p.id, kick: kind, launchIn: contact });
@@ -46,7 +46,7 @@ export function startKick(state: MatchState, kind: KickKind, aimX: number, power
 /** A kick at goal that is to pass so far beside the middle of the posts, metres to the right of the screen. The boot meets the ball where the kicker's `mark` is. */
 export function startGoalKick(state: MatchState, p: PlayerState, error: number, way: number): void {
   const { contact } = kickTimes('dropKick');
-  state.kick = { by: p.id, kind: 'dropKick', restart: null, time: 0, launched: false, way, range: 0, vx: 0, vz: 0, fromX: p.x, fromZ: p.z, home: false, goal: error };
+  state.kick = { by: p.id, kind: 'dropKick', restart: null, time: 0, launched: false, way, range: 0, vx: 0, vz: 0, fromX: p.x, fromZ: p.z, home: false, half: false, goal: error };
   p.mode = 'busy'; p.act = 'kick'; p.busy = contact + timing.followThrough;
   emit(state, { type: 'windUp', player: p.id, kick: 'dropKick', launchIn: contact });
 }
@@ -78,7 +78,7 @@ function strike(state: MatchState, p: PlayerState, kick: Kick): void {
   const toX = fromX + s * kick.range, toZ = fromZ - c * kick.range;
   launch(ball, [fromX, y, fromZ], toX, toZ, heightFor(hangTime(kick.range), y));
   ball.state = 'kick'; ball.last = p.id; state.landing = { x: toX, z: toZ, in: hangTime(kick.range) }; state.called = 9;
-  kick.home = !state.brought;
+  kick.home = !state.brought; kick.half = !kick.restart && !state.broughtHalf && fromZ * dir(p.team) < 0;
   if (kick.restart) { state.restart = null; state.attacking = other(p.team); state.phaseCount = 1; enter(state, 'open'); }
   else { state.stats.kicks[p.team]++; for (const q of players) if (q.team === p.team && (q.z - p.z) * dir(p.team) > 0.3) q.onside = false; }
 }

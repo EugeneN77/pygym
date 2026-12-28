@@ -4,12 +4,13 @@ import { backThree } from '../../../src/sim/ai/defence';
 import { enter, other, shirt } from '../../../src/sim/flow';
 import { createMatch, IDLE } from '../../../src/sim/match';
 import { receiverOn } from '../../../src/sim/passing';
-import { goOnWith } from '../../../src/sim/restarts';
+import { startKick } from '../../../src/sim/kicking';
+import { goOnWith, stepLines } from '../../../src/sim/restarts';
 import { enterRuck } from '../../../src/sim/ruck';
 import { scoreTry } from '../../../src/sim/scoring';
 import { PITCH } from '../../../src/config/rules';
 import type { Format } from '../../../src/config/laws';
-import type { Match, MatchSetup, MatchState, PlayerState } from '../../../src/sim/types';
+import type { Hold, Match, MatchSetup, MatchState, Next, PlayerState } from '../../../src/sim/types';
 import { openPlayWith, playUntil } from './drive';
 
 export const XV: MatchSetup = { format: 'fifteens', seed: 27, minutes: 5, difficulty: 'medium', nation: 'RSA', userKicks: true };
@@ -127,4 +128,51 @@ export function backsOff(kind: Contested, x: number, z: number): number {
   const { state } = pieceAt(kind, x, z), piece = state.setPiece!; let least = 99;
   for (const p of state.players) if (!piece.who.includes(p.id) && p.shirt !== 9) { const d = p.team ? -1 : 1, last = kind === 'scrum' ? Math.max(...piece.who.filter(i => state.players[i].team === p.team).map(i => (state.players[i].z - z) * d)) : 0; least = Math.min(least, (p.z - z) * d - last); }
   return least;
+}
+
+/** Who throws in after a kick from `z` that goes out at `outZ`: the kicker's side is 0. */
+export function kickedOut({ z = 10, outZ = -35, bounces = 1, won = true, format = 'fifteens' as Format, restart = false }): { team: number; z: number } {
+  const m = restart ? pieceAt('dropOut', 0, 28, 0, format) : carrier(openIn(format), 0, 10, 20, z), { state } = m; if (!restart) { state.broughtHalf = !won; state.brought = true; state.heldFor = 9; }
+  startKick(state, restart ? 'dropKick' : 'punt', 0, 0.5); playUntil(m, s => s.kick!.launched, 3);
+  Object.assign(state.ball, { x: 33.9, y: 0.3, z: outZ, vx: 8, vy: 0, vz: 0, bounces }); state.landing = null; for (const p of state.players) if (p.id !== state.kick!.by) p.x = -20; playUntil(m, s => s.next !== null, 1);
+  return { team: state.next!.team, z: state.next!.z };
+}
+/** What comes next after somebody of the user's side has been wrapped up on their feet over the line, or dives over it. */
+export function overTheLine(how: 'held' | 'free' | 'down', format: Format = 'fifteens', n = 400): number {
+  let up = 0; const m = openIn(format), { state } = m;
+  for (let i = 0; i < n; i++) {
+    state.next = null; state.restart = null; state.scored = null; enter(state, 'open'); carrier(m, 0, 12, 0, -50.2); const p = shirt(state, 0, 12), q = shirt(state, 1, 9); state.ball.holder = p.id; state.hold = null;
+    Object.assign(p, { x: 0, z: -50.2, vx: 0, vz: -2 }); Object.assign(q, { x: 0, z: -51, mode: 'free' }); Object.assign(state.ball, { x: 0, z: -50.2 });
+    if (how === 'held') { p.mode = q.mode = 'held'; state.hold = holdOf(p, q, 0.1); enter(state, 'tackle'); } else if (how === 'down') Object.assign(p, { mode: 'down', slide: 0.3, busy: 3, rise: 1 });
+    stepLines(state); if ((state.next as Next | null)?.kind === 'goalDropOut') up++; else if (state.phase !== 'try') throw new Error(`Neither a try nor held up but ${state.phase}`);
+  }
+  return up / n;
+}
+export const holdOf = (c: PlayerState, t: PlayerState, time: number): Hold => ({ carrier: c.id, tackler: t.id, second: -1, hit: 'hitFrontWaist', secondHit: null, time, joined: 0, speed: 5, wayX: 0, wayZ: c.team ? 1 : -1, from: [0, 0, 0], secondFrom: [0, 0, 0], offloaded: false, quality: 0.5 });
+/** Passes to a runner with an opponent so far away, and the share of them that go to ground. */
+export function dropped(far: number, format: Format = 'fifteens', n = 500): number {
+  let drops = 0; const m = openIn(format), { state } = m;
+  for (let i = 0; i < n; i++) { const { q } = passTo(m, far); m.step(IDLE); m.step(IDLE); if (state.events.some(e => e.type === 'knockOn') || state.dropped) drops++; else if (state.ball.holder !== q.id) throw new Error('Nobody has it'); }
+  return drops / n;
+}
+/** A pass that arrives in the next step. */
+function passTo(m: Match, far: number, x = 0, z = 0): { q: PlayerState } {
+  const { state } = m; state.next = state.setPiece = state.restart = state.hold = state.ruck = state.dropped = null; enter(state, 'open'); for (const p of state.players) { Object.assign(p, { mode: 'free', act: null, busy: 0, x: (p.id % 15) * 2 - 14, z: p.team ? -80 : 80, vx: 0, vz: 0, lock: 0 }); p.thinks = 1e9; }
+  const p = Object.assign(shirt(state, 0, 9), { x: x - 6, z: z + 2 }), q = Object.assign(shirt(state, 0, 12), { x, z, vz: -4 }), o = Object.assign(shirt(state, 1, 12), { x: x + far, z, lock: 9 }); o.mode = 'busy'; o.busy = 9; state.attacking = 0; state.selected = p.id;
+  Object.assign(state.ball, { holder: -1, last: p.id, state: 'pass', x, y: 1.1, z, bounces: 0 });
+  state.pass = { by: p.id, to: q.id, side: 'R', offload: false, wait: 0, time: 0.4, flight: 0.41, fromX: p.x, fromY: 1.1, fromZ: p.z, toX: x, toZ: z }; return { q };
+}
+/** Passes under pressure at a place until one goes to ground, and what comes of it. */
+export function knockOn(x = 0, z = 0): { forwards: boolean; seconds: number; kind: string; team: number; x: number; z: number } {
+  const m = openIn('fifteens'), { state } = m;
+  for (let i = 0; i < 400; i++) {
+    passTo(m, 1, x, z); m.step(IDLE); m.step(IDLE); if (!state.dropped) continue;
+    const from = state.ball.z; let t = 0; while (!state.next && t < 3) { m.step(IDLE); t += 1 / 60; } const next = state.next!; return { forwards: state.ball.z < from - 0.4, seconds: t, kind: next.kind, team: next.team, x: next.x, z: next.z };
+  }
+  throw new Error('Nobody dropped it');
+}
+/** A restart that goes wrong, by the side whose line it is. */
+export function badRestart(kind: 'kickOff' | 'dropOut' | 'goalDropOut', format: Format = 'fifteens'): { kind: string; team: number; x: number; z: number } {
+  const from = { kickOff: 0, dropOut: 28, goalDropOut: 50 }[kind], m = pieceAt(kind, 0, from, 0, format), { state } = m; startKick(state, 'dropKick', 0, 0); playUntil(m, s => !!s.kick?.launched, 3);
+  Object.assign(state.ball, { x: 0, y: 0.05, z: from + (kind === 'dropOut' ? 1 : -1), vx: 0, vy: -1, vz: 0 }); state.landing = null; for (const p of state.players) p.x = 30; playUntil(m, s => s.next !== null, 2); const { next } = state; return { kind: next!.kind, team: next!.team, x: next!.x, z: next!.z };
 }

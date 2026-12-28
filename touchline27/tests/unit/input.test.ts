@@ -15,5 +15,5 @@ test('opposite keys cancel out, and one key is full speed', () => {
 test('every button of a match has a label of its own', () => {
   const seen = new Set<string>();
   for (const match of fullMatch(1, { difficulty: 'medium' })) for (const slot of Object.values(buttonsOf(match.state))) if (slot) seen.add(slot.id);
-  expect([...seen].filter(id => !LABELS[id as keyof typeof LABELS])).toEqual([]); expect(new Set(Object.values(LABELS)).size).toBe(12);
+  expect([...seen].filter(id => !LABELS[id as keyof typeof LABELS])).toEqual([]); expect(new Set(Object.values(LABELS)).size).toBe(Object.keys(LABELS).length);
 });

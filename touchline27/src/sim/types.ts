@@ -116,6 +116,8 @@ export interface Kick {
   vx: number; vz: number;
   /** Where the boot met the ball, and whether that was inside the own 22 without having brought it there. */
   fromX: number; fromZ: number; home: boolean;
+  /** Whether it was in the own half without having brought it there. */
+  half: boolean;
   /** For a kick at goal: how far beside the middle of the posts it passes, to the right of the screen. Null for all others. */
   goal: number | null;
 }
@@ -174,15 +176,16 @@ export interface SetPiece {
   /** Seconds since everybody was in place, and who has each place. */
   time: number; who: number[];
 }
-export type PieceKind = 'kickOff' | 'dropOut' | 'freeKick' | 'lineout' | 'scrum';
-export type Stoppage = 'touch' | 'dead' | 'madeDead' | 'groundedInGoal' | 'badRestart';
+/** `dropOut` is from the 22, `goalDropOut` from the goal line. */
+export type PieceKind = 'kickOff' | 'dropOut' | 'goalDropOut' | 'freeKick' | 'lineout' | 'scrum';
+export type Stoppage = 'touch' | 'dead' | 'madeDead' | 'groundedInGoal' | 'badRestart' | 'heldUp' | 'knockOn';
 /** What play goes on with, and in how many seconds everybody is in place for it. */
 export interface Next { kind: PieceKind; team: Team; x: number; z: number; in: number }
 
 /** A try on its way to the turf, and then the place the conversion is in line with. */
 export interface Scored { player: number; team: Team; x: number; z: number; in: number }
 
-export interface Restart { kind: 'kickOff' | 'dropOut' | 'freeKick'; team: Team; x: number; z: number }
+export interface Restart { kind: 'kickOff' | 'dropOut' | 'goalDropOut' | 'freeKick'; team: Team; x: number; z: number }
 
 export type StatName = 'passes' | 'offloads' | 'tackles' | 'kicks' | 'interceptions' | 'tries' | 'conversions';
 export type StreamName = 'pass' | 'tackle' | 'ruck' | 'kick' | 'setPiece' | 'attack' | 'defence';
@@ -221,6 +224,10 @@ export interface MatchState {
   called: number;
   /** Whether the side with the ball has had it outside its own 22 since it got it. */
   brought: boolean;
+  /** The same for the own half, which decides about a 50:22. */
+  broughtHalf: boolean;
+  /** Somebody has knocked it on: who, where, and how long until the whistle. */
+  dropped: { player: number; left: number; x: number; z: number } | null;
   /** Metres that an opponent still has to run with a kick until everybody is onside. */
   onsideIn: number;
   hold: Hold | null;
@@ -279,8 +286,11 @@ export type SimEvent =
   | { type: 'dig'; player: number; to: number; releaseIn: number }
   | { type: 'turnover'; team: Team }
   /** Everybody has been moved to their places in this step. */
+  | { type: 'knockOn'; player: number }
+  | { type: 'heldUp'; player: number }
+  | { type: 'fiftyTwentyTwo'; team: Team }
   | { type: 'contest'; team: Team; well: boolean }
-  | { type: 'setPiece'; kind: 'kickOff' | 'dropOut' | 'freeKick' | 'lineout' | 'scrum' | 'conversion'; team: Team; x: number; z: number }
+  | { type: 'setPiece'; kind: PieceKind | 'conversion'; team: Team; x: number; z: number }
   | { type: 'try'; player: number; x: number; z: number; how: 'dive' | 'touchDown' | 'tackled'; in: number }
   | { type: 'conversion'; player: number; good: boolean };
 

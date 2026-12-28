@@ -5,6 +5,7 @@ import { hypot } from '../core/math';
 import { gather, stepBall } from './ball';
 import { emit, inOwnGoal, STEP } from './flow';
 import { catchReach } from './kicking';
+import { drops } from './knockOn';
 import { stoppage } from './restarts';
 import type { BallState, MatchState, PlayerState, Take } from './types';
 
@@ -52,6 +53,7 @@ function near(state: MatchState): boolean {
 /** One step for a ball that nobody has. */
 export function stepTake(state: MatchState): void {
   const { ball, take, kick } = state;
+  if (state.dropped) return;
   if (ball.holder >= 0 || ball.state !== 'kick' && ball.state !== 'loose' || state.phase !== 'open') { if (take && ball.holder < 0) drop(state, take); state.take = null; return; }
   if (take) { reachOut(state, take); return; }
   if (ball.state === 'kick' && ball.bounces === 0) {
@@ -79,6 +81,7 @@ function reachOut(state: MatchState, take: Take): void {
   drop(state, take);
   if (hypot(ball.x - p.x, ball.z - p.z) > handling.reach + 0.35) return;
   const theirs = kick !== null && state.players[kick.by].team !== p.team;
+  if (take.how !== 'pickUp' && take.how !== 'dive' && drops(state, p)) return;
   gather(state, p);
   // The defence makes an attacking kick dead at once.
   if (theirs && inOwnGoal(p.team, p.z)) stoppage(state, 'groundedInGoal');

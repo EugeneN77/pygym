@@ -6,6 +6,7 @@ import { timing } from '../config/timing';
 import { hypot } from '../core/math';
 import { gather } from './ball';
 import { across, dir, emit, STEP } from './flow';
+import { drops } from './knockOn';
 import { steer } from './movement';
 import type { MatchState, Pass, PlayerState, Side } from './types';
 
@@ -63,6 +64,7 @@ export function stepPass(state: MatchState): void {
   if (stepIn(state, u) || u < 1) return;
   state.pass = null;
   if (q.mode === 'free' && hypot(ball.x - q.x, ball.z - q.z) <= passes.catchReach) {
+    if (drops(state, q)) return;
     gather(state, q); state.caught = true;
     if (next) pass(state, next, false);
   } else { ball.state = 'loose'; state.queued = null; }

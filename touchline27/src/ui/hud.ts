@@ -8,7 +8,7 @@ import type { Match, MatchState, Phase, PieceKind, SimEvent, SquadPlayer, Team }
 import { other } from '../game/nations';
 import { el } from './theme';
 
-const PIECES: Record<PieceKind, string> = { kickOff: 'Kick-off', dropOut: '22 drop-out', freeKick: 'Free kick', lineout: 'Lineout', scrum: 'Scrum' };
+const PIECES: Record<PieceKind, string> = { kickOff: 'Kick-off', dropOut: '22 drop-out', goalDropOut: 'Goal line drop-out', freeKick: 'Free kick', lineout: 'Lineout', scrum: 'Scrum' };
 const PHASES: Partial<Record<Phase, string>> = { lineout: 'Lineout', scrum: 'Scrum', tap: 'Tap and go', try: 'Try', conversion: 'Conversion' };
 
 /** The line under the score. The distance is what the side with the ball still has to go. */

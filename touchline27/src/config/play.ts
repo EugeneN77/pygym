@@ -169,6 +169,16 @@ export const pieces = defineConfig('pieces', {
   feeds: 0.9, hooked: 1.45, out: 2.04,
 }, { pause: [0, 5], lasts: [1, 10], tap: [0.2, 5], throwWins: [0.5, 1], feedWins: [0.5, 1], throws: [0.62, 3], caught: [0.8, 4], given: [1, 5], feeds: [0.2, 3], hooked: [0.3, 4], out: [0.5, 5] });
 
+/** What goes wrong in Fifteens. Metres, seconds, m/s, shares. */
+export const errors = defineConfig('errors', {
+  /** With an opponent this near, somebody who takes a pass or a high ball drops it this often. */
+  near: 1.5, drops: 0.06,
+  /** It goes up and forwards at these speeds, and the whistle comes after so long. */
+  up: 1.2, ahead: 2.2, falls: 0.7,
+  /** Share of carriers who are held up when they are wrapped up on their feet over the line. */
+  heldUp: 0.25,
+}, { near: [0.5, 4], drops: [0, 0.5], up: [0, 4], ahead: [0.5, 5], falls: [0.2, 2], heldUp: [0, 1] });
+
 /** Scrums of eight and lineouts of seven, and the tap that can win them. Seconds from when everybody is in place, metres, shares. */
 export const fullPieces = defineConfig('fullPieces', {
   /** The middle of the green band, how far from it a tap is still well timed, when the first one can come, and when the ball is won. */

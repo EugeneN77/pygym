@@ -4,7 +4,7 @@ import { rules } from '../config/rules';
 import { ballInKick } from '../core/kickPath';
 import { hypot } from '../core/math';
 import { roll } from '../core/rng';
-import { emit, inOwn22, STEP } from './flow';
+import { emit, dir, inOwn22, STEP } from './flow';
 import type { BallState, MatchState, PlayerState } from './types';
 
 const { gravity: G, lies } = handling, spot = new Float64Array(3);
@@ -79,7 +79,7 @@ export function gather(state: MatchState, p: PlayerState): void {
   const { ball } = state;
   const { kick } = state, theirs = kick !== null && kick.launched && state.players[kick.by].team !== p.team;
   ball.holder = p.id; ball.last = p.id; ball.state = 'held'; ball.bounces = 0; state.heldFor = 0; state.caught = false; state.landing = null; state.queued = null; state.kick = null; state.take = null;
-  if (kick?.launched || state.attacking !== p.team) state.brought = !inOwn22(p.team, p.z);
+  if (kick?.launched || state.attacking !== p.team) { state.brought = !inOwn22(p.team, p.z); state.broughtHalf = p.z * dir(p.team) > 0; }
   if (state.attacking !== p.team && p.team === 0 && !kick?.launched) state.turnedFor = 0;
   if (state.attacking !== p.team) { state.attacking = p.team; state.phaseCount = 1; emit(state, { type: 'turnover', team: p.team }); }
   // Whoever was ahead of the kicker stays out of it until somebody has run with the ball.
