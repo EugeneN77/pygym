@@ -17,7 +17,7 @@ test('the defence grounds an attacking kick, or somebody is held up: drop-out fr
 });
 test('one in four who are wrapped up on their feet over the line are held up', () => expect(Math.abs(overTheLine('held') - 0.25)).toBeLessThan(0.07));
 test('nobody who is free or on the way to ground is, and nobody in Sevens', () => expect([overTheLine('free'), overTheLine('down'), overTheLine('held', 'sevens')]).toEqual([0, 0, 0]));
-test.each([[1.0, 0.06], [2.5, 0]])('with an opponent %f m away %f of all passes are dropped', (far, share) => expect(Math.abs(dropped(far) - share)).toBeLessThan(0.03));
+test.each([[1.0, 0.06], [2.5, 0.06], [3.5, 0]])('with an opponent %f m away %f of all passes are dropped', (far, share) => expect(Math.abs(dropped(far) - share)).toBeLessThan(0.03));
 test('in Sevens nobody drops a pass', () => expect(dropped(1, 'sevens')).toBe(0));
 test('a dropped ball falls forwards, and 0.7 s later there is a scrum to the others where it was dropped', () => { const k = knockOn(4, 8); expect(k).toMatchObject({ forwards: true, kind: 'scrum', team: 1 }); expect(k.seconds).toBeCloseTo(0.7, 1); expect(k.x).toBeCloseTo(4, 0); expect(k.z).toBeCloseTo(8, 0); });
 test('dropped in the in-goal that they attack: goal line drop-out; near their own line a scrum 5 m out', () => { expect(knockOn(0, -51)).toMatchObject({ kind: 'goalDropOut', team: 1 }); expect(knockOn(0, 48)).toMatchObject({ kind: 'scrum', team: 1, z: 45 }); });

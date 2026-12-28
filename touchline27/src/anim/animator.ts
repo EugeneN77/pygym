@@ -317,7 +317,7 @@ export class Animator {
     const ahead = (other: number) => Math.abs((last[other * 4] - last[agent * 4]) * Math.sin(drawn[agent * 3 + 2]) - (last[other * 4 + 1] - last[agent * 4 + 1]) * Math.cos(drawn[agent * 3 + 2]));
     let track: 'self' | 'partner' | 'mirror' = mirror && moves.has(id, 'mirror') ? 'mirror' : 'self';
     if (mirror === undefined && partner >= 0 && also >= 0) {
-      const mate = ahead(also) < ahead(partner) ? also : partner, middle = also === partner || ahead(also) < ABREAST && ahead(partner) < ABREAST;
+      const mate = ahead(also) < ahead(partner) ? also : partner, middle = also === partner || Math.abs(ahead(also) - ahead(partner)) < ABREAST && right(also) * right(partner) < 0;
       track = middle && moves.has(id, 'partner') ? 'partner' : moves.has(id, 'mirror') && right(mate) < 0 ? 'mirror' : 'self';
     }
     const move = moves.get(id, track);

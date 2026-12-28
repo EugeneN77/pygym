@@ -104,7 +104,7 @@ The page also has scenes for development: add `?scene=shots`, `players`, `lineup
 
 ### Looking at a move
 
-`?scene=moves&move=hitFrontWaist` plays one of the 71 moves, with everybody and everything it needs around it. Add `&view=side`, `front` or `match`, and `&speed=0.25` for slow motion.
+`?scene=moves&move=hitFrontWaist` plays one of the 74 moves, with everybody and everything it needs around it. Add `&view=side`, `front` or `match`, and `&speed=0.25` for slow motion.
 
 | Key | What it does |
 | --- | --- |

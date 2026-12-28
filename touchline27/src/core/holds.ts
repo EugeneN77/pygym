@@ -1,7 +1,7 @@
 /** Where everybody stands in a ruck, a scrum and a lineout, and who holds on to whom. */
 
 /** The moves that slots use. The numbers of `on` and `also` are places in the same list. */
-export type SlotMove = 'presentBall' | 'clearOut' | 'bindDrive' | 'stealAttempt' | 'digPass' | 'scrumBind' | 'scrumDrive' | 'lineoutThrow' | 'lineoutJump' | 'idle';
+export type SlotMove = 'presentBall' | 'clearOut' | 'bindDrive' | 'stealAttempt' | 'digPass' | 'scrumBind' | 'scrumDrive' | 'packBind' | 'packDrive' | 'lineoutThrow' | 'lineoutJump' | 'lineoutLift' | 'idle';
 /**
  * Where a hand holds on: the part, how far along it from 0 to 1, and which way out of it the palm lies, as the trunk of whoever is
  * held has it: right, up, back.
@@ -48,6 +48,14 @@ const TURNS = { propL: 0.074, hooker: 0.151, propR: 0.085 };
 const PROP_L: Grips = [grip('chest', 1, 0.932, -0.106, -0.346), grip('pelvis', 0.048, 0, 0.999, 0.048)];
 const HOOKER: Grips = [grip('chest', 0.807, 0, 0.93, -0.366), grip('chest', 0.93, 0, -0.843, 0.537)];
 const PROP_R: Grips = [grip('chest', 0.001, 0, 0.998, -0.067), grip('chest', 0.492, 0, 0.726, 0.688)];
+/** Behind them, metres to the right of the hooker and back from the middle, and radians: locks, flankers, number eight. The front rows stand a little askew, and so do these. */
+const LOCK_L = [-0.344, 1.280, -0.138], LOCK_R = [0.433, 1.251, -0.137], FLANK_L = [-0.998, 1.399, 0.325], FLANK_R = [1.078, 1.251, -0.040], EIGHT = [0.158, 2.135, -0.301];
+/** Locks: outer hand on the hips of the prop in front, inner arm over the other lock, one at the shoulders and one at the waist. Flankers: the thigh of the prop, and over the lock. The number eight has a lock on each arm. */
+const LOCKS_L: Grips = [grip('pelvis', 0.000, 0, -0.970, 0.244), grip('chest', 0.302, 0, 0.594, 0.804)];
+const LOCKS_R: Grips = [grip('pelvis', 0.546, 0, 0.798, 0.602), grip('pelvis', 1.000, 0, -1.000, -0.010)];
+const FLANKS_L: Grips = [grip('thighL', 0.397, -0.694, 0, 0.720), grip('chest', 0.421, 0, 0.805, 0.594)];
+const FLANKS_R: Grips = [grip('chest', 0.637, 0, 0.540, -0.842), grip('thighR', 0.346, 0.870, 0, 0.493)];
+const EIGHTS: Grips = [grip('pelvis', 0.435, 0, -0.183, 0.983), grip('pelvis', 0.264, 0, -0.983, 0.182)];
 
 /** The three of a team in a ruck, `n` the first of them and `o` the first of the other team. `s` is 1 for the first team, −1 for the other. */
 const ruck = (first: string, s: 1 | -1, z: number, n: number, o: number): Slot[] => {
@@ -70,16 +78,17 @@ const row = (s: 1 | -1, n: number, o: number): Slot[] => {
 
 /** Eight of a side, `n` the first of them and `o` the first of the other one. */
 const eight = (s: 1 | -1, n: number, o: number): Slot[] => {
-  const back = s > 0 ? 0 : BACK, at = (x: number): number => (x - PAST) * s;
-  return [
-    ...row(s, n, o), slot('lockL', 'bindDrive', at(-0.29), 1.55 * s, back, n, n + 1), slot('lockR', 'bindDrive', at(0.29), 1.55 * s, back, n + 1, n + 2),
-    slot('flankerL', 'bindDrive', at(-0.95), 1.45 * s, back + 0.12, n, n + 3), slot('flankerR', 'bindDrive', at(0.95), 1.45 * s, back - 0.12, n + 4, n + 2), slot('eight', 'bindDrive', at(0), 2.35 * s, back, n + 3, n + 4),
-  ];
+  const behind = (role: string, [x, z, turn]: readonly number[], on: number, also: number, grips: Grips): Slot => slot(role, 'packBind', (x - PAST) * s, z * s, (s > 0 ? 0 : BACK) + turn, n + on, n + also, grips);
+  return [...row(s, n, o), behind('lockL', LOCK_L, 0, 4, LOCKS_L), behind('lockR', LOCK_R, 3, 2, LOCKS_R), behind('flankerL', FLANK_L, 0, 3, FLANKS_L), behind('flankerR', FLANK_R, 4, 2, FLANKS_R), behind('eight', EIGHT, 3, 4, EIGHTS)];
 };
+/** From a jumper to the lifter in front and to the one behind: along the line, across it, and turned to the right, metres and radians. */
+const FRONT = [0.746, -0.183, 0.171], REAR = [0.658, 0.274, 0.232];
+/** Hands on the thighs. The lifter in front has the left hand on the right leg. */
+const FRONTS: Grips = [grip('thighR', 0.162, 0.236, 0, -0.972), grip('thighL', 0.421, -0.317, 0, -0.948)], REARS: Grips = [grip('thighL', 0.446, -0.430, 0, 0.903), grip('thighR', 0.348, 0.023, 0, 1.000)];
 /** Thrower or marker, front lifter, jumper, back lifter, and the four others of a line with the jumpers so far from the touchline. */
 const line = (jumps: number, others: readonly number[]): Slot[] => [1, -1].flatMap((s, t) => [
   t === 0 ? slot('thrower', 'lineoutThrow', 0, 0, BACK / 2) : slot('marker', 'idle', 1.6, -1.6, -BACK / 2),
-  slot('front', 'lineoutJump', jumps - 0.52, 0.5 * s, BACK / 2, t * 8 + 2), slot('jumper', 'lineoutJump', jumps, 0.5 * s, -BACK / 2), slot('lifter', 'lineoutJump', jumps + 0.52, 0.5 * s, -BACK / 2, t * 8 + 2),
+  slot('front', 'lineoutLift', jumps - FRONT[0], 0.5 * s + FRONT[1], BACK / 2 + FRONT[2], t * 8 + 2, undefined, FRONTS), slot('jumper', 'lineoutJump', jumps, 0.5 * s, -BACK / 2), slot('lifter', 'lineoutLift', jumps + REAR[0], 0.5 * s + REAR[1], -BACK / 2 + REAR[2], t * 8 + 2, undefined, REARS),
   ...others.map(x => slot('line', 'idle', x, 0.5 * s, -BACK / 2)),
 ]);
 

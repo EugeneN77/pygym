@@ -99,12 +99,12 @@ export function kicksForGround(): { all: number; out: number } {
   }
   return { all, out: out / all };
 }
-/** Metres a second at which the defence comes up while a carrier stands still, away from the ball. */
+/** Metres a second at which the defence comes up while a carrier stands still, away from the ball, once they have set off. */
 export function lineSpeed(minutes: number): number {
   const m = ruckAt(0, 10, 0, minutes), { state } = m; state.ruck!.winner = 0; playUntil(m, s => s.phase === 'open' && s.ball.holder >= 0, 5);
-  const c = state.players[state.ball.holder]; c.z += 12; const out = new Set(backThree(state, 1)), wide = state.players.filter(p => p.team === 1 && !out.has(p.id) && Math.abs(p.x - c.x) > 12), before = wide.map(p => p.z); let t = 0;
-  for (; t < 2; t += 1 / 60) { c.thinks = 9; Object.assign(c.go, { x: c.x, z: c.z, vx: 0, vz: 0, chase: false }); state.heldFor = 0; m.step(IDLE); }
-  return wide.reduce((s, p, i) => s + p.z - before[i], 0) / wide.length / t;
+  const c = state.players[state.ball.holder]; c.z += 12; const out = new Set(backThree(state, 1)), wide = state.players.filter(p => p.team === 1 && !out.has(p.id) && Math.abs(p.x - c.x) > 12), before = wide.map(p => p.z); const SETS_OFF = 1; let t = 0;
+  for (; t < SETS_OFF + 0.8; t += 1 / 60) { if (t < SETS_OFF) wide.forEach((p, i) => { before[i] = p.z; }); c.thinks = 9; Object.assign(c.go, { x: c.x, z: c.z, vx: 0, vz: 0, chase: false }); state.heldFor = 0; m.step(IDLE); }
+  return wide.reduce((s, p, i) => s + p.z - before[i], 0) / wide.length / (t - SETS_OFF);
 }
 /** Milliseconds a step of the rules takes on average over a match. */
 export function stepCostXV(): number { const m = createMatch(AUTO_XV(4, 5)); let n = 0; const began = performance.now(); while (m.state.phase !== 'fullTime') { m.step(IDLE); n++; } return (performance.now() - began) / n; }

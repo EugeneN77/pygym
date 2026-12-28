@@ -41,7 +41,7 @@ export class Formation {
   }
   step(): void {
     const dt = 1 / this.hz;
-    if (this.kind === 'scrum' && this.time < this.drives && this.time + dt >= this.drives - 1e-9) this.slots.forEach((s, i) => this.start(s, i, 'scrumDrive'));
+    if ((this.kind === 'scrum' || this.kind === 'pack') && this.time < this.drives && this.time + dt >= this.drives - 1e-9) this.slots.forEach((s, i) => this.start(s, i, s.move === 'packBind' ? 'packDrive' : 'scrumDrive'));
     this.time += dt;
     // Everybody who is bound goes the way of the first team, as in a drive.
     this.agents.forEach((a, i) => { if (this.slots[i].on !== undefined) a.z -= this.speed * dt; a.speed = 0; });
@@ -64,6 +64,8 @@ export function worstOf(kind: Kind, setup: FormedSetup, from: number, to: number
   return worst;
 }
 
+/** Where a bone of somebody is. */
+export const partOf = (s: Formation, agent: number, name: string): V => place(s, agent, name);
 const place = (s: Formation, agent: number, name: string): V => { const o = new Float64Array(7); s.animator.bone(agent, BONE[name], o); return [o[0], o[1], o[2]]; };
 export const hipHeightOf = (s: Formation, agent: number): number => place(s, agent, 'pelvis')[1];
 /** How much higher the shoulders are than the hip joints. */
@@ -120,11 +122,11 @@ export function palmToBall(s: Formation, agent: number, hand: 0 | 1, ball: Retur
   const palm = qrotate([o[3], o[4], o[5], o[6]], [p[hand * 6], p[hand * 6 + 1], p[hand * 6 + 2]]);
   return Math.abs(ballIn(...qrotate(qinv(ball.turn), [o[0] + palm[0] - ball.at[0], o[1] + palm[1] - ball.at[1], o[2] + palm[2] - ball.at[2]])));
 }
-/** Milliseconds that a ruck and six players who run cost in each frame, the middle one of many. */
-export function ruckCost(): number {
+/** Milliseconds that so many players who run cost in each frame together with a ruck or a scrum of eight, the middle one of many. */
+export function holdCost(kind: 'ruck' | 'pack', run: number): number {
   const costs: number[] = [];
   for (let n = 0; n < 4; n++) {
-    const slots = HOLDS.ruck, agents = [...slots.map((s, i) => newAgent({ build: i % 6, x: s.x, z: s.z, heading: s.turn })), ...Array.from({ length: 6 }, (_, i) => newAgent({ build: i, x: 5 + i * 2, speed: 6 }))];
+    const slots: readonly Slot[] = HOLDS[kind], agents = [...slots.map((s, i) => newAgent({ build: i % 6, x: s.x, z: s.z, heading: s.turn })), ...Array.from({ length: run }, (_, i) => newAgent({ build: i % 6, x: 5 + i * 2, speed: 6 }))];
     const a = new Animator(clips, moves, players, agents.length, 3);
     for (let f = 0; f < 30; f++) a.update(1 / 60, agents);
     slots.forEach((s, i) => { if (s.on === undefined) a.play(i, s.move as 'digPass', { mirror: false }); else a.bind(i, s.move as 'clearOut', s.on, 0, s.also, s.grips); });

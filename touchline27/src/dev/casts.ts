@@ -89,6 +89,17 @@ export function castFor(id: MoveId, moves: MoveSet): Cast {
     if (id === 'scrumDrive') HOLDS.scrum.forEach((s, i) => { all[i].binds!.push(['scrumDrive', 0.98, s.on!, s.also ?? s.on!, s.grips]); });
     return { actors: all, seconds: id === 'scrumDrive' ? 2.5 : 1.0, from: id === 'scrumDrive' ? 0.9 : 0, radius: 1.8, centre: [0.6, 0.7, -0.7] };
   }
+  if (id === 'packBind' || id === 'packDrive') {
+    const drives = id === 'packDrive', all = group('pack', drives ? 0.5 : 0);
+    if (drives) HOLDS.pack.forEach((s, i) => { all[i].binds!.push([s.move === 'packBind' ? 'packDrive' : 'scrumDrive', 0.98, s.on!, s.also ?? s.on!, s.grips]); });
+    return { actors: all, seconds: drives ? 2.5 : 1.0, from: drives ? 0.9 : 0, radius: 2.9, centre: [0.4, 0.7, -0.4] };
+  }
+  if (id === 'lineoutLift') {
+    const throws = moves.get('lineoutThrow').marks.release, arrives = throws + 0.62, jumps = arrives - moves.get('lineoutJump').marks.catch, all = group('lineFront');
+    all[0] = { ...all[0], carry: 'both', gives: [[throws, 2]] }; all[2] = { ...all[2], gets: [[arrives, 'air']] };
+    for (const i of [1, 2, 3, 9, 10, 11]) { all[i].plays = all[i].plays?.map(([m]) => [m, jumps]); all[i].binds = all[i].binds?.map(([m, , ...on]) => [m, jumps, ...on]); }
+    return { actors: all, seconds: jumps + moves.get('lineoutJump').seconds, centre: [6, 1.5, 0], radius: 2.6, view: 'match' };
+  }
   if (id === 'lineoutThrow' || id === 'lineoutJump') {
     const throws = moves.get('lineoutThrow').marks.release, arrives = throws + 0.62, jumps = arrives - moves.get('lineoutJump').marks.catch, all = group('lineout');
     all[0] = { ...all[0], carry: 'both', gives: [[throws, 1]] }; all[1] = { ...all[1], gets: [[arrives, 'air']] };

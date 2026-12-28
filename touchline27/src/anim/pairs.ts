@@ -35,13 +35,13 @@ const CUTS = 4;
 /** An elbow that is this badly off is stuck in somebody: about 4 cm deep. */
 const STUCK = CUTS * 0.04 ** 2;
 /** Most parts of others that an arm can meet. */
-const MEETS = 48;
+const MEETS = 64;
 /** Furthest that a hand binds, as a share of the arm, and how much a bound body gives way upwards, metres. */
 const REACHES = 0.93, RISES = 0.04;
 /** Furthest that a bound body moves up for hands that fall short, metres, how quickly, and how near the other has to be for that. */
 const NEARER = 0.2, NEARER_SPEED = 1, COMES = 0.2;
 /** Trunk, head, shoulders and thighs of a bound player keep out of everybody this near, metres. Arms are placed afterwards. */
-const FRAME_PARTS = [PART.head, PART.chest, PART.pelvis, PART.upperArmL, PART.upperArmR, PART.thighL, PART.thighR], NEARBY = 1.7, CROWD = 7;
+const FRAME_PARTS = [PART.head, PART.chest, PART.pelvis, PART.upperArmL, PART.upperArmR, PART.thighL, PART.thighR], NEARBY = 1.7, CROWD = 10;
 /** A body whose hips are this low lies on the ground. */
 const LIES = 0.45;
 /** Seconds a hand takes to let go, and how fast an elbow gets out of the way, radians a second, in a tackle and while two hold on to each other. */

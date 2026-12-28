@@ -13,13 +13,13 @@ export const MOVE_IDS = {
   breakdown: ['presentBall', 'clearOut', 'bindDrive', 'stealAttempt', 'digPass'],
   ground: ['getUpFront', 'getUpBack', 'getUpLeft', 'getUpRight'],
   mood: ['diveScore', 'touchDown', 'celebrate1', 'celebrate2', 'celebrate3', 'dejected1', 'dejected2', 'kickerRoutine'],
-  setPieces: ['scrumBind', 'scrumDrive', 'lineoutThrow', 'lineoutJump', 'tapAndGo'],
+  setPieces: ['scrumBind', 'scrumDrive', 'packBind', 'packDrive', 'lineoutThrow', 'lineoutJump', 'lineoutLift', 'tapAndGo'],
 } as const;
 export type MoveId = (typeof MOVE_IDS)[keyof typeof MOVE_IDS][number];
 /** Poses for carrying the ball. They hold one or both arms still over any other movement. */
 export type HoldId = 'carryL' | 'carryR' | 'carryBoth';
 
-/** These repeat for as long as they are needed and live in clips.bin. The other 60 play once and live in moves.bin. */
+/** These repeat for as long as they are needed and live in clips.bin. The other 63 play once and live in moves.bin. */
 export const LOOP_IDS = ['idle', 'idleReady', 'idleHands', 'walk', 'jog', 'run', 'fast', 'sprint', 'shuffleL', 'shuffleR', 'backpedal'] as const satisfies readonly MoveId[];
 
 /** Frames per second of every move. */
@@ -87,7 +87,7 @@ export function loadMoves(buffer: ArrayBuffer): MoveSet {
   const { meta, arrays } = readPack(buffer), all = new Map<string, Move>();
   for (const m of meta.moves) {
     const part = (n: string) => arrays[`${m.key}.${n}`];
-    all.set(m.key, { ...m, lies: m.part === 'full' && part('root')[m.frames * 3 - 2] < LYING, stays: m.id === 'scrumBind', travel: part('travel'), rot: part('rot'), root: part('root'), curl: part('curl'), contact: part('contact'), fingers: arrays.fingers } as Move);
+    all.set(m.key, { ...m, lies: m.part === 'full' && part('root')[m.frames * 3 - 2] < LYING, stays: m.id === 'scrumBind' || m.id === 'packBind', travel: part('travel'), rot: part('rot'), root: part('root'), curl: part('curl'), contact: part('contact'), fingers: arrays.fingers } as Move);
   }
   const key = (id: string, track: Track) => (track === 'self' ? id : `${id}.${track}`);
   return {

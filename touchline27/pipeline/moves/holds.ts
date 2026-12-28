@@ -153,6 +153,25 @@ function scrum(body: RigBody, arms: Pick<Key, 'handL' | 'handR'>): { bind: Take;
 const PROP = (over: boolean): Pick<Key, 'handL' | 'handR'> => ({ handL: over ? model([0.04, 0.98, -0.90], [-0.9, 0.2, 0.2]) : model([-0.02, 0.74, -0.86], [-0.6, -0.8, 0.2]), handR: model([0.36, 0.80, -0.06], [0.5, -0.8, 0.5]) });
 const HOOKER: Pick<Key, 'handL' | 'handR'> = { handL: model([-0.62, 1.03, -0.36], [-0.8, 0.6, 0.3]), handR: model([0.62, 1.03, -0.36], [0.8, 0.6, 0.3]) };
 
+/** Lower than a front row, so that the head goes in between the hips of two in front, and the shoulders under them. */
+const UNDER: Pick<Key, 'pelvis' | 'pelvisTurn' | 'spine' | 'chest' | 'head'> = { pelvis: [0, 0.63, 0], pelvisTurn: [76, 0, 0], spine: [4, 0, 0], chest: [2, 0, 0], head: [-14, 0, 0] };
+/** Locks, flankers and the number eight wait on one knee's height behind the front row, bind, go in with it, and push. */
+function pack(body: RigBody, arms: Pick<Key, 'handL' | 'handR'>): { bind: Take; drive: Take } {
+  const [l, r] = PACKED, still = 0.5, wait: Omit<Key, 't'> = { pelvis: [0, 0.70, 0.16], pelvisTurn: [56, 0, 0], spine: [8, 0, 0], chest: [2, 0, 0], head: [-26, 0, 0] };
+  const bind = buildMove(body, null, merged([
+    { t: 0, ...COMING, pelvis: [0, 0.96, 0.24], pelvisTurn: [16, 0, 0], footL: foot(-0.15, 0.24), footR: foot(0.15, 0.36) },
+    { t: 0.38, ...arms, ...wait, pelvis: [0, 0.78, 0.18] }, { t: 0.42, footL: foot(-0.15, 0.24, { pitch: 12 }), footR: foot(0.15, 0.36, { pitch: 24 }) },
+    { t: 0.60, ...wait }, { t: 0.72, ...wait, pelvis: [0, 0.69, 0.16] },
+    { t: 0.60, footR: foot(0.16, 0.50, { pitch: 30 }) }, { t: 0.72, footL: foot(-0.15, 0.24, { pitch: 16 }) },
+    { t: 0.90, ...UNDER, footL: l, footR: r }, { t: 1.0, ...UNDER, ...arms, footL: l, footR: r, curl: [0.3, 0.3] },
+  ]), { seconds: 1.0, lag: 0.02 });
+  const go = buildMove(body, null, merged([{ t: 0, ...UNDER, ...arms, curl: [0.3, 0.3] }, ...push(0.12, 1.56, 0.24, UNDER), ...steps(0, 1.6, PACKED, still), { t: 1.6, ...UNDER, ...arms }]), { seconds: 1.6, lag: 0.02, path: t => [0, -still * t] });
+  return { bind, drive: go };
+}
+/** On the left: outer arm round the prop in front, inner arm over the back of the one beside. In the middle at the back: both arms round the locks. */
+const SECOND: Pick<Key, 'handL' | 'handR'> = { handL: model([-0.43, 0.56, -0.68], [-0.8, -0.5, 0.2]), handR: model([0.52, 0.92, -0.34], [0.5, 0.8, 0.3]) };
+const LAST: Pick<Key, 'handL' | 'handR'> = { handL: model([-0.40, 0.55, -0.80], [-0.9, -0.3, 0.2]), handR: model([0.40, 0.55, -0.80], [0.9, -0.3, 0.2]) };
+
 /** Ball back over the head, then both arms forwards and off the fingers. Feet never leave the turf. */
 function throwIn(body: RigBody): Take {
   const go = 0.62, feet = { footL: foot(-0.13, -0.04), footR: foot(0.13, 0.02) }, high: typeof GRIP = { handL: { ...GRIP.handL, elbow: [-0.6, 0.35, -0.7] }, handR: { ...GRIP.handR, elbow: [0.6, 0.35, -0.7] } }, seen = (at: Vec3, fingers: Vec3) => ({ at, space: 'chest' as const, turn: gripTurn([1, 0, 0], fingers) });
@@ -207,6 +226,24 @@ function lift(body: RigBody): Take {
   ]), { seconds: 1.9 });
 }
 
+/** One of two lifters, in front of the jumper or behind: with a straight back and further away, so that heads and knees have room between them, and closer under the jumper at the top. */
+function liftBetween(body: RigBody): Take {
+  const base = body.rig.bind[3 + 1], l = foot(-0.33, 0.08, { heading: -30 }), r = foot(0.33, 0.0, { heading: 30 });
+  const hold = (t: number): Pick<Key, 'handL' | 'handR'> => { const y = base - 0.22 + at(t); return { handL: model([-0.13, y, -0.50], [-0.9, -0.6, 0.1], [0.3, 0.3, -1]), handR: model([0.13, y, -0.50], [0.9, -0.6, 0.1], [-0.3, 0.3, -1]) }; };
+  return buildMove(body, null, merged([
+    { t: 0, pelvis: [0, base - 0.05, 0.06], pelvisTurn: [8, 0, 0], spine: [4, 0, 0], chest: [2, 0, 0], head: [-6, 0, 0], handL: chest([-0.20, -0.22, -0.40]), handR: chest([0.20, -0.22, -0.40]), curl: [0.2, 0.2], footL: l, footR: r },
+    { t: 0.17, ...hold(0.17) }, { t: 0.22, pelvis: [0, base - 0.27, 0.02], pelvisTurn: [23, 0, 14], spine: [5, 0, 9], head: [-18, 0, 0], ...hold(0.22) },
+    ...[0.28, 0.35, 0.42, 0.48, 0.55, 0.61, 0.68, 0.74, TAKE, 0.95, 1.1, 1.19, 1.28, 1.35, 1.42, 1.5].map(t => ({ t, ...hold(t) })),
+    { t: 0.42, pelvis: [0, base - 0.18, -0.075], pelvisTurn: [16, 0, 8], spine: [2, 0, 4], head: [-20, 0, 0], curl: [0.35, 0.35] },
+    { t: 0.62, pelvis: [0, base - 0.05, -0.09], pelvisTurn: [3, 0, 0], spine: [0, 0, 0], head: [-26, 0, 0] },
+    { t: 0.85, pelvis: [0, base - 0.02, -0.12], pelvisTurn: [-2, 0, 0], spine: [-4, 0, 0], chest: [-2, 0, 0], head: [-32, 0, 0] },
+    { t: 1.12, pelvis: [0, base - 0.03, -0.11], pelvisTurn: [-2, 0, 0], spine: [-4, 0, 0], chest: [-2, 0, 0], head: [-30, 0, 0] },
+    { t: 1.28, pelvis: [0, base - 0.10, -0.02], pelvisTurn: [4, 0, 0], spine: [0, 0, 0], head: [-16, 0, 0] },
+    { t: 1.45, pelvis: [0, base - 0.22, 0.10], pelvisTurn: [12, 0, 0], spine: [4, 0, 0], chest: [2, 0, 0], head: [-8, 0, 0], curl: [0.3, 0.3] },
+    { t: 1.9, ...UP, footL: l, footR: r },
+  ]), { seconds: 1.9 });
+}
+
 /** Heights of the ball and of the boot below it. */
 const BOOT = [0.68, 0.46];
 /** A touch of the boot on a ball that stays between the hands, and off. */
@@ -238,8 +275,12 @@ export function holdMoves(body: RigBody): BuiltMove[] {
   out.push({ id: 'scrumBind', ...full, marks: { bind: 0.38 }, take: propL.bind }, { id: 'scrumBind', track: 'mirror', ...full, marks: { bind: 0.38 }, take: mirrorTake(propR.bind) });
   out.push({ id: 'scrumDrive', ...full, marks: { bind: 0 }, take: propL.drive }, { id: 'scrumDrive', track: 'mirror', ...full, marks: { bind: 0 }, take: mirrorTake(propR.drive) });
   out.push({ id: 'scrumBind', track: 'partner', ...full, marks: { bind: 0.38 }, take: hooker.bind }, { id: 'scrumDrive', track: 'partner', ...full, marks: { bind: 0 }, take: hooker.drive });
+  const second = pack(body, SECOND), last = pack(body, LAST);
+  both('packBind', { bind: 0.38 }, second.bind); both('packDrive', { bind: 0 }, second.drive);
+  out.push({ id: 'packBind', track: 'partner', ...full, marks: { bind: 0.38 }, take: last.bind }, { id: 'packDrive', track: 'partner', ...full, marks: { bind: 0 }, take: last.drive });
   out.push({ id: 'lineoutThrow', ...full, arms: 3, blend: 'ball', marks: { release: 0.62 }, take: throwIn(body) });
   out.push({ id: 'lineoutJump', ...full, blend: 'ball', marks: { catch: TAKE }, take: jump(body) }, { id: 'lineoutJump', track: 'partner', ...full, blend: 'ball', marks: { bind: 0.22, letGo: 1.48 }, take: lift(body) });
+  out.push({ id: 'lineoutLift', ...full, blend: 'ball', marks: { bind: 0.17, letGo: 1.48 }, take: liftBetween(body) });
   out.push({ id: 'tapAndGo', ...full, arms: 3, blend: 'ball', marks: { tap: 0.30 }, take: tapGo(body) });
   return out;
 }
