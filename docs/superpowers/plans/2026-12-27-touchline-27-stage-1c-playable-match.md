@@ -89,7 +89,10 @@ test('a new picture carries on with the same match', () => { const s = session()
 | --- | --- |
 | `windUp`, `launch` | Kick move, started so that `contact` falls on `launchIn`. Ball follows `ballInKick`, then the simulation |
 | `pass`, `dig`, `catch` | Pass so that `release` falls on `releaseIn`. Receiver looks early, hands go to the arrival point |
-| `hit` | `animator.hit`, then `fall` after `timing.fallAfter`, then `getUp` once the simulation frees the player |
+| `hit` | `animator.hit`, then `fall` after `timing.fallAfter`, then `getUp` once the simulation frees the player. `hit` returns false when the carrier is already on the way down (0.35 s after the first hit): that tackler plays nothing and joins the ruck instead |
+| `pass` by somebody being tackled | `play('offloadL')` or `('offloadR')` over the fall, on the side of the receiver. It takes the spare hand off the ball itself, so no `setHold`. `carry('none')` at `release` |
+| Binding (ruck, steal, scrum, lineout) | `animator.bind(i, slot.move, on, 0, slot.also, slot.grips)`: always pass `also` and `grips` from `HOLDS`, or hands take whatever is closest. `scrumBind` holds until `scrumDrive` is called |
+| `dig` | `play('digPass', { mirror })`, where `mirror` is told from the side of the receiver, not left to the stride |
 | `miss`, `evade`, `gather`, `join`, `setPiece` | The move of the same name, side taken from the event |
 | `try`, `conversion`, `whistle` | Dive or touch down, celebrations for scorers near by, dejection for the others, kicker's routine |
 | Carrying | One arm in space. Both hands with a defender within 5 m or a pass lined up |
@@ -339,7 +342,7 @@ test('twenty thousand people are still one draw call', () => expect(crowdDraws()
 - Modify: `src/bench/{runner,stage,report,app}.ts`, `src/render/players.ts`, `src/config/quality.ts`
 
 **Interfaces:**
-- Produces: a seventh phone-test case, **Match · High**: opponents against opponents for 60 s with falls, rucks and rain. It reports simulation, animation and physics time separately. The long test plays a full 14-minute match
+- Produces: a seventh phone-test case, **Match · High**: opponents against opponents for 60 s with falls, rucks and rain, and six physics falls at once every ten seconds, because the 5 ms limit is unproven on a phone. It reports simulation, animation and physics time separately. The long test plays a full 14-minute match
 
 - [ ] **Step 1: Write `match.cjs`.** It plays a 14-minute match at High in rain at eight times speed and fails unless: draw calls stay ≤ 120, triangles ≤ 600,000, textures ≤ 200 MB, script memory grows < 20 MB, no page error, no shader refused. It also fails if any of the twenty pictures (five shots, four weathers) lacks its subject, or a tackle close-up shows fewer than two near-detail players. Run it. Expected: FAIL on the missing case.
 - [ ] **Step 2: Add the case** and the split timing. The verdict uses the same limits as High.
