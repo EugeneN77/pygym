@@ -4,14 +4,15 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { expect } from 'vitest';
 import type { Difficulty } from '../../../src/config/skill';
 import { HITS } from '../../../src/core/hits';
+import { HOLDS } from '../../../src/core/holds';
 import { hypot, wrapAngle } from '../../../src/core/math';
-import { stream } from '../../../src/core/rng';
+import { roll, stream } from '../../../src/core/rng';
 import { gather, launch, reachable, stepBall } from '../../../src/sim/ball';
 import { createMatch, endPlay, enter, IDLE, STEP } from '../../../src/sim/match';
 import { move, separate, steer, topSpeed } from '../../../src/sim/movement';
 import { pass, tryIntercept } from '../../../src/sim/passing';
 import { attemptTackle } from '../../../src/sim/tackling';
-import type { BallState, Input, Match, MatchSetup, MatchState, Phase, PlayerState, Press, Side, SimEvent, Team } from '../../../src/sim/types';
+import type { BallState, Input, Match, MatchSetup, MatchState, Phase, PlayerState, Press, Side, SimEvent, StreamName, Team } from '../../../src/sim/types';
 
 declare module 'vitest' {
   interface Matchers<R extends void | Promise<void> = void | Promise<void>, T = unknown> { toBeWithin(min: number, max: number): R }
@@ -134,7 +135,7 @@ export function pickedUpBy({ away, height = 0.095, ...player }: { away: number; 
   const { state } = openPlayWith({}), p = Object.assign(state.players[3], { x: 0, z: 0 }, player);
   Object.assign(state.ball, { x: away, y: height, z: 0, holder: -1, state: 'loose' });
   if (!reachable(state, p)) return false;
-  gather(state, p, 'pickUp'); return state.ball.holder === 3 && state.ball.state === 'held';
+  gather(state, p); return state.ball.holder === 3 && state.ball.state === 'held';
 }
 /** The user's shirt 10 runs up the screen with the ball. */
 export function running(seconds: number): Match { const m = openPlayWith({}); Object.assign(m.state.ball, { holder: 1, state: 'held' }); return play(m, seconds, { y: 1, x: 0.3 }); }
@@ -156,7 +157,7 @@ export function match({ carrier, mates = [], foes = [], team = 0 }: { carrier: P
 export const line = (setup: Parameters<typeof match>[0]): MatchState => match(setup).state;
 /** Presses a button for a moment. Whether anything came of it. */
 export function tap(m: Match, button: Press): boolean {
-  const told = () => { const { queued, pass: p, stats } = m.state; return JSON.stringify([queued, p && [p.by, p.to, p.side], stats]); }, before = told();
+  const told = () => { const { queued, pass: p, stats, ruck } = m.state; return JSON.stringify([queued, p && [p.by, p.to, p.side], stats, ruck?.committed]); }, before = told();
   m.step({ ...IDLE, [button]: true }); const did = m.events.length > 0 || told() !== before;
   m.step(IDLE); return did;
 }
@@ -315,6 +316,76 @@ export function broughtDown(speed: number, side: keyof typeof FROM = 'front', { 
 export function hitAgainst(tackler: Partial<PlayerState>): string { const { state } = meeting({ tackle: 99 }), p = Object.assign(state.players[7], tackler); return attemptTackle(state, p, true); }
 /** Going for somebody whose arms have begun to pass. */
 export function lateTackle(): string { const { state } = meeting({ tackle: 99, mates: [[-5, 1]] }); pass(state, 'L', false); return attemptTackle(state, state.players[7], true); }
+
+// Rucks
+
+/** Sets a stream of chance so that its next number is as low or as high as it gets. */
+function fate(state: MatchState, of: StreamName, low: boolean): void {
+  for (let at = 1; ; at++) { const x = roll({ at }); if (low ? x < 0.05 : x > 0.98) { state.dice[of] = { at }; return; } }
+}
+/** Everybody around a tackle about to happen: shirt 13 has the ball, their team behind them and the others in front. `far` stretches it. */
+const AROUND: readonly Place[] = [[-1.5, 5], [9, 6], [16, 8], [3, 4], [0, 0], [-8, 7], [-4, 4]], AHEAD: readonly Place[] = [[0, -1], [-3, -4], [4, -5], [-9, -6], [10, -6], [18, -8], [1, -16]];
+interface RuckSetup { team?: Team; far?: number; seed?: number; /** Shirts of the side with the ball who lie on the ground. */ fallen?: readonly number[] }
+function lineUp(m: Match, { team = 0, far = 1, seed = 1, fallen = [] }: RuckSetup = {}): Match {
+  const { state } = m, s = team === 0 ? 1 : -1;
+  state.players.forEach((p, id) => {
+    const own = p.team === team, [x, z] = (own ? AROUND : AHEAD)[id % 7], near = own ? id % 7 === 4 : id % 7 === 0, k = near ? 1 : far, down = own && fallen.includes(p.shirt);
+    Object.assign(p, { x: x * k * s, z: z * k * s, vx: 0, vz: near && own ? -5 * s : 0, wishX: 0, wishZ: 0, facing: (own ? 0 : Math.PI) + (team === 0 ? 0 : Math.PI), mode: down ? 'down' : 'free', act: null, busy: down ? 30 : 0, lock: 0, dodge: 0, slide: 0, rise: 0, onside: true });
+  });
+  const holder = team * 7 + 4; Object.assign(state, { attacking: team, pass: null, selected: 2 }); Object.assign(state.ball, { holder, last: holder, state: 'held' });
+  if (state.phase !== 'open') enter(state, 'open');
+  state.dice.ruck = stream(seed, 'ruck'); fate(state, 'tackle', true); attemptTackle(state, state.players[(1 - team) * 7], true);
+  return playUntil(m, q => q.phase === 'ruck', 1);
+}
+/** A ruck that has just begun. */
+export const rucking = (setup: RuckSetup = {}): Match => lineUp(openPlayWith({}), setup);
+export function commitAt(seconds: number): boolean { return tap(play(rucking(), seconds - STEP), 'main'); }
+export function decisionTimes(n: number): number[] {
+  return Array.from({ length: n }, (_, seed) => { const m = rucking({ seed, far: 0.5 + seed % 20 / 5 }); playUntil(m, s => s.ruck?.winner !== null, 5); return m.state.ruck!.time; });
+}
+export function afterRuck(how: 'kept' | 'lost', setup: RuckSetup = {}): Match {
+  const m = rucking(setup); fate(m.state, 'ruck', how === 'kept'); m.state.ruck!.quality = 0;
+  return playUntil(m, s => s.phase === 'open' && s.ruck === null, 8);
+}
+export function keptRucks(n: number): Match {
+  const m = openPlayWith({});
+  for (let i = 0; i < n; i++) { lineUp(m); fate(m.state, 'ruck', true); playUntil(m, s => s.phase === 'open' && s.ruck === null, 8); }
+  return m;
+}
+export function whoDigs() {
+  const dug = (m: Match) => { let who = -1; playUntil(m, () => { for (const e of events(m, 'dig')) who = e.player; return who >= 0; }, 8); return m.state.players[who]; };
+  const m = rucking(); fate(m.state, 'ruck', true); const usual = dug(m).shirt;
+  const n = rucking({ fallen: [9] }), { x, z } = n.state.ruck!; fate(n.state, 'ruck', true);
+  const nearest = n.state.players.filter(p => p.team === 0 && p.mode === 'free').sort((a, b) => hypot(a.x - x, a.z - z - 1.12) - hypot(b.x - x, b.z - z - 1.12))[0].id;
+  return { usual, whenShirt9IsDown: dug(n).id === nearest ? 'nearest' : 'somebody else' };
+}
+export function ruckPlaces({ commit = false } = {}) {
+  const m = rucking(), { state } = m, { players } = state, roles: string[] = [], joined: [number, number] = [0, 0]; let largest = 0, off = 0, turned = 0;
+  for (let t = 0; state.ruck?.winner === null && t < 5; t += STEP) {
+    const was = players.map(p => [p.x, p.z]); m.step({ ...IDLE, main: commit && t < 0.1 });
+    for (const e of events(m, 'join')) { roles.push(e.role); joined[players[e.player].team]++; }
+    players.forEach((p, i) => { largest = Math.max(largest, hypot(p.x - was[i][0], p.z - was[i][1])); });
+  }
+  const r = state.ruck!;
+  HOLDS.ruck.forEach(({ x, z, turn }, n) => { if (r.who[n] < 0 || r.since[n] < 0 || r.time - r.since[n] < 0.2) return; const p = players[r.who[n]]; off = Math.max(off, hypot(p.x - r.x - x, p.z - r.z - z)); if (n) turned = Math.max(turned, Math.abs(wrapAngle(p.facing - turn))); });
+  return { roles, joined, largest, off, turned };
+}
+/** The way out of a ruck, from the moment at which the scrum-half bends down. */
+export function digging() {
+  const m = rucking(), { state } = m; fate(state, 'ruck', true); let releaseIn = 0, digger = -1, inHandsAfter = 0, leavesAfter = 0; const phases = [state.phase];
+  for (let t = 0, from = 0; t < 8 && !leavesAfter; t += STEP) {
+    m.step(IDLE); if (state.phase !== phases.at(-1)) phases.push(state.phase);
+    for (const e of events(m, 'dig')) { ({ releaseIn, player: digger } = e); from = t; }
+    if (digger >= 0 && !inHandsAfter && state.ball.holder === digger) inHandsAfter = t - from;
+    if (inHandsAfter && state.ball.state === 'pass') leavesAfter = t - from;
+  }
+  m.step(IDLE); if (state.phase !== phases.at(-1)) phases.push(state.phase);
+  return { releaseIn, inHandsAfter, leavesAfter, phases };
+}
+export function digsAlone() {
+  const m = rucking({ fallen: [10, 11, 12, 14, 15] }), digger = m.state.ruck!.digger; fate(m.state, 'ruck', true); playUntil(m, s => s.phase === 'open' && s.ball.holder >= 0, 8);
+  return { holder: m.state.ball.holder === digger ? 'digger' : m.state.ball.holder, phase: m.state.phase };
+}
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 export function sources(folder: string): [file: string, text: string][] {

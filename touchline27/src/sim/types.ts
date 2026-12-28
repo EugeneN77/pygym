@@ -106,6 +106,24 @@ export interface Hold {
   /** Where the tacklers came from, as the carrier sees it: metres to the right and backwards, and radians turned to the right. */
   from: [number, number, number]; secondFrom: [number, number, number];
   offloaded: boolean;
+  /** How dominant the tackle was, 0 to 1. */
+  quality: number;
+}
+
+/** A ruck over somebody who was tackled. The places are those of `HOLDS.ruck`. */
+export interface Ruck {
+  /** Whose ball it is, and who lies there with it. */
+  team: Team; tackled: number;
+  /** The middle of it and the ball, seconds since it began, and how dominant the tackle was, 0 to 1. */
+  x: number; z: number; ballX: number; ballZ: number; time: number; quality: number;
+  /** Who has or goes to each place, −1 for nobody, and when they got there, −1 while they are on their way. */
+  who: number[]; since: number[];
+  /** What every side has done for it so far, and whether they have tapped. */
+  strength: [number, number]; committed: [boolean, boolean];
+  /** Who gets the ball, once that is decided, and who fetches it: the scrum-half, or whoever steals it. */
+  winner: Team | null; digger: number;
+  /** Seconds since the digger bent down, −1 before that. */
+  digs: number;
 }
 
 export interface Restart { kind: 'kickOff' | 'dropOut' | 'freeKick'; team: Team; x: number; z: number }
@@ -138,6 +156,7 @@ export interface MatchState {
   landing: { x: number; z: number; in: number } | null;
   pass: Pass | null;
   hold: Hold | null;
+  ruck: Ruck | null;
   /** The pass that follows the one in the air. */
   queued: Side | null;
   /** The pointer of a kick at goal, metres from the middle of the posts. */
@@ -146,6 +165,8 @@ export interface MatchState {
   stats: Record<StatName, [number, number]>;
   /** The buttons that were down in the last step. */
   pressed: Record<Press, boolean>;
+  /** How far the stick is pushed to the right, −1 to 1. */
+  stickX: number;
   /** What happened in this step. */
   events: SimEvent[];
   /** Every kind of chance has its own sequence. */
@@ -159,7 +180,7 @@ export type SimEvent =
   | { type: 'launch'; player: number; kick: KickKind }
   | { type: 'pass'; player: number; to: number; side: Side; long: boolean; offload: boolean; releaseIn: number; flight: number }
   | { type: 'catch'; player: number; how: 'chest' | 'overhead' | 'low' | 'jump'; in: number }
-  | { type: 'gather'; player: number; how: 'pickUp' | 'dive' | 'steal' | 'intercept' }
+  | { type: 'gather'; player: number; how: 'pickUp' | 'dive' | 'steal' | 'intercept'; in: number }
   | { type: 'hit'; carrier: number; tackler: number; hit: HitId; speed: number }
   | { type: 'miss'; player: number }
   | { type: 'grounded'; player: number; x: number; z: number }

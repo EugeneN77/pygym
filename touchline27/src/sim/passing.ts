@@ -10,9 +10,9 @@ import type { MatchState, Pass, PlayerState, Side } from './types';
 
 export const flightTime = (metres: number): number => passes.flight + passes.perMetre * metres;
 
-/** Who would get a pass to that side: the nearest runner there who is level or behind. −1 for nobody. */
-export function receiverOn(state: MatchState, side: Side): number {
-  const { players, ball } = state, from = players[ball.holder >= 0 ? ball.holder : state.pass ? state.pass.to : ball.last]; let best = -1, least = rules.passReach as number;
+/** Who would get a pass to that side from whoever has the ball, or from `passer`: the nearest runner there who is level or behind. −1 for nobody. */
+export function receiverOn(state: MatchState, side: Side, passer?: PlayerState): number {
+  const { players, ball } = state, from = passer ?? players[ball.holder >= 0 ? ball.holder : state.pass ? state.pass.to : ball.last]; let best = -1, least = rules.passReach as number;
   if (!from) return -1;
   for (const p of players) {
     if (p.team !== from.team || p === from || p.mode !== 'free' || !p.onside) continue;
@@ -62,7 +62,7 @@ export function stepPass(state: MatchState): void {
   if (stepIn(state, u) || u < 1) return;
   state.pass = null;
   if (q.mode === 'free' && hypot(ball.x - q.x, ball.z - q.z) <= passes.catchReach) {
-    gather(state, q, 'catch');
+    gather(state, q);
     if (next) pass(state, next, false);
   } else { ball.state = 'loose'; state.queued = null; }
 }
@@ -83,6 +83,6 @@ function stepIn(state: MatchState, share: number): boolean {
   }
   if (!best) return false;
   state.pass = null; best.mode = 'free'; best.act = null; best.busy = 0;
-  state.stats.interceptions[best.team]++; gather(state, best, 'intercept');
+  state.stats.interceptions[best.team]++; emit(state, { type: 'gather', player: best.id, how: 'intercept', in: 0 }); gather(state, best);
   return true;
 }

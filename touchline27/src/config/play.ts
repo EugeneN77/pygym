@@ -38,10 +38,12 @@ export const handling = defineConfig('handling', {
   rolls: 3.2, settles: 0.9,
   /** How near a ball has to be to pick it up, how high up hands go for it, and how long it takes. */
   reach: 0.9, high: 2.3, pickUp: 0.25,
+  /** How fast somebody on the ground lays it back, m/s. */
+  lays: 2.5,
   /** Where a carrier holds it: ahead, to the right, and up. */
   holdAhead: 0.2, holdRight: 0.16, holdHeight: 1.05,
 }, {
-  gravity: [9, 10.5], bounceUp: [0, 0.9], bounceOn: [0, 1], hop: [0, 1], lies: [0.05, 0.2], rolls: [0.5, 10], settles: [0.1, 3], reach: [0.3, 2], high: [1.5, 3], pickUp: [0.05, 1],
+  gravity: [9, 10.5], bounceUp: [0, 0.9], bounceOn: [0, 1], hop: [0, 1], lies: [0.05, 0.2], rolls: [0.5, 10], settles: [0.1, 3], reach: [0.3, 2], high: [1.5, 3], pickUp: [0.05, 1], lays: [0.5, 8],
   holdAhead: [0, 0.5], holdRight: [0, 0.4], holdHeight: [0.7, 1.4],
 });
 
@@ -80,4 +82,22 @@ export const tackles = defineConfig('tackles', {
 }, {
   reach: [0.7, 2], reachMore: [0, 1.5], base: [0.3, 1], byRating: [0, 0.02], bySpeed: [0, 0.1], square: [0, 0.5], stretch: [0, 0.5], least: [0, 0.6], most: [0.6, 1],
   lies: [0, 2], sidestep: [0, 2], cut: [0, 2], spin: [0, 2], dodgeTime: [0.2, 1], keepsStep: [0.4, 1], keepsSpin: [0.4, 1], keepsFend: [0.4, 1],
+});
+
+/** Rucks. Metres, seconds, shares. */
+export const rucks = defineConfig('rucks', {
+  /** Chance to keep the ball when nothing speaks for either side, and what strength and a dominant tackle change. */
+  keep: 0.80, byStrength: 0.22, byTackle: 0.10, least: 0.10, most: 0.97,
+  /** Somebody who arrives at once is worth this much, and less by one for every second. And what a tap is worth. */
+  arrival: 1.6, tap: 0.35,
+  /** How many of each side come without being called, and from how far. */
+  attackers: 2, defenders: 1, from: 16,
+  /** A scrum-half this much further away than the nearest player leaves the ball to them. */
+  halfLater: 12,
+  /** Somebody this close to their place takes it. */
+  takes: 0.6,
+  /** Support that gets there within this many seconds is waited for. */
+  waits: 0.6,
+}, {
+  keep: [0.3, 1], byStrength: [0, 1], byTackle: [0, 0.5], least: [0, 0.4], most: [0.6, 1], arrival: [0.5, 3], tap: [0, 1.5], attackers: [0, 3], defenders: [0, 3], from: [4, 40], halfLater: [0, 40], takes: [0.2, 1.2], waits: [0, 1.5],
 });

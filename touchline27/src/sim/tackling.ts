@@ -5,6 +5,7 @@ import { timing } from '../config/timing';
 import { chooseHit, HITS, paceAfterHit, SLIDE, type HitId } from '../core/hits';
 import { clamp, hypot, smooth, wrapAngle } from '../core/math';
 import { between, chance, emit, enter } from './flow';
+import { enterRuck } from './ruck';
 import type { Hold, MatchState, PlayerState } from './types';
 
 /** Heading from one player to another. */
@@ -54,13 +55,13 @@ function begin(state: MatchState, p: PlayerState, c: PlayerState): void {
   const speed = hypot(c.vx, c.vz), hit = hitOf(state, p, c), moves = speed > 0.3;
   state.hold = {
     carrier: c.id, tackler: p.id, second: -1, hit, secondHit: null, time: 0, joined: 0, speed, wayX: moves ? c.vx / speed : Math.sin(c.facing), wayZ: moves ? c.vz / speed : -Math.cos(c.facing),
-    from: seenBy(c, p), secondFrom: [0, 0, 0], offloaded: false,
+    from: seenBy(c, p), secondFrom: [0, 0, 0], offloaded: false, quality: clamp(0.4 + 0.01 * (p.tackle - 70) + (HITS[hit].side === 'front' ? 0.15 : 0), 0, 1),
   };
   seize(c); seize(p); state.power = 0; state.stats.tackles[p.team]++;
   emit(state, { type: 'hit', carrier: c.id, tackler: p.id, hit, speed }); enter(state, 'tackle');
 }
 function join(state: MatchState, hold: Hold, p: PlayerState, c: PlayerState): void {
-  hold.second = p.id; hold.secondHit = hitOf(state, p, c); hold.joined = hold.time; hold.secondFrom = seenBy(c, p); seize(p);
+  hold.second = p.id; hold.secondHit = hitOf(state, p, c); hold.joined = hold.time; hold.secondFrom = seenBy(c, p); hold.quality = Math.min(1, hold.quality + 0.3); seize(p);
   emit(state, { type: 'hit', carrier: c.id, tackler: p.id, hit: hold.secondHit, speed: hypot(c.vx, c.vz) });
 }
 function seize(p: PlayerState): void { p.mode = 'held'; p.act = null; p.busy = p.plant = p.dodge = 0; }
@@ -107,7 +108,7 @@ export function stepTackle(state: MatchState, dt: number): void {
   } else hold.time += dt;
   if (state.phase === 'tackle') {
     if (ball.holder !== c.id) enter(state, 'open');
-    else if (hold.time >= SKILL[state.setup.difficulty].offloadWindow && !state.pass) enter(state, 'ruck');
+    else if (hold.time >= SKILL[state.setup.difficulty].offloadWindow && !state.pass) enterRuck(state, hold);
   }
   if (state.phase !== 'tackle' && hold.time >= timing.fallAfter) state.hold = null;
 }

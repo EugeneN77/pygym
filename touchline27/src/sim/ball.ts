@@ -2,8 +2,8 @@
 import { handling } from '../config/play';
 import { hypot } from '../core/math';
 import { roll } from '../core/rng';
-import { emit } from './flow';
-import type { BallState, MatchState, PlayerState, SimEvent } from './types';
+import { emit, STEP } from './flow';
+import type { BallState, MatchState, PlayerState } from './types';
 
 const { gravity: G, lies } = handling;
 
@@ -45,9 +45,15 @@ function fall(ball: BallState, dt: number): void {
   ball.x += ball.vx * dt; ball.z += ball.vz * dt; ball.y += ball.vy * dt - G / 2 * dt * dt; ball.vy -= G * dt;
 }
 
-/** Keeps the ball in its carrier's arm. */
+/** Keeps the ball in its carrier's arm. Somebody on the ground lays it back for their own side. */
 export function carryBall(state: MatchState): void {
-  const { ball } = state, p = state.players[ball.holder], s = Math.sin(p.facing), c = Math.cos(p.facing), { holdAhead: a, holdRight: r } = handling;
+  const { ball, ruck } = state;
+  if (ruck && ruck.tackled === ball.holder) {
+    const dx = ruck.ballX - ball.x, dy = lies - ball.y, dz = ruck.ballZ - ball.z, off = hypot(dx, dy, dz), k = off > handling.lays * STEP ? handling.lays * STEP / off : 1;
+    ball.x += dx * k; ball.y += dy * k; ball.z += dz * k; ball.vx = ball.vy = ball.vz = 0;
+    return;
+  }
+  const p = state.players[ball.holder], s = Math.sin(p.facing), c = Math.cos(p.facing), { holdAhead: a, holdRight: r } = handling;
   ball.x = p.x + s * a + c * r; ball.z = p.z - c * a + s * r; ball.y = p.mode === 'down' ? 0.25 : handling.holdHeight;
   ball.vx = p.vx; ball.vz = p.vz; ball.vy = 0;
 }
@@ -58,12 +64,10 @@ export function reachable(state: MatchState, p: PlayerState): boolean {
   return ball.holder < 0 && ball.state !== 'dead' && p.mode === 'free' && p.onside && ball.y <= handling.high && hypot(ball.x - p.x, ball.z - p.z) <= handling.reach;
 }
 
-type How = Extract<SimEvent, { type: 'gather' }>['how'];
 /** The ball is theirs from now on. If it was the other side's, they are the attack. */
-export function gather(state: MatchState, p: PlayerState, how: How | 'catch'): void {
+export function gather(state: MatchState, p: PlayerState): void {
   const { ball } = state;
   ball.holder = p.id; ball.last = p.id; ball.state = 'held'; ball.bounces = 0; state.landing = null; state.queued = null;
-  if (how !== 'catch') emit(state, { type: 'gather', player: p.id, how });
   if (state.attacking !== p.team) { state.attacking = p.team; state.phaseCount = 1; emit(state, { type: 'turnover', team: p.team }); }
   for (const q of state.players) q.onside = true;
   carryBall(state);

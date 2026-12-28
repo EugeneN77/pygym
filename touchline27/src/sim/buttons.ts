@@ -3,6 +3,7 @@ import { running } from '../config/play';
 import { hypot } from '../core/math';
 import { canRun } from './movement';
 import { pass, receiverOn, tryIntercept } from './passing';
+import { canCommit, commit } from './ruck';
 import { attemptTackle } from './tackling';
 import type { ButtonId, Buttons, Input, MatchState, Press, Slot } from './types';
 
@@ -16,6 +17,7 @@ export function buttonsOf(state: MatchState): Buttons {
     const can = !state.hold.offloaded && !state.pass;
     return { ...none, left: slot('offloadL', can && receiverOn(state, 'L') >= 0), right: slot('offloadR', can && receiverOn(state, 'R') >= 0) };
   }
+  if (state.phase === 'ruck' && state.ruck) return { ...none, main: slot(state.ruck.team === 0 ? 'secure' : 'steal', canCommit(state.ruck, 0)) };
   if (state.phase !== 'open') return none;
   if (state.pass && ours) return { ...none, left: slot('passL', receiverOn(state, 'L') >= 0), right: slot('passR', receiverOn(state, 'R') >= 0) };
   if (ball.holder >= 0 && ours) return { ...none, left: slot('passL', receiverOn(state, 'L') >= 0), right: slot('passR', receiverOn(state, 'R') >= 0) };
@@ -31,6 +33,7 @@ function press(state: MatchState, id: ButtonId): void {
       return;
     }
     case 'offloadL': case 'offloadR': if (pass(state, id === 'offloadL' ? 'L' : 'R', true)) state.hold!.offloaded = true; return;
+    case 'secure': case 'steal': commit(state, 0); return;
     case 'tackle': attemptTackle(state, state.players[state.selected], true); return;
     case 'intercept': tryIntercept(state, state.players[state.selected]); return;
   }
@@ -49,6 +52,7 @@ export function useButtons(state: MatchState, input: Input): void {
 
 /** The stick tells the player the user controls where to run. Its speed follows how far it is pushed. */
 export function useStick(state: MatchState, input: Input): void {
+  state.stickX = input.x;
   const p = state.players[state.selected], pushed = hypot(input.x, input.y), share = pushed < running.deadZone ? 0 : Math.min(1, pushed) / pushed, pace = canRun(p) * share;
   p.wishX = input.x * pace; p.wishZ = -input.y * pace; p.look = null;
 }
