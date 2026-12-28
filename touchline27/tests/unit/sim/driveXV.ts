@@ -16,6 +16,8 @@ import { running } from '../../../src/config/play';
 import { PITCH } from '../../../src/config/rules';
 import type { Format } from '../../../src/config/laws';
 import type { Hold, Match, MatchSetup, MatchState, Next, PlayerState, Press } from '../../../src/sim/types';
+import { bot } from '../../../src/dev/bot';
+import { playSeason, type Tally } from '../../../src/dev/season';
 import { openPlayWith, play, playUntil } from './drive';
 
 export const XV: MatchSetup = { format: 'fifteens', seed: 27, minutes: 5, difficulty: 'medium', nation: 'RSA', userKicks: true };
@@ -60,8 +62,8 @@ export function conversionFrom(x: number, team: 0 | 1 = 0): Match { const m = ca
 export function pieceAt(kind: Parameters<typeof goOnWith>[1]['kind'], x: number, z: number, team: 0 | 1 = 0, format: Format = 'fifteens'): Match { const m = openIn(format); goOnWith(m.state, { kind, team, x, z, in: 0 }); m.step(IDLE); return m; }
 
 /** A ruck in the middle of play, once everybody has found their place. */
-export function ruckAt(x: number, z: number, team: 0 | 1 = 0, minutes = 80): Match {
-  const m = xv({ minutes, autoplay: true, userKicks: team === 0 }), { state } = m; state.next = null; goOnWith(state, { kind: 'freeKick', team, x, z, in: 0 }); state.next = null; enter(state, 'open');
+export function ruckAt(x: number, z: number, team: 0 | 1 = 0, minutes = 80, autoplay = true): Match {
+  const m = xv({ minutes, autoplay, userKicks: team === 0 }), { state } = m; state.next = null; goOnWith(state, { kind: 'freeKick', team, x, z, in: 0 }); state.next = null; enter(state, 'open');
   const d = team ? -1 : 1, p = shirt(state, team, 12), q = shirt(state, team ? 0 : 1, 12); Object.assign(p, { x, z: z - 5 * d, vx: 0, vz: 0, mode: 'down', busy: 5, rise: 1 }); Object.assign(q, { x, z: z - 6 * d, mode: 'down', busy: 5, rise: 1 });
   Object.assign(state.ball, { holder: p.id, last: p.id, state: 'held' }); state.attacking = team;
   enterRuck(state, { carrier: p.id, tackler: q.id, second: -1, hit: 'hitFrontWaist', secondHit: null, time: 1, joined: 0, speed: 5, wayX: 0, wayZ: -d, from: [0, 0, 0], secondFrom: [0, 0, 0], offloaded: false, quality: 0.5 });
@@ -260,6 +262,40 @@ export function dropsWhen({ behind, left }: { behind: number; left: number }, n 
   for (let i = 0; i < n; i++) {
     const m = ruckAt(i % 5 * 4 - 8, i % 2 ? 26 : -26, i % 2 ? 1 : 0, 20 + i), { state } = m, us = i % 2; Object.assign(state, { half: 2, clock: left }); state.score = us ? [behind, 0] : [0, behind];
     for (let t = 0; t < 45 && state.phase !== 'fullTime' && !state.next; t += 1 / 60) { m.step(IDLE); if (state.events.some(e => e.type === 'windUp' && e.kick === 'dropKick') && state.kick!.goal !== null) { kicked++; break; } }
+  }
+  return kicked / n;
+}
+
+/** So many matches between two sides of the computer. */
+export const seasonXV = (n: number, minutes: number): Tally[] => Array.from({ length: n }, (_, i) => playSeason(AUTO_XV(i + 1, minutes)));
+/** How often the bot taps in scrums and lineouts, in six games of five minutes. */
+export function botGames(): { pieces: number; taps: number; well: number } {
+  const n = { pieces: 0, taps: 0, well: 0 };
+  for (let seed = 1; seed <= 6; seed++) {
+    const m = xv({ seed, userKicks: seed % 2 === 0 });
+    while (m.state.phase !== 'fullTime') { m.step({ ...IDLE, ...bot(m) }); for (const e of m.state.events) if (e.type === 'setPiece' && (e.kind === 'scrum' || e.kind === 'lineout')) n.pieces++; else if (e.type === 'contest') { n.taps++; if (e.well) n.well++; } }
+  }
+  return n;
+}
+/** What the bot makes of so many penalties in front of the posts. */
+export function botAtPenalty(n: number): { chosen: number; soon: number; shots: number; good: number } {
+  const all = { chosen: 0, soon: 0, shots: 0, good: 0 };
+  for (let seed = 1; seed <= n; seed++) {
+    const m = penaltyAt(seed % 9 - 4, -22, 0, { seed }), { state } = m; let asked = 0, chose = false;
+    for (let t = 0; t < 14; t += 1 / 60) {
+      m.step({ ...IDLE, ...bot(m) }); if (state.phase === 'penalty') asked = state.phaseTime; else if (!chose) { chose = true; all.chosen++; all.soon = Math.max(all.soon, asked); }
+      const shot = state.events.find(e => e.type === 'shot'); if (shot?.type === 'shot') { all.shots++; if (shot.good) all.good++; break; }
+      if (chose && state.phase !== 'shot' && !state.next && !state.kick) break;
+    }
+  }
+  return all;
+}
+/** Share of matches in which the bot, a few points behind with a minute left and a ruck in front of the posts, kicks a drop goal. */
+export function afterBoot({ behind }: { behind: number }, n = 12): number {
+  let kicked = 0;
+  for (let i = 0; i < n; i++) {
+    const m = ruckAt(i % 5 * 4 - 8, -26, 0, 80, false), { state } = m; Object.assign(state, { half: 2, clock: 60, score: [0, behind] });
+    for (let t = 0; t < 45 && state.phase !== 'fullTime' && !state.next; t += 1 / 60) { m.step({ ...IDLE, ...bot(m) }); if (state.kick?.kind === 'dropKick' && state.kick.goal !== null) { kicked++; break; } }
   }
   return kicked / n;
 }

@@ -4,7 +4,7 @@ import { SKILL } from '../config/skill';
 import { timing } from '../config/timing';
 import { chooseHit, chooseSecond, HITS, paceAfterHit, SLIDE, type HitId } from '../core/hits';
 import { clamp, hypot, smooth, wrapAngle } from '../core/math';
-import { between, chance, emit, enter, STEP } from './flow';
+import { between, chance, emit, enter, lawsOf, STEP } from './flow';
 import { ballGone } from './kicking';
 import { enterRuck } from './ruck';
 import type { Hold, MatchState, PlayerState } from './types';
@@ -14,13 +14,14 @@ const towards = (a: PlayerState, b: PlayerState): number => Math.atan2(b.x - a.x
 const DEG = Math.PI / 180;
 
 /** Chance from 0 to 1 that somebody at this distance brings the carrier down. */
-function chanceOf({ setup, selected }: MatchState, p: PlayerState, carrier: PlayerState, gap: number, reach: number, manual: boolean): number {
+function chanceOf(state: MatchState, p: PlayerState, carrier: PlayerState, gap: number, reach: number, manual: boolean): number {
+  const { setup, selected } = state;
   // 1 when the two of them close in on each other, 0 when the carrier goes past. Side by side at the same speed is as good as usual.
   const x = p.vx - carrier.vx, z = p.vz - carrier.vz, closing = hypot(x, z);
   const square = closing > 1 ? (x * (carrier.x - p.x) + z * (carrier.z - p.z)) / (closing * (gap || 1)) : hypot(p.vx, p.vz) > 1.5 ? 0.8 : Math.cos(wrapAngle(towards(p, carrier) - p.facing));
   const far = clamp((gap - 0.6) / (reach - 0.6), 0, 1);
-  const byUser = p.id === selected && !setup.autoplay, c = tackles.base + (byUser ? manual ? tackles.timed : -tackles.passive : p.team === 1 && !setup.autoplay ? SKILL[setup.difficulty].tackling : 0) + tackles.byRating * (p.tackle - 70) - tackles.bySpeed * (hypot(carrier.vx, carrier.vz) - 5) + tackles.square * (square - 0.8) - tackles.stretch * far;
-  return clamp(c, tackles.least, tackles.most);
+  const byUser = p.id === selected && !setup.autoplay, c = tackles.base + (byUser ? manual ? tackles.timed : lawsOf(state).full ? -tackles.passiveXV : -tackles.passive : p.team === 1 && !setup.autoplay ? SKILL[setup.difficulty].tackling : 0) + tackles.byRating * (p.tackle - 70) - tackles.bySpeed * (hypot(carrier.vx, carrier.vz) - 5) + tackles.square * (square - 0.8) - tackles.stretch * far;
+  return lawsOf(state).full ? clamp(c + tackles.moreXV, tackles.least, tackles.mostXV) : clamp(c, tackles.least, tackles.most);
 }
 
 /** Where somebody is as the carrier sees it: metres to the right and backwards, and radians turned to the right. */

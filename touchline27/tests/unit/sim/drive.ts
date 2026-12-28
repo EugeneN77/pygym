@@ -1012,7 +1012,7 @@ export function importsOf(file: string): string[] {
 export { bot, masher };
 type Thumbs = (m: Match) => Partial<Input>;
 /** A fresh match, a different sort for every seed, and who plays it. */
-export const wholeMatch = (seed: number, thumbs: Thumbs): [Match, Thumbs] => [createMatch({ seed, minutes: 2, difficulty: (['easy', 'medium', 'hard', 'expert'] as const)[seed % 4], nation: seed % 3 ? 'RSA' : 'NZL', userKicks: seed % 4 < 2 }), thumbs];
+export const wholeMatch = (seed: number, thumbs: Thumbs, format: MatchSetup['format'] = 'sevens'): [Match, Thumbs] => [createMatch({ format, seed, minutes: 2, difficulty: (['easy', 'medium', 'hard', 'expert'] as const)[seed % 4], nation: seed % 3 ? 'RSA' : 'NZL', userKicks: seed % 4 < 2 }), thumbs];
 
 /** The ball lies in the in-goal of the defenders and everybody is far away. */
 export function ballDeadInGoal(): Match {

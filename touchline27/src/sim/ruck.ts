@@ -19,8 +19,8 @@ const OURS = [1, 2, 3], THEIRS = [4, 5, 6], IN = [...OURS, ...THEIRS, STEAL];
 const BALL = { x: PLACES[HALF].x, z: 0.54 };
 
 /** Chance that the side with the ball keeps it. */
-export const keepChance = (attack: number, defence: number, tackleQuality: number): number =>
-  clamp(rucks.keep + rucks.byStrength * (attack - defence) - rucks.byTackle * tackleQuality, rucks.least, rucks.most);
+export const keepChance = (attack: number, defence: number, tackleQuality: number, keep: number = rucks.keep): number =>
+  clamp(keep + rucks.byStrength * (attack - defence) - rucks.byTackle * tackleQuality, rucks.least, rucks.most);
 
 /** World place and heading of somewhere in the ruck, told as the side with the ball sees it. */
 function spot(r: Ruck, x: number, z: number, turn: number, out: { x: number; z: number; facing: number }): void {
@@ -211,7 +211,7 @@ export function stepRuck(state: MatchState): void {
   r.time += STEP;
   const waits = gatherRound(state, r), { ruckFrom, ruckLimit } = lawsOf(state);
   if (r.winner === null && r.time >= ruckFrom && (waits === 0 || waits > rucks.waits || r.time > ruckLimit - 0.1)) {
-    const keeps = keepChance(r.strength[r.team], r.strength[other(r.team)], r.quality);
+    const keeps = keepChance(r.strength[r.team], r.strength[other(r.team)], r.quality, lawsOf(state).full ? rucks.keepXV : rucks.keep);
     r.winner = chance(state, 'ruck') < keeps ? r.team : other(r.team);
     // Somebody had their hands on it before any help came: the one on the ground should have let go.
     if (r.winner !== r.team && lawsOf(state).full && r.since[STEAL] >= 0 && OURS.every(n => r.since[n] < 0 || r.since[n] > r.since[STEAL]) && chance(state, 'ruck') < penalties.holdingOn) { award(state, r.winner, r.x, r.z, r.tackled, 'holdingOn'); return; }

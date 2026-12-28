@@ -91,6 +91,10 @@ export const tackles = defineConfig('tackles', {
   early: 0.25, timed: 0.14, passive: 0.18,
   /** Nobody is certain, and nobody is without hope. */
   least: 0.35, most: 0.95,
+  /** In Fifteens every chance is so much better, up to this: there is always help near. */
+  moreXV: 0.08, mostXV: 0.985,
+  /** What it costs a user in Fifteens to just run into somebody. */
+  passiveXV: 0.35,
   /** Seconds that somebody lies still before they begin to rise. */
   lies: 0.3,
   /** The fastest that a tackler is pulled to their place in the tackle, m/s. */
@@ -99,13 +103,13 @@ export const tackles = defineConfig('tackles', {
   sidestep: 1.15, cut: 0.9, spin: 0.6, dodgeTime: 0.36, keepsStep: 0.92, keepsSpin: 0.8, keepsFend: 0.86,
 }, {
   reach: [0.7, 2], reachMore: [0, 1.5], base: [0.3, 1], byRating: [0, 0.02], bySpeed: [0, 0.1], square: [0, 0.5], stretch: [0, 0.5], early: [0, 0.6], timed: [0, 0.4], passive: [0, 0.5], least: [0, 0.6], most: [0.6, 1],
-  lies: [0, 2], lunge: [8, 18], sidestep: [0, 2], cut: [0, 2], spin: [0, 2], dodgeTime: [0.2, 1], keepsStep: [0.4, 1], keepsSpin: [0.4, 1], keepsFend: [0.4, 1],
+  moreXV: [0, 0.3], mostXV: [0.6, 1], passiveXV: [0, 0.6], lies: [0, 2], lunge: [8, 18], sidestep: [0, 2], cut: [0, 2], spin: [0, 2], dodgeTime: [0.2, 1], keepsStep: [0.4, 1], keepsSpin: [0.4, 1], keepsFend: [0.4, 1],
 });
 
 /** Rucks. Metres, seconds, shares. */
 export const rucks = defineConfig('rucks', {
   /** Chance to keep the ball when nothing speaks for either side, and what strength and a dominant tackle change. */
-  keep: 0.9, byStrength: 0.22, byTackle: 0.10, least: 0.10, most: 0.97,
+  keep: 0.9, keepXV: 1.15, byStrength: 0.22, byTackle: 0.10, least: 0.10, most: 0.97,
   /** Somebody who arrives at once is worth this much, and less by one for every second. And what a tap is worth. */
   arrival: 1.6, tap: 0.35,
   /** How many of each side come without being called, and from how far. */
@@ -125,7 +129,7 @@ export const rucks = defineConfig('rucks', {
   /** Support that gets there within this many seconds is waited for. */
   waits: 0.6,
 }, {
-  keep: [0.3, 1], byStrength: [0, 1], byTackle: [0, 0.5], least: [0, 0.4], most: [0.6, 1], arrival: [0.5, 3], tap: [0, 1.5], attackers: [0, 3], defenders: [0, 3], from: [4, 40], halfLater: [0, 40], halfLaterXV: [0, 40], backsLater: [0, 30], takes: [0.2, 1.2], bends: [0.3, 1], round: [1, 3], jam: [1, 6], waits: [0, 1.5],
+  keep: [0.3, 1], keepXV: [0.3, 1.5], byStrength: [0, 1], byTackle: [0, 0.5], least: [0, 0.4], most: [0.6, 1], arrival: [0.5, 3], tap: [0, 1.5], attackers: [0, 3], defenders: [0, 3], from: [4, 40], halfLater: [0, 40], halfLaterXV: [0, 40], backsLater: [0, 30], takes: [0.2, 1.2], bends: [0.3, 1], round: [1, 3], jam: [1, 6], waits: [0, 1.5],
 });
 
 /** Kicks from the hand. Metres, seconds, degrees, shares. */
@@ -172,7 +176,7 @@ export const pieces = defineConfig('pieces', {
 /** What goes wrong in Fifteens. Metres, seconds, m/s, shares. */
 export const errors = defineConfig('errors', {
   /** With an opponent this near, somebody who takes a pass or a high ball drops it this often. */
-  near: 1.5, drops: 0.06,
+  near: 3, drops: 0.06,
   /** It goes up and forwards at these speeds, and the whistle comes after so long. */
   up: 1.2, ahead: 2.2, falls: 0.7,
   /** Share of carriers who are held up when they are wrapped up on their feet over the line. */
@@ -194,7 +198,7 @@ export const penalties = defineConfig('penalties', {
   /** How long whoever kicks to touch looks where to, and how long the computer thinks. */
   steadies: 0.7, waits: 1.4,
   /** The computer kicks at goal this often from within reach, and taps this often within so many metres of the line. So many seconds before the end the score decides. */
-  likes: 0.6, reach: 42, taps: 0.35, tapsFrom: 10, late: 150,
+  likes: 0.8, reach: 46, taps: 0.35, tapsFrom: 10, late: 150,
 }, {
   holdingOn: [0, 1], pause: [0, 5], settles: [0, 2], time: [5, 60], posts: [30, 70], postsAlone: [20, 60], nearest: [5, 30], gain: [5, 40], gainMore: [0, 40], beyond: [1, 10], steadies: [0.2, 3], waits: [0.3, 10],
   likes: [0, 1], reach: [10, 55], taps: [0, 1], tapsFrom: [0, 30], late: [0, 600],
@@ -262,12 +266,14 @@ export const shapes = defineConfig('shapes', {
   /** How much further back each metre to the side is, and how far behind the ball the scrum-half follows it. */
   deeper: 0.28, nine: 4,
   /** Shirt 15 stays this far behind the ball. The wing further from it stays so far back and aside, until it is this near to their own line. */
-  sweeps: 20, wingBack: 13, wingAside: 19, wingDrops: 30,
+  sweeps: 12, wingBack: 13, wingAside: 19, wingDrops: 30,
   /** After more phases than this in the own half a back kicks for ground, in this share of the decisions they take. */
-  patience: 1, kicksGround: 0.4,
+  patience: 1, kicksGround: 0.25,
+  /** How far from the ball the line wants to be in open play and at a ruck, and how fast it comes up, as a share of top speed. */
+  lineGap: 1.5, lineGapRuck: 1.5, lineUp: 0.95,
   /** In a match of so many minutes or less the line comes up at this share of its pace. */
   shortMatch: 10, shortPace: 0.85,
-}, { first: [2, 10], podApart: [1.2, 6], backsApart: [4, 14], deeper: [0, 1], nine: [1, 10], sweeps: [8, 35], wingBack: [5, 30], wingAside: [5, 32], wingDrops: [0, 100], patience: [0, 10], kicksGround: [0, 1], shortMatch: [0, 80], shortPace: [0.4, 1] });
+}, { first: [2, 10], podApart: [1.2, 6], backsApart: [4, 14], deeper: [0, 1], nine: [1, 10], sweeps: [8, 35], wingBack: [5, 30], wingAside: [5, 32], wingDrops: [0, 100], patience: [0, 10], kicksGround: [0, 1], lineGap: [0, 10], lineGapRuck: [0.5, 12], lineUp: [0.2, 1], shortMatch: [0, 80], shortPace: [0.4, 1] });
 
 /** What the user controls. */
 export const control = defineConfig('control', {

@@ -87,7 +87,7 @@ export function defend(state: MatchState, p: PlayerState, rng: Stream): void {
   let left = 0, all = 0, depth = 0;
   for (const q of players) if (q.team === p.team && q.id !== last && q.id !== wing && ready(state, q)) { all++; depth += q.z * d; if (q.x < p.x || q.x === p.x && q.id < p.id) left++; }
   const apart = Math.min(minds.lineApart, 2 * LINE / Math.max(1, all - 1)), half = apart * (all - 1) / 2, middle = clamp(x, half - LINE, LINE - half), goal = PITCH.halfLength - 0.5;
-  const line = clamp((z + d * (ruck ? minds.lineGapRuck : minds.lineGap)) * d, -goal, goal) * d, late = (p.z - line) * d < -1;
+  const line = clamp((z + d * (full ? ruck ? shapes.lineGapRuck : shapes.lineGap : ruck ? minds.lineGapRuck : minds.lineGap)) * d, -goal, goal) * d, late = (p.z - line) * d < -1;
   // Those behind the others hurry, those ahead of them wait. In a short match they give the user more time.
-  Object.assign(p.go, { x: middle + (left - (all - 1) / 2) * apart, z: line, vx: 0, vz: ruck ? 0 : clamp(vz, -2, 2) * 0.5, pace: (ruck || late ? 0.95 : clamp(minds.lineUp + minds.together * (p.z * d - depth / Math.max(1, all)), 0.35, 1)) * (full && state.setup.minutes <= shapes.shortMatch ? shapes.shortPace : 1), chase: false });
+  Object.assign(p.go, { x: middle + (left - (all - 1) / 2) * apart, z: line, vx: 0, vz: ruck ? 0 : clamp(vz, -2, 2) * 0.5, pace: (ruck || late ? 0.95 : clamp((full ? shapes.lineUp : minds.lineUp) + minds.together * (p.z * d - depth / Math.max(1, all)), 0.35, 1)) * (full && state.setup.minutes <= shapes.shortMatch ? shapes.shortPace : 1), chase: false });
 }

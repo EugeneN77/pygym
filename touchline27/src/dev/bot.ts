@@ -1,9 +1,10 @@
 /** Somebody of middling skill at the controls. They see the match 0.3 s late, are 0.1 s off when it comes to timing, and have only the stick and the buttons. */
-import { PITCH } from '../config/rules';
+import { drops, fullPieces } from '../config/play';
+import { PITCH, rules } from '../config/rules';
 import { hypot } from '../core/math';
 import { roll, stream, type Stream } from '../core/rng';
 import { STEP } from '../sim/match';
-import { meterAt } from '../sim/scoring';
+import { meterAt, meterOf } from '../sim/scoring';
 import type { Input, Match, Phase, Press } from '../sim/types';
 
 const LATE = Math.round(0.3 / STEP), SLOPPY = 0.1;
@@ -27,6 +28,9 @@ function room(seen: Seen, x: number, z: number): number {
   return least;
 }
 
+/** Whether a drop goal now would win or save the match. */
+const wins = ({ half, clock, score }: Match['state']): boolean => half === 2 && clock < drops.late && score[0] <= score[1] && score[1] - score[0] < rules.penaltyPoints;
+
 /** Somebody who only holds the stick up while their side has the ball, lets go of it in defence, taps in rucks and kicks at goal. They never pass, and never press Tackle. */
 export const simple = (match: Match): Partial<Input> => bot(match, true);
 /** What the thumbs do in this step. The stick is pushed all the time. */
@@ -46,7 +50,10 @@ export function bot(match: Match, plain = false): Partial<Input> {
       // The pointer is in the middle once in half a swing.
       const { speed } = meterAt(state, 0); let at = Math.PI / 2 / speed; while (at < 1.4) at += Math.PI / speed;
       mind.decided = true; plan('main', at - state.phaseTime + off());
-    } else if (buttons.left?.id === 'penaltyTap' && !mind.decided && waited > 0.5) { mind.decided = true; plan(buttons.main?.enabled && roll(dice) < 0.6 ? 'main' : roll(dice) < 0.2 ? 'left' : 'right', 0.6 + Math.abs(off())); }
+    } else if ((buttons.main?.id === 'drive' || buttons.main?.id === 'jump') && buttons.main.enabled && !mind.decided) { mind.decided = true; plan('main', fullPieces.centre - state.setPiece!.time + off()); }
+    else if (buttons.read?.id === 'shootDrop') { const { speed } = meterOf(me.x, me.goal, 0), t = drops.aims - state.aiming!.left; let at = Math.PI / 2 / speed; while (at < t) at += Math.PI / speed; plan('read', at - t + off()); }
+    else if (buttons.read?.id === 'dropGoal' && buttons.read.enabled && wins(state)) plan('read', Math.abs(off()));
+    else if (buttons.left?.id === 'penaltyTap' && !mind.decided && waited > 0.5) { mind.decided = true; plan(buttons.main?.enabled && roll(dice) < 0.6 ? 'main' : roll(dice) < 0.2 ? 'left' : 'right', 0.6 + Math.abs(off())); }
     else if ((buttons.main?.id === 'secure' || buttons.main?.id === 'steal') && buttons.main.enabled && !mind.decided && waited > 0.3) { mind.decided = true; if (roll(dice) < 0.7) plan('main', Math.abs(off())); }
     else if (!plain && buttons.left?.id === 'offloadL' && !mind.decided && waited > 0.25) { mind.decided = true; const side = buttons.left.enabled ? 'left' : 'right'; if (roll(dice) < 0.25 && buttons[side]?.enabled) plan(side, Math.abs(off())); }
     else if (buttons.read?.id === 'catch' && state.landing && !mind.decided && state.landing.in < 0.8) { mind.decided = true; plan('read', state.landing.in - 0.3 + off()); }
