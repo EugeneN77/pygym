@@ -9,9 +9,9 @@ import { dir, holderOf } from '../flow';
 import { canRun } from '../movement';
 import { flightTime, pass, receiverOn } from '../passing';
 import type { MatchState, PlayerState, Side } from '../types';
-import { kickAway } from './kicker';
+import { endIt, kickAway } from './kicker';
 
-const DEG = Math.PI / 180, WAYS = [0, -22, 22, -45, 45, -66, 66].map(a => a * DEG), LINE = PITCH.halfWidth - 1.2;
+const DEG = Math.PI / 180, WAYS = [0, -22, 22, -45, 45, -66, 66].map(a => a * DEG), LINE = PITCH.halfWidth - 1.2, DEAD = PITCH.halfLength + PITCH.inGoal - 1;
 /** The best way ahead from somewhere: heading, metres gained until somebody is there, and in how many seconds that is. */
 const best = { way: 0, gain: 0, time: 0 };
 
@@ -59,6 +59,7 @@ export function carry(state: MatchState, p: PlayerState, skill: Skill, rng: Stre
   const d = dir(p.team), { way, gain, time } = outlook(state, p, p.x, p.z, 0), pace = canRun(p);
   Object.assign(p.go, { x: p.x, z: p.z, vx: Math.sin(way) * pace, vz: Math.cos(way) * d * pace, pace: 1, chase: false });
   if (state.pass || state.kick) return;
+  if (endIt(state, p)) return;
   if (state.heldFor < skill.firstPass) { p.thinks = Math.min(p.thinks, skill.firstPass - state.heldFor + 0.001); return; }
   const left = worth(state, p, 'L'), right = worth(state, p, 'R'), other = Math.max(left, right), need = time < minds.caughtIn ? minds.gain : minds.gainAlways;
   if (other > gain + need) { pass(state, left > right ? 'L' : 'R', false); return; }
@@ -90,6 +91,6 @@ export function support(state: MatchState, p: PlayerState): void {
   const room = (side: number) => Math.max(0, Math.floor((LINE - 1 + side * x) / minds.apart)), fits = room(1), fitsRight = room(-1);
   let lefts = clamp(Math.round(all / 2), all - fitsRight, fits); lefts = clamp(lefts, 0, all);
   const n = left < lefts ? left - lefts : left - lefts + 1, aside = n * minds.apart, wide = Math.abs(aside), still = ruck || !c;
-  const back = still ? minds.behindRuck + minds.deeperRuck * wide : minds.behind + minds.deeper * wide, vz = c && !ruck ? c.vz * 0.95 : 0;
-  Object.assign(p.go, { x: clamp(x + aside, -LINE, LINE), z: z - d * back, vx: 0, vz, pace: ruck ? 0.75 : 1, chase: false });
+  const back = still ? minds.behindRuck + minds.deeperRuck * wide : minds.behind + minds.deeper * wide, toZ = clamp(z - d * back, -DEAD, DEAD), vz = c && !ruck && Math.abs(toZ) < DEAD ? c.vz * 0.95 : 0;
+  Object.assign(p.go, { x: clamp(x + aside, -LINE, LINE), z: toZ, vx: 0, vz, pace: ruck ? 0.75 : 1, chase: false });
 }

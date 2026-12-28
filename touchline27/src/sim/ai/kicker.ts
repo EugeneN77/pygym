@@ -2,9 +2,19 @@
 import { minds } from '../../config/play';
 import { PITCH } from '../../config/rules';
 import { roll, type Stream } from '../../core/rng';
-import { dir, inOwn22 } from '../flow';
+import { dir, inOwn22, other } from '../flow';
 import { startKick } from '../kicking';
+import { canRun } from '../movement';
 import type { MatchState, PlayerState } from '../types';
+
+/** With time up and nothing to win any more, or before half-time far from a try, somebody kicks the ball into touch, from near enough to it. */
+export function endIt(state: MatchState, p: PlayerState): boolean {
+  if (!state.lastPlay || state.score[p.team] <= state.score[other(p.team)] && (state.half === 2 || p.z * dir(p.team) > minds.lastTry)) return false;
+  const side = Math.sign(p.x || 1);
+  if (Math.abs(p.x) > minds.outFrom) startKick(state, 'punt', side, 1);
+  else { const pace = canRun(p); p.go.vx = side * pace * 0.9; p.go.vz = -dir(p.team) * pace * 0.3; }
+  return true;
+}
 
 /** Kicks if they are stuck: long out of the own 22, and now and then a chip over the line in front of them. `time` is how soon somebody will have them. */
 export function kickAway(state: MatchState, p: PlayerState, time: number, rng: Stream): void {

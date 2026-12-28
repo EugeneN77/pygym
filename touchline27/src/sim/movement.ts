@@ -1,5 +1,6 @@
 /** Running with weight: nobody is at top speed at once, stops dead or turns on the spot. */
 import { running } from '../config/play';
+import { PITCH } from '../config/rules';
 import { clamp, hypot, smooth, wrapAngle } from '../core/math';
 import { emit, STEP } from './flow';
 import type { MatchState, PlayerState } from './types';
@@ -63,6 +64,13 @@ function lie(state: MatchState, p: PlayerState): void {
   if (p.busy <= STEP / 2) { p.busy = p.rise = 0; p.mode = 'free'; }
 }
 
+/** Somebody who runs off the pitch comes to a halt before the boards. */
+function stay(p: PlayerState): void {
+  const side = Math.sign(p.x), end = Math.sign(p.z), mostX = Math.sqrt(2 * running.stops * Math.max(0, PITCH.halfWidth + running.boards - p.x * side)), mostZ = Math.sqrt(2 * running.stops * Math.max(0, PITCH.halfLength + PITCH.inGoal + running.boards - p.z * end));
+  if (p.vx * side > mostX) p.vx = mostX * side; if (p.wishX * side > mostX) p.wishX = mostX * side;
+  if (p.vz * end > mostZ) p.vz = mostZ * end; if (p.wishZ * end > mostZ) p.wishZ = mostZ * end;
+}
+
 /** Moves everybody who is on their own feet by one step, and lets time pass for all. */
 export function move(state: MatchState): void {
   for (const p of state.players) {
@@ -76,7 +84,7 @@ export function move(state: MatchState): void {
     // Somebody who throws themselves at a carrier cannot run on.
     if (p.act === 'tackle') p.wishX = p.wishZ = 0;
     if (p.id === state.ball.holder) { const want = hypot(p.wishX, p.wishZ), most = canRun(p, running.carrying), k = want > most ? most / want : 1; p.wishX *= k; p.wishZ *= k; }
-    const before = p.plant;
+    const before = p.plant; stay(p);
     const turn = Math.atan2(p.wishX, -p.wishZ) - Math.atan2(p.vx, -p.vz);
     steer(p, p.wishX, p.wishZ, p.look, STEP);
     if (p.plant > before) emit(state, { type: 'evade', player: p.id, how: 'cut', side: Math.sin(turn) > 0 ? 'R' : 'L' });
@@ -88,7 +96,8 @@ export function move(state: MatchState): void {
   }
 }
 
-/** Nobody runs through anybody: bodies push each other aside, and whoever is on the ground stays where they are. */
+const EDGE = { x: PITCH.halfWidth + running.boards + 0.2, z: PITCH.halfLength + PITCH.inGoal + running.boards + 0.2 };
+/** Nobody runs through anybody, nor through the boards: bodies push each other aside, and whoever is on the ground stays where they are. */
 export function separate(players: PlayerState[], dt: number): void {
   const most = 2.5 * dt;
   for (let i = 0; i < players.length; i++) {
@@ -96,7 +105,7 @@ export function separate(players: PlayerState[], dt: number): void {
     for (let j = i + 1; j < players.length; j++) {
       const b = players[j], movesB = b.mode === 'free' || b.mode === 'busy';
       // Somebody who has just been beaten is no longer in the way.
-      if (!movesA && !movesB || a.act === 'over' && b.mode === 'down' || b.act === 'over' && a.mode === 'down' || a.dodge > 0 && b.act === 'tackle' || b.dodge > 0 && a.act === 'tackle') continue;
+      if (!movesA && !movesB || a.act === 'through' || b.act === 'through' || a.act === 'over' && b.mode === 'down' || b.act === 'over' && a.mode === 'down' || a.dodge > 0 && b.act === 'tackle' || b.dodge > 0 && a.act === 'tackle') continue;
       const dx = b.x - a.x, dz = b.z - a.z, room = a.mode === 'down' || b.mode === 'down' ? running.roomDown : running.room, d2 = dx * dx + dz * dz;
       if (d2 >= room * room) continue;
       const far = Math.sqrt(d2), nx = far > 1e-6 ? dx / far : 1, nz = far > 1e-6 ? dz / far : 0, closing = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;
@@ -104,5 +113,10 @@ export function separate(players: PlayerState[], dt: number): void {
       if (movesA) { a.x -= nx * push; a.z -= nz * push; a.vx += nx * stop; a.vz += nz * stop; }
       if (movesB) { b.x += nx * push; b.z += nz * push; b.vx -= nx * stop; b.vz -= nz * stop; }
     }
+  }
+  for (const p of players) {
+    // Nor is anybody shoved to more than they can run.
+    const speed = hypot(p.vx, p.vz), most = running.fastest * 1.05; if (speed > most) { p.vx *= most / speed; p.vz *= most / speed; }
+    p.x = clamp(p.x, -EDGE.x, EDGE.x); p.z = clamp(p.z, -EDGE.z, EDGE.z);
   }
 }

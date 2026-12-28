@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { flightTime, receiverOn } from '../../../src/sim/passing';
-import { caughtAt, interceptAt, intercepted, line, lockAfter, passing, passToFallenReceiver, play, queuedPass, startPass, tap, wayOf } from './drive';
+import { caughtAt, dropped, interceptAt, intercepted, line, lockAfter, passing, passToFallenReceiver, play, queuedPass, startPass, tap, wayOf } from './drive';
 
 test('the nearest runner on that side who is level or behind gets it', () => expect(receiverOn(line({ carrier: [0, 0], mates: [[-4, 1], [-9, 1], [5, 2]] }), 'L')).toBe(1));
 test.each([['ahead of the ball', [-4, -0.5]], ['15 m away', [-15, 1]], ['only 0.85 m across', [-0.85, 2]], ['on the ground', [-4, 1, 'down']], ['on the other side', [4, 1]]] as const)(
@@ -18,3 +18,4 @@ test('an interception turns the defender into the carrier at once', () => { cons
 test('a missed interception locks the player out for 0.87 s', () => expect(lockAfter('read')).toBeCloseTo(0.87, 2));
 test('a pass nobody can reach becomes a loose ball', () => expect(passToFallenReceiver().state.ball.state).toBe('loose'));
 test('passes are counted when they leave the hands', () => { const m = passing(); expect(m.state.stats.passes).toEqual([1, 0]); play(m, 1); expect(m.state.stats.passes).toEqual([1, 0]); });
+test('a pass arrives whatever the thumb does meanwhile', () => { for (const mate of [[-4, 1], [-9, 2], [-13, 3]] as const) expect(dropped(mate), String(mate)).toEqual([]); });

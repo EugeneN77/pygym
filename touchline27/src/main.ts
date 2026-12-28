@@ -1,5 +1,6 @@
 import { startApp } from './bench/app';
 import { hooks } from './debug';
+import { boardScene } from './dev/board';
 import { clipScene } from './dev/clip';
 import { lineupScene } from './dev/lineup';
 import { movesScene } from './dev/moves';
@@ -16,6 +17,7 @@ try {
   if (query.get('scene') === 'moves') await movesScene(canvas, query);
   if (query.get('scene') === 'lineup') await lineupScene(canvas);
   if (query.get('scene') === 'world') await worldScene(canvas, query);
+  if (query.get('scene') === 'board') await boardScene(canvas, query);
   if (query.get('scene') === 'clip') await clipScene(canvas);
   if (query.get('scene') === 'shots') await shotsScene(canvas);
   if (!hooks.failed) hooks.ready = true;

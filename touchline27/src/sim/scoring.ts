@@ -35,10 +35,8 @@ function chased(state: MatchState, p: PlayerState): boolean {
 
 /** The scorer slows down before the end of the in-goal. */
 function slow(p: PlayerState): void {
-  const d = dir(p.team), left = PITCH.halfLength + PITCH.inGoal - 0.6 - p.z * d, side = PITCH.halfWidth + 3 - Math.abs(p.x), most = Math.sqrt(2 * 9 * Math.max(0, left)), v = p.vz * d;
-  if (v > most) p.vz = most * d;
-  const out = Math.sign(p.x), aside = Math.sqrt(2 * 9 * Math.max(0, side));
-  if (p.vx * out > aside) p.vx = aside * out;
+  const d = dir(p.team), most = Math.sqrt(2 * 9 * Math.max(0, PITCH.halfLength + PITCH.inGoal - 0.6 - p.z * d));
+  if (p.vz * d > most) p.vz = most * d;
 }
 
 const MARK = new Float64Array(2), LOST = new Float64Array(2);

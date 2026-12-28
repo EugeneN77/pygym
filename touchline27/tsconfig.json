@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "pipeline", "tests"]
+  "include": ["src", "pipeline", "scripts", "tests"]
 }

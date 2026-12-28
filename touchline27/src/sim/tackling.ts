@@ -4,7 +4,7 @@ import { SKILL } from '../config/skill';
 import { timing } from '../config/timing';
 import { chooseHit, HITS, paceAfterHit, SLIDE, type HitId } from '../core/hits';
 import { clamp, hypot, smooth, wrapAngle } from '../core/math';
-import { between, chance, emit, enter } from './flow';
+import { between, chance, emit, enter, STEP } from './flow';
 import { ballGone } from './kicking';
 import { enterRuck } from './ruck';
 import type { Hold, MatchState, PlayerState } from './types';
@@ -14,12 +14,12 @@ const towards = (a: PlayerState, b: PlayerState): number => Math.atan2(b.x - a.x
 const DEG = Math.PI / 180;
 
 /** Chance from 0 to 1 that somebody at this distance brings the carrier down. */
-function chanceOf(p: PlayerState, carrier: PlayerState, gap: number, reach: number): number {
+function chanceOf({ setup }: MatchState, p: PlayerState, carrier: PlayerState, gap: number, reach: number): number {
   // 1 when the two of them close in on each other, 0 when the carrier goes past. Side by side at the same speed is as good as usual.
   const x = p.vx - carrier.vx, z = p.vz - carrier.vz, closing = hypot(x, z);
   const square = closing > 1 ? (x * (carrier.x - p.x) + z * (carrier.z - p.z)) / (closing * (gap || 1)) : hypot(p.vx, p.vz) > 1.5 ? 0.8 : Math.cos(wrapAngle(towards(p, carrier) - p.facing));
   const far = clamp((gap - 0.6) / (reach - 0.6), 0, 1);
-  const c = tackles.base + tackles.byRating * (p.tackle - 70) - tackles.bySpeed * (hypot(carrier.vx, carrier.vz) - 5) + tackles.square * (square - 0.8) - tackles.stretch * far;
+  const c = tackles.base + (p.team === 1 && !setup.autoplay ? SKILL[setup.difficulty].tackling : 0) + tackles.byRating * (p.tackle - 70) - tackles.bySpeed * (hypot(carrier.vx, carrier.vz) - 5) + tackles.square * (square - 0.8) - tackles.stretch * far;
   return clamp(c, tackles.least, tackles.most);
 }
 
@@ -41,7 +41,7 @@ export function attemptTackle(state: MatchState, p: PlayerState, manual: boolean
   // Whoever is passing has got rid of the ball before anybody gets there.
   const there = c !== null && gap <= reach && !(state.pass && state.pass.by === c.id) && !(state.kick && state.kick.by === c.id && ballGone(state.kick));
   if (there && state.phase === 'open' && (c.mode === 'free' || c.act === 'kick')) {
-    if (chance(state, 'tackle') < chanceOf(p, c, gap, reach)) { begin(state, p, c); return 'hit'; }
+    if (chance(state, 'tackle') < chanceOf(state, p, c, gap, reach)) { begin(state, p, c); return 'hit'; }
     dive(state, p); beat(state, p, c); return 'miss';
   }
   if (there && hold && hold.carrier === c.id && hold.second < 0 && hold.time < timing.fallAfter - 0.05) { join(state, hold, p, c); return 'hit'; }
@@ -57,6 +57,8 @@ function dive(state: MatchState, p: PlayerState): void {
 
 function begin(state: MatchState, p: PlayerState, c: PlayerState): void {
   const speed = hypot(c.vx, c.vz), hit = hitOf(state, p, c), moves = speed > 0.3;
+  // The ball may have moved on from a tackle in which people are still falling. They finish that on their own.
+  if (state.hold && state.hold.time < timing.fallAfter) fall(state, state.hold);
   state.hold = {
     carrier: c.id, tackler: p.id, second: -1, hit, secondHit: null, time: 0, joined: 0, speed, wayX: moves ? c.vx / speed : Math.sin(c.facing), wayZ: moves ? c.vz / speed : -Math.cos(c.facing),
     from: seenBy(c, p), secondFrom: [0, 0, 0], offloaded: false, quality: clamp(0.4 + 0.01 * (p.tackle - 70) + (HITS[hit].side === 'front' ? 0.15 : 0), 0, 1),
@@ -83,7 +85,9 @@ function beat(state: MatchState, p: PlayerState, c: PlayerState): void {
 /** Puts a tackler where the move has them, coming from where they were. */
 function place(c: PlayerState, p: PlayerState, hit: HitId, from: readonly [number, number, number], time: number): void {
   const h = HITS[hit], w = smooth(time / timing.align), x = from[0] + (h.x - from[0]) * w, z = from[1] + (h.z - from[1]) * w, s = Math.sin(c.facing), k = Math.cos(c.facing);
-  p.x = c.x + x * k - z * s; p.z = c.z + x * s + z * k; p.vx = c.vx; p.vz = c.vz;
+  // From far off they are pulled in no faster than somebody can lunge, and are there a step or two later.
+  const dx = c.x + x * k - z * s - p.x, dz = c.z + x * s + z * k - p.z, far = hypot(dx, dz), share = far > tackles.lunge * STEP ? tackles.lunge * STEP / far : 1;
+  p.x += dx * share; p.z += dz * share; p.vx = c.vx; p.vz = c.vz;
   p.facing = wrapAngle(c.facing + from[2] + wrapAngle(h.turn - from[2]) * w);
 }
 
@@ -97,18 +101,24 @@ function ground(state: MatchState, p: PlayerState, hit: HitId, tackler: boolean)
   emit(state, { type: 'grounded', player: p.id, x: p.x + p.vx * SLIDE / 2, z: p.z + p.vz * SLIDE / 2 });
 }
 
+/** Everybody in a tackle goes down. */
+function fall(state: MatchState, { carrier, tackler, second, hit, secondHit }: Hold): void {
+  ground(state, state.players[carrier], hit, false); ground(state, state.players[tackler], hit, true); if (second >= 0) ground(state, state.players[second], secondHit!, true);
+}
+
 /** One step of a tackle, or a look at whether anybody who defends has got close enough for one. */
 export function stepTackle(state: MatchState, dt: number): void {
-  const { hold, players, ball } = state;
-  if (state.phase === 'open' && ball.holder >= 0 || hold && hold.second < 0) for (const p of players) if (p.team !== state.attacking && p.mode === 'free' && faces(p, players[ball.holder])) attemptTackle(state, p, false);
-  if (!hold) return;
+  const { players, ball, hold } = state, second = hold ? hold.second : -1;
+  if (state.phase === 'open' && ball.holder >= 0 || state.hold && state.hold.second < 0) for (const p of players) if (p.team !== state.attacking && p.mode === 'free' && faces(p, players[ball.holder])) attemptTackle(state, p, false);
+  // Whoever has only just got hold of somebody has already run in this step.
+  if (!hold || state.hold !== hold) return;
   const c = players[hold.carrier], p = players[hold.tackler], q = hold.second < 0 ? null : players[hold.second];
   if (hold.time < timing.fallAfter) {
     hold.time += dt;
     const pace = paceAfterHit(hold.speed, hold.time), step = paceAfterHit(hold.speed, hold.time - dt / 2) * dt;
     c.x += hold.wayX * step; c.z += hold.wayZ * step; c.vx = hold.wayX * pace; c.vz = hold.wayZ * pace;
-    place(c, p, hold.hit, hold.from, hold.time); if (q) place(c, q, hold.secondHit!, hold.secondFrom, hold.time - hold.joined);
-    if (hold.time >= timing.fallAfter - dt / 2) { hold.time = timing.fallAfter; ground(state, c, hold.hit, false); ground(state, p, hold.hit, true); if (q) ground(state, q, hold.secondHit!, true); }
+    place(c, p, hold.hit, hold.from, hold.time); if (q && second >= 0) place(c, q, hold.secondHit!, hold.secondFrom, hold.time - hold.joined);
+    if (hold.time >= timing.fallAfter - dt / 2) { hold.time = timing.fallAfter; fall(state, hold); }
   } else hold.time += dt;
   if (state.phase === 'tackle') {
     if (ball.holder !== c.id) enter(state, 'open');

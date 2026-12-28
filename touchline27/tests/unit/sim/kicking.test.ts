@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { kickRange } from '../../../src/sim/kicking';
-import { airTime, catchReach, chargedRange, contested, kickBall, kickerStep, offsideCatch, offsideTackle, onsideAfterFiveMetres, onsideAfterKickerPasses, pickUpRolling, powerAfter, tackledWhileCharging, timeToFullPower, waitsForIt, windUp } from './drive';
+import { airTime, catchReach, chargedRange, contested, kickBall, kickerStep, offsideCatch, offsideTackle, onsideAfterFiveMetres, onsideAfterKickerPasses, passInRunUp, pickUpRolling, powerAfter, tackledWhileCharging, timeToFullPower, waitsForIt, windUp } from './drive';
 
 test('range follows the spec', () => { expect(kickRange(55, 0)).toBeCloseTo(13, 2); expect(kickRange(88, 1)).toBeCloseTo(42.65, 2); });
 test('a tap chips, a full charge takes 0.89 s', () => { expect(powerAfter(0.05)).toBeLessThan(0.1); expect(timeToFullPower()).toBeCloseTo(0.89, 1); });
@@ -16,3 +16,4 @@ test('a rolling ball is picked up without a jump, 0.36 s after bending down', ()
 test('of two who go for it, the nearer one gets it', () => expect(contested()).toBe('nearer'));
 test('a player ahead of the kicker can\'t catch until put onside', () => { expect(offsideCatch()).toBe(false); expect(onsideAfterKickerPasses()).toBe(true); });
 test('nor tackle, until the catcher has run 5 m', () => { expect(offsideTackle()).toBe('locked'); expect(onsideAfterFiveMetres()).toBeWithin(4.5, 5.8); });
+test('once the kick has begun there is no pass any more', () => expect(passInRunUp()).toEqual(['windUp', 'launch']));

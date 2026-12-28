@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { HITS } from '../../../src/core/hits';
 import { timing } from '../../../src/config/timing';
 import { createMatch, digest, IDLE } from '../../../src/sim/match';
-import { actionTime, beaten, broughtDown, doubleTackle, evasionsIn, held, hitAgainst, lateTackle, largestStep, lockAfter, offloaded, offloadAfterTackle, offloadWindow, phasesSeen, placesAfterHit, play, SETUP, tackled, tackleRate, tackleReach, tap } from './drive';
+import { actionTime, beaten, broughtDown, doubleTackle, evasionsIn, held, hitAgainst, largestStep, lateTackle, lockAfter, longestStep, offloadAfterTackle, offloaded, offloadWindow, phasesSeen, placesAfterHit, play, SETUP, tackled, tackledTwice, tackleRate, tackleReach, tap } from './drive';
 
 test('a good tackle brings the carrier down and starts a ruck', () => { const m = tackled(); expect(phasesSeen(m, 3)).toEqual(['tackle', 'ruck']); expect(m.state.players[m.carrier].mode).toBe('down'); });
 test.each([['easy', 630], ['medium', 589], ['hard', 548], ['expert', 507]] as const)('on %s the offload window is %i ms', (difficulty, ms) => expect(offloadWindow({ difficulty })).toBeCloseTo(ms / 1000, 1.5));
@@ -34,3 +34,5 @@ test('a match put away in the middle of a tackle goes on just the same', () => {
   play(m, 2); for (let i = 0; i < 120; i++) n.step(IDLE);
   expect(digest(n.state)).toBe(digest(m.state));
 });
+test('a receiver who is tackled at once does not leave the first two bound', () => { const t = tackledTwice(); expect(t.hits).toBe(2); expect(t.held).toBe(0); expect(t.phase).not.toBe('open'); });
+test('nobody who joins a tackle jumps into it, wherever they come from', () => expect(longestStep()).toBeLessThan(0.29));

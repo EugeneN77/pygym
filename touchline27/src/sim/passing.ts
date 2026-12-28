@@ -24,7 +24,7 @@ export function receiverOn(state: MatchState, side: Side, passer?: PlayerState):
 
 /** The carrier begins to pass. False if there is nobody to pass to. */
 export function pass(state: MatchState, side: Side, offload: boolean): boolean {
-  const { ball, players } = state, to = ball.holder < 0 || state.pass ? -1 : receiverOn(state, side);
+  const { ball, players } = state, to = ball.holder < 0 || state.pass || state.kick ? -1 : receiverOn(state, side);
   if (to < 0) return false;
   const p = players[ball.holder], q = players[to], far = hypot(q.x - p.x, q.z - p.z), long = far >= passes.long, wait = long && !offload ? timing.passLong : timing.passShort;
   state.pass = { by: p.id, to, side, offload, wait, time: 0, flight: flightTime(far), fromX: p.x, fromY: handling.holdHeight, fromZ: p.z, toX: q.x, toZ: q.z };

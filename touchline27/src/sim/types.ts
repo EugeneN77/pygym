@@ -34,7 +34,7 @@ export type Phase = 'restart' | 'open' | 'tackle' | 'ruck' | 'lineout' | 'scrum'
 export interface SquadPlayer { shirt: number; name: string; build: number; pace: number; tackle: number; punt: number; goal: number }
 
 /** What a busy player is doing. */
-export type Act = 'pass' | 'kick' | 'tackle' | 'intercept' | 'gather' | 'catch' | 'dig' | 'ground' | 'stagger' | 'over';
+export type Act = 'pass' | 'kick' | 'tackle' | 'intercept' | 'gather' | 'catch' | 'dig' | 'ground' | 'stagger' | 'over' | 'through';
 export interface PlayerState {
   /** 0 to 6 for the user's team, 7 to 13 for the opponents. */
   id: number;
@@ -147,7 +147,7 @@ export interface Ruck {
   /** What every side has done for it so far, and whether they have tapped. */
   strength: [number, number]; committed: [boolean, boolean];
   /** Who gets the ball, once that is decided, and who fetches it: the scrum-half, or whoever steals it. */
-  winner: Team | null; digger: number;
+  winner: Team | null; digger: number; /** Seconds since it was won. */ won: number;
   /** Seconds since the digger bent down, −1 before that. */
   digs: number;
 }
@@ -189,6 +189,8 @@ export interface MatchState {
   phaseCount: number;
   /** Time is up, and the half ends when play does. */
   lastPlay: boolean;
+  /** How often the ball has been lost in a ruck since then. */
+  lateSteals: number;
   attacking: Team;
   score: [number, number];
   players: PlayerState[];

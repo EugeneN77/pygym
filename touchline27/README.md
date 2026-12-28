@@ -1,6 +1,6 @@
 # Touchline Rugby 27 · phone test
 
-This is **stage 0** of the game: the real players, stadium and weather, running on a phone, with a test that measures how fast they draw. There are no controls and no rules yet. The movement for **stage 1** (passing, kicking, tackles, falls, rucks, scrums) is built and can be looked at on a computer, but the app does not show it yet. The [design](../docs/superpowers/specs/2026-12-27-touchline-rugby-27-design.md) describes the whole game and its stages.
+This is **stage 0** of the game: the real players, stadium and weather, running on a phone, with a test that measures how fast they draw. There are no controls and no rules yet. For **stage 1**, the movement (passing, kicking, tackles, falls, rucks, scrums) and the rules of a whole Sevens match with its opponents are built. Both can be tried on a computer, but the app does not show them yet. The [design](../docs/superpowers/specs/2026-12-27-touchline-rugby-27-design.md) describes the whole game and its stages.
 
 ## Using the app
 
@@ -57,7 +57,7 @@ npm run build
 npm run serve
 ```
 
-The page also has scenes for development: add `?scene=shots`, `players`, `lineup`, `world`, `moves` or `clip` to the address.
+The page also has scenes for development: add `?scene=shots`, `players`, `lineup`, `world`, `moves`, `clip` or `board` to the address.
 
 ### Looking at a move
 
@@ -71,6 +71,51 @@ The page also has scenes for development: add `?scene=shots`, `players`, `lineup
 | Space | Hold still |
 
 The names are in `src/anim/moves.ts`. An unknown name shows the first move and says so.
+
+### Playing the rules
+
+`?scene=board` is a whole match of Sevens, seen from above as numbered dots. You are the green side and attack upwards.
+
+| Key | What it does |
+| --- | --- |
+| Arrows or WASD | Run |
+| Space, Q, E, F | The buttons, which are listed beside the pitch and change with the situation |
+| P | Hold still |
+| Enter | Another match, after full time |
+
+Hold Space to charge a kick and let go. Add `&level=easy`, `medium`, `hard` or `expert`, `&minutes=1`, `2`, `3`, `5` or `14`, `&seed=7` for a certain match, `&nation=NZL`, `&speed=2`, or `&auto=1` to watch the computer play itself.
+
+### Balance
+
+```bash
+npm run season -- --matches 200
+```
+
+plays 200 matches between two equal sides and 600 short games on each difficulty, and fails if they do not look like Sevens. Instead of a person there is a bot, which sees the match 0.3 s late and is off by 0.1 s. The last run:
+
+| 14 minutes, both sides Medium | Result | Limit |
+| --- | --- | --- |
+| Points in total | 48.34 | 25.00 to 55.00 |
+| Tries, first side | 3.92 | 1.80 to 4.50 |
+| Tries, second side | 3.74 | 1.80 to 4.50 |
+| Decided games won by the first side | 51.5% | 40.0% to 60.0% |
+| Draws | 2.0% | 0.0% to 15.0% |
+| Phases a possession | 2.62 | 1.20 to 4.00 |
+| Passes a team in 2 minutes | 8.02 | 4.00 to 20.00 |
+| Conversions good | 65.4% | 45.0% to 80.0% |
+| Kicks in play a match | 9.46 | 1.00 to 20.00 |
+| Real time against playing time, longest | 1.22 | 1.00 to 4.00 |
+| Rucks kept | 73.2% | – |
+| Tackles made | 86.2% | – |
+| Offloads a match | 19.61 | – |
+| Interceptions a match | 0.85 | – |
+
+| 2 minutes against | Bot wins | Points for and against | Limit |
+| --- | --- | --- | --- |
+| Easy | 70.8% | 8.1 to 2.7 | at least 60% |
+| Medium | 45.7% | 3.9 to 4.3 | 5 points less than the one before |
+| Hard | 30.3% | 2.2 to 5.5 | 5 points less than the one before |
+| Expert | 21.3% | 1.6 to 6.9 | 5 points less than the one before, at least 15% |
 
 ### Checks
 
@@ -91,6 +136,7 @@ The browser checks use Playwright, which has to be installed separately. Each re
 | `node tests/browser/bench.cjs` | Every screen of the phone test |
 | `node tests/browser/faults.cjs` | Missing files, refused shaders, slow starts and memory growth |
 | `node tests/browser/moves.cjs` | Plays all 71 moves and draws each as a strip into `out/moves/`, and checks the viewer |
+| `node tests/browser/board.cjs medium` | Plays a match of one minute with the keyboard and saves a picture of every phase into `out/board/` |
 | `node tests/browser/clip.cjs` | Records `out/match.mp4` and `out/stride.mp4`. Needs ffmpeg |
 | `node tests/browser/clip.cjs --set movement` | Records running, passing and kicking, the ten tackles, and getting up as four films |
 

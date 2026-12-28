@@ -28,7 +28,8 @@ export function goForBall(state: MatchState, p: PlayerState): boolean {
     // Back behind the kicker, out of everybody's way.
     const d = dir(p.team); Object.assign(p.go, { x: p.x, z: (kick ? kick.fromZ : p.z) - d * 2, vx: 0, vz: 0, pace: 0.6, chase: false }); return true;
   }
-  const theirs = kick !== null && state.players[kick.by].team !== p.team, { sooner } = raceOf(state, p, -1);
+  // The user may be on their way to it or not, so nobody relies on them.
+  const theirs = kick !== null && state.players[kick.by].team !== p.team, { sooner } = raceOf(state, p, p.team === 0 && !state.setup.autoplay ? state.selected : -1);
   if (sooner >= (theirs && state.landing ? 1 : 2)) return false;
   goAfter(state, p); return true;
 }

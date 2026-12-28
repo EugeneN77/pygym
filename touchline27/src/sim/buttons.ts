@@ -1,7 +1,7 @@
 /** What the user's thumbs do: which button means what right now, and what happens when it is pressed. */
-import { kicks, running } from '../config/play';
+import { kicks, passes, running } from '../config/play';
 import { hypot } from '../core/math';
-import { chase, markBall } from './chase';
+import { chase, markBall, timeTo } from './chase';
 import { STEP } from './flow';
 import { callCatch, canKick, charge, startKick } from './kicking';
 import { canRun } from './movement';
@@ -10,7 +10,7 @@ import { canStart } from './restarts';
 import { canCommit, commit } from './ruck';
 import { canConvert, convert } from './scoring';
 import { attemptTackle } from './tackling';
-import type { ButtonId, Buttons, Input, MatchState, Press, Slot } from './types';
+import type { ButtonId, Buttons, Input, MatchState, PlayerState, Press, Slot } from './types';
 
 const PRESSES: readonly Press[] = ['main', 'left', 'right', 'read'];
 const slot = (id: ButtonId, enabled = true): Slot => ({ id, enabled });
@@ -29,7 +29,7 @@ export function buttonsOf(state: MatchState): Buttons {
   if (state.phase !== 'open') return none;
   if (ball.holder < 0 && ball.state === 'kick') return { ...none, read: slot('catch') };
   if (state.pass && ours) return { ...none, main: slot('kick', false), left: slot('passL', receiverOn(state, 'L') >= 0), right: slot('passR', receiverOn(state, 'R') >= 0) };
-  if (ball.holder >= 0 && ours) return { ...none, main: slot('kick', canKick(state, 0)), left: slot('passL', receiverOn(state, 'L') >= 0), right: slot('passR', receiverOn(state, 'R') >= 0) };
+  if (ball.holder >= 0 && ours) return { ...none, main: slot('kick', canKick(state, 0)), left: slot('passL', !state.kick && receiverOn(state, 'L') >= 0), right: slot('passR', !state.kick && receiverOn(state, 'R') >= 0) };
   if (!ours) return { ...none, main: slot('tackle'), read: slot('intercept') };
   return none;
 }
@@ -52,6 +52,13 @@ function press(state: MatchState, id: ButtonId): void {
   }
 }
 
+/** A ball on its way to the user leaves them free to run only as far as their hands still get to it: a pass, a kick by the other side, or one that lies near. */
+function keepNear(p: PlayerState, toX: number, toZ: number, seconds: number): void {
+  const left = Math.max(STEP, seconds), x = (toX - p.x) / left, z = (toZ - p.z) / left, most = passes.strays + passes.catchReach / 2 / left;
+  const offX = p.wishX - x, offZ = p.wishZ - z, off = hypot(offX, offZ); if (off <= most) return;
+  p.wishX = x + offX * most / off; p.wishZ = z + offZ * most / off;
+}
+
 /** A button acts when it goes down, and only for what it means at that moment. */
 export function useButtons(state: MatchState, input: Input): void {
   charge(state, input.main);
@@ -69,5 +76,11 @@ export function useStick(state: MatchState, input: Input): void {
   state.stickX = input.x; state.stickY = input.y;
   const p = state.players[state.selected], pushed = hypot(input.x, input.y), share = pushed < running.deadZone ? 0 : Math.min(1, pushed) / pushed, pace = canRun(p) * share;
   p.wishX = input.x * pace; p.wishZ = -input.y * pace; p.look = null;
+  const { pass: thrown, kick, landing, ball } = state;
+  if (thrown?.to === p.id && thrown.wait === 0) keepNear(p, thrown.toX, thrown.toZ, thrown.flight - thrown.time);
+  else if (share > 0 && landing && kick && state.players[kick.by].team !== p.team) { const { x, z } = markBall(state); keepNear(p, x, z, landing.in); }
+  else if (share > 0 && !landing && state.phase === 'open' && ball.holder < 0 && !thrown && p.onside) {
+    const { x, z, vx, vz } = markBall(state), soon = timeTo(p, x, z, vx, vz); if (soon < passes.helps) keepNear(p, x + vx * soon, z + vz * soon, soon);
+  }
   if (share === 0 && state.phase === 'open' && state.ball.holder !== p.id && !(state.pass && state.attacking === 0)) chase(p, markBall(state));
 }
