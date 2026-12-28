@@ -7,11 +7,13 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -75,6 +77,7 @@ public final class MainActivity extends Activity {
         settings.setSupportZoom(false);
         settings.setTextZoom(100); // large system text would push buttons off the screen
         web.setWebViewClient(new GameClient());
+        web.addJavascriptInterface(new Touch(), "tl27Touch");
         setContentView(web);
         web.loadUrl(HOME + query);
     }
@@ -145,6 +148,27 @@ public final class MainActivity extends Activity {
             getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
                     | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                     | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+        }
+    }
+
+    /** Lets the game tap the player's thumb, with the touch feedback that Android gives for a long press or a key. That needs no permission. */
+    private final class Touch {
+        /** Two taps closer together than this, in milliseconds, would feel like a buzz. */
+        private static final long APART = 80;
+        private long last = -APART;
+
+        @JavascriptInterface
+        public synchronized void feel(String kind) {
+            int tap;
+            if ("tackle".equals(kind)) tap = HapticFeedbackConstants.LONG_PRESS;
+            else if ("kick".equals(kind)) tap = HapticFeedbackConstants.VIRTUAL_KEY;
+            else return;
+            long now = SystemClock.elapsedRealtime();
+            if (now - last < APART) return;
+            last = now;
+            runOnUiThread(() -> {
+                if (web != null) web.performHapticFeedback(tap);
+            });
         }
     }
 

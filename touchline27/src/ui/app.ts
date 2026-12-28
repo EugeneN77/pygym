@@ -1,17 +1,20 @@
 /** The game from the first moment to the last: start screen, match, pause and full time, and whatever may come between. */
 import * as THREE from 'three';
+import { createMixer, type Mixer } from '../audio/mixer';
+import { renderSounds, type SoundId } from '../audio/sounds';
 import { loadFalls, type Falls } from '../anim/falls';
 import { loadAssets, type Assets } from '../assets';
 import { formatReport } from '../bench/report';
 import { checkSupport, CLOSED, describePhone, describeShaderError, gpuName, MESSAGES } from '../bench/support';
 import { hooks } from '../debug';
+import { feel } from '../haptics';
 import { bot } from '../dev/bot';
 import { createGround, type Ground } from '../game/ground';
 import { createPlay, type Play } from '../game/play';
 import { ResolutionScaler } from '../render/resolution';
 import { loadSettings, saveSettings, type Settings } from '../save/store';
 import { digest, IDLE } from '../sim/match';
-import type { MatchSetup } from '../sim/types';
+import type { Match, MatchSetup, SimEvent } from '../sim/types';
 import { fullTimeScreen } from './fullTime';
 import { pauseScreen } from './pause';
 import { creditsText, Screens } from './screens';
@@ -40,7 +43,7 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
   /** Another stadium is wanted. `begins` when the match should start as soon as it stands. */
   let stale = false, begins = false, waits = 0;
 
-  const go = (next: Screen): void => { screen = next; hooks.screen = next; root.dataset.screen = next; };
+  const go = (next: Screen): void => { screen = next; hooks.screen = next; root.dataset.screen = next; hush(); };
   const fail = (error: unknown): void => {
     if (stopped) return;
     if (renderer?.getContext().isContextLost()) { lost(); return; }
@@ -75,10 +78,22 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
   const build = (): Ground => createGround(renderer, assets, { weather: settings.weather, quality: settings.quality, pixels: Number(query.get('pixels')) || undefined });
   const renew = (): void => { scaler = new ResolutionScaler(FRAME_MS); };
 
+  // --- Sound and touch
+  let sounds: Record<SoundId, AudioBuffer> | null = null, mixer: Mixer | null = null, touched = false;
+  /** There is no sound before the first tap: browsers forbid it. */
+  const speak = (): void => { if (mixer || !sounds || !touched) return; mixer = createMixer(sounds); mixer.setOn(settings.sound); hooks.mixer = mixer; hush(); };
+  function hush(): void { if (document.hidden || screen === 'paused' || screen === 'message' || screen === 'problem') mixer?.stop(); else mixer?.resume(); }
+  const tapped = (): void => { touched = true; speak(); };
+  for (const type of ['pointerup', 'keydown']) addEventListener(type, tapped, { capture: true });
+  const hear = (match: Match, events: readonly SimEvent[], camera: THREE.Camera): void => {
+    mixer?.hear(match, events, camera); if (!settings.vibration) return; const { selected } = match.state;
+    for (let i = 0; i < events.length; i++) { const e = events[i]; if (e.type === 'hit' && (e.carrier === selected || e.tackler === selected)) feel('tackle'); else if (e.type === 'launch' && e.player === selected) feel('kick'); }
+  };
+
   // --- One match after another
   const setup = (): MatchSetup => ({ seed: Number(query.get('seed')) || 1 + Math.floor(Math.random() * 0x7ffffffe), minutes: settings.minutes, difficulty: settings.difficulty, nation: settings.nation, userKicks: settings.userKicks, autoplay: false });
   /** Puts the next match in the stadium. It waits there until it begins. */
-  const prepare = (): void => { play?.dispose(); play = createPlay(ground, assets, falls, root, setup(), query.has('auto') ? m => ({ ...IDLE, ...bot(m) }) : undefined); root.append(pause); hooks.play = play; };
+  const prepare = (): void => { play?.dispose(); play = createPlay(ground, assets, falls, root, setup(), { input: query.has('auto') ? m => ({ ...IDLE, ...bot(m) }) : undefined, hear }); root.append(pause); hooks.play = play; };
   const begin = (): void => {
     if (stale) { begins = true; return; }
     warning = ''; over = 0; renew(); screens.hide(); delete root.dataset.over; play.begin(); go('match');
@@ -89,7 +104,7 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
 
   // --- The screens
   const change = (to: Partial<Settings>): void => {
-    settings = { ...settings, ...to }; saveSettings(settings); if (screen === 'paused') return;
+    settings = { ...settings, ...to }; saveSettings(settings); if ('sound' in to) mixer?.setOn(settings.sound); if (screen === 'paused') return;
     if (settings.weather !== ground.weather || settings.quality !== ground.quality) { stale = true; waits = 0; note(NOTE); }
     else { stale = false; note(''); if ('nation' in to || 'userKicks' in to || 'minutes' in to || 'difficulty' in to) prepare(); }
   };
@@ -110,7 +125,7 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
   };
   hooks.digest = () => digest(play.session.match.state);
   addEventListener('keydown', e => { if (e.code === 'Escape' && !e.repeat && hooks.back()) e.preventDefault(); });
-  addEventListener('blur', hold); addEventListener('pagehide', hold); document.addEventListener('visibilitychange', () => { if (document.hidden) hold(); });
+  addEventListener('blur', hold); addEventListener('pagehide', hold); document.addEventListener('visibilitychange', () => { if (document.hidden) hold(); hush(); });
 
   // --- What happens in every picture
   const frame = (dt: number): boolean => {
@@ -144,4 +159,6 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
     phone.gpu = gpuName(renderer.getContext()); settings = loadSettings(phone.gpu); ground = build(); prepare(); play.frame(FRAME_MS / 1000); play.draw(); phone.loadMs = performance.now();
   } catch (error) { fail(error); return; }
   home(); if (!query.has('still')) requestAnimationFrame(tick);
+  // Not before there is something to look at.
+  sounds = await renderSounds(48000); speak();
 }

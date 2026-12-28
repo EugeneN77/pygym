@@ -1,7 +1,8 @@
 /** A match that somebody plays: the rules, the picture, the display and the controls, put together for one screen. */
+import type { Camera } from 'three';
 import type { Falls } from '../anim/falls';
 import type { Assets } from '../assets';
-import type { Input, Match, MatchSetup } from '../sim/types';
+import type { Input, Match, MatchSetup, SimEvent } from '../sim/types';
 import { createHud, type Hud } from '../ui/hud';
 import { createInput, type Controls } from '../ui/input';
 import type { Ground } from './ground';
@@ -23,15 +24,21 @@ export interface Play {
   dispose(): void;
 }
 
-/** `input` puts somebody else at the controls, for the checks. */
-export function createPlay(ground: Ground, assets: Assets, falls: Falls, root: HTMLElement, setup: MatchSetup, input?: (match: Match) => Input): Play {
+export interface PlayOptions {
+  /** Somebody else at the controls, for the checks. */
+  input?: (match: Match) => Input;
+  /** Whoever wants to know what happens as soon as it is seen: sound and touch. */
+  hear?: (match: Match, events: readonly SimEvent[], camera: Camera) => void;
+}
+
+export function createPlay(ground: Ground, assets: Assets, falls: Falls, root: HTMLElement, setup: MatchSetup, { input, hear }: PlayOptions = {}): Play {
   // The controls lie on top of the display.
   const hud = createHud(root), controls = createInput(root); let begun = false;
   const see = (g: Ground): Picture & { real: MatchPicture } => {
     const real = createMatchPicture(g.view, assets, falls, setup, g.weather); real.home = !begun;
     return {
       real, dispose() { real.dispose(); },
-      frame(match, before, blend, dt, events) { real.frame(match, before, blend, dt, events); hud.update(match, real.view.camera, events, real.director.agents); controls.show(match.buttons()); },
+      frame(match, before, blend, dt, events) { real.frame(match, before, blend, dt, events); hud.update(match, real.view.camera, events, real.director.agents); controls.show(match.buttons()); hear?.(match, events, real.view.camera); },
     };
   };
   let shown = see(ground);

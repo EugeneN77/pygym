@@ -6,6 +6,7 @@ import { lineupScene } from './dev/lineup';
 import { movesScene } from './dev/moves';
 import { playersScene } from './dev/players';
 import { shotsScene } from './dev/shots';
+import { soundScene } from './dev/sound';
 import { touchScene } from './dev/touch';
 import { worldScene } from './dev/world';
 import { startGame } from './ui/app';
@@ -24,6 +25,7 @@ try {
   if (query.get('scene') === 'clip') await clipScene(canvas);
   if (query.get('scene') === 'shots') await shotsScene(canvas);
   if (query.get('scene') === 'touch') touchScene();
+  if (query.get('scene') === 'sound') await soundScene();
   if (!hooks.failed) hooks.ready = true;
 } catch (error) {
   hooks.failed = String((error as Error).stack ?? error);
