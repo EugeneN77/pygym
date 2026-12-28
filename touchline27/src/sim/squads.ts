@@ -1,4 +1,5 @@
 /** Two squads. Their names are made up, unless the build was given team sheets. */
+import type { Format } from '../config/laws';
 import type { Nation, SquadPlayer } from './types';
 
 /** Fifteen names for each team, shirt 1 first. The build fills this in from `names.local.json`. */
@@ -6,13 +7,18 @@ type Sheets = Partial<Record<string, readonly string[]>> | null;
 declare const __NAMES__: Sheets;
 const SHEETS: Sheets = typeof __NAMES__ === 'undefined' ? null : __NAMES__;
 
-// The three with the builds of forwards (0 to 2) pack down in scrums and jump in lineouts.
-const RATED: [shirt: number, build: number, pace: number, tackle: number, punt: number, goal: number][] = [
-  [9, 4, 84, 66, 74, 62], [10, 4, 82, 64, 88, 90], [11, 5, 96, 62, 60, 46], [12, 1, 84, 82, 66, 52], [13, 2, 88, 78, 62, 50], [14, 1, 95, 64, 60, 46], [15, 5, 90, 68, 84, 66],
-];
-const NAMES: Record<Nation, string[]> = {
-  RSA: ['MABUZA', 'VAN TONDER', 'KHOZA', 'BRANDT', 'DLOMO', 'ADENDORFF', 'MOODLEY'],
-  NZL: ['HARAWIRA', 'KINGSTON', 'TAMIHANA', 'FALEOLO', 'WHITCOMBE', 'PARAONE', 'SEFTON'],
+type Rated = readonly [shirt: number, build: number, pace: number, tackle: number, punt: number, goal: number];
+const RATED: Readonly<Record<Format, readonly Rated[]>> = {
+  // The three with the builds of forwards (0 to 2) pack down in scrums and jump in lineouts.
+  sevens: [[9, 4, 84, 66, 74, 62], [10, 4, 82, 64, 88, 90], [11, 5, 96, 62, 60, 46], [12, 1, 84, 82, 66, 52], [13, 2, 88, 78, 62, 50], [14, 1, 95, 64, 60, 46], [15, 5, 90, 68, 84, 66]],
+  fifteens: [
+    [1, 0, 58, 78, 34, 32], [2, 1, 64, 80, 36, 32], [3, 0, 55, 79, 32, 30], [4, 2, 62, 82, 34, 31], [5, 2, 63, 81, 35, 31], [6, 1, 72, 86, 40, 33], [7, 1, 76, 88, 42, 34], [8, 3, 74, 83, 45, 36],
+    [9, 4, 84, 66, 74, 62], [10, 4, 82, 64, 88, 90], [11, 5, 96, 62, 60, 46], [12, 3, 84, 82, 66, 52], [13, 3, 88, 78, 62, 50], [14, 5, 95, 64, 60, 46], [15, 5, 90, 68, 84, 66],
+  ],
 };
-export const squadOf = (nation: Nation, sheets = SHEETS): SquadPlayer[] =>
-  RATED.map(([shirt, build, pace, tackle, punt, goal], i) => ({ shirt, name: sheets?.[nation]?.[shirt - 1] ?? NAMES[nation][i], build, pace, tackle, punt, goal }));
+const NAMES: Record<Nation, readonly string[]> = {
+  RSA: ['LANGEVELD', 'NDIMANDE', 'ZIETSMAN', 'WESSELINK', 'RADEBE', 'SNYDERS', 'MASHIGWANE', 'BREYTENBOS', 'MABUZA', 'VAN TONDER', 'KHOZA', 'BRANDT', 'DLOMO', 'ADENDORFF', 'MOODLEY'],
+  NZL: ['TE MOANA', 'MARSDEN', 'LEALAIFEA', 'PICKERING', 'RAUKAWA', 'HOLLOWELL', 'SIOSAIA', 'CARMODY', 'HARAWIRA', 'KINGSTON', 'TAMIHANA', 'FALEOLO', 'WHITCOMBE', 'PARAONE', 'SEFTON'],
+};
+export const squadOf = (nation: Nation, format: Format = 'sevens', sheets = SHEETS): SquadPlayer[] =>
+  RATED[format].map(([shirt, build, pace, tackle, punt, goal]) => ({ shirt, name: sheets?.[nation]?.[shirt - 1] ?? NAMES[nation][shirt - 1], build, pace, tackle, punt, goal }));

@@ -3,7 +3,7 @@ import type * as THREE from 'three';
 import type { Assets } from '../assets';
 import { match, type Weather } from '../config/match';
 import { QUALITY, type QualityName } from '../config/quality';
-import { rules } from '../config/rules';
+import { LAWS } from '../config/laws';
 import { createMatchView, type MatchView } from '../render/matchView';
 import { fitPixels } from '../render/resolution';
 
@@ -18,7 +18,7 @@ export interface Ground {
 }
 
 export function createGround(renderer: THREE.WebGLRenderer, assets: Assets, { weather, quality, pixels = Infinity }: GroundOptions): Ground {
-  const view = createMatchView(renderer, assets, { weather, quality: QUALITY[quality], players: rules.perSide * 2, seed: match.seed }), size = { width: 0, height: 0 }; let wide = 0, high = 0;
+  const view = createMatchView(renderer, assets, { weather, quality: QUALITY[quality], players: LAWS.sevens.perSide * 2, seed: match.seed }), size = { width: 0, height: 0 }; let wide = 0, high = 0;
   const fit = (): void => {
     if (innerWidth === wide && innerHeight === high) return;
     wide = innerWidth; high = innerHeight; Object.assign(size, fitPixels(wide, high, devicePixelRatio, Math.min(pixels, QUALITY[quality].maxPixels))); view.setSize(size.width, size.height);

@@ -1,10 +1,10 @@
 /** The side without the ball: a line that moves up, somebody behind it, and those who go for the carrier or a free ball. */
 import { minds, passes, tackles } from '../../config/play';
-import { PITCH, rules } from '../../config/rules';
+import { PITCH } from '../../config/rules';
 import { clamp, hypot } from '../../core/math';
 import { roll, type Stream } from '../../core/rng';
 import { markBall, timeTo } from '../chase';
-import { dir, holderOf, other } from '../flow';
+import { dir, holderOf, other, shirt } from '../flow';
 import { tryIntercept } from '../passing';
 import { attemptTackle } from '../tackling';
 import type { MatchState, PlayerState } from '../types';
@@ -36,7 +36,7 @@ export function goForBall(state: MatchState, p: PlayerState): boolean {
 
 /** The last defender: shirt 15, or whoever is nearest to their own line. */
 function sweeper(state: MatchState, team: PlayerState['team']): number {
-  const full = state.players[team * rules.perSide + rules.perSide - 1], d = dir(team);
+  const full = shirt(state, team, 15), d = dir(team);
   if (ready(state, full)) return full.id;
   let deepest = -1, least = Infinity;
   for (const q of state.players) if (q.team === team && ready(state, q) && q.z * d < least) { deepest = q.id; least = q.z * d; }

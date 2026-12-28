@@ -5,13 +5,12 @@ import { timing } from '../config/timing';
 import { HOLDS, type Slot } from '../core/holds';
 import { clamp, smooth, wrapAngle } from '../core/math';
 import { gather } from './ball';
-import { chance, dir, emit, enter, onward, other } from './flow';
+import { chance, dir, emit, enter, onward, other, shirt } from './flow';
 import { runTo, stand } from './movement';
 import type { MatchState, Next, PlayerState, SetPiece, Team } from './types';
 
 /** Shirts of one side in the order of the places. */
 const LINEOUT = [14, 13, 12], SCRUM = [12, 14, 13];
-const shirt = (state: MatchState, team: Team, n: number): PlayerState => state.players[team * rules.perSide + n - 9];
 
 const spot = { x: 0, z: 0, facing: 0 };
 /** World place of somewhere in the set piece, told as `HOLDS` does: for the side with the throw, with the touchline or narrow side on the left. */

@@ -41,7 +41,7 @@ export const plateOf = ({ shirt, name }: SquadPlayer): string => `${shirt} ${nam
 /** What is called out, and for how many seconds. */
 interface Call { title: string; more: string; for: number }
 function callOf(e: SimEvent, match: Match, codes: readonly string[]): Call | null {
-  const nameOf = (id: number): string => { const n = rules.perSide; return plateOf(match.squads[id < n ? 0 : 1][id % n]); };
+  const nameOf = (id: number): string => { const n = match.squads[0].length; return plateOf(match.squads[id < n ? 0 : 1][id % n]); };
   switch (e.type) {
     case 'try': return { title: 'Try', more: nameOf(e.player), for: rules.tryPause };
     case 'conversion': return { title: e.good ? 'Conversion good' : 'Conversion missed', more: '', for: 1.8 };

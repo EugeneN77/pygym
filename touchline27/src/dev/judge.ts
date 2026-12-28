@@ -6,7 +6,6 @@ import type { Falls } from '../anim/falls';
 import type { MoveSet } from '../anim/moves';
 import type { PlayerPack } from '../anim/playerPack';
 import { BONE, BONES, LEVEL_BONES } from '../anim/skeleton';
-import { rules } from '../config/rules';
 import { timing } from '../config/timing';
 import { ballIn } from '../core/ball';
 import { HOLDS } from '../core/holds';
@@ -39,7 +38,7 @@ export interface Verdict extends Record<Measure, number> {
 }
 export interface Kit { clips: ClipSet; moves: MoveSet; players: PlayerPack; falls: Falls | null; shapes: BodyShapes; /** Skin of both boots in the world, three numbers a point. */ boots(animator: Animator, agent: number): Float64Array }
 
-const N = BONES.length, DEG = 180 / Math.PI, PLAYERS = rules.perSide * 2;
+const N = BONES.length, DEG = 180 / Math.PI, PLAYERS = 14;
 /** Trunk and head, which nobody ever walks through. */
 const TRUNK = [PART.head, PART.chest, PART.pelvis];
 /** Seconds before and after an event in which its move has to begin, and for how long a cut counts for the next one. */

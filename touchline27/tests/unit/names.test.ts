@@ -29,8 +29,13 @@ test.each([['Adam Smith', 'SMITH'], ['Paul de Unknown', 'DE UNKNOWN'], ['Jan van
 test('a sheet gives fifteen names in the order of their shirts', () => { const { EXA } = readSheets(SHEET); expect(EXA).toHaveLength(15); expect(EXA[0]).toBe('NUMBERA'); expect(EXA[8]).toBe('BACKA'); expect(EXA[14]).toBe('DOUBLE-BARREL'); });
 test('somebody without a number gets the shirt that is missing', () => { const { EXA } = readSheets(SHEET); expect(EXA[7]).toBe('EIGHTH'); expect(EXA[6]).toBe('DE UNKNOWN'); });
 test('a sheet that is not whole is left out', () => expect(Object.keys(readSheets(SHEET))).toEqual(['EXA']));
+test('two of one name get their first letter, and nobody else does', () => {
+  const { EXA } = readSheets(SHEET.replace('Player Backd |', 'Jo van Same |').replace('Player Backe |', 'Ann van Same |')); expect(EXA.slice(11, 13)).toEqual(['J. VAN SAME', 'A. VAN SAME']); expect(EXA[10]).toBe('BACKC');
+});
+test('two of one name and one first letter get their shirts', () => { const { EXA } = readSheets(SHEET.replace('Player Backd |', 'Jo Same |').replace('Player Backe |', 'Jan Same |')); expect(EXA.slice(11, 13)).toEqual(['J. SAME 12', 'J. SAME 13']); });
+test('fifteen made-up names a side, all different', () => { for (const nation of ['RSA', 'NZL'] as const) expect(new Set(squadOf(nation, 'fifteens', null).map(p => p.name)).size).toBe(15); });
 test('the names of a sheet go to the players with those shirts', () => {
-  const names = readSheets(SHEET).EXA, squad = squadOf('RSA', { RSA: names });
+  const names = readSheets(SHEET).EXA, squad = squadOf('RSA', 'sevens', { RSA: names });
   expect(squad.map(p => p.name)).toEqual(squad.map(p => names[p.shirt - 1])); expect(squad.map(p => p.shirt)).toEqual([9, 10, 11, 12, 13, 14, 15]);
 });
-test('without a sheet the names are made up', () => { expect(squadOf('NZL', { RSA: [] })[0].name).toBe('HARAWIRA'); expect(squadOf('NZL', null)[0].name).toBe('HARAWIRA'); });
+test('without a sheet the names are made up', () => { expect(squadOf('NZL', 'sevens', { RSA: [] })[0].name).toBe('HARAWIRA'); expect(squadOf('NZL', 'sevens', null)[0].name).toBe('HARAWIRA'); });

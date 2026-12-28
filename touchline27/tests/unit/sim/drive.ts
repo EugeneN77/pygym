@@ -48,10 +48,10 @@ export function runs(m: Match, vx: number, vz: number): Match {
   return m;
 }
 
-export function inPhase(phase: Phase): Match { const m = createMatch(SETUP); m.state.next = null; enter(m.state, phase); return m; }
+export function inPhase(phase: Phase, setup = SETUP): Match { const m = createMatch(setup); m.state.next = null; enter(m.state, phase); return m; }
 export function clockRuns(m: Match): boolean { const before = m.state.clock; m.step(IDLE); return m.state.clock < before; }
 /** In open play, where everybody does only what they are told: nobody makes up their own mind. */
-export function openPlayWith(values: Partial<MatchState>): Match { const m = inPhase('open'); for (const p of m.state.players) p.thinks = NEVER; Object.assign(m.state, { restart: null }, values); return m; }
+export function openPlayWith(values: Partial<MatchState>, setup = SETUP): Match { const m = inPhase('open', setup); for (const p of m.state.players) p.thinks = NEVER; Object.assign(m.state, { restart: null }, values); return m; }
 /** The match as its second half begins. */
 export function secondHalf(setup: MatchSetup): Match {
   const m = createMatch(setup); Object.assign(m.state, { clock: 0, lastPlay: true });

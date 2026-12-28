@@ -6,7 +6,7 @@ import { timing } from '../config/timing';
 import { HOLDS, type Slot } from '../core/holds';
 import { clamp, hypot, wrapAngle } from '../core/math';
 import { gather } from './ball';
-import { across, chance, emit, endPlay, enter, other, STEP } from './flow';
+import { across, chance, emit, endPlay, enter, lawsOf, other, STEP } from './flow';
 import { canRun, runTo } from './movement';
 import { flightTime, receiverOn } from './passing';
 import type { Hold, MatchState, PlayerState, Ruck, Side, Team } from './types';
@@ -207,8 +207,8 @@ export function stepRuck(state: MatchState): void {
   if (!r) return;
   if (state.phase !== 'ruck') { letGo(state, r); return; }
   r.time += STEP;
-  const waits = gatherRound(state, r);
-  if (r.winner === null && r.time >= rules.ruckFrom && (waits === 0 || waits > rucks.waits || r.time > rules.ruckLimit - 0.1)) {
+  const waits = gatherRound(state, r), { ruckFrom, ruckLimit } = lawsOf(state);
+  if (r.winner === null && r.time >= ruckFrom && (waits === 0 || waits > rucks.waits || r.time > ruckLimit - 0.1)) {
     const keeps = keepChance(r.strength[r.team], r.strength[other(r.team)], r.quality);
     r.winner = chance(state, 'ruck') < keeps ? r.team : other(r.team);
     // Those who have lost let go: they are driven off the ball, or have had to let the others have it.

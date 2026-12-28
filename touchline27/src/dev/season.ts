@@ -1,4 +1,5 @@
 /** Whole matches without a screen: what must hold in every one of them, and what they add up to. */
+import { LAWS } from '../config/laws';
 import { PITCH } from '../config/rules';
 import { hypot } from '../core/math';
 import { createMatch, IDLE } from '../sim/match';
@@ -15,11 +16,11 @@ export interface Tally {
 
 /** Watches every step of a match. Throws with the seed, the time and what is wrong. */
 export function watch(match: Match): () => void {
-  const { state, setup } = match, before = state.players.map(p => ({ x: p.x, z: p.z })); let score = 0, phase = state.phase, holder = -1, since = 0;
+  const { state, setup } = match, { perSide } = LAWS[setup.format ?? 'sevens'], before = state.players.map(p => ({ x: p.x, z: p.z })); let score = 0, phase = state.phase, holder = -1, since = 0;
   const wrong = (what: string): never => { throw new Error(`Seed ${setup.seed}, ${state.time.toFixed(2)} s, ${state.phase}: ${what}`); };
   return () => {
     const { players, ball, events } = state, moved = events.some(e => e.type === 'setPiece'), scores = events.some(e => e.type === 'try' || e.type === 'conversion');
-    if (players.length !== 14 || players.filter(p => p.team === 0).length !== 7) wrong('not seven a side');
+    if (players.length !== perSide * 2 || players.filter(p => p.team === 0).length !== perSide) wrong(`not ${perSide} a side`);
     for (const p of players) {
       const was = before[p.id], step = hypot(p.x - was.x, p.z - was.z);
       if (![p.x, p.z, p.vx, p.vz, p.facing, p.tired, p.busy, p.lock].every(Number.isFinite)) wrong(`player ${p.id} is nowhere`);

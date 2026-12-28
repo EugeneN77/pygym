@@ -1,5 +1,5 @@
 /** Somebody of middling skill at the controls. They see the match 0.3 s late, are 0.1 s off when it comes to timing, and have only the stick and the buttons. */
-import { PITCH, rules } from '../config/rules';
+import { PITCH } from '../config/rules';
 import { hypot } from '../core/math';
 import { roll, stream, type Stream } from '../core/rng';
 import { STEP } from '../sim/match';
@@ -18,12 +18,12 @@ function look({ state }: Match, to: Seen): void {
   state.players.forEach((p, i) => { to.x[i] = p.x; to.z[i] = p.z; to.vx[i] = p.vx; to.vz[i] = p.vz; });
 }
 const WAYS = [0, -25, 25, -50, 50, -75, 75].map(a => a * Math.PI / 180);
-const blank = (): Seen => ({ phase: 'restart', ours: false, holder: -1, x: new Float64Array(14), z: new Float64Array(14), vx: new Float64Array(14), vz: new Float64Array(14) });
+const blank = (n: number): Seen => ({ phase: 'restart', ours: false, holder: -1, x: new Float64Array(n), z: new Float64Array(n), vx: new Float64Array(n), vz: new Float64Array(n) });
 
 /** Room in front of somebody, as it looked a moment ago: metres to the nearest opponent who is not behind them. */
 function room(seen: Seen, x: number, z: number): number {
   let least = 30;
-  for (let i = rules.perSide; i < seen.x.length; i++) if (seen.z[i] < z + 1.5) least = Math.min(least, hypot(seen.x[i] - x, seen.z[i] - z));
+  for (let n = seen.x.length, i = n / 2; i < n; i++) if (seen.z[i] < z + 1.5) least = Math.min(least, hypot(seen.x[i] - x, seen.z[i] - z));
   return least;
 }
 
@@ -31,9 +31,9 @@ function room(seen: Seen, x: number, z: number): number {
 export const simple = (match: Match): Partial<Input> => bot(match, true);
 /** What the thumbs do in this step. The stick is pushed all the time. */
 export function bot(match: Match, plain = false): Partial<Input> {
-  const { state } = match;
+  const { state } = match, theirs = state.players.length / 2;
   let mind = minds.get(state);
-  if (!mind) minds.set(state, mind = { dice: stream(match.setup.seed, 'bot'), seen: Array.from({ length: LATE }, blank), step: 0, phase: 'restart', since: 0, tap: null, at: 0, holds: 0, x: 0, y: 0, decided: false, got: 0, had: -1, looks: 0, way: 0 });
+  if (!mind) minds.set(state, mind = { dice: stream(match.setup.seed, 'bot'), seen: Array.from({ length: LATE }, () => blank(theirs * 2)), step: 0, phase: 'restart', since: 0, tap: null, at: 0, holds: 0, x: 0, y: 0, decided: false, got: 0, had: -1, looks: 0, way: 0 });
   const { dice, seen } = mind, now = mind.step++ * STEP, then = seen[mind.step % LATE], out: Partial<Input> = {}, off = () => gaussian(dice) * SLOPPY;
   // The oldest of what they have seen is what they react to; its place is then taken by what there is now.
   const plan = (tap: Press, inSeconds: number, holds = STEP * 3): void => { mind.tap = tap; mind.at = now + Math.max(0, inSeconds); mind.holds = holds; };
@@ -54,7 +54,7 @@ export function bot(match: Match, plain = false): Partial<Input> {
       if (mine < 5 && now - mind.got > 0.45) {
         // Under pressure: to whoever has clearly more room, less the ground it costs.
         let best = mine + 2.5, to: 'left' | 'right' | null = null;
-        for (let i = 0; i < rules.perSide; i++) {
+        for (let i = 0; i < theirs; i++) {
           const dx = then.x[i] - then.x[me.id], side = dx < 0 ? 'left' : 'right';
           if (i === me.id || Math.abs(dx) > 14 || Math.abs(dx) < 1 || !buttons[side]?.enabled) continue;
           const worth = Math.min(14, room(then, then.x[i], then.z[i])) - Math.max(0, then.z[i] - then.z[me.id]); if (worth > best) { best = worth; to = side; }
@@ -62,7 +62,7 @@ export function bot(match: Match, plain = false): Partial<Input> {
         if (to) plan(to, Math.abs(off()));
         else if (me.z > PITCH.halfLength - 20 && mine < 4 && buttons.main?.enabled && roll(dice) < 0.02) { mind.x = me.x < 0 ? 0.6 : -0.6; plan('main', 0, 0.75); }
       }
-    } else if (!plain && buttons.main?.id === 'tackle' && buttons.main.enabled && then.holder >= rules.perSide) {
+    } else if (!plain && buttons.main?.id === 'tackle' && buttons.main.enabled && then.holder >= theirs) {
       // Where the two of them should be by now.
       const c = then.holder, late = 0.3 + off(), gap = hypot(then.x[c] + then.vx[c] * late - me.x, then.z[c] + then.vz[c] * late - me.z);
       if (gap < 2) plan('main', 0);
@@ -82,13 +82,13 @@ export function bot(match: Match, plain = false): Partial<Input> {
       const x = then.x[me.id], z = then.z[me.id]; let best = -Infinity; mind.looks = now + 0.3;
       for (const way of WAYS) {
         const toX = x + Math.sin(way) * 7, toZ = z - Math.cos(way) * 7; if (Math.abs(toX) > PITCH.halfWidth - 1) continue;
-        let near = 9; for (let i = rules.perSide; i < then.x.length; i++) near = Math.min(near, hypot(then.x[i] + then.vx[i] * 0.6 - toX, then.z[i] + then.vz[i] * 0.6 - toZ));
+        let near = 9; for (let i = theirs; i < then.x.length; i++) near = Math.min(near, hypot(then.x[i] + then.vx[i] * 0.6 - toX, then.z[i] + then.vz[i] * 0.6 - toZ));
         const worth = near + 5 * Math.cos(way); if (worth > best) { best = worth; mind.way = way; }
       }
     }
     out.x = Math.sin(mind.way); out.y = Math.cos(mind.way);
   } else if (state.attacking === 0) { out.x = 0; out.y = 1; }
-  else if (then.holder >= rules.perSide) {
+  else if (then.holder >= theirs) {
     // Towards where the carrier will be, as far as they can tell.
     const c = then.holder, soon = 0.3 + hypot(then.x[c] - me.x, then.z[c] - me.z) / 9, x = then.x[c] + then.vx[c] * soon - me.x, z = then.z[c] + then.vz[c] * soon - me.z, far = hypot(x, z) || 1;
     out.x = x / far; out.y = -z / far;

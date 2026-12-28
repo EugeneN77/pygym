@@ -5,7 +5,7 @@ import { stream } from '../core/rng';
 import { think } from './ai/think';
 import { moveBall } from './ball';
 import { buttonsOf, useButtons, useStick } from './buttons';
-import { enter, onward, STEP } from './flow';
+import { enter, lawsOf, onward, STEP } from './flow';
 import { stepKick } from './kicking';
 import { move, separate } from './movement';
 import { stepPass } from './passing';
@@ -30,19 +30,19 @@ const RUNS: Readonly<Record<Phase, boolean>> = {
 };
 
 const playerOf = ({ shirt, build, pace, tackle, punt, goal }: SquadPlayer, id: number, team: Team, swift: number): PlayerState => ({
-  id, team, shirt, build, pace, tackle, punt, goal, x: (id % rules.perSide - 3) * 6, z: team === 0 ? 12 : -12, vx: 0, vz: 0, facing: onward(team), mode: 'free', onside: true, tired: 0,
+  id, team, shirt, build, pace, tackle, punt, goal, x: 0, z: 0, vx: 0, vz: 0, facing: onward(team), mode: 'free', onside: true, tired: 0,
   act: null, busy: 0, lock: 0, plant: 0, slide: 0, rise: 0, dodge: 0, dodgeX: 0, dodgeZ: 0, keeps: 1, wishX: 0, wishZ: 0, look: null, swift,
   // Not all of them in the same step.
   thinks: (id % 7) * 0.045, go: { x: 0, z: 0, vx: 0, vz: 0, pace: 0, chase: false },
 });
 
 function newState(setup: MatchSetup, squads: [SquadPlayer[], SquadPlayer[]]): MatchState {
-  const first: Team = setup.userKicks ? 0 : 1;
+  const first: Team = setup.userKicks ? 0 : 1, { perSide } = lawsOf({ setup });
   return {
     setup, time: 0, half: 1, clock: setup.minutes * 30, phase: 'restart', phaseTime: 0, phaseCount: 1, lastPlay: false, late: 0, attacking: first, score: [0, 0],
-    players: squads.flatMap((squad, team) => squad.map((p, i) => playerOf(p, team * rules.perSide + i, team as Team, setup.autoplay ? SKILL.medium.pace : team === 0 ? 1 : SKILL[setup.difficulty].pace))),
+    players: squads.flatMap((squad, team) => squad.map((p, i) => playerOf(p, team * perSide + i, team as Team, setup.autoplay ? SKILL.medium.pace : team === 0 ? 1 : SKILL[setup.difficulty].pace))),
     ball: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, holder: -1, state: 'dead', last: -1, bounces: 0, odd: stream(setup.seed, 'bounce') },
-    selected: 1, chosenFor: 9, power: 0, landing: null, pass: null, kick: null, take: null, called: 9, brought: false, onsideIn: 0, hold: null, lunge: null, ruck: null, heldFor: 0, caught: false, turnedFor: 9, queued: null, scored: null, meter: null, kicksAt: 0, pressed: { main: false, left: false, right: false, read: false }, stickX: 0, stickY: 0, restart: null, next: { kind: 'kickOff', team: first, x: 0, z: 0, in: 0 }, setPiece: null,
+    selected: perSide - 6, chosenFor: 9, power: 0, landing: null, pass: null, kick: null, take: null, called: 9, brought: false, onsideIn: 0, hold: null, lunge: null, ruck: null, heldFor: 0, caught: false, turnedFor: 9, queued: null, scored: null, meter: null, kicksAt: 0, pressed: { main: false, left: false, right: false, read: false }, stickX: 0, stickY: 0, restart: null, next: { kind: 'kickOff', team: first, x: 0, z: 0, in: 0 }, setPiece: null,
     stats: { passes: [0, 0], offloads: [0, 0], tackles: [0, 0], kicks: [0, 0], interceptions: [0, 0], tries: [0, 0], conversions: [0, 0] },
     events: [], dice: Object.fromEntries(STREAMS.map(name => [name, stream(setup.seed, name)])) as MatchState['dice'],
   };
@@ -63,7 +63,7 @@ function tick(state: MatchState): void {
 }
 
 export function createMatch(setup: MatchSetup): Match {
-  const squads: [SquadPlayer[], SquadPlayer[]] = [squadOf(setup.nation), squadOf(setup.nation === 'RSA' ? 'NZL' : 'RSA')], state = newState(setup, squads);
+  const squads: [SquadPlayer[], SquadPlayer[]] = [squadOf(setup.nation, setup.format), squadOf(setup.nation === 'RSA' ? 'NZL' : 'RSA', setup.format)], state = newState(setup, squads);
   // In place from the first picture on. The first step says so.
   const first = state.next!; lineUp(state, first); state.next = first; state.events.length = 0;
   return {

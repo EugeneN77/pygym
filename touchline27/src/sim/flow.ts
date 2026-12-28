@@ -1,7 +1,8 @@
 /** Phases, the end of play and the small things that every part of the rules needs. */
+import { LAWS, type Laws } from '../config/laws';
 import { PITCH } from '../config/rules';
 import { roll } from '../core/rng';
-import type { MatchState, Phase, PlayerState, SimEvent, Side, StreamName, Team } from './types';
+import type { MatchSetup, MatchState, Phase, PlayerState, SimEvent, Side, StreamName, Team } from './types';
 
 /** Seconds that one step takes. */
 export const STEP = 1 / 60;
@@ -20,6 +21,10 @@ export const inOwn22 = (team: Team, z: number): boolean => -z * dir(team) >= PIT
 export const inOwnGoal = (team: Team, z: number): boolean => -z * dir(team) > PITCH.halfLength;
 /** Heading of a player who looks where their team attacks. */
 export const onward = (team: Team): number => (team === 0 ? 0 : Math.PI);
+
+export const lawsOf = ({ setup }: { readonly setup: MatchSetup }): Laws => LAWS[setup.format ?? 'sevens'];
+/** Whoever wears a shirt: 9 to 15 in Sevens, 1 to 15 in Fifteens. */
+export function shirt(state: MatchState, team: Team, n: number): PlayerState { const { perSide } = lawsOf(state); return state.players[team * perSide + n - 16 + perSide]; }
 
 export const emit = (state: MatchState, event: SimEvent): void => { state.events.push(event); };
 /** A seeded number from 0 to 1. */

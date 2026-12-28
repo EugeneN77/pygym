@@ -1,4 +1,5 @@
 /** The match from above, drawn as plain dots, to play and judge the rules without players or stadium. */
+import { LAWS, type Format } from '../config/laws';
 import type { Difficulty } from '../config/skill';
 import { PITCH, POSTS } from '../config/rules';
 import { hypot } from '../core/math';
@@ -9,17 +10,17 @@ import { bot } from './bot';
 
 const KEYS: Record<string, Press> = { ' ': 'main', q: 'left', j: 'left', e: 'right', l: 'right', f: 'read', k: 'read' };
 const SAYS: Record<Press, string> = { left: 'Q', main: 'Space', right: 'E', read: 'F' };
-const LEVELS: readonly Difficulty[] = ['easy', 'medium', 'hard', 'expert'], MINUTES = [1, 2, 3, 5, 14] as const;
+const LEVELS: readonly Difficulty[] = ['easy', 'medium', 'hard', 'expert'];
 const OURS = '#3fa66b', THEIRS = '#e9ecef';
 
 /**
- * `?scene=board`, with `&level=easy|medium|hard|expert`, `&minutes=1|2|3|5|14`, `&seed=`, `&nation=RSA|NZL`, `&speed=` and `&auto=1` (the computer plays both sides) or `&auto=bot`.
+ * `?scene=board`, with `&level=easy|medium|hard|expert`, `&format=fifteens`, `&minutes=`, `&seed=`, `&nation=RSA|NZL`, `&speed=` and `&auto=1` (the computer plays both sides) or `&auto=bot`.
  * Arrow keys or WASD run, Space, Q, E and F are the buttons, P holds still, Enter starts another match.
  */
 export async function boardScene(canvas: HTMLCanvasElement, query: URLSearchParams): Promise<void> {
   await document.fonts.load('700 20px Barlow');
-  const level = query.get('level') as Difficulty, minutes = Number(query.get('minutes')) as MatchSetup['minutes'], speed = Number(query.get('speed')) || 1, auto = query.get('auto');
-  const setup = (seed: number): MatchSetup => ({ seed, minutes: MINUTES.includes(minutes) ? minutes : 2, difficulty: LEVELS.includes(level) ? level : 'medium', nation: query.get('nation') === 'NZL' ? 'NZL' : 'RSA', userKicks: seed % 2 === 0, autoplay: auto === '1' });
+  const level = query.get('level') as Difficulty, format: Format = query.get('format') === 'fifteens' ? 'fifteens' : 'sevens', minutes = Number(query.get('minutes')), speed = Number(query.get('speed')) || 1, auto = query.get('auto');
+  const setup = (seed: number): MatchSetup => ({ format, seed, minutes: LAWS[format].minutes.includes(minutes) ? minutes : 2, difficulty: LEVELS.includes(level) ? level : 'medium', nation: query.get('nation') === 'NZL' ? 'NZL' : 'RSA', userKicks: seed % 2 === 0, autoplay: auto === '1' });
   const g = canvas.getContext('2d')!, down = new Set<string>(), news: { text: string; at: number }[] = [];
   let match = createMatch(setup(Number(query.get('seed')) || 1)), paused = false, last = 0, owed = 0;
 

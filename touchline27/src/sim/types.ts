@@ -2,6 +2,7 @@
  * What the rules know and tell. Everything about a match is in one plain `MatchState`, so that it can be copied, saved and
  * restored. World axes: metres, y up, +x to the right of the screen. Team 0 attacks towards −z in both halves.
  */
+import type { Format } from '../config/laws';
 import type { Difficulty } from '../config/skill';
 import type { HitId } from '../core/hits';
 import type { KickKind } from '../core/kickPath';
@@ -13,7 +14,10 @@ export type Side = 'L' | 'R';
 export type Nation = 'RSA' | 'NZL';
 export interface MatchSetup {
   seed: number;
-  minutes: 1 | 2 | 3 | 5 | 14;
+  /** Sevens if there is none. */
+  format?: Format;
+  /** Both halves together. */
+  minutes: number;
   difficulty: Difficulty;
   nation: Nation;
   userKicks: boolean;
@@ -36,7 +40,7 @@ export interface SquadPlayer { shirt: number; name: string; build: number; pace:
 /** What a busy player is doing. */
 export type Act = 'pass' | 'kick' | 'tackle' | 'intercept' | 'gather' | 'catch' | 'dig' | 'ground' | 'stagger' | 'over' | 'through';
 export interface PlayerState {
-  /** 0 to 6 for the user's team, 7 to 13 for the opponents. */
+  /** Their place in `MatchState.players`: the user's team first, in the order of the shirts. */
   id: number;
   team: Team;
   shirt: number;

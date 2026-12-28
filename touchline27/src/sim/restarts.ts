@@ -2,9 +2,10 @@
 import { kicks, pieces } from '../config/play';
 import { PITCH, rules } from '../config/rules';
 import { clamp } from '../core/math';
-import { between, chance, dir, emit, endPlay, enter, holderOf, inOwn22, inOwnGoal, onward, other, STEP } from './flow';
+import { between, chance, dir, emit, endPlay, enter, holderOf, inOwn22, inOwnGoal, onward, other, shirt, STEP } from './flow';
 import { startKick } from './kicking';
 import { stand } from './movement';
+import { AWAITS, KICKS, RECEIVES, TAPS, type Places } from './places';
 import { scoreTry } from './scoring';
 import { formLineout, formScrum } from './setPieces';
 import type { MatchState, Next, Phase, PieceKind, PlayerState, Stoppage, Team } from './types';
@@ -40,16 +41,9 @@ export function goOnWith(state: MatchState, next: Next): void {
   enter(state, PHASE[next.kind]);
 }
 
-/** Metres to the right as the team sees it, and forwards from the mark, for shirts 9 to 15. */
-type Places = readonly (readonly [number, number])[];
-const KICKS: Places = [[-16, -1.6], [0, -2.6], [-27, -1.6], [-8, -1.6], [8, -1.6], [26, -1.6], [15, -10]];
-const RECEIVES: Places = [[0, -20], [-12, -29], [-24, -31], [-9, -13], [8, -13], [21, -29], [4, -38]];
-const TAPS: Places = [[0, 0], [7, -3], [-17, -8], [-7, -3], [13, -6], [21, -9], [-10, -14]];
-const AWAITS: Places = [[0, -11.5], [-7, -11], [-23, -12.5], [7, -11], [14, -11.5], [23, -12.5], [0, -25]];
-
 function form(state: MatchState, team: Team, places: Places, x: number, z: number): void {
-  const d = dir(team);
-  for (const p of state.players) if (p.team === team) { const [a, f] = places[p.id % rules.perSide]; stand(p, clamp(x - a * d, 1 - PITCH.halfWidth, PITCH.halfWidth - 1), z + f * d, onward(team)); }
+  const d = dir(team), at = places[state.setup.format ?? 'sevens'], from = team * at.length;
+  for (const p of state.players) if (p.team === team) { const [a, f] = at[p.id - from]; stand(p, clamp(x - a * d, 1 - PITCH.halfWidth, PITCH.halfWidth - 1), z + f * d, onward(team)); }
 }
 
 /** Puts everybody in their places, all in one step. */
@@ -59,7 +53,7 @@ export function lineUp(state: MatchState, next: Next): void {
   state.restart = null; state.setPiece = null;
   if (kind === 'lineout') formLineout(state, next); else if (kind === 'scrum') formScrum(state, next);
   else {
-    const tap = kind === 'freeKick', taker = team * rules.perSide + (tap ? 0 : 1);
+    const tap = kind === 'freeKick', taker = shirt(state, team, tap ? 9 : 10).id;
     state.restart = { kind, team, x, z };
     form(state, team, tap ? TAPS : KICKS, x, z); form(state, other(team), tap ? AWAITS : RECEIVES, x, z);
     ball.holder = ball.last = taker; ball.state = 'held';
