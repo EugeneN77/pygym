@@ -36,25 +36,26 @@ async function testFlow() {
   await page.click('text=Run test');
   await page.waitForFunction(() => window.__tl27.runner?.results.length === 1, null, { timeout: 30_000 });
   await wellPlaced(page, 'test');
-  await page.waitForFunction(() => /^2 of 6: Balanced, 14 players, night$/.test(document.querySelector('.status').textContent) && document.querySelector('.bar i').style.transform !== '', null, { timeout: 20_000 });
+  await page.waitForFunction(() => /^2 of 7: Balanced, 14 players, night$/.test(document.querySelector('.status').textContent) && document.querySelector('.bar i').style.transform !== '', null, { timeout: 20_000 });
   check('the test says what it is doing', true);
   check('Back during a test returns to the menu', (await back(page)) === true && (await screenOf(page)) === 'menu');
 
   // Hide the page halfway through the second case.
   await page.click('text=Run test');
-  await page.waitForFunction(() => { const r = window.__tl27.runner; return r.results.length === 1 && r.progress > 0.24; }, null, { timeout: 30_000 });
+  await page.waitForFunction(() => { const r = window.__tl27.runner; return r.results.length === 1 && r.progress > 0.2; }, null, { timeout: 30_000 });
   const away = await page.evaluate(async () => {
     const r = window.__tl27.runner; window.setHidden(true);
     const at = r.progress; await new Promise(f => setTimeout(f, 1500));
     const later = r.progress; window.setHidden(false);
     return { at, later, results: r.results.length };
   });
-  check('hiding the page sends the case back to its start and pauses it', away.results === 1 && Math.abs(away.at - 1 / 6) < 1e-6 && away.later === away.at, JSON.stringify(away));
+  check('hiding the page sends the case back to its start and pauses it', away.results === 1 && Math.abs(away.at - 1 / 7) < 1e-6 && away.later === away.at, JSON.stringify(away));
   await page.waitForSelector('textarea', { timeout: 60_000 });
   const results = await page.evaluate(() => window.__tl27.runner.results);
-  check('all six results appear', results.length === 6 && (await page.locator('tbody tr').count()) === 6);
-  check('only the hidden case was restarted', results.map(r => r.restarts).join() === '0,1,0,0,0,0', results.map(r => r.restarts).join());
+  check('all seven results appear', results.length === 7 && (await page.locator('tbody tr').count()) === 7);
+  check('only the hidden case was restarted', results.map(r => r.restarts).join() === '0,1,0,0,0,0,0', results.map(r => r.restarts).join());
   check('time in the background is not reported as slow frames', results[1].low1Fps > 1, results[1].low1Fps.toFixed(1));
+  const match = results[5]; check('the match says what its rules, players and falls cost', match.label === 'Match' && match.animMs > 0 && match.physicsMs > 0 && match.simMs >= 0 && match.worstMs >= match.animMs, JSON.stringify(match));
   await wellPlaced(page, 'results');
   await page.screenshot({ path: `${out}/results.png` });
 
@@ -103,7 +104,10 @@ async function longFlow() {
   const { page, close } = await start();
   await page.click('text=Long test');
   await page.waitForSelector('textarea', { timeout: 60_000 });
-  check('the long test lists all 14 minutes', (await page.locator('tbody tr').count()) === 14 && (await page.inputValue('textarea')).includes('Minute 14 · High · 30 players · rain'));
+  check('the long test lists all 14 minutes', (await page.locator('tbody tr').count()) === 14 && (await page.inputValue('textarea')).includes('Minute 14 · High · 14 players · rain'));
+  const played = await page.evaluate(() => { const { show } = window.__tl27.stage, { state } = show.session.match; return { minutes: state.time / 60, tries: state.stats }; });
+  // Each minute lasts about a second here. A match that began anew every minute would be no older than that, 0.02 minutes, and a busy computer plays fewer of them.
+  check('all of it is one match', played.minutes > 0.05, JSON.stringify(played));
   await wellPlaced(page, 'long results');
   await close();
 }

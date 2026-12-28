@@ -52,7 +52,7 @@ export function eyesInSockets(h: number): boolean {
   });
 }
 
-const paint = await Promise.all(pack.hair.map(async (_, s) => sharp(new URL(`../../../assets/hair${s}.webp`, import.meta.url).pathname).removeAlpha().extractChannel(0).raw().toBuffer({ resolveWithObject: true })));
+const paint = await Promise.all(pack.hair.map(async h => sharp(new URL(`../../../assets/hair${h.picture}.webp`, import.meta.url).pathname).removeAlpha().extractChannel(0).raw().toBuffer({ resolveWithObject: true })));
 /** Whether a ray meets a strand of this style, and not a gap in it, within `reach` metres. */
 function hits(style: number, corners: P[], faces: number[][], o: P, d: P, reach: number): boolean {
   const l = pack.hair[style].levels[0], { data, info } = paint[style];

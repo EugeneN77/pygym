@@ -68,7 +68,7 @@ export class PlayerRenderer {
   private readonly view = new THREE.Matrix4();
   private readonly ball = new THREE.Sphere(new THREE.Vector3(), REACH);
 
-  constructor(pack: PlayerPack, textures: PlayerTextures, private readonly maxPlayers: number) {
+  constructor(pack: PlayerPack, textures: PlayerTextures, private readonly maxPlayers: number, allShadows = true) {
     this.pose = floats(new Float32Array(POSE_WIDTH * 4 * maxPlayers), POSE_WIDTH, maxPlayers);
     this.looks = floats(new Float32Array(LOOKS * 4 * maxPlayers), LOOKS, maxPlayers);
     this.shown = new Uint8Array(maxPlayers).fill(255);
@@ -84,7 +84,7 @@ export class PlayerRenderer {
       return t;
     };
     const build = (level: PlayerLevel, style: number, shadow: boolean): Body => {
-      const { surface, depth } = createPlayerMaterial(shared, { uDelta: { value: table(level.delta) }, uVertices: { value: level.vertices }, uHeads: { value: table(level.headDelta) }, uHeadWidth: { value: level.headDelta.length / 4 / pack.heads.length }, uStyle: { value: style } });
+      const { surface, depth } = createPlayerMaterial(shared, { uDelta: { value: table(level.delta) }, uVertices: { value: level.vertices }, uHeads: { value: table(level.headDelta) }, uHeadWidth: { value: level.headDelta.length / 4 / pack.heads.length }, uPicture: { value: pack.hair[style].picture } });
       const mesh = new THREE.Mesh(geometryFor(level, maxPlayers), surface);
       mesh.customDepthMaterial = depth;
       mesh.castShadow = shadow; mesh.receiveShadow = true; if (shadow) mesh.layers.enable(MOVING_SHADOWS);
@@ -92,7 +92,7 @@ export class PlayerRenderer {
       this.group.add(mesh);
       return mesh;
     };
-    this.meshes = pack.levels.map(level => build(level, FAR_HAIR, true));
+    this.meshes = pack.levels.map((level, detail) => build(level, FAR_HAIR, allShadows || detail === 0));
     // Hair is a few centimetres more on a shadow that is metres long, so it casts none.
     this.hair = pack.hair.map(({ levels }, style) => levels.map(level => build(level, style, false)));
     this.all = [...this.meshes, ...this.hair.flat()]; this.counts = new Uint16Array(this.all.length);

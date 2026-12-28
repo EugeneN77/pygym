@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CAP_STYLE } from '../anim/playerPack';
+import { HAIR_PICTURES } from '../anim/playerPack';
 import { createRng } from '../core/rng';
 import { cloudTexture } from './clouds';
 import { drawKitLayer, drawNumberAtlas, KIT_SIZE, KITS } from './kits';
@@ -10,7 +10,7 @@ export interface PlayerTextures {
   /** Fold direction in red and green, soft shadow in blue. */
   cloth: THREE.Texture;
   boots: THREE.Texture;
-  /** One layer per style, then the scrum cap: how bright in red, how much hair in green. */
+  /** Several styles may share a layer, and the last is the scrum cap's: how bright in red, how much hair in green. */
   hair: THREE.DataArrayTexture;
   /** Where eyebrows (red), beard (green) and scalp hair (blue) grow. */
   face: THREE.Texture;
@@ -60,10 +60,10 @@ function strands(images: ImageBitmap[]): THREE.DataArrayTexture {
 
 export async function loadPlayerTextures(): Promise<PlayerTextures> {
   const several = (name: string, count: number) => Promise.all(Array.from({ length: count }, (_, i) => bitmap(`assets/${name}${i}.webp`)));
-  const [cloth, boots, face, skins, styles] = await Promise.all([bitmap('assets/cloth.webp'), bitmap('assets/boots.webp'), bitmap('assets/face.webp'), several('skin', 4), several('hair', CAP_STYLE + 1), document.fonts.load('700 100px Barlow')]);
+  const [cloth, boots, face, skins, styles] = await Promise.all([bitmap('assets/cloth.webp'), bitmap('assets/boots.webp'), bitmap('assets/face.webp'), several('skin', 4), several('hair', HAIR_PICTURES), document.fonts.load('700 100px Barlow')]);
   const skin = layers(skins, skins[0].width), hair = strands(styles);
   for (const s of [...skins, ...styles]) s.close();
-  const numbers = finish(new THREE.CanvasTexture(drawNumberAtlas()), false);
+  const numbers = finish(new THREE.CanvasTexture(drawNumberAtlas()), false); numbers.format = THREE.RedFormat;
   numbers.wrapS = numbers.wrapT = THREE.ClampToEdgeWrapping;
   return {
     skin, hair, numbers,

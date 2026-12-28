@@ -25,9 +25,11 @@ export interface PlayerLevel {
 export const NO_HEAD = 65535;
 
 /** A hairstyle or the scrum cap, near and at middle distance. Far away all hair is part of the body. */
-export interface HairStyle { id: string; levels: [PlayerLevel, PlayerLevel] }
+export interface HairStyle { id: string; /** Which of the pictures of hair it wears. */ picture: number; levels: [PlayerLevel, PlayerLevel] }
 /** The scrum cap's place after the ten hairstyles. */
 export const CAP_STYLE = 10;
+/** How many pictures of hair there are, the scrum cap's last. */
+export const HAIR_PICTURES = 8;
 
 /** Both ends (13 × 6, in the bone's own axes) and the radius of each capsule in `PARTS`, metres. */
 export interface Contact { ends: number[]; radius: number[] }
@@ -65,7 +67,7 @@ export function loadPlayers(buffer: ArrayBuffer): PlayerPack {
   return {
     builds: meta.builds, contact: meta.contact, heads: meta.heads,
     levels: [level(0), level(1), level(2)],
-    hair: meta.hair.map((id: string, s: number) => ({ id, levels: [strands(s, 0), strands(s, 1)] })),
+    hair: meta.hair.map(({ id, picture }: { id: string; picture: number }, s: number) => ({ id, picture, levels: [strands(s, 0), strands(s, 1)] })),
     inverseBind: arrays.inverseBind as Float32Array,
     bindLocal: arrays.bindLocal as Float32Array,
   };

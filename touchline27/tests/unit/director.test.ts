@@ -4,7 +4,8 @@ import { carryWith, judge, levelsFor, movesPlayed, placesOf } from './helpers/di
 
 vi.setConfig({ testTimeout: 60_000 });
 
-describe.each([[1, 'medium'], [2, 'expert']] as const)('a whole one-minute match, seed %i, %s', (seed, difficulty) => {
+// In match 4 a tackled player's elbow used to swing right round while they laid the ball back.
+describe.each([[1, 'medium'], [2, 'expert'], [4, 'easy']] as const)('a whole one-minute match, seed %i, %s', (seed, difficulty) => {
   const v = judge(seed, { minutes: 1, difficulty });
   test.each([
     ['feet stay planted', 'footSlip'], ['no joint jumps', 'largestJump'], ['a carried ball stays in the hand', 'ballToHand'], ['boot meets ball as it is launched', 'bootToBall'],

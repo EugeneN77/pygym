@@ -10,7 +10,7 @@ import { BONE, BONES, LEVEL_BONES, PART } from '../src/anim/skeleton';
 import { writePack, type TypedArray } from '../src/core/pack';
 import { BODY_VERTICES, BUILDS, fitClothes, gameWeights, packWeights, shapeBody, type Base, type Face } from './makehuman';
 import { readContact } from './contact';
-import { capOn, HAIR_BONES, HEAD_BUILD, headOffsets, HEADS, STYLES, styleOn, type Worn } from './variety';
+import { capOn, HAIR_BONES, HEAD_BUILD, headOffsets, HEADS, pictureOf, STYLES, styleOn, type Worn } from './variety';
 
 const SUIT = 'clothes/male_casualsuit06/male_casualsuit06.mhclo';
 const BOOTS = 'clothes/shoes05/shoes05.mhclo';
@@ -580,6 +580,6 @@ export async function packPlayers(base: Base): Promise<{ bytes: Uint8Array; bind
     for (let v = 0; v < n; v++) normal[v] = a.delta[(HEAD_BUILD * n + v) * 4 + 3];
     Object.assign(arrays, Object.fromEntries(Object.entries({ position: a.position, uv: a.uv, skinIndex: a.skinIndex, skinWeight: a.skinWeight, index: Uint16Array.from(a.index), move, normal }).map(([name, x]) => [`hair${s}${name}${l}`, x])));
   }));
-  const bytes = writePack({ builds: BUILDS.map(b => b.id), contact: await readContact(), heads: HEADS.map(h => h.id), hair: [...STYLES.map(s => s.id), 'scrumcap'], levels: levels.map(({ vertices, triangles }) => ({ vertices, triangles })) }, arrays);
+  const bytes = writePack({ builds: BUILDS.map(b => b.id), contact: await readContact(), heads: HEADS.map(h => h.id), hair: [...STYLES.map(s => s.id), 'scrumcap'].map((id, s) => ({ id, picture: pictureOf(s) })), levels: levels.map(({ vertices, triangles }) => ({ vertices, triangles })) }, arrays);
   return { bytes, bind };
 }

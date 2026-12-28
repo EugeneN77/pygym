@@ -67,6 +67,10 @@ export const STYLES: readonly Style[] = [
   { id: 'long', from: 'long01', depth: () => 0.72, keep: (x, y, z) => y + 0.072 - 0.006 * Math.sin(x * 260) * Math.sin(z * 190 + 1) },
 ];
 
+/** The pictures of hair, some of which serve several styles. The scrum cap's comes last. */
+export const PICTURES = [...new Set(STYLES.map(s => s.from))];
+export const pictureOf = (style: number): number => (style < STYLES.length ? PICTURES.indexOf(STYLES[style].from) : PICTURES.length);
+
 /** Least room between hair and skin, metres. */
 const CLEAR = 0.0045;
 

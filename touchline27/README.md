@@ -6,8 +6,8 @@ This is **stage 0** of the game: the real players, stadium and weather, running 
 
 | Button | What it does |
 | --- | --- |
-| **Run test** | Six scenes, about 2 minutes. Unplug the phone, lay it down and leave it alone |
-| **Long test** | One scene for 14 minutes, to see whether the phone slows down as it warms up |
+| **Run test** | Seven scenes, about 3 minutes, one of them a minute of a real match. Unplug the phone, lay it down and leave it alone |
+| **Long test** | A whole match of 14 minutes between two computer teams, to see whether the phone slows down as it warms up |
 | **Look around** | Pick the camera, weather and quality, and slow the players down |
 | **Last results** | Opens the last report again, also after a restart |
 | **Copy results** | Copies the full report, to paste into a message |
@@ -136,6 +136,7 @@ The browser checks use Playwright, which has to be installed separately. Each re
 | `node tests/browser/kits.cjs` | Draws every kit into `out/` to look at, and checks for errors |
 | `node tests/browser/shots.cjs` | Draw calls, triangles and memory for every camera, weather and preset |
 | `node tests/browser/bench.cjs` | Every screen of the phone test |
+| `node tests/browser/match.cjs` | Plays a whole match of 14 minutes and checks draw calls, triangles, textures and memory |
 | `node tests/browser/faults.cjs` | Missing files, refused shaders, slow starts and memory growth |
 | `node tests/browser/moves.cjs` | Plays all 71 moves and draws each as a strip into `out/moves/`, and checks the viewer |
 | `node tests/browser/board.cjs medium` | Plays a match of one minute with the keyboard and saves a picture of every phase into `out/board/` |

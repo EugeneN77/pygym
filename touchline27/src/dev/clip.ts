@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { newAgent, type AgentState } from '../anim/animator';
 import { loadFalls } from '../anim/falls';
 import { loadAssets } from '../assets';
+import type { FrameCost } from '../bench/runner';
 import { createStage } from '../bench/stage';
 import { createGround } from '../game/ground';
 import { createMatchPicture } from '../game/picture';
@@ -30,9 +31,9 @@ export async function clipScene(canvas: HTMLCanvasElement): Promise<void> {
   Object.assign(hooks, {
     /** The phone test's own play and camera. */
     match(weather: Weather, shot: keyof typeof SHOTS) {
-      const stage = createStage(renderer, assets, false);
+      const stage = createStage(renderer, assets, null, false), cost: FrameCost = { animMs: 0, drawMs: 0 };
       stage.build({ preset: 'high', players: 30, weather });
-      step = dt => stage.update(dt, SHOTS[shot], 1); draw = () => stage.draw();
+      step = dt => stage.update(dt, SHOTS[shot], 1, cost); draw = () => stage.draw();
     },
     /** A real match with an average person at the controls, from `from` seconds on. */
     async play(seed: number, from: number, weather: Weather = 'floodlit', more: Partial<MatchSetup> = {}) {

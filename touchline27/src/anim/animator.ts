@@ -592,11 +592,12 @@ export class Animator {
     return true;
   }
 
-  /** Arms take their time to get there, seen from the chest. Tells whether they are still behind. */
-  private slowArms(i: number, most: number): 0 | 1 {
+  /** Arms, or `only` one of them, take their time to get there, seen from the chest. Tells whether they are still behind. */
+  private slowArms(i: number, most: number, only = -1): 0 | 1 {
     const { t, q, p, turns, drawing: { bind, arms } } = this, chest = BONE.spine4 * 4, from = i * N * 4;
     let behind: 0 | 1 = 0;
     for (const h of SIDES) {
+      if (only >= 0 && h !== only) continue;
       let late = false;
       for (let n = 0; n < 3; n++) {
         const b = (n === 0 ? arms[h].upper : n === 1 ? arms[h].lower : arms[h].end) * 4;
@@ -706,7 +707,8 @@ export class Animator {
     const falling = this.falls?.state(i) === 'falling';
     for (const h of SIDES) layHand(this.q, this.p, body.bind, body.arms[h], h, this.carrying.busy(i, h), falling, this.palms, (i * 2 + h) * PALM_SIZE, this.lastDt);
     // Nor do arms jump out of the turf's way.
-    if (this.carrying.hands(i)) return;
+    // The ball goes with the main hand. The other one may come after.
+    if (this.carrying.hands(i)) { if (this.carrying.hands(i) === 2 && this.actions.move[i]?.blend === 'getUp') this.slowArms(i, THROWN * dt, this.carrying.helper(i)); return; }
     if (this.behind[i] || this.overlays.share(i) > 0) this.behind[i] |= this.slowArms(i, SWINGS * dt); else if (falling || this.actions.move[i]?.blend === 'getUp') this.slowArms(i, THROWN * dt);
     // Nor do they swap sides in one picture to get to a ball.
     else if (this.toBall[i * 4 + 3] > 0) this.slowArms(i, REACHES * dt);
@@ -910,7 +912,7 @@ export class Animator {
       wish.contact = owned ? owned.contact[frame * 2 + f] === 1 : at - Math.floor(at) < gait.stays[f];
       wish.x = p[toe * 3] + fx * more; wish.flat = shared; wish.y = wish.contact && shared && blended ? body.ground : p[toe * 3 + 1] + low; wish.z = p[toe * 3 + 2] + fz * more;
       wish.heading = a.heading; wish.ground = body.ground; wish.standing = !owned && gait.a === 0 && gait.mix < 0.35;
-      const s = (i * 2 + f) * 3, stood = feet.planted[i * 2 + f]; const lands = shared || m && CLOSE.test(m.id) ? 0 : 1; if (shared && !stood && Math.hypot(aside[s], aside[s + 2]) > LOOSE) wish.contact = false; wish.asideX = aside[s] * lands; wish.asideY = aside[s + 1] * lands; wish.asideZ = aside[s + 2] * lands;
+      const s = (i * 2 + f) * 3, stood = feet.planted[i * 2 + f]; const lands = shared || m && CLOSE.test(m.id) ? 0 : 1; if (shared && !stood && hypot(aside[s], aside[s + 2]) > LOOSE) wish.contact = false; wish.asideX = aside[s] * lands; wish.asideY = aside[s + 1] * lands; wish.asideZ = aside[s + 2] * lands;
       let to = feet.place(i, f, wish, dt);
       if (lands && !stood && feet.planted[i * 2 + f]) this.pairs.stands(i, f);
       for (let again = 0; ; again++) {

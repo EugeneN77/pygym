@@ -47,11 +47,12 @@ test('loading a case is not reported as a restart', () => {
   const r = startedRunner(); r.interrupt(); feed(r, 17.1);
   expect(r.results[0].restarts).toBe(0);
 });
-test('runs all six cases, then stops', () => {
-  const r = startedRunner(); feed(r, 6 * 17.2);
+test('runs all seven cases, then stops', () => {
+  const r = startedRunner(); feed(r, 5 * 17.2); expect(r.current?.match).toBe(true); feed(r, 61); expect(r.current?.match).toBe(true); feed(r, 1.4 + 17.2);
   expect(r.done).toBe(true); expect(r.current).toBeNull(); expect(r.progress).toBe(1);
   expect(r.results.map(c => `${c.preset} ${c.players} ${c.weather}`)).toEqual([
-    'performance 30 floodlit', 'balanced 14 floodlit', 'balanced 30 floodlit', 'high 14 rain', 'high 30 rain', 'max 30 rain']);
+    'performance 30 floodlit', 'balanced 14 floodlit', 'balanced 30 floodlit', 'high 14 rain', 'high 30 rain', 'high 14 rain', 'max 30 rain']);
+  expect(r.results.map(c => c.label)).toEqual(['', '', '', '', '', 'Match', '']); expect(r.results[5].frames).toBeCloseTo(3600, -2);
   r.frame(clock.now + 16, cost);
   expect(r.results).toHaveLength(CASES.length);
 });
@@ -64,13 +65,25 @@ test('a case reports its middle costs, its heaviest picture and its smallest siz
   for (let i = 0; !r.results.length; i++) r.frame(clock.now += 16, { animMs: i % 3, drawMs: 4, gpuMs: i % 2 ? 9 : null }, i === 500 ? { ...facts, calls: 25, scale: 0.8 } : facts);
   expect(r.results[0]).toMatchObject({ animMs: 1, drawMs: 4, gpuMs: 9, calls: 25, triangles: 1000, width: 10, textureMB: 90, scale: 0.8 });
 });
+test('a match says what its rules, its players and its falls cost, and all three in the slowest pictures', () => {
+  const r = new BenchRunner([CASES[5]]); clock.now = 0; r.start();
+  // The clock of a browser is coarse, so the middle value of something quick would be 0.
+  for (let i = 0; !r.results.length; i++) r.frame(clock.now += 16, { animMs: 2, drawMs: 3, simMs: i % 4 ? 0 : 0.4, physicsMs: i % 50 ? 0.5 : 4.5 });
+  const [c] = r.results; expect(c.simMs).toBeCloseTo(0.1, 2); expect(c.animMs).toBeCloseTo(2, 5); expect(c.physicsMs).toBeCloseTo(0.58, 2); expect(c.worstMs).toBeCloseTo(6.9, 1);
+  const text = formatReport(r.results, device); expect(text).toContain('Match · High · 14 players · rain: 63 fps'); expect(text).toContain('rules 0.1 ms, players 2.0 ms, falls 0.6 ms, all three 6.9 ms in the slowest 1% (limit 5)');
+  expect(formatReport(sample({}), device)).not.toContain('rules');
+});
+test('a match is held to the limits of High', () => {
+  const match = { label: 'Match', players: 14, simMs: 0.2, physicsMs: 0.4, worstMs: 3 };
+  expect(formatReport(sample({ ...match, medianFps: 60, low1Fps: 50 }), device)).toContain('PASS'); expect(formatReport(sample({ ...match, medianFps: 60, low1Fps: 49 }), device)).toContain('FAIL');
+});
 test('the long test reports each of its 14 minutes', () => {
   clock.now = 0;
   const { cases, timing } = longTest(), r = new BenchRunner(cases, timing);
   r.start(); feed(r, 14 * 60 + 5, 50);
   expect(r.results).toHaveLength(14);
   expect(r.results[13].label).toBe('Minute 14');
-  expect(cases.every(c => c.preset === 'high' && c.players === 30 && c.weather === 'rain')).toBe(true);
+  expect(cases.every(c => c.preset === 'high' && c.players === 14 && c.weather === 'rain' && c.match)).toBe(true);
 });
 test('the long test lets the phone settle at the start and after an interruption, and loses no time between minutes', () => {
   clock.now = 0;

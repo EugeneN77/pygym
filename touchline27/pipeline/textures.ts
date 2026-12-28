@@ -5,7 +5,7 @@ import { PART } from '../src/anim/skeleton';
 import { clamp } from '../src/core/math';
 import { createRng } from '../src/core/rng';
 import { readFromZip } from './sources';
-import { STYLES } from './variety';
+import { PICTURES } from './variety';
 
 const SKINS = [
   'skins/young_african_male/young_darkskinned_male_diffuse.png',
@@ -33,8 +33,8 @@ export async function buildTextures(out: string): Promise<void> {
     <circle cx="150" cy="95" r="14" fill="#262626"/></g></svg>`);
   const grey = await sharp(await readFromZip('mhAssets', 'clothes/shoes05/shoes05_diffuse.png')).removeAlpha().resize(512, 512).grayscale().png().toBuffer();
   await sharp(grey).composite([{ input: panels }]).webp({ quality: 86 }).toFile(`${out}boots.webp`);
-  await Promise.all(STYLES.map(({ from }, s) => buildHair(from, `${out}hair${s}.webp`)));
-  await buildCap(`${out}hair${STYLES.length}.webp`);
+  await Promise.all(PICTURES.map((from, i) => buildHair(from, `${out}hair${i}.webp`)));
+  await buildCap(`${out}hair${PICTURES.length}.webp`);
 }
 
 const HAIR_SIZE = 512;

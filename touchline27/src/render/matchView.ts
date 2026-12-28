@@ -6,6 +6,7 @@ import { LIGHT, type Weather } from '../config/light';
 import type { QualityPreset } from '../config/quality';
 import type { CameraShot } from '../config/shots';
 import { stadium as stadiumConfig } from '../config/stadium';
+import { hypot } from '../core/math';
 import { createCrowd } from '../world/crowd';
 import { createPitch } from '../world/pitch';
 import { buildStadium } from '../world/stadium';
@@ -33,7 +34,7 @@ export function createMatchView(renderer: THREE.WebGLRenderer, assets: Assets, {
   const effects = createWeather(scene, weather, stadium.lamps, quality);
   pitch.setWet(effects.wet);
 
-  const animator = new Animator(assets.clips, assets.moves, assets.players, count, seed), players = new PlayerRenderer(assets.players, assets.textures, count);
+  const animator = new Animator(assets.clips, assets.moves, assets.players, count, seed), players = new PlayerRenderer(assets.players, assets.textures, count, quality.allShadows);
   players.setWet(effects.wet);
   const marks = new GroundShadows(count, plan, weather);
   scene.add(players.group, marks.mesh);
@@ -43,7 +44,7 @@ export function createMatchView(renderer: THREE.WebGLRenderer, assets: Assets, {
   const focus = new THREE.Vector3(), target = new THREE.Vector3();
   let time = 0;
   const pick = (agents: readonly AgentState[]): Uint8Array => {
-    for (let i = 0; i < count; i++) distance[i] = Math.hypot(agents[i].x - camera.position.x, camera.position.y - 1, agents[i].z - camera.position.z);
+    for (let i = 0; i < count; i++) distance[i] = hypot(agents[i].x - camera.position.x, camera.position.y - 1, agents[i].z - camera.position.z);
     pickLevels(distance, priority, quality.nearPlayers, levels, next); levels.set(next); return levels;
   };
   const present = (dt: number, from: Animator): void => {

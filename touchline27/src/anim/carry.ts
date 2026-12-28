@@ -199,6 +199,8 @@ export class Carrying {
     qBlend(t, 16, grips, from + 3, grips, to + 3, g); qMul(t, o + 4, q, hand * 4, t, 16);
   }
 
+  /** The hand that the ball does not depend on. */
+  helper(i: number): 0 | 1 { return this.main[i] === 0 ? 1 : 0; }
   /** Whether this hand is at the ball, or on its way to it. */
   busy(i: number, hand: 0 | 1): boolean { return this.on[i] === 1 && (hand === this.main[i] || this.second[i] > 0); }
   /** How many hands are on the ball. */

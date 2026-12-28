@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import type { QualityPreset } from '../config/quality';
+import { dropSpareDepth } from './lean';
 
 export interface Post {
   /** Draws the scene, then tone mapping, grading and glow. */
@@ -88,7 +89,7 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
     setSize(w, h) {
       width = w; height = h;
       renderer.setPixelRatio(1); renderer.setSize(w, h, false);
-      picture.setSize(w, h); smooth?.setSize(w, h); edges?.uniforms.resolution.value.set(1 / w, 1 / h);
+      picture.setSize(w, h); dropSpareDepth(renderer, picture); smooth?.setSize(w, h); edges?.uniforms.resolution.value.set(1 / w, 1 / h);
       glow.forEach((t, i) => t.setSize(Math.max(1, w >> (i + 2)), Math.max(1, h >> (i + 2))));
       fit();
     },

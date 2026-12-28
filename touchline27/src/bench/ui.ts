@@ -31,7 +31,7 @@ export class Ui extends Screens {
   menu(warning: string, hasResults: boolean): void {
     this.show('menu', el('div', 'panel',
       el('h1', '', 'Touchline', el('br'), 'Rugby 27'), warning ? el('p', 'warning', warning) : el('p', 'lead', 'Phone test'),
-      button('Run test', 'main', this.on.runTest), el('p', 'hint', 'About 2 minutes. Keep the phone unplugged and still.'),
+      button('Run test', 'main', this.on.runTest), el('p', 'hint', 'About 3 minutes. Keep the phone unplugged and still.'),
       el('div', 'row', button('Long test', '', this.on.longTest), button('Look around', '', this.on.lookAround), ...(hasResults ? [button('Last results', '', this.on.lastResults)] : []), button('Back to the game', '', this.on.leave))));
   }
 

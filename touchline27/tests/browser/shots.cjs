@@ -1,4 +1,4 @@
-// Takes all five camera shots in all four weathers into out/shots/ and checks the budgets of the High preset.
+// Takes all five camera shots in all four weathers into out/shots/ and checks the budgets of the High preset, at the size at which an S24 Ultra draws it.
 // Usage: node tests/browser/shots.cjs [weather[,weather]] [shot[,shot]]
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
@@ -22,33 +22,48 @@ async function turf(page) {
   return { spots: light.length, spread: 1 - Math.min(...light) / Math.max(...light), colour: colour / light.length };
 }
 
-(async () => {
-  const folder = join(out, 'shots');
-  mkdirSync(folder, { recursive: true });
-  const { page, errors, go, close } = await open({ width: 1920, height: 1080 });
+/** Least share of the picture that its subject covers. */
+const SUBJECT = { behindCarrier: 0.01, closeUp: 0.1, conversion: 0.004, cornerFlag: 0.004, establishing: 0.05 };
+const SIZE = { width: 2550, height: 1176 };
+
+/** All shots in some of the weathers, on a page of their own. */
+async function weathers(list, folder, grass) {
+  const { page, errors, go, close } = await open(SIZE);
   await go('?scene=shots');
-  const grass = {};
-  for (const weather of WEATHERS) {
+  for (const weather of list) {
     await page.evaluate(w => window.__tl27.setUp(w, 'high'), weather);
     for (const shot of SHOTS) {
       const stats = await page.evaluate(s => window.__tl27.shoot(s), shot);
       await page.locator('#view').screenshot({ path: join(folder, `${weather}-${shot}.png`) });
-      const over = Object.keys(LIMIT).filter(k => stats[k] > LIMIT[k]);
+      const over = Object.keys(LIMIT).filter(k => stats[k] > LIMIT[k]), covers = await page.evaluate(s => window.__tl27.subject(s), shot);
       check(`${weather} ${shot} is within budget`, over.length === 0,
         `${stats.calls} calls, ${stats.triangles} triangles, ${(stats.textureBytes / 1048576).toFixed(0)} MB${over.length ? `, too much: ${over}` : ''}`);
+      check(`${weather} ${shot} shows what it is about`, covers > SUBJECT[shot], `${(covers * 100).toFixed(1)}% of the picture`);
       if (shot === 'behindCarrier') grass[weather] = await turf(page);
     }
   }
+  check(`no console errors in ${list.join(' and ')}`, errors.length === 0, errors.slice(0, 3).join('\n'));
+  await close();
+}
+
+(async () => {
+  const folder = join(out, 'shots');
+  mkdirSync(folder, { recursive: true });
+  const grass = {}, half = Math.ceil(WEATHERS.length / 2);
+  await Promise.all([WEATHERS.slice(0, half), WEATHERS.slice(half)].filter(l => l.length).map(l => weathers(l, folder, grass)));
   if (grass.overcast && grass.floodlit) {
     const f = g => `${(g.spread * 100).toFixed(0)}% apart, colour ${g.colour.toFixed(2)}, ${g.spots} spots`;
     check('under cloud no shadow has a hard edge', grass.overcast.spots > 60 && grass.overcast.spread < 0.35 && grass.overcast.spread < grass.floodlit.spread, `${f(grass.overcast)}; at night ${f(grass.floodlit)}`);
     check('and the turf is greener than at night', grass.overcast.colour > grass.floodlit.colour + 0.01);
   }
+  // Performance draws a smaller picture as well.
+  const SMALL = { width: 1186, height: 547 }, { page, errors, go, close } = await open(SMALL);
+  await go('?scene=shots');
   if (process.argv.length < 3) {
     // Changing preset must hand all memory back, and a smaller picture must still fill the screen.
     const memory = [], triangles = [];
     for (let i = 0; i < 3; i++) for (const quality of ['performance', 'high']) {
-      await page.evaluate(q => window.__tl27.setUp('rain', q), quality);
+      await page.setViewportSize(quality === 'high' ? SIZE : SMALL); await page.evaluate(q => window.__tl27.setUp('rain', q), quality);
       const stats = await page.evaluate(() => window.__tl27.shoot('behindCarrier', 5));
       memory.push(stats.textureBytes);
       triangles.push(stats.triangles);

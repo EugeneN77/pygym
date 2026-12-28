@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadFalls, type Falls } from '../anim/falls';
 import { loadAssets, type Assets } from '../assets';
 import { match } from '../config/match';
 import { SHOTS, type CameraShot } from '../config/shots';
@@ -62,13 +63,14 @@ export async function startApp(canvas: HTMLCanvasElement, query: URLSearchParams
   const closed = CLOSED[query.get('closed') ?? ''];
   if (closed) { warning = `${closed}${saved ? ' Finished results are under Last results.' : ''}`; device.notes.push(closed); }
 
-  let renderer: THREE.WebGLRenderer, assets: Assets;
+  let renderer: THREE.WebGLRenderer, assets: Assets, falls: [Falls, Falls];
   try {
     device.refreshHz = await measureRefresh();
     renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); if (!stopped) lost(); });
     graphics = renderer.getContext() as WebGL2RenderingContext;
     [assets] = await Promise.all([loadAssets(), document.fonts.load('700 100px Barlow'), document.fonts.load('500 40px Barlow')]);
+    falls = [await loadFalls(assets.players), await loadFalls(assets.players)];
   } catch (error) { fail(error); return; }
   if (stopped) return;
   const gl = renderer.getContext() as WebGL2RenderingContext, stats = createStats(renderer), timer = new GpuTimer(gl);
@@ -82,7 +84,8 @@ export async function startApp(canvas: HTMLCanvasElement, query: URLSearchParams
     warning = 'This phone could not draw part of the picture. Run the test and send the results.';
     if (screen === 'menu') ui.menu(warning, saved !== null);
   };
-  const stage = createStage(renderer, assets, fast);
+  const stage = createStage(renderer, assets, falls, fast);
+  hooks.stage = stage;
 
   function show(next: Screen): void { screen = next; hooks.screen = next; }
   function toMenu(): void {
@@ -92,7 +95,7 @@ export async function startApp(canvas: HTMLCanvasElement, query: URLSearchParams
   function begin(isLong: boolean): void {
     long = isLong; scaler = isLong ? new ResolutionScaler(FRAME_MS) : null; scale = 1;
     const plan = isLong ? longTest() : { cases: CASES, timing: STANDARD };
-    runner = new BenchRunner(plan.cases, fast ? { ...plan.timing, warmUpMs: 300, measureMs: 1000 } : plan.timing);
+    runner = new BenchRunner(plan.cases, fast ? { ...plan.timing, warmUpMs: 300, measureMs: 1000, matchMs: 1000 } : plan.timing);
     hooks.runner = runner;
     runner.start(); show('test'); ui.test('Getting ready');
   }
@@ -123,7 +126,7 @@ export async function startApp(canvas: HTMLCanvasElement, query: URLSearchParams
       if (stage.announce(scene)) return;
       stage.build(scene); facts = undefined;
       // The first picture is slow, because the phone translates every shader for it. Get it out of the way.
-      stage.update(FRAME_MS / 1000, shot, scale); stage.draw();
+      stage.update(FRAME_MS / 1000, shot, scale, cost); stage.draw();
       const code = gl.getError();
       const note = `graphics error 0x${code.toString(16)} in ${PRESET_NAMES[scene.preset]}, ${WEATHER_NAMES[scene.weather]}`;
       if (code && !gl.isContextLost() && !device.notes.includes(note)) device.notes.push(note);
@@ -138,20 +141,19 @@ export async function startApp(canvas: HTMLCanvasElement, query: URLSearchParams
       if (runner.results.length > before) keep(runner.results);
       const c = runner.current as BenchCase | null;
       if (!c) { const { results } = runner; show('results'); ui.results(results, device); runner = null; previous = NaN; return; }
-      ui.progress(runner.progress, long ? `${c.label} of 14` : `${runner.results.length + 1} of ${CASES.length}: ${PRESET_NAMES[c.preset]}, ${c.players} players, ${WEATHER_NAMES[c.weather]}`);
+      ui.progress(runner.progress, long ? `${c.label} of 14` : `${runner.results.length + 1} of ${CASES.length}: ${c.match ? 'Match, ' : ''}${PRESET_NAMES[c.preset]}, ${c.players} players, ${WEATHER_NAMES[c.weather]}`);
       if (!stage.ready(c)) { previous = NaN; return; }
     }
     if (scaler && !Number.isNaN(previous) && !runner?.settling) scale = scaler.push(took);
     previous = now;
 
-    const began = performance.now();
-    stage.update(Math.min(took / 1000, 0.25) * speed, shot, scale);
+    stage.update(Math.min(took / 1000, 0.25) * speed, shot, scale, cost);
     const moved = performance.now();
     stats.begin(); timer.begin(); stage.draw(); timer.end();
     const finished = performance.now();
     if (!device.loadMs) device.loadMs = finished; // since the page was opened
     drawn++;
-    cost.animMs = moved - began; cost.drawMs = finished - moved; cost.gpuMs = timer.read();
+    cost.drawMs = finished - moved; cost.gpuMs = timer.read();
     // Adding up every texture takes a moment, so look only now and then.
     if (screen === 'test' && (!facts || drawn % 20 === 0)) {
       const { calls, triangles, textureBytes } = stats.read();

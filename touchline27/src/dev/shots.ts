@@ -53,6 +53,14 @@ export async function shotsScene(canvas: HTMLCanvasElement): Promise<void> {
       agents.forEach((a, i) => { a.x = PLAY[i][0]; a.z = PLAY[i][1]; });
       return stats.read();
     },
+    /** Share of the last picture that its subject covers: how much of it changes without that. */
+    subject(name: ShotName): number {
+      const { scene, players } = view!, what = name === 'behindCarrier' || name === 'closeUp' ? players.group : scene.getObjectByName(name === 'establishing' ? 'crowd' : 'posts')!, gl = renderer.getContext() as WebGL2RenderingContext;
+      const { width, height } = canvas, read = (): Uint8Array => { const data = new Uint8Array(width * height * 4); gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, data); return data; };
+      view!.render(); const whole = read(); what.visible = false; view!.render(); const without = read(); what.visible = true; let n = 0;
+      for (let i = 0; i < whole.length; i += 4) if (Math.abs(whole[i] - without[i]) + Math.abs(whole[i + 1] - without[i + 1]) + Math.abs(whole[i + 2] - without[i + 2]) > 40) n++;
+      return n / (width * height);
+    },
     /** Leaves nothing of the players but their shadows. */
     hidePlayers(hidden: boolean) { view!.players.group.traverse(o => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m) m.colorWrite = m.depthWrite = !hidden; }); },
     /** Where on screen the turf round a player is, 0 to 1 across and down. */

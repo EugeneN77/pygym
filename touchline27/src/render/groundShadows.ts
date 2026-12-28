@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Animator } from '../anim/animator';
 import { BONE } from '../anim/skeleton';
 import { LIGHT, type Weather } from '../config/light';
+import { hypot } from '../core/math';
 import type { StadiumPlan } from '../world/stadiumPlan';
 
 const FEET = [[BONE.footL, BONE.toeL], [BONE.footR, BONE.toeR]];
@@ -73,26 +74,27 @@ export class GroundShadows {
     const { joint } = this;
     this.used = 0;
     for (let i = 0; i < this.count; i++) {
-      let mx = 0, mz = 0, lowest = 9;
-      for (const [heel, toe] of FEET) {
-        animator.jointWorld(i, heel, joint);
+      let mx = 0, mz = 0;
+      for (let f = 0; f < 2; f++) {
+        const heel = FEET[f][0], toe = FEET[f][1]; animator.jointWorld(i, heel, joint);
         const hx = joint[0], hy = joint[1], hz = joint[2];
         animator.jointWorld(i, toe, joint);
-        const dx = joint[0] - hx, dz = joint[2] - hz, flat = Math.hypot(dx, dz) || 1, low = Math.min(joint[1], hy - 0.06);
-        mx += (hx + joint[0]) / 4; mz += (hz + joint[2]) / 4; lowest = Math.min(lowest, low);
+        const dx = joint[0] - hx, dz = joint[2] - hz, flat = hypot(dx, dz) || 1, low = Math.min(joint[1], hy - 0.06);
+        mx += (hx + joint[0]) / 4; mz += (hz + joint[2]) / 4;
         // The patch spreads and fades as the boot lifts.
         const lift = Math.max(0, low - 0.03), spread = 1 + lift * 3, length = 0.44 * spread;
         const cx = hx + dx * 0.45, cz = hz + dz * 0.45, ux = dx / flat, uz = dz / flat;
         this.mark(cx - ux * length / 2, cz - uz * length / 2, ux, uz, length, 0.13 * spread, this.dark.contact / (1 + lift * 14), 0);
       }
       this.mark(mx, mz - 0.6, 0, 1, 1.2, 0.6, this.dark.contact * 0.5, 0);
-      for (const t of this.towers) {
-        const dx = mx - t.x, dz = mz - t.z, away = Math.hypot(dx, dz), length = Math.min(4, TALL * away / t.height);
+      for (let k = 0; k < this.towers.length; k++) {
+        const t = this.towers[k], dx = mx - t.x, dz = mz - t.z, away = hypot(dx, dz), length = Math.min(4, TALL * away / t.height);
         this.mark(mx, mz, dx / away, dz / away, length, 0.4, this.dark.tower, 1);
       }
     }
     this.mesh.geometry.instanceCount = this.used;
-    for (const a of [this.place, this.shape]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.used * 4); a.needsUpdate = true; }
+    // All of it, a few kilobytes: a range would be a new object every frame.
+    this.place.needsUpdate = this.shape.needsUpdate = true;
   }
 
   dispose(): void { this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.mesh.removeFromParent(); }

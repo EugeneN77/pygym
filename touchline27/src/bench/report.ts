@@ -14,6 +14,8 @@ export interface CaseResult {
   animMs: number;
   drawMs: number;
   gpuMs: number | null;
+  /** A match only: average time per frame for the rules and for bodies that fall, and for both together with the players in the slowest 1%. `animMs` is then the average for the players. */
+  simMs?: number; physicsMs?: number; worstMs?: number;
   calls: number;
   triangles: number;
   width: number;
@@ -35,6 +37,8 @@ export interface DeviceInfo {
 
 export const PRESET_NAMES: Record<QualityName, string> = { performance: 'Performance', balanced: 'Balanced', high: 'High', max: 'Max' };
 export const WEATHER_NAMES: Record<Weather, string> = { clear: 'clear', overcast: 'overcast', floodlit: 'night', rain: 'rain' };
+/** Most milliseconds per frame for the rules, the players and the falls of a match together. */
+const BUSY = 5;
 /** Frames per second each preset must reach: the middle frame, and the average of the slowest 1%. */
 const TARGETS: Record<QualityName, [number, number] | null> = { performance: [30, 30], balanced: [60, 45], high: [60, 50], max: null };
 
@@ -44,11 +48,16 @@ export function median(values: readonly number[]): number {
   return sorted.length % 2 ? sorted[half] : (sorted[half - 1] + sorted[half]) / 2;
 }
 
+export function mean(values: readonly number[]): number { let sum = 0; for (const v of values) sum += v; return values.length ? sum / values.length : 0; }
+/** The average of the slowest 1%. */
+export function slowest(ms: readonly number[]): number {
+  const worst = Float64Array.from(ms).sort().subarray(-Math.max(1, Math.ceil(ms.length / 100))); return mean([...worst]);
+}
+
 /** Middle frame rate, and the frame rate over the slowest 1% of frames. */
 export function summarise(frameMs: readonly number[]): { medianFps: number; low1Fps: number } {
   if (!frameMs.length) return { medianFps: 0, low1Fps: 0 };
-  const slowest = Float64Array.from(frameMs).sort().subarray(-Math.max(1, Math.ceil(frameMs.length / 100)));
-  return { medianFps: 1000 / median(frameMs), low1Fps: 1000 * slowest.length / slowest.reduce((a, b) => a + b, 0) };
+  return { medianFps: 1000 / median(frameMs), low1Fps: 1000 / slowest(frameMs) };
 }
 
 export type Verdict = 'PASS' | 'FAIL' | 'no target' | 'NOT VALID';
@@ -68,7 +77,7 @@ export function formatReport(results: readonly CaseResult[], device: DeviceInfo)
     const name = r.label ? `${r.label} · ` : '';
     lines.push(
       `${name}${PRESET_NAMES[r.preset]} · ${r.players} players · ${WEATHER_NAMES[r.weather]}: ${Math.round(r.medianFps)} fps, slowest 1% ${Math.round(r.low1Fps)} fps, ${verdict(r, device)}`,
-      `  players ${r.animMs.toFixed(1)} ms, drawing ${r.drawMs.toFixed(1)} ms, ${r.gpuMs === null ? 'graphics chip time not available' : `graphics chip ${r.gpuMs.toFixed(1)} ms`}`,
+      `  ${r.simMs === undefined ? '' : `rules ${r.simMs.toFixed(1)} ms, `}players ${r.animMs.toFixed(1)} ms${r.simMs === undefined ? '' : `, falls ${r.physicsMs!.toFixed(1)} ms, all three ${r.worstMs!.toFixed(1)} ms in the slowest 1% (limit ${BUSY})`}, drawing ${r.drawMs.toFixed(1)} ms, ${r.gpuMs === null ? 'graphics chip time not available' : `graphics chip ${r.gpuMs.toFixed(1)} ms`}`,
       `  ${r.width} × ${r.height}${r.scale < 1 ? ` at ${Math.round(r.scale * 100)}%` : ''}, ${r.calls} draw calls, ${r.triangles.toLocaleString('en')} triangles, textures ${Math.round(r.textureMB)} MB${
         r.restarts ? `, restarted ${r.restarts} ${r.restarts === 1 ? 'time' : 'times'}` : ''}`,
     );

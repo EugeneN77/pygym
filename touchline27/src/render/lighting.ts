@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { DAY, LIGHT, SHADOW_SPAN, type Weather } from '../config/light';
 import type { QualityPreset } from '../config/quality';
+import { dropColour } from './lean';
 import type { StadiumPlan } from '../world/stadiumPlan';
 import { put } from './shader';
 import { sunDirection } from './sun';
@@ -50,7 +51,7 @@ export function createLighting(scene: THREE.Scene, renderer: THREE.WebGLRenderer
   const key = DAY[weather] ? sunDirection(plan, look.keyHeight) : towardsTower(plan.towers[0], up);
 
   const main = new THREE.DirectionalLight(look.key, look.keyPower);
-  shadowMap(main, q.shadowMap, SHADOW_SPAN / 2, 160);
+  shadowMap(renderer, main, q.shadowMap, SHADOW_SPAN / 2, 160);
   main.shadow.radius = q.softShadows ? look.shadowBlur : Math.min(1, look.shadowBlur);
   main.shadow.normalBias = 0.025; main.shadow.bias = -0.0004;
   main.shadow.camera.layers.set(MOVING_SHADOWS);
@@ -59,7 +60,7 @@ export function createLighting(scene: THREE.Scene, renderer: THREE.WebGLRenderer
   // Only the sun is low and far enough for stands to shade the pitch. Floodlights sit above the roof.
   if (weather === 'clear') {
     const still = new THREE.DirectionalLight(0x000000, 1), half = Math.hypot(plan.inner.x, plan.inner.z) + 30;
-    shadowMap(still, Math.min(2048, q.shadowMap), half, half * 2);
+    shadowMap(renderer, still, Math.min(2048, q.shadowMap), half, half * 2);
     still.position.copy(key).multiplyScalar(half);
     still.shadow.radius = 1.5; still.shadow.normalBias = 0.12; still.shadow.bias = -0.0008;
     still.shadow.camera.layers.set(STILL_SHADOWS);
@@ -107,7 +108,7 @@ function towardsTower(t: { x: number; z: number }, up: number): THREE.Vector3 {
 }
 
 /** Depth map with 16 bits and next to no colour. three.js would otherwise make one of four times the size. */
-function shadowMap(light: THREE.DirectionalLight, size: number, half: number, depth: number): void {
+function shadowMap(renderer: THREE.WebGLRenderer, light: THREE.DirectionalLight, size: number, half: number, depth: number): void {
   light.castShadow = true;
   light.shadow.mapSize.set(size, size);
   Object.assign(light.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 0.5, far: depth });
@@ -116,7 +117,7 @@ function shadowMap(light: THREE.DirectionalLight, size: number, half: number, de
   map.depthTexture = new THREE.DepthTexture(size, size, THREE.UnsignedShortType);
   map.depthTexture.compareFunction = THREE.LessEqualCompare;
   map.depthTexture.minFilter = map.depthTexture.magFilter = THREE.LinearFilter;
-  light.shadow.map = map;
+  dropColour(renderer, map); light.shadow.map = map;
 }
 
 /** Sky dome drawn behind everything: colour falling to the horizon, drifting cloud, and the sun. */

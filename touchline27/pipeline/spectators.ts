@@ -94,7 +94,7 @@ const picture = async (file: string): Promise<Picture> => { const { data, info }
 const wrap = (x: number, n: number) => Math.min(n - 1, Math.floor((x - Math.floor(x)) * n));
 
 export async function buildSpectators(pack: PlayerPack, dir: string): Promise<void> {
-  const [skins, styles, face] = await Promise.all([Promise.all([0, 1, 2, 3].map(i => picture(`${dir}skin${i}.webp`))), Promise.all(pack.hair.map((_, i) => picture(`${dir}hair${i}.webp`))), picture(`${dir}face.webp`)]);
+  const [skins, styles, face] = await Promise.all([Promise.all([0, 1, 2, 3].map(i => picture(`${dir}skin${i}.webp`))), Promise.all(pack.hair.map(h => picture(`${dir}hair${h.picture}.webp`))), picture(`${dir}face.webp`)]);
   const W = Math.round(SHEET.width * SCALE), H = Math.round(SHEET.height * SCALE), w = W * FINE, h = H * FINE, sheet = new Float32Array(W * PEOPLE.length * H * POSES.length * 4), across = W * PEOPLE.length;
   const bodies = pack.builds.map((_, b) => new RigBody(pack, b)), light: Vec3 = [0.30, 0.80, -0.52];
   PEOPLE.forEach((who, i) => {

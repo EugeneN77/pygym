@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { HAIR_PICTURES } from '../anim/playerPack';
 import { BONES } from '../anim/skeleton';
 import { KITS, NUMBERS, SHIRT } from './kits';
 import { put } from './shader';
@@ -125,7 +126,7 @@ const SURFACE_PARS = /* glsl */`
   uniform highp sampler2DArray uSkin, uKit, uHair;
   uniform sampler2D uCloth, uBoots, uFace, uNumbers, uDirt;
   uniform vec3 uNumberColour[2], uCaps[4], uTape[6];
-  uniform float uSweat, uWet, uStyle;
+  uniform float uSweat, uWet, uPicture;
   float tlRough, tlFlesh = 0.0, tlShade = 1.0, tlRaised = 0.0;
   vec3 tlFold = vec3(0.0, 0.0, 1.0);
 
@@ -185,10 +186,10 @@ const SURFACE = /* glsl */`
     }
   }
   else if (tlPart == 5) {
-    vec2 strand = texture(uHair, vec3(tlUv, uStyle)).rg;
+    vec2 strand = texture(uHair, vec3(tlUv, uPicture)).rg;
     if (strand.g < 0.4) discard;
     bool cap = vGear.w > 0.5;
-    if (cap && uStyle > 9.5) tlRaised = strand.r * 0.012;
+    if (cap && uPicture > ${HAIR_PICTURES - 1.5}) tlRaised = strand.r * 0.012;
     diffuseColor.rgb = (cap ? uCaps[int(vGear.w - 0.5)] : vHair.rgb) * (0.35 + 1.6 * strand.r * strand.r);
     tlRough = mix(cap ? 0.8 : 0.6, 0.35, uWet);
   }
@@ -264,7 +265,7 @@ const FLESH = /* glsl */`
   #define RE_Direct tlDirect
 `;
 
-export interface LevelUniforms { uDelta: { value: THREE.DataTexture }; uVertices: { value: number }; uHeads: { value: THREE.DataTexture }; /** Vertices that differ from head to head. */ uHeadWidth: { value: number }; /** Layer of `uHair`. */ uStyle: { value: number } }
+export interface LevelUniforms { uDelta: { value: THREE.DataTexture }; uVertices: { value: number }; uHeads: { value: THREE.DataTexture }; /** Vertices that differ from head to head. */ uHeadWidth: { value: number }; /** Layer of `uHair`. */ uPicture: { value: number } }
 
 export function createPlayerMaterial(shared: PlayerUniforms, level: LevelUniforms): { surface: THREE.MeshStandardMaterial; depth: THREE.MeshDepthMaterial } {
   const surface = new THREE.MeshStandardMaterial({ metalness: 0, side: THREE.DoubleSide });

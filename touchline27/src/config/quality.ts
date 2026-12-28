@@ -7,6 +7,8 @@ export interface QualityPreset {
   shadowMap: number;
   /** Wider shadow filter. */
   softShadows: boolean;
+  /** Everybody throws a mapped shadow, or only the players at near detail and the ball. The soft patch under the boots stays either way. */
+  allShadows: boolean;
   /** Samples per pixel for edge smoothing. 0 uses the fast filter instead. */
   msaa: number;
   /** Most players drawn at near detail. */
@@ -30,17 +32,17 @@ const preset = (name: string, values: QualityPreset) =>
   });
 
 const high: QualityPreset = {
-  maxPixels: 3_000_000, shadowMap: 2048, softShadows: true, msaa: 4,
+  maxPixels: 3_000_000, shadowMap: 2048, softShadows: true, allShadows: true, msaa: 4,
   nearPlayers: 6, grassRadius: 20, crowd: 20000, bloom: true, lightShafts: true,
 };
 
 export const QUALITY: Record<QualityName, QualityPreset> = {
   performance: preset('performance', {
-    maxPixels: 650_000, shadowMap: 1024, softShadows: false, msaa: 0,
+    maxPixels: 650_000, shadowMap: 1024, softShadows: false, allShadows: false, msaa: 0,
     nearPlayers: 2, grassRadius: 0, crowd: 6000, bloom: false, lightShafts: false,
   }),
   balanced: preset('balanced', {
-    maxPixels: 1_550_000, shadowMap: 2048, softShadows: false, msaa: 4,
+    maxPixels: 1_550_000, shadowMap: 2048, softShadows: false, allShadows: true, msaa: 4,
     nearPlayers: 4, grassRadius: 12, crowd: 12000, bloom: false, lightShafts: true,
   }),
   high: preset('high', high),

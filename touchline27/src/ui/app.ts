@@ -12,6 +12,7 @@ import { bot } from '../dev/bot';
 import { createGround, type Ground } from '../game/ground';
 import { createPlay, type Play } from '../game/play';
 import { ResolutionScaler } from '../render/resolution';
+import { createStats } from '../render/stats';
 import { loadSettings, saveSettings, type Settings } from '../save/store';
 import { digest, IDLE } from '../sim/match';
 import type { Match, MatchSetup, SimEvent } from '../sim/types';
@@ -32,7 +33,7 @@ const NOTE = 'Building the stadium…';
 
 /**
  * Opens the game. For the checks: `&seed=` for every match, `&auto=1` for an average person at the controls, `&pixels=` for a smaller picture,
- * and `&still=1` to move everything on by hand with `__tl27.advance(steps)` and `__tl27.draw()`.
+ * `&still=1` to move everything on by hand with `__tl27.advance(steps)` and `__tl27.draw()`, and `&stats=1` to count what is drawn.
  */
 export async function startGame(first: HTMLCanvasElement, query: URLSearchParams): Promise<void> {
   applyTheme();
@@ -56,7 +57,7 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
   // --- The graphics
   const connect = (): void => {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
-    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost(); });
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost(); }); if (query.has('stats')) hooks.stats = createStats(renderer);
     // Without the thing that it could not draw, three.js would just carry on.
     renderer.debug.onShaderError = (gl, program, vertex, fragment) => {
       if (gl.isContextLost()) return;
