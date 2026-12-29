@@ -1,4 +1,4 @@
-/** Plays whole matches through the director on all processor cores and says how well the picture agrees with the rules. `npm run judge -- --format fifteens --matches 24` */
+/** Plays whole matches through the director on all processor cores and says how well the picture agrees with the rules. `npm run judge -- --format fifteens --matches 24`. With `--countries` other countries meet every time, instead of South Africa and New Zealand. */
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -10,12 +10,14 @@ import { loadFalls } from '../src/anim/falls';
 import { loadMoves } from '../src/anim/moves';
 import { loadPlayers } from '../src/anim/playerPack';
 import type { Format } from '../src/config/laws';
+import { COUNTRIES } from '../src/config/nations';
 import type { Difficulty } from '../src/config/skill';
 import type { MatchSetup } from '../src/sim/types';
 import { judgeMatch, LIMITS, misses, seldom, SETUP, WORST, type Measure, type Verdict } from '../src/dev/judge';
 
 const flag = (name: string, or: string): string => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? or : process.argv[i + 1]; };
 const matches = Number(flag('matches', '24')), minutes = Number(flag('minutes', '1')) as MatchSetup['minutes'], from = Number(flag('from', '1')), part = flag('part', ''), format = flag('format', 'sevens') as Format, LEVELS: Difficulty[] = ['easy', 'medium', 'hard', 'expert'];
+const sides = (seed: number): Partial<MatchSetup> => { if (!process.argv.includes('--countries')) return {}; const n = COUNTRIES.length, a = seed * 37 % n, b = seed * 53 % n; return { nation: COUNTRIES[a].code, against: COUNTRIES[a === b ? (b + 1) % n : b].code }; };
 interface Judgement { seed: number; difficulty: Difficulty; verdict: Verdict }
 const NAMES: Record<Measure, string> = {
   footSlip: 'Feet that stand slide, m', largestJump: 'Joints turn in one picture, degrees', ballToHand: 'Carried ball from the hand, m', bootToBall: 'Boot from the ball at the kick, m',
@@ -26,7 +28,7 @@ if (part) {
   const file = (name: string): ArrayBuffer => new Uint8Array(readFileSync(new URL(`../assets/${name}.bin`, import.meta.url))).buffer;
   const players = loadPlayers(file('players')), kit = { clips: loadClips(file('clips')), moves: loadMoves(file('moves')), players, falls: await loadFalls(players), shapes: createShapes(players), boots: bootsOf(players) };
   const [mine, of] = part.split('/').map(Number), told: Judgement[] = [];
-  for (let seed = from + mine; seed < from + matches; seed += of) { const difficulty = LEVELS[seed % LEVELS.length]; told.push({ seed, difficulty, verdict: judgeMatch(kit, { ...SETUP, format, seed, minutes, difficulty }) }); }
+  for (let seed = from + mine; seed < from + matches; seed += of) { const difficulty = LEVELS[seed % LEVELS.length]; told.push({ seed, difficulty, verdict: judgeMatch(kit, { ...SETUP, format, seed, minutes, difficulty, ...sides(seed) }) }); }
   process.stdout.write(JSON.stringify(told));
 } else {
   const cores = Math.min(availableParallelism(), matches), started = Date.now();

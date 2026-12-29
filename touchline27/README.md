@@ -1,12 +1,12 @@
 # Touchline Rugby 27
 
-Rugby for Android phones, South Africa against New Zealand, seven or fifteen a side. It is played in 3D, in a full stadium, on touch controls, without a network connection and without asking for a single permission. The players are invented.
+Rugby for Android phones: 114 countries, twelve tournaments, seven or fifteen a side. It is played in 3D, in a full stadium, on touch controls, without a network connection and without asking for a single permission. The players in this repository are invented or named by their position.
 
-This is **stage 2** of four. More teams, a tutorial and tournaments come later: the [design](../docs/superpowers/specs/2026-12-27-touchline-rugby-27-design.md) describes the whole game.
+This is **stage 3** of four. A tutorial and commentary come later: the [design](../docs/superpowers/specs/2026-12-27-touchline-rugby-27-design.md) describes the whole game.
 
 ## Playing
 
-Pick Sevens or Fifteens, a side, the length, the level, who kicks off and the weather, then tap **Play**. You always attack up the screen. The player with the lime ring is yours, and control moves to whoever has the ball or can get to it best.
+Tap a flag to change your country or theirs. Pick Sevens or Fifteens, the length, the level, who kicks off and the weather, then tap **Play**. You always attack up the screen. The player with the lime ring is yours, and control moves to whoever has the ball or can get to it best.
 
 The left thumb steers: put it down anywhere on the left side of the screen. The right thumb has up to four buttons, which change with the situation:
 
@@ -33,6 +33,35 @@ A try is 5 points, a conversion 2, and a penalty goal or a drop goal 3. When the
 ### Fifteens
 
 A match of Fifteens lasts 10 minutes, or 1, 2, 3, 5, 20, 40 or 80. The full 80 take about 90 with everything around them. It has what Sevens leaves out: scrums of eight, lineouts of seven, knock-ons, penalties for holding on, kicks at goal from a tee, drop goals, players who are held up over the line, and the 50:22. A tap in the green helps to win a scrum or a lineout; without one, the side that puts the ball in wins most of them.
+
+### Countries
+
+All 114 countries with a place in the World Rugby ranking of 28 December 2026 are there, with their flag and a shirt in their colours. The other side changes its shirt when the two are too alike. A country is as strong as its place in that ranking: ten ranking points more win about two matches in three, and South Africa beats Kenya every time.
+
+### Tournaments
+
+**Tournaments** on the start screen lists all of them. Each is modelled on a big one of real rugby, under a name of its own:
+
+| Here | Modelled on | Teams | How it goes |
+| --- | --- | --- | --- |
+| Atlas Grand Trophy | World Cup | 24 | Six pools, then a knockout of 16 |
+| Crownvale Shield | Six Nations | 6 | All against all. Winning every match gives 3 extra points |
+| Crosswind Series | Rugby Championship | 4 | Home and away |
+| Meridian Twelve | Nations Championship | 12 | North against south, then a final for every place |
+| Equator Twelve | Nations Cup | 12 | Two groups play each other, for one table |
+| Coral Seas Cup | Pacific Nations Cup | 6 | Two pools, then semi-finals |
+| Amber Road Cup | Rugby Europe Championship | 8 | Two pools, then semi-finals |
+| Savanna Crown | Africa Cup | 8 | Knockout |
+| Monsoon Cup | Asia Championship | 4 | All against all |
+| Condor Cup | South American Championship | 4 | All against all |
+| Golden Laurel | Olympic sevens | 12 | Sevens only. Three pools, then quarter-finals |
+| Harbour Sevens Tour | World sevens series | 8 | Sevens only. Six cities, with points for every place |
+
+You play your own matches, and the rest is worked out from how strong the countries are. The length and the level that you begin with stay the same to the end. A tournament is kept after every match, one for each format, so you can close the app and go on later. A match that you leave is still to be played.
+
+A win is worth 4 points, a draw 2, losing by 7 or fewer 1, and four tries 1. In a knockout somebody has to win: in Sevens the first points of extra time decide, in Fifteens they do after two periods of it.
+
+### What is left out
 
 There are no cards, no advantage, no mauls and no substitutes.
 
@@ -198,13 +227,19 @@ With a person playing, long matches end higher than these: the average player an
 
 The limits for these are `FAIR` in `src/dev/season.ts`.
 
+```bash
+npm run versus -- fifteens RSA WAL 50 10
+```
+
+plays 50 matches of 10 minutes between two countries and says how many each of them won. Of `src/config/skill.ts`, `strength` says what a place in the ranking does.
+
 ### Does the picture agree with the rules?
 
 ```bash
 npm run judge -- --matches 24
 ```
 
-plays 24 matches through everything but the drawing, and measures every picture: feet that slide, joints that jump, a ball that is not in the hand or not on the boot, bodies inside each other, and players who are not where the rules have them. It fails if something is off by too much or too often. The limits are in `src/dev/judge.ts`.
+plays 24 matches through everything but the drawing (add `--countries` for other countries every time), and measures every picture: feet that slide, joints that jump, a ball that is not in the hand or not on the boot, bodies inside each other, and players who are not where the rules have them. It fails if something is off by too much or too often. The limits are in `src/dev/judge.ts`.
 
 ### Checks
 
@@ -224,6 +259,7 @@ The browser checks use Playwright, which has to be installed separately. Each re
 | `node tests/browser/shots.cjs` | Draw calls, triangles and memory for every camera, weather and preset |
 | `node tests/browser/bench.cjs` | Every screen of the phone test |
 | `node tests/browser/match.cjs` | Plays a whole match of each format and checks draw calls, triangles, textures, memory and time |
+| `node tests/browser/cups.cjs` | Choosing any two countries, a tournament from the first match to the last, extra time, saves, and that nothing is cut off on a small screen |
 | `node tests/browser/game.cjs` | Start screen, settings, a match, pause, full time, and every sign on the display |
 | `node tests/browser/touch.cjs` | Thumbs on the stick and the buttons |
 | `node tests/browser/thumbs.cjs` | Two thumbs in the game, a call in the middle of a kick, a 120 Hz screen |
@@ -274,14 +310,16 @@ npm run motion
 
 ## Names
 
-The players have made-up surnames. A build of your own can show real starters instead. Give it a markdown file with a table for each team, headed `### South Africa (RSA)`, with the columns Shirt, Starter and Position and one row for each of fifteen shirts:
+South Africa and New Zealand have players with made-up surnames here, and those of every other country are called by their position. A build of your own can show real starters instead. Give it a markdown file with a table for each team, headed `### South Africa (RSA)`, with the columns Shirt, Starter and Position and one row for each of fifteen shirts:
 
 ```bash
 npm run names -- path/to/sheets.md
 npm run build
 ```
 
-The names go to `names.local.json`, which stays out of the repository. Delete that file to go back to the made-up names.
+`npm run sheets` looks up the newest team sheet for countries that your file leaves out, in World Rugby's match records, and `npm run names` then puts both together. Some of those are years old: `sheets.local.json` says where each comes from and from when.
+
+Both `names.local.json` and `sheets.local.json` stay out of the repository. Delete them to go back to the made-up names.
 
 ## Numbers to change
 
