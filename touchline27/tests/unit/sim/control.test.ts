@@ -1,5 +1,9 @@
 import { expect, test } from 'vitest';
-import { defending, gapAfter, heldKickThroughTry, meets, passAtTackleEnd, play, selectedDuring, selectionAfterFall, selectionChanges, SITUATIONS, statsAfterOffload, takenAway, tapsOn, steeredUnderKick, twoEqualDefenders, underTheBall } from './drive';
+import { control } from '../../../src/config/play';
+import { IDLE, STEP } from '../../../src/sim/match';
+import { nextChaser } from '../../../src/sim/selection';
+import type { MatchState } from '../../../src/sim/types';
+import { chasing, defending, gapAfter, heldKickThroughTry, meets, passAtTackleEnd, play, selectedDuring, selectionAfterFall, selectionChanges, SITUATIONS, statsAfterOffload, takenAway, tapsOn, steeredUnderKick, twoEqualDefenders, underTheBall } from './drive';
 
 test.each(SITUATIONS)('$name shows the right buttons', ({ make, buttons }) => expect(make().buttons()).toEqual(buttons));
 test('a button held since before the conversion does not take it', () => { const m = heldKickThroughTry(); play(m, 2, { main: true }); expect(m.state.phase).toBe('conversion'); });
@@ -22,3 +26,18 @@ test('an offload is also a pass in the numbers', () => expect(statsAfterOffload(
 test.each([[0, 10, 0, -8], [0, 10, 0, 6], [5, 5, -8, 0], [3, 12, 4, -6], [-8, 2, 5, 5], [0, 4, 0, 0]])('the moment at which two runners meet is right: from %d, %d at %d, %d', (x, z, vx, vz) => { const { far, reaches } = meets(x, z, vx, vz); expect(far).toBeCloseTo(reaches, 1); });
 test('somebody faster who runs away is not reached', () => expect(meets(0, 10, 0, 11).time).toBe(6));
 test('tapping on when a ruck is over neither kicks the ball away nor dives at nobody', { timeout: 30_000 }, () => { for (const what of ['steal', 'secure'] as const) { const t = tapsOn(what); expect(t.won).toBeGreaterThan(10); expect(t, what).toMatchObject({ kicks: 0, dives: 0 }); } });
+
+const LINE: [number, number][] = [[0, 30], [2, 6], [-9, 9], [16, 12]];
+test('Switch gives the closest to the ball carrier, whoever could be there soonest', () => { expect(chasing(LINE).had).toEqual([1]); expect(chasing(LINE, { selected: 3 }).had).toEqual([1]); });
+test('hammered, it stays with the closest', () => expect(chasing(LINE, { presses: 6, apart: 0.12 }).had).toEqual([1, 1, 1, 1, 1, 1]));
+test('a calm press gives the next closest, and one more the closest again', () => expect(chasing(LINE, { presses: 4, apart: control.again + 0.1 }).had).toEqual([1, 2, 1, 2]));
+test('it passes over whoever is down, dived past or offside', () => {
+  const { m } = chasing(LINE), { state } = m;
+  for (const gone of [{ mode: 'down', busy: 9 }, { onside: false }, { mode: 'busy', act: 'tackle', busy: 9 }] as const) { const p = state.players[1], was = { ...p }; Object.assign(p, gone); state.selected = 0; expect(nextChaser(state), JSON.stringify(gone)).toBe(2); Object.assign(p, was); }
+});
+test('whoever was picked stays the user\'s for a while, although somebody else would be there much sooner', () => {
+  const kept = (foes: [number, number][], seconds: number, change: (s: MatchState) => void = () => {}): number => { const { m } = chasing(foes, { apart: STEP }), { state } = m; expect(state.selected).toBe(1); Object.assign(state.players[1], { x: 0, z: 45 }); change(state); play(m, seconds, {}); return state.selected; };
+  const near: [number, number][] = [[0, 30], [2, 6], [-3, 7]];
+  expect(kept(near, 0.3)).toBe(1); expect(kept(near, 0.3, s => { s.players[1].onside = false; })).toBe(2); expect(kept(near, 0.3, s => { s.kept = 0; })).toBe(2);
+});
+test('and not once the ball is won', () => { const { m } = chasing(LINE, { apart: STEP }), { state } = m; Object.assign(state.ball, { holder: 2, last: 2 }); state.attacking = 0; m.step(IDLE); expect(state).toMatchObject({ selected: 2, kept: 0 }); });

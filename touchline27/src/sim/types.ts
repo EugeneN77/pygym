@@ -35,7 +35,7 @@ export interface MatchSetup {
 export type Press = 'main' | 'left' | 'right' | 'read' | 'skipL' | 'skipR';
 export type Input = { x: number; y: number } & Record<Press, boolean>;
 
-export type ButtonId = 'kickOff' | 'passL' | 'passR' | 'skipL' | 'skipR' | 'kick' | 'offloadL' | 'offloadR' | 'tackle' | 'intercept' | 'catch' | 'secure' | 'steal' | 'convert' | 'drive' | 'jump' | 'penaltyTap' | 'penaltyTouch' | 'penaltyPosts' | 'shoot' | 'dropGoal' | 'shootDrop' | 'kickOut' | 'skipReview';
+export type ButtonId = 'kickOff' | 'passL' | 'passR' | 'skipL' | 'skipR' | 'kick' | 'offloadL' | 'offloadR' | 'tackle' | 'intercept' | 'switch' | 'catch' | 'secure' | 'steal' | 'convert' | 'drive' | 'jump' | 'penaltyTap' | 'penaltyTouch' | 'penaltyPosts' | 'shoot' | 'dropGoal' | 'shootDrop' | 'kickOut' | 'skipReview';
 export interface Slot { id: ButtonId; enabled: boolean }
 export type Buttons = Record<Press, Slot | null>;
 
@@ -249,6 +249,8 @@ export interface MatchState {
   selected: number;
   /** Seconds since that changed. */
   chosenFor: number;
+  /** Seconds for which it does not change by itself, after the user has picked somebody. */
+  kept: number;
   /** How far a kick is charged, 0 to 1. */
   power: number;
   /** Where a kick comes down, and in how many seconds. */

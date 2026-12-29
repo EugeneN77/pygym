@@ -1,5 +1,5 @@
 // Two thumbs in the real game, a call in the middle of a kick, and a screen that is faster than the game. Usage: node tests/browser/thumbs.cjs
-const { open, check, finish } = require('./helpers.cjs');
+const { open, check, finish, out } = require('./helpers.cjs');
 
 const SIZE = { width: 891, height: 411, phone: 1782 }, saved = settings => ({ ...SIZE, before: p => p.addInitScript(s => { localStorage.tl27 ??= JSON.stringify(s); }, { minutes: 2, quality: 'performance', ...settings }) });
 /** What is on the glass now, by finger. Each call says what every finger does, as a real screen would. */
@@ -83,4 +83,17 @@ async function fastScreen() {
   check('a screen of 120 Hz gets 60 pictures a second', Math.abs(drawn / shown - 0.5) < 0.03, `${drawn} of ${shown}`); check('and the match keeps its speed', Math.abs(passed - shown / 120) < 0.06, `${passed.toFixed(2)} s in ${(shown / 120).toFixed(2)} s`);
   check('no errors in the page', errors.length === 0, errors.join('\n')); await close();
 }
-(async () => { await Promise.all([twoThumbs(), callWhileKicking()]); await Promise.all([oneChoice(), hiddenPointers()]); await fastScreen(); finish(); })().catch(e => { console.error(e); process.exit(1); });
+/** An opponent runs. The user steers with the left thumb, somebody far off, and picks another with the right one. */
+async function picksChaser() {
+  const { page, errors, go, close } = await open(saved({ userKicks: false })); await go('?still=1&seed=2&pixels=20000'); const { put, tap } = await glass(page); await page.click('.ball');
+  await put(1, 150, 250);
+  const now = () => page.evaluate(() => { const { state } = window.__tl27.play.session.match, c = state.players[state.ball.holder], far = p => Math.hypot(p.x - c.x, p.z - c.z), up = state.players.filter(p => p.team === 0 && p.mode === 'free' && p.onside).sort((a, b) => far(a) - far(b)); return { selected: state.selected, order: up.map(p => p.id), plate: document.querySelector('.plate span').textContent, shirt: state.players[state.selected].shirt }; });
+  const found = await page.evaluate(() => { const { play, advance } = window.__tl27, m = play.session.match; for (let n = 0; n < 9000; n++) { const { state: s } = m; if (m.buttons().right?.id === 'switch' && m.buttons().right.enabled && s.ball.holder >= 7) { const c = s.players[s.ball.holder], far = p => Math.hypot(p.x - c.x, p.z - c.z), up = s.players.filter(p => p.team === 0 && p.mode === 'free' && p.onside).sort((a, b) => far(a) - far(b)); if (up.length > 3 && far(up[0]) > 6) { s.selected = up[3].id; s.chosenFor = 9; advance(1); if (s.selected === up[3].id) return true; } } advance(1); } return false; });
+  const was = await now(), face = await page.locator('.buttons .right').boundingBox(), label = await page.locator('.buttons .right').innerText(), others = await Promise.all(['.main', '.read'].map(s => page.locator(`.buttons ${s}`).boundingBox()));
+  check('Switch is there when an opponent runs', found && label.trim() === 'Switch' && face.width >= 44 && face.height >= 44, JSON.stringify({ found, label, face }));
+  check('and lies on no other button', others.every(o => face.x >= o.x + o.width || o.x >= face.x + face.width || face.y >= o.y + o.height || o.y >= face.y + face.height), JSON.stringify({ face, others }));
+  await tap(2, '.buttons .right'); await page.evaluate(() => { window.__tl27.advance(1); window.__tl27.draw(); }); await page.screenshot({ path: require('node:path').join(out, 'thumbs-switch.png') }); const then = await now(); check('a press while the other thumb steers gives the closest', then.selected === was.order[0] && then.selected !== was.selected, JSON.stringify({ was, then }));
+  await page.evaluate(() => window.__tl27.advance(3)); const named = await now(); check('and their name is over their head', named.plate.startsWith(`${named.shirt} `), JSON.stringify(named));
+  check('no errors in the page', errors.length === 0, errors.join('\n')); await close();
+}
+(async () => { await Promise.all([twoThumbs(), callWhileKicking(), picksChaser()]); await Promise.all([oneChoice(), hiddenPointers()]); await fastScreen(); finish(); })().catch(e => { console.error(e); process.exit(1); });

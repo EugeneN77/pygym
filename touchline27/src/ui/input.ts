@@ -4,7 +4,7 @@ import { el } from './theme';
 
 export const LABELS: Record<ButtonId, string> = {
   kickOff: 'Kick off', passL: 'Pass left', passR: 'Pass right', skipL: 'Skip left', skipR: 'Skip right', kick: 'Kick', offloadL: 'Offload left', offloadR: 'Offload right',
-  tackle: 'Tackle', intercept: 'Intercept', catch: 'Catch', secure: 'Secure', steal: 'Steal', convert: 'Convert', drive: 'Drive', jump: 'Jump',
+  tackle: 'Tackle', intercept: 'Intercept', switch: 'Switch', catch: 'Catch', secure: 'Secure', steal: 'Steal', convert: 'Convert', drive: 'Drive', jump: 'Jump',
   penaltyTap: 'Tap', penaltyTouch: 'Touch', penaltyPosts: 'Posts', shoot: 'Shoot', dropGoal: 'Drop goal', shootDrop: 'Shoot', kickOut: 'Kick out', skipReview: 'Skip',
 };
 const PRESSES: readonly Press[] = ['main', 'left', 'right', 'read', 'skipL', 'skipR'];
@@ -15,6 +15,9 @@ export const SHAPES: Record<Press, readonly [number, number, string]> = {
   main: [136, 88, 'M3 44C8 20 36 3 68 3S128 20 133 44C128 68 100 85 68 85S8 68 3 44Z'], left: [104, 76, ARROW], right: [104, 76, ARROW], read: [104, 76, 'M20 3H84Q101 3 101 38T84 73H20Q3 73 3 38T20 3Z'],
   skipL: [104, 56, TWICE], skipR: [104, 56, TWICE],
 };
+/** What a button looks like that is not what others in its place are: whom one plays with goes to neither side. */
+const PLAIN: Partial<Record<ButtonId, Press>> = { switch: 'read' };
+export const outlineOf = (press: Press, id: ButtonId | null): string => SHAPES[id && PLAIN[id] || press][2];
 
 /** How far the thumb may go, in the page's pixels: 8 mm. */
 const RADIUS = 52, DEAD = 0.12;
@@ -58,7 +61,7 @@ export function createInput(root: HTMLElement): Controls {
     const [width, height, shape] = SHAPES[press], face = el('div', press), label = el('span'); face.hidden = true;
     face.innerHTML = `<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true"><path d="${shape}"/></svg>`; face.append(label); cluster.append(face);
     // `finger` is the one that holds it, and `fresh` a press that nobody has read yet.
-    return { press, face, label, id: null as ButtonId | null, enabled: true, finger: -1, fresh: false };
+    return { press, face, label, path: face.querySelector('path')!, id: null as ButtonId | null, enabled: true, finger: -1, fresh: false };
   });
   root.append(layer);
 
@@ -115,7 +118,7 @@ export function createInput(root: HTMLElement): Controls {
     show(buttons) {
       for (const s of slots) {
         const now = buttons[s.press], id = now?.id ?? null, enabled = now?.enabled ?? true;
-        if (id !== s.id) { s.id = id; s.face.hidden = id === null; if (id) s.label.textContent = LABELS[id]; }
+        if (id !== s.id) { s.id = id; s.face.hidden = id === null; if (id) { s.label.textContent = LABELS[id]; s.path.setAttribute('d', outlineOf(s.press, id)); s.face.toggleAttribute('data-plain', id in PLAIN); } }
         if (enabled !== s.enabled) { s.enabled = enabled; s.face.toggleAttribute('data-off', !enabled); }
       }
     },

@@ -13,6 +13,7 @@ import { canStart } from './restarts';
 import { canSkip, skipReview } from './review';
 import { canCommit, commit } from './ruck';
 import { canShoot, shoot } from './scoring';
+import { nextChaser, takeOver } from './selection';
 import { lunge } from './tackling';
 import type { ButtonId, Buttons, Input, MatchState, PlayerState, Press, Slot } from './types';
 
@@ -40,7 +41,7 @@ export function buttonsOf(state: MatchState): Buttons {
   if (state.pass && ours) return { ...none, main: slot('kick', false), left: slot('passL', receiverOn(state, 'L') >= 0), right: slot('passR', receiverOn(state, 'R') >= 0), skipL: slot('skipL', receiverOn(state, 'L', undefined, true) >= 0), skipR: slot('skipR', receiverOn(state, 'R', undefined, true) >= 0) };
   const ends = state.lastPlay && state.stickY < -kicks.pullBack;
   if (ball.holder >= 0 && ours) return { ...none, main: slot(ends ? 'kickOut' : 'kick', rested && canKick(state, 0) && (!ends || ready(state))), read: state.aiming ? slot('shootDrop', canShootDrop(state) && drops.aims - state.aiming.left >= control.rests) : canDrop(state, 0) ? slot('dropGoal', rested && ready(state)) : null, left: slot('passL', !state.kick && receiverOn(state, 'L') >= 0), right: slot('passR', !state.kick && receiverOn(state, 'R') >= 0), skipL: slot('skipL', !state.kick && receiverOn(state, 'L', undefined, true) >= 0), skipR: slot('skipR', !state.kick && receiverOn(state, 'R', undefined, true) >= 0) };
-  if (!ours) return { ...none, main: slot('tackle', rested), read: slot('intercept') };
+  if (!ours) return { ...none, main: slot('tackle', rested), read: slot('intercept'), right: slot('switch', rested && nextChaser(state) >= 0) };
   return none;
 }
 
@@ -66,6 +67,7 @@ function press(state: MatchState, id: ButtonId): void {
     case 'catch': callCatch(state); return;
     case 'secure': case 'steal': commit(state, 0); return;
     case 'tackle': lunge(state, state.players[state.selected]); return;
+    case 'switch': takeOver(state); return;
     case 'intercept': tryIntercept(state, state.players[state.selected]); return;
   }
 }

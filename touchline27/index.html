@@ -74,6 +74,7 @@
   .buttons path { fill: var(--glass); stroke: var(--chalk); stroke-width: 2.5; } .buttons .main path { fill: var(--ball); stroke: #1b1503; stroke-opacity: .5; }
   .buttons .right svg, .buttons .skipR svg { transform: scaleX(-1); } .buttons .left span { left: 7px; } .buttons .right span { left: -7px; }
   .buttons .skipL span { left: 12px; } .buttons .skipR span { left: -12px; }
+  .buttons [data-plain] span { left: 0; }
   .buttons [data-off] { opacity: .42; }
   .buttons [data-held] path { fill: var(--chalk); } .buttons [data-held] { color: #0b1d14; text-shadow: none; transform: scale(.95); }
   .stick { position: absolute; width: 0; height: 0; left: calc(max(16px, env(safe-area-inset-left)) + 78px); top: calc(100% - max(16px, env(safe-area-inset-bottom)) - 78px); opacity: .5; }

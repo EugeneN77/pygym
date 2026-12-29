@@ -788,7 +788,8 @@ export const SITUATIONS: { name: string; make: () => Match; buttons: Buttons }[]
   { name: 'a ruck with your ball', make: () => rucking(), buttons: only({ main: on('secure') }) },
   { name: 'a ruck with their ball', make: () => rucking({ team: 1 }), buttons: only({ main: on('steal') }) },
   { name: 'a kick in the air', make: () => { const m = kicker(); startKick(m.state, 'punt', 0, 0.5); return launched(m); }, buttons: only({ read: on('catch') }) },
-  { name: 'they carry', make: () => match({ team: 1, carrier: [0, 0] }), buttons: only({ main: on('tackle'), read: on('intercept') }) },
+  { name: 'they carry', make: () => match({ team: 1, carrier: [0, 0] }), buttons: only({ main: on('tackle'), read: on('intercept'), right: on('switch') }) },
+  { name: 'they carry, and only one of yours can go after them', make: () => { const m = match({ team: 1, carrier: [0, 0], foes: [[0, 8]] }); for (const p of m.state.players) if (p.team === 0 && p.id) p.onside = false; m.state.selected = 0; return m; }, buttons: only({ main: on('tackle'), read: on('intercept'), right: on('switch', false) }) },
   { name: 'your conversion', make: () => { const m = untilConversion(breakaway()); m.step(IDLE); return m; }, buttons: only({ main: on('convert') }) },
   { name: 'a lineout', make: () => setPiece('lineout', 0, 1), buttons: only({}) },
 ];
@@ -832,6 +833,14 @@ export function defending({ stick }: { stick: number }): { m: Match; stick: numb
 export function gapAfter({ m, stick }: { m: Match; stick: number }, seconds: number): number { play(m, seconds, { y: stick }); const [p] = m.state.players, c = m.state.players[7]; return hypot(p.x - c.x, p.z - c.z); }
 export function underTheBall(): { far: number; holder: number } {
   const m = match({ team: 1, carrier: [0, -10], foes: [[6, 22]] }), { state } = m, [p] = state.players; state.selected = 0; startKick(state, 'punt', 0, 0.5); launched(m); const far = hypot(p.x - state.landing!.x, p.z - state.landing!.z); playUntil(m, s => s.ball.holder >= 0 || s.landing === null, 4); return { far, holder: state.ball.holder };
+}
+/** An opponent runs up the pitch past defenders at these places. After so many seconds the user presses Switch, as often as it says, so many seconds apart. Who is theirs then. */
+export function chasing(foes: readonly [number, number][], { presses = 1, apart = 1, selected = 0, wait = 1 }: { presses?: number; apart?: number; selected?: number; wait?: number } = {}): { m: Match; had: number[] } {
+  const m = match({ team: 1, carrier: [0, 0], foes }), { state } = m, had: number[] = []; for (const p of state.players) if (p.team === 0 && p.id >= foes.length) p.onside = false;
+  // Nobody moves, so that the distances stay as they are.
+  const still = (seconds: number, input: Partial<Input> = {}): void => { for (let t = STEP / 2; t < seconds; t += STEP) { for (const p of state.players) p.wishX = p.wishZ = p.vx = p.vz = 0; m.step({ ...IDLE, x: 0.5, ...input }); foes.forEach(([x, z], i) => Object.assign(state.players[i], { x, z })); Object.assign(state.players[7], { x: 0, z: 0, vx: 0, vz: 0, wishX: 0, wishZ: 0 }); } };
+  state.selected = selected; state.chosenFor = 0; still(wait); state.selected = selected;
+  for (let n = 0; n < presses; n++) { still(STEP, { right: true }); had.push(state.selected); still(apart - STEP); } return { m, had };
 }
 /** They kick high. The user steers a player so many metres from where it will land, and a team-mate stands `mate` metres from there. Who is the user's a moment later. */
 export function steeredUnderKick(own: number, mate: number): number {

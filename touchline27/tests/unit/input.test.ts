@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { keysHeld, LABELS, stickFrom } from '../../src/ui/input';
+import { keysHeld, LABELS, outlineOf, SHAPES, stickFrom } from '../../src/ui/input';
 import { buttonsOf } from '../../src/sim/buttons';
 import { fullMatch } from './helpers/camera';
 
@@ -10,6 +10,7 @@ test('the middle 12% does nothing, then speed follows the thumb', () => {
 });
 test('keys match the spec', () => expect(keysHeld(['KeyW', 'KeyA', 'Space', 'KeyQ', 'KeyE', 'KeyF'])).toMatchObject({ x: -Math.SQRT1_2, y: Math.SQRT1_2, main: true, left: true, right: true, read: true }));
 test('Z and C skip a player', () => { expect(keysHeld(['KeyZ'])).toMatchObject({ skipL: true, skipR: false, left: false }); expect(keysHeld(['KeyC'])).toMatchObject({ skipL: false, skipR: true, right: false }); });
+test('only what goes to one side has the shape of an arrow', () => { const arrows = (Object.keys(LABELS) as (keyof typeof LABELS)[]).filter(id => outlineOf('right', id) === SHAPES.right[2]); expect(arrows).toContain('passR'); expect(arrows).not.toContain('switch'); });
 test('opposite keys cancel out, and one key is full speed', () => {
   expect(keysHeld(['KeyA', 'KeyD'])).toMatchObject({ x: 0, y: 0, main: false }); expect(keysHeld(['KeyS'])).toMatchObject({ x: 0, y: -1 }); expect(keysHeld([])).toMatchObject({ x: 0, y: 0 });
 });

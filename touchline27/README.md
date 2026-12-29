@@ -20,6 +20,7 @@ The left thumb steers: put it down anywhere on the left side of the screen. The 
 | You want to kick | Tap **Kick** for a chip, hold it for a long one | Space |
 | A kick is coming down | Get into the ring, **Catch** | F |
 | They have the ball | **Tackle**, or **Intercept** a pass | Space, F |
+| Somebody else is closer to the ball carrier | **Switch** gives you the closest. Once you have them, another press gives you the next closest | E |
 | A ruck | **Secure** yours, **Steal** theirs | Space |
 | Conversion | **Convert** while the marker is in the green | Space |
 | Your scrum or lineout, or theirs, in Fifteens | One tap on **Drive** or **Jump** while the marker is in the green | Space |

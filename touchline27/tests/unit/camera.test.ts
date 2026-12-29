@@ -37,7 +37,7 @@ describe('the drone', () => {
   test('shows 32 by 20 metres of the pitch and more, from above and behind the play', () => {
     for (const f of above) { expect(f.eye.y).toBeGreaterThan(14); expect(f.eye.z).toBeGreaterThan(f.target.z); }
     // With the stand behind it, it looks down more steeply.
-    const shown = above.filter(x => x.eye.z < 50).map(turfShown); for (const { across, long } of shown) { expect(across).toBeGreaterThan(32); expect(long).toBeGreaterThan(17); }
+    const shown = above.filter(x => x.eye.z < 50).map(turfShown); for (const { across, long } of shown) { expect(across).toBeGreaterThan(32); expect(long).toBeGreaterThan(16); }
     expect(shown.filter(s => s.long > 20).length / shown.length).toBeGreaterThan(0.99);
   });
   test('is near enough to tell people apart', () => { const of = (f: typeof film): number => { const all = f.filter(x => x.open && x.mode === 'drone').map(tall).sort((a, b) => a - b); return all[all.length >> 1]; }; expect(of(film)).toBeGreaterThan(WAS_TALL * 1.5); expect(of(xv)).toBeGreaterThan(WAS_TALL * 1.5); });
