@@ -4,31 +4,35 @@ import { LIGHT } from '../config/light';
 import type { Weather } from '../config/match';
 import type { QualityName } from '../config/quality';
 import { SKILL, type Difficulty } from '../config/skill';
-import type { MatchSetup, Nation } from '../sim/types';
+import { COUNTRIES, type Nation } from '../config/nations';
+import type { MatchSetup } from '../sim/types';
 
 export type Quality = Exclude<QualityName, 'max'>;
 export interface Settings {
-  format: Format; nation: Nation; /** How long a match of Sevens takes, and one of Fifteens. */ minutes: number; minutesXV: number; difficulty: Difficulty; userKicks: boolean; weather: Weather;
+  format: Format; nation: Nation; /** The other side. */ against: Nation; /** How long a match of Sevens takes, and one of Fifteens. */ minutes: number; minutesXV: number; difficulty: Difficulty; userKicks: boolean; weather: Weather;
   quality: Quality; sound: boolean; vibration: boolean;
 }
 
 const KEY = 'tl27';
 /** Which defaults the choices were made with. Before 1, Fifteens started at 80 minutes. */
 const SINCE = 1;
+const NATIONS = COUNTRIES.map(c => c.code);
 /** Everything that can be chosen, in the order in which it is offered. */
 export const CHOICES: { readonly [K in keyof Settings]: readonly Settings[K][] } = {
-  format: ['sevens', 'fifteens'], nation: ['RSA', 'NZL'], minutes: LAWS.sevens.minutes, minutesXV: LAWS.fifteens.minutes, difficulty: Object.keys(SKILL) as Difficulty[], userKicks: [true, false], weather: Object.keys(LIGHT) as Weather[],
+  format: ['sevens', 'fifteens'], nation: NATIONS, against: NATIONS, minutes: LAWS.sevens.minutes, minutesXV: LAWS.fifteens.minutes, difficulty: Object.keys(SKILL) as Difficulty[], userKicks: [true, false], weather: Object.keys(LIGHT) as Weather[],
   quality: ['performance', 'balanced', 'high'], sound: [true, false], vibration: [true, false],
 };
-export const DEFAULTS: Readonly<Settings> = Object.freeze({ format: 'sevens', nation: 'RSA', minutes: LAWS.sevens.usual, minutesXV: LAWS.fifteens.usual, difficulty: 'medium', userKicks: true, weather: 'floodlit', quality: 'balanced', sound: true, vibration: true });
+export const DEFAULTS: Readonly<Settings> = Object.freeze({ format: 'sevens', nation: 'RSA', against: 'NZL', minutes: LAWS.sevens.usual, minutesXV: LAWS.fifteens.usual, difficulty: 'medium', userKicks: true, weather: 'floodlit', quality: 'balanced', sound: true, vibration: true });
 
 const allows = (key: keyof Settings, value: unknown): boolean => (CHOICES[key] as readonly unknown[]).includes(value);
-export const isValid = (s: Settings): boolean => (Object.keys(CHOICES) as (keyof Settings)[]).every(key => allows(key, s[key]));
+export const isValid = (s: Settings): boolean => (Object.keys(CHOICES) as (keyof Settings)[]).every(key => allows(key, s[key])) && s.nation !== s.against;
+/** Somebody to play against, whoever that country plays usually. */
+export const otherThan = (nation: Nation): Nation => (nation === DEFAULTS.against ? DEFAULTS.nation : DEFAULTS.against);
 
 /** The setting in which the length of such a match is kept. */
 export const lengthOf = (format: Format): 'minutes' | 'minutesXV' => (format === 'fifteens' ? 'minutesXV' : 'minutes');
 /** The match that these choices make. */
-export const setupFrom = (s: Settings, seed: number): MatchSetup => ({ seed, format: s.format, minutes: s[lengthOf(s.format)], difficulty: s.difficulty, nation: s.nation, userKicks: s.userKicks, autoplay: false });
+export const setupFrom = (s: Settings, seed: number): MatchSetup => ({ seed, format: s.format, minutes: s[lengthOf(s.format)], difficulty: s.difficulty, nation: s.nation, against: s.against, userKicks: s.userKicks, autoplay: false });
 
 /** The graphics chips of the last fast phones. */
 const isFast = (gpu: string): boolean => Number(/Adreno \(TM\) (\d{3})/.exec(gpu)?.[1]) >= 730 || /Immortalis|Xclipse 9[2-9]\d/.test(gpu);
@@ -40,6 +44,7 @@ export function loadSettings(gpu: string): Settings {
   if (typeof kept !== 'object' || kept === null) return now;
   const old = !((kept as { since?: unknown }).since === SINCE);
   for (const key of Object.keys(CHOICES) as (keyof Settings)[]) { if (old && key === 'minutesXV' && (kept as Settings).minutesXV === 80) continue; const value = (kept as Record<string, unknown>)[key]; if (allows(key, value)) Object.assign(now, { [key]: value }); }
+  if (now.nation === now.against) now.against = otherThan(now.nation);
   return now;
 }
 /** False when the phone will not keep them. They still count until the game is closed. */

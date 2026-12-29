@@ -2,6 +2,7 @@
 import { CUPS, TOUR_POINTS, type CupId, type CupPlan } from '../config/cups';
 import type { Format } from '../config/laws';
 import { country, type Nation } from '../config/nations';
+import type { Difficulty } from '../config/skill';
 import { createRng } from '../core/rng';
 import { across, bracket, roundRobin } from './draw';
 import { guess } from './guess';
@@ -11,7 +12,7 @@ import { byRow, rankOf, tableOf, type Row } from './table';
 export interface Result { points: [number, number]; tries: [number, number]; won: 0 | 1 | null }
 export interface Fixture { a: Nation; b: Nation; /** What is at stake in a knockout. */ name: string; group: number; /** It has to have a winner. */ decides: boolean; result: Result | null }
 export interface Round { name: string; stage: 'pool' | 'places' | 'knockout'; leg: number; fixtures: Fixture[] }
-export interface CupSetup { id: CupId; format: Format; nation: Nation; /** How long every match is. */ minutes: number; seed: number }
+export interface CupSetup { id: CupId; format: Format; nation: Nation; /** How long every match is, and how good the others are. They stay the same to the end. */ minutes: number; difficulty: Difficulty; seed: number }
 export interface Cup {
   readonly plan: CupPlan; readonly setup: CupSetup;
   /** Who is in which pool, for every city of a tour. */

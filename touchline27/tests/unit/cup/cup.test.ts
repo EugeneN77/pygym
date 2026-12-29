@@ -8,7 +8,7 @@ const won: Result = { points: [21, 7], tries: [3, 1], won: 0 }, lost: Result = {
 const IDS = Object.keys(CUPS) as CupId[], teams = (id: CupId): Nation[] => CUPS[id].groups.flat();
 /** Plays the user's matches one after another, and says how many there were. */
 function through(cup: Cup, result: (f: Fixture, n: number) => Result): number { let n = 0; for (let f = mine(cup); f; f = mine(cup)) { record(cup, result(f, n++)); expect(n).toBeLessThan(60); } return n; }
-const start = (id: CupId, nation = teams(id)[0], seed = 5): Cup => createCup({ id, format: CUPS[id].formats[0], nation, minutes: 2, seed });
+const start = (id: CupId, nation = teams(id)[0], seed = 5): Cup => createCup({ id, format: CUPS[id].formats[0], nation, minutes: 2, difficulty: 'medium', seed });
 
 test('the twelve have the teams that the design names, all of them in the ranking and none twice', () => {
   expect(IDS).toHaveLength(12); const sizes = Object.fromEntries(IDS.map(id => [id, teams(id).length])); expect(sizes).toEqual({ atlas: 24, crownvale: 6, crosswind: 4, meridian: 12, equator: 12, coral: 6, amber: 8, savanna: 8, monsoon: 4, condor: 4, laurel: 12, harbour: 8 });
@@ -26,8 +26,8 @@ test('everybody in a group meets everybody else once, and twice in Crosswind', (
 });
 test('whoever wins everything is champion, and whoever loses everything is not, but somebody is', () => {
   for (const id of IDS) for (const format of CUPS[id].formats) for (const nation of [teams(id)[0], teams(id).at(-1)!, teams(id)[1]]) {
-    const best = createCup({ id, format, nation, minutes: 2, seed: 3 }); expect(through(best, () => won), id).toBeGreaterThan(2); expect(best.champion, `${id} ${nation}`).toBe(nation); expect(mine(best)).toBeNull();
-    const worst = createCup({ id, format, nation, minutes: 2, seed: 3 }); expect(through(worst, () => lost)).toBeGreaterThan(0); expect(worst.champion).not.toBe(nation); expect(teams(id)).toContain(worst.champion);
+    const best = createCup({ id, format, nation, minutes: 2, difficulty: 'medium', seed: 3 }); expect(through(best, () => won), id).toBeGreaterThan(2); expect(best.champion, `${id} ${nation}`).toBe(nation); expect(mine(best)).toBeNull();
+    const worst = createCup({ id, format, nation, minutes: 2, difficulty: 'medium', seed: 3 }); expect(through(worst, () => lost)).toBeGreaterThan(0); expect(worst.champion).not.toBe(nation); expect(teams(id)).toContain(worst.champion);
   }
 });
 test('the same seed and the same results give the same tournament, and another seed another one', () => {
