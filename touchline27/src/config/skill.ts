@@ -28,3 +28,6 @@ export const SKILL: Readonly<Record<Difficulty, Readonly<Skill>>> = Object.freez
   hard: Object.freeze({ offloadWindow: 0.507, firstPass: 0.415, pace: 1.03, reaction: 0.16, interceptReach: 1.15, ruckSupport: 1.20, tackling: 0.10, goalKickError: 0.095 }),
   expert: Object.freeze({ offloadWindow: 0.466, firstPass: 0.290, pace: 1.05, reaction: 0.12, interceptReach: 1.3, ruckSupport: 1.30, tackling: 0.14, goalKickError: 0.07 }),
 });
+
+/** How far the players of a country fall short of the ratings in `squads.ts`: so much for every point in the ranking that it has less than South Africa. */
+export const strength = { best: 89.2, pace: 0.36, tackle: 0.6, kicks: 0.35, least: 30 };

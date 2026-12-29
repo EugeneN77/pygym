@@ -1,5 +1,8 @@
 /** The squad of every country. Without team sheets in the build, the names of two are made up and the others wear their positions. */
 import type { Format } from '../config/laws';
+import { country } from '../config/nations';
+import { strength } from '../config/skill';
+import { clamp } from '../core/math';
 import type { MatchSetup, Nation, SquadPlayer } from './types';
 
 /** Fifteen names for each team, shirt 1 first. The build fills this in from `names.local.json`. */
@@ -21,6 +24,8 @@ const NAMES: { readonly [N in Nation]?: readonly string[] } = {
   RSA: ['LANGEVELD', 'NDIMANDE', 'ZIETSMAN', 'WESSELINK', 'RADEBE', 'SNYDERS', 'MASHIGWANE', 'BREYTENBOS', 'MABUZA', 'VAN TONDER', 'KHOZA', 'BRANDT', 'DLOMO', 'ADENDORFF', 'MOODLEY'],
   NZL: ['TE MOANA', 'MARSDEN', 'LEALAIFEA', 'PICKERING', 'RAUKAWA', 'HOLLOWELL', 'SIOSAIA', 'CARMODY', 'HARAWIRA', 'KINGSTON', 'TAMIHANA', 'FALEOLO', 'WHITCOMBE', 'PARAONE', 'SEFTON'],
 };
-export const squadOf = (nation: Nation, format: Format = 'sevens', sheets = SHEETS): SquadPlayer[] =>
-  RATED[format].map(([shirt, build, pace, tackle, punt, goal]) => ({ shirt, name: sheets?.[nation]?.[shirt - 1] ?? (NAMES[nation] ?? POSITIONS)[shirt - 1], build, pace, tackle, punt, goal }));
+export function squadOf(nation: Nation, format: Format = 'sevens', sheets = SHEETS): SquadPlayer[] {
+  const behind = Math.max(0, strength.best - country(nation).points), rate = (rating: number, by: number): number => clamp(Math.round(rating - behind * by), Math.min(rating, strength.least), 99);
+  return RATED[format].map(([shirt, build, pace, tackle, punt, goal]) => ({ shirt, name: sheets?.[nation]?.[shirt - 1] ?? (NAMES[nation] ?? POSITIONS)[shirt - 1], build, pace: rate(pace, strength.pace), tackle: rate(tackle, strength.tackle), punt: rate(punt, strength.kicks), goal: rate(goal, strength.kicks) }));
+}
 export const opponentOf = ({ nation, against }: Pick<MatchSetup, 'nation' | 'against'>): Nation => against ?? (nation === 'RSA' ? 'NZL' : 'RSA');

@@ -13,6 +13,7 @@
     "sheets": "tsx pipeline/sheets.ts",
     "names": "tsx pipeline/names.ts",
     "season": "tsx scripts/season.ts",
+    "versus": "tsx scripts/versus.ts",
     "judge": "tsx scripts/judge.ts"
   },
   "dependencies": {
