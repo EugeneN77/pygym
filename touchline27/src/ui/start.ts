@@ -1,9 +1,8 @@
 /** The start screen and the settings, over the stadium in which the next match waits. */
-import { PRESET_NAMES } from '../bench/report';
 import { CHOICES, lengthOf, type Settings } from '../save/store';
 import { ball, choice, onOff, side } from './parts';
 import { button, el, type Child } from './theme';
-import { FORMATS, LEVELS, VIEWS, WEATHERS } from './words';
+import { FORMATS, GRAPHICS, LEVELS, VIEWS, WEATHERS } from './words';
 
 export interface StartHandlers { change(to: Partial<Settings>): void; /** Another country for one of the sides. */ pick(side: 'nation' | 'against'): void; cups(): void; play(): void; settings(): void; credits(): void; phoneTest(): void; home(): void }
 
@@ -32,7 +31,7 @@ export function settingsScreen(now: Settings, on: StartHandlers): Child[] {
     el('div', 'side',
       el('h1', 'name', 'Settings'),
       el('div', 'menu',
-        choice('Graphics', CHOICES.quality, q => PRESET_NAMES[q], now.quality, quality => on.change({ quality })),
+        choice('Graphics', CHOICES.quality, q => GRAPHICS[q], now.quality, quality => on.change({ quality })),
         choice('View', CHOICES.view, v => VIEWS[v], now.view, view => on.change({ view })),
         onOff('Sound', now.sound, sound => on.change({ sound })), onOff('Vibration', now.vibration, vibration => on.change({ vibration }))),
       el('div', 'row', button('Phone test', '', on.phoneTest)), el('p', 'hint', 'Measures how fast this phone draws the game.')),

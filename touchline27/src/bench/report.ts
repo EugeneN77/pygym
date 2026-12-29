@@ -35,7 +35,7 @@ export interface DeviceInfo {
   notes: string[];
 }
 
-export const PRESET_NAMES: Record<QualityName, string> = { performance: 'Performance', balanced: 'Balanced', high: 'High', max: 'Max' };
+export const PRESET_NAMES: Record<QualityName, string> = { performance: 'Low', balanced: 'Medium', high: 'High', max: 'Max' };
 export const WEATHER_NAMES: Record<Weather, string> = { clear: 'clear', overcast: 'overcast', floodlit: 'night', rain: 'rain' };
 /** Most milliseconds per frame for the rules, the players and the falls of a match together. */
 const BUSY = 5;

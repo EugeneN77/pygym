@@ -23,7 +23,8 @@ import { matchOf, resultOf, type Tab } from '../cup/view';
 import { loadLineup, saveLineup } from '../save/lineups';
 import { usualLineup } from '../sim/squads';
 import { cupKey, dropCup, loadCup, saveCup } from '../save/cups';
-import { lengthOf, loadSettings, saveSettings, setupFrom, type Settings } from '../save/store';
+import { lengthOf, levelOf, loadFit, loadSettings, saveSettings, setupFrom, type Settings } from '../save/store';
+import type { Fit, Quality } from '../config/phones';
 import { digest, IDLE } from '../sim/match';
 import type { Match, MatchSetup, SimEvent } from '../sim/types';
 import { cupScreen, cupsScreen, newCupScreen, type CupHandlers } from './cups';
@@ -59,7 +60,7 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
   eye.innerHTML = DRONE; eye.setAttribute('aria-label', 'Drone view');
   // They stay on the screen while Space kicks and tackles, so they must not keep the keys.
   for (const b of [pause, eye]) b.addEventListener('click', () => b.blur());
-  let screen: Screen = 'loading', stopped = false, warning = CLOSED[query.get('closed') ?? ''] ?? '', settings!: Settings;
+  let screen: Screen = 'loading', stopped = false, warning = CLOSED[query.get('closed') ?? ''] ?? '', settings!: Settings, /** What the phone can carry. */ fit!: Fit;
   let renderer!: THREE.WebGLRenderer, assets!: Assets, falls!: Falls, ground!: Ground, play!: Play, scaler = new ResolutionScaler(FRAME_MS), over = 0, idle = 0;
   /** Another stadium is wanted. `begins` when the match should start as soon as it stands. */
   let stale = false, begins = false, waits = 0;
@@ -98,7 +99,8 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
     try { ground.dispose(); renderer.dispose(); connect(); ground = build(); play.move(ground); } catch (error) { fail(error); return; }
     renew(); if (before === 'match') { screens.hide(); resume(); } else back(before);
   };
-  const build = (): Ground => createGround(renderer, assets, { weather: settings.weather, quality: settings.quality, players: bodiesIn('fifteens'), pixels: Number(query.get('pixels')) || undefined });
+  const level = (): Quality => levelOf(settings, fit);
+  const build = (): Ground => createGround(renderer, assets, { weather: settings.weather, quality: level(), players: bodiesIn('fifteens'), pixels: Number(query.get('pixels')) || undefined });
   const renew = (): void => { scaler = new ResolutionScaler(FRAME_MS); };
 
   // --- Sound and touch
@@ -137,7 +139,7 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
   // --- The screens
   const change = (to: Partial<Settings>): void => {
     settings = { ...settings, ...to }; saveSettings(settings); if ('sound' in to) mixer?.setOn(settings.sound); if ('view' in to) watch(); if (screen === 'paused') return;
-    if (settings.weather !== ground.weather || settings.quality !== ground.quality) { stale = true; waits = 0; note(NOTE); }
+    if (settings.weather !== ground.weather || level() !== ground.quality) { stale = true; waits = 0; note(NOTE); }
     else { stale = false; note(''); if (Object.keys(to).some(key => MATCH.includes(key))) prepare(); }
   };
   const on: StartHandlers = {
@@ -223,7 +225,7 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
   try {
     connect(); [assets] = await Promise.all([loadAssets(), document.fonts.load('700 100px Barlow'), document.fonts.load('500 40px Barlow')]); falls = await loadFalls(assets.players);
     if (stopped || renderer.getContext().isContextLost()) return;
-    phone.gpu = gpuName(renderer.getContext()); settings = loadSettings(phone.gpu); ground = build(); prepare(); play.frame(FRAME_MS / 1000); play.draw(); phone.loadMs = performance.now();
+    phone.gpu = gpuName(renderer.getContext()); fit = loadFit(phone.gpu, (navigator as { deviceMemory?: number }).deviceMemory); settings = loadSettings(); ground = build(); prepare(); play.frame(FRAME_MS / 1000); play.draw(); phone.loadMs = performance.now();
   } catch (error) { fail(error); return; }
   home(); if (!query.has('still')) requestAnimationFrame(tick);
   // Not before there is something to look at.

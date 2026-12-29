@@ -35,7 +35,7 @@
 
 **Produces:** `type Quality = 'performance' | 'balanced' | 'high'`; `type Fps = 30 | 60`; `interface Fit { quality: Quality; fps: Fps }`; `suits(gpu: string, memory?: number): Fit`; `weaker(fit: Fit): Fit | null`; `Settings.quality: 'auto' | Quality`; `Settings.fps: 'auto' | Fps`; `loadFit(gpu, memory?): Fit`, `saveFit(gpu, fit): void`, `forgetFit(): void`; `levelOf(settings, fit): Quality`; `loadSettings()` without a chip.
 
-- [ ] Tests: a row for every chip in section 2 of the spec, also wrapped as `ANGLE (Qualcomm, Adreno (TM) 750, OpenGL ES 3.2)` and `ANGLE (Samsung Xclipse 940) on Vulkan`; 810 is Medium 30; 4 GB is Low whatever the chip; `weaker` goes High 60 → High 30 → Medium 30 → Low 30 → null; a kept fit counts for the same chip only and is repaired when damaged; the four cases of old settings.
+- [ ] Tests: a row for every chip in section 2 of the spec, also wrapped as `ANGLE (Qualcomm, Adreno (TM) 750, OpenGL ES 3.2)` and `ANGLE (Samsung Xclipse 940) on Vulkan`; 810 is Medium 30; 3 GB is Low whatever the chip; `weaker` goes High 60 → High 30 → Medium 30 → Low 30 → null; a kept fit counts for the same chip only and is repaired when damaged; the four cases of old settings.
 - [ ] Watch them fail, build, watch them pass. `SINCE` becomes 2.
 - [ ] Commit `feat(touchline27): graphics that suit the phone`.
 

@@ -62,7 +62,7 @@ Found by reading the code and measuring version 0.6.0 in Chromium.
 | High, 60 | Adreno 740, 750 and 820 or more; Xclipse 940 or more; Immortalis | S23, S24, S25, Z Fold5, Tab S9 |
 | Medium, 60 | Adreno 640 to 690 except 642 to 644, 725 to 735; Xclipse 9xx below 940; Mali-G76 to G78, G710 to G720 | S10, S20, S21, S22, Note 20 |
 | Medium, 30 | Adreno 642 to 644, 700 to 724, 800 to 819; Xclipse 5xx; Mali-G68, G610, G615; anything unknown | A33 to A36, A52s, A53 to A56, A73 |
-| Low, 30 | Adreno below 640; Mali-T, G31 to G57, G71, G72; PowerVR; any phone with 4 GB of memory or less | A0x, A1x, A2x, A50 to A52, S8, S9 |
+| Low, 30 | Adreno below 640; Mali-T, G31 to G57, G71, G72; PowerVR; any phone with 3 GB of memory or less | A0x, A1x, A2x, A50 to A52, S8, S9 |
 
 A phone that turns out slower than its chip suggests goes down by itself: when the picture is at its least sharp for eight seconds of play and still too slow, first to 30 pictures a second, at once, and if it was there already, to the next lower level when the player is back at the start or tournament screen. The phone remembers it. Choosing Auto again forgets it. Explicit choices are not touched. This does not count while a phone is hot, because every phone is slow then.
 
