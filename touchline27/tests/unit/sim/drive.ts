@@ -728,7 +728,8 @@ export function cornerFlagDive() { const m = match({ carrier: [33.95, -49.95] })
 /** The user's player 0 on the way to the line, `short` metres in front of it, with nobody near. */
 export function breakaway({ x = 0, short = 1, speed = 8 } = {}): Match { const m = match({ carrier: [x, -50 + short] }), [p] = m.state.players; Object.assign(p, { vz: -speed, facing: 0 }); return runs(m, 0, -speed); }
 const untilTry = (m: Match): Match => playUntil(m, s => s.phase === 'try', 3);
-export const untilConversion = (m: Match): Match => playUntil(m, s => s.phase === 'conversion', 5);
+/** To the moment from which a tap on Convert counts. */
+export const untilConversion = (m: Match): Match => playUntil(m, s => s.phase === 'conversion' && s.phaseTime >= 0.46, 6);
 export const runOver = (): Match => untilTry(breakaway());
 /** Taps Convert as soon as the pointer is where it should be. */
 function shoot(m: Match, when: (error: number) => boolean): Match { playUntil(m, s => when(s.meter!.error), 30); m.step({ ...IDLE, main: true }); expect(m.state.kick).not.toBeNull(); return m; }
@@ -754,7 +755,7 @@ export function afterTry({ x }: { x: number }): Match { const m = shoot(untilCon
 export function waiting(seconds: number): Match { return play(untilConversion(breakaway()), seconds); }
 export function opponentsConvert(): Match { const m = match({ team: 1, carrier: [5, 49] }), p = m.state.players[7]; Object.assign(p, { vz: 7, wishZ: 7 }); untilTry(m); return playUntil(m, s => s.phase === 'restart', 12); }
 /** The opponents are about to kick at goal after a try at x. */
-export function opponentsAtGoal(x: number): Match { const m = match({ team: 1, carrier: [x, 49] }), p = m.state.players[7]; Object.assign(p, { vz: 7, wishZ: 7 }); return untilConversion(untilTry(m)); }
+export function opponentsAtGoal(x: number): Match { const m = match({ team: 1, carrier: [x, 49] }), p = m.state.players[7]; Object.assign(p, { vz: 7, wishZ: 7 }); return playUntil(untilTry(m), s => s.phase === 'conversion', 5); }
 export function kickedOver(): Match { const m = breakaway({ speed: 5 }), { state } = m, p = state.players[0]; loose(m, p.x, -52); return untilTry(m); }
 const LATE = { pass: (m: Match) => { pass(m.state, 'L', false); }, kick: (m: Match) => { startKick(m.state, 'punt', 0, 0.8); }, tackle: (m: Match) => { fate(m.state, 'tackle', true); attemptTackle(m.state, m.state.players[7], true); }, ruck: (m: Match) => { LATE.tackle(m); playUntil(m, s => s.phase === 'ruck', 2); } };
 export function nearTheEnd(what: keyof typeof LATE): Match { const m = match({ carrier: [0, 0], mates: [[-9, 1]], foes: [[0, -1]] }); m.state.players[7].facing = Math.PI; if (what !== 'tackle' && what !== 'ruck') m.state.players[7].z = -30; LATE[what](m); m.state.clock = 0.05; return m; }

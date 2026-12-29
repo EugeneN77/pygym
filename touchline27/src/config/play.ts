@@ -283,7 +283,7 @@ export const control = defineConfig('control', {
   steered: 2.2, settling: 2.5, settled: 3,
   /** Under a high kick only being there in time counts. Arms reach a little further than feet, so this many seconds late still is. */
   late: 0.2,
-  /** When a ruck is over or the ball is won, the big button means something else. It rests for so long, for those who are still tapping, seconds. */
+  /** When a ruck is over, the ball is won or a kick at goal is chosen, a button means something else. It rests for so long, for those who are still tapping, seconds. */
   rests: 0.45,
 }, { gain: [0.1, 3], steered: [0, 3], settling: [0, 4], settled: [0.2, 4], late: [0, 1], rests: [0, 1] });
 

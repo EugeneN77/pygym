@@ -248,12 +248,12 @@ export function aimOut(): { seconds: number; moved: boolean; swings: boolean; bu
   while (state.aiming) { m.step({ ...IDLE, y: 0.4 }); if (state.meter) seen.push(state.meter.error); } return { seconds: state.time - began, moved: p.z < from - 3, swings: Math.max(...seen) > 3 && Math.min(...seen) < -3, button: m.buttons().read?.id };
 }
 export function dropFrom(how: 'good' | 'wide', x = 0, z = -25): { score: number[]; next: string; by: number; inside: boolean } {
-  const m = inPocket(x, z), { state } = m, move = { ...IDLE, y: 0.5 }; m.step({ ...move, read: true }); playUntil(m, s => s.aiming !== null && s.aiming.left < 3.3 && (how === 'good' ? Math.abs(s.meter!.error) < 0.6 : Math.abs(s.meter!.error) > 4), 3.4, { y: 0.5 });
+  const m = inPocket(x, z), { state } = m, move = { ...IDLE, y: 0.5 }; m.step({ ...move, read: true }); playUntil(m, s => s.aiming !== null && s.aiming.left < 3 && (how === 'good' ? Math.abs(s.meter!.error) < 0.6 : Math.abs(s.meter!.error) > 4), 3.4, { y: 0.5 });
   m.step({ ...move, read: true }); let was = { x: 0, z: 0 }, inside = false; for (let t = 0; t < 6 && !state.next; t += 1 / 60) { was = { x: state.ball.x, z: state.ball.z }; m.step(move); if (was.z > -50 && state.ball.z <= -50) { const u = (was.z + 50) / (was.z - state.ball.z); inside = Math.abs(was.x + (state.ball.x - was.x) * u) < 2.8 && state.ball.y > 3; } }
   return { score: [...state.score], next: state.next!.kind, by: state.next!.team, inside };
 }
 export function tackledWhile(when: 'aiming' | 'runUp'): Pick<MatchState, 'phase' | 'aiming' | 'kick' | 'meter'> {
-  const m = inPocket(), { state } = m, p = shirt(state, 0, 10), q = shirt(state, 1, 7); m.step({ ...IDLE, read: true }); play(m, 0.3); if (when === 'runUp') { m.step({ ...IDLE, read: true }); expect(state.kick).not.toBeNull(); }
+  const m = inPocket(), { state } = m, p = shirt(state, 0, 10), q = shirt(state, 1, 7); m.step({ ...IDLE, read: true }); play(m, 0.5); if (when === 'runUp') { m.step({ ...IDLE, read: true }); expect(state.kick).not.toBeNull(); }
   Object.assign(q, { x: p.x, z: p.z - 1.2, vx: 0, vz: 4, facing: Math.PI, tackle: 99, mode: 'free', onside: true }); playUntil(m, s => s.phase !== 'open', 0.6); const { phase, aiming, kick, meter } = state; return { phase, aiming, kick, meter };
 }
 export function passWhileAiming(): Match { const m = inPocket(), { state } = m; Object.assign(shirt(state, 0, 12), { x: 8, z: -22 }); m.step({ ...IDLE, read: true }); play(m, 0.3); expect(state.aiming).not.toBeNull(); m.step({ ...IDLE, right: true }); expect(state.pass).not.toBeNull(); m.step(IDLE); return m; }
@@ -312,4 +312,14 @@ export function afterBoot({ behind }: { behind: number }, n = 12): number {
     for (let t = 0; t < 45 && state.phase !== 'fullTime' && !state.next; t += 1 / 60) { m.step({ ...IDLE, ...bot(m) }); if (state.kick?.kind === 'dropKick' && state.kick.goal !== null) { kicked++; break; } }
   }
   return kicked / n;
+}
+/** Posts or Drop goal, and the same place on the screen again so many seconds later. Whether that second tap kicked, and whether one after a second does. */
+export function tappedTwice(what: 'posts' | 'dropGoal', after: number): { kicks: boolean; later: boolean } {
+  const m = what === 'posts' ? penaltyAt(0, -20) : inPocket(), { state } = m, press = { ...IDLE, y: what === 'posts' ? 0 : 0.5, [what === 'posts' ? 'main' : 'read']: true }, on = (): boolean => what === 'posts' ? state.phase === 'shot' : state.aiming !== null;
+  if (what === 'posts') play(m, 0.5); m.step(press); while (!on()) m.step(IDLE); play(m, after); m.step(press); const kicks = state.kick !== null; play(m, 1 - after); m.step(press); return { kicks, later: state.kick !== null };
+}
+/** A kick out that comes down in the field and stops there: seconds until somebody has it. */
+export function shortKickOut(format: Format): number {
+  const m = inPocket(20, 10, format), { state } = m; Object.assign(state, { half: 2, clock: 0, lastPlay: true }); playUntil(m, () => m.buttons().main?.id === 'kickOut' && m.buttons().main!.enabled, 1, { y: -1 }); m.step({ ...IDLE, y: -1, main: true }); playUntil(m, s => !!s.kick?.launched, 2); expect(state.kick!.out).toBe(true);
+  Object.assign(state.ball, { x: 28, y: 0.2, z: 0, vx: 0, vy: -1, vz: 0 }); state.landing = null; for (const p of state.players) p.thinks = 0; let t = 0; while (state.phase === 'open' && state.ball.holder < 0 && t < 30) { m.step(IDLE); t += 1 / 60; } return t;
 }

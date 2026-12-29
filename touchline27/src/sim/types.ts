@@ -120,7 +120,7 @@ export interface Kick {
   half: boolean;
   /** For a kick at goal: how far beside the middle of the posts it passes, to the right of the screen. Null for all others. */
   goal: number | null;
-  /** It is to find touch, and nobody gets a hand on it. */
+  /** It is to find touch, and nobody gets a hand on it before it has bounced. */
   out: boolean;
 }
 

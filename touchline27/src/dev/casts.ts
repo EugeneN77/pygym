@@ -98,7 +98,7 @@ export function castFor(id: MoveId, moves: MoveSet): Cast {
     const throws = moves.get('lineoutThrow').marks.release, arrives = throws + 0.62, jumps = arrives - moves.get('lineoutJump').marks.catch, all = group('lineFront');
     all[0] = { ...all[0], carry: 'both', gives: [[throws, 2]] }; all[2] = { ...all[2], gets: [[arrives, 'air']] };
     for (const i of [1, 2, 3, 9, 10, 11]) { all[i].plays = all[i].plays?.map(([m]) => [m, jumps]); all[i].binds = all[i].binds?.map(([m, , ...on]) => [m, jumps, ...on]); }
-    return { actors: all, seconds: jumps + moves.get('lineoutJump').seconds, centre: [6, 1.5, 0], radius: 2.6, view: 'match' };
+    return { actors: all, seconds: jumps + moves.get('lineoutJump').seconds, centre: [3.9, 1.5, 0], radius: 3.9, view: 'match' };
   }
   if (id === 'lineoutThrow' || id === 'lineoutJump') {
     const throws = moves.get('lineoutThrow').marks.release, arrives = throws + 0.62, jumps = arrives - moves.get('lineoutJump').marks.catch, all = group('lineout');

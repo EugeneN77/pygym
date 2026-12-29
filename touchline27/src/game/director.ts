@@ -260,7 +260,7 @@ class Directing implements Director {
   /** What everybody in a set piece does, by the time that has passed. */
   private pieces(state: MatchState): void {
     const { animator } = this, piece = state.setPiece;
-    if (state.phase === 'tap' && state.restart?.kind === 'freeKick' && this.holder >= 0) {
+    if (state.phase === 'tap' && this.holder >= 0) {
       const from = pieces.tap - TAPS, age = state.phaseTime - this.lag - from; if (age >= 0 && animator.current(this.holder) !== 'tapAndGo') this.play(this.holder, 'tapAndGo', age);
     }
     if (!piece) return;

@@ -4,7 +4,7 @@ import { createMatch } from '../../../src/sim/match';
 import { choose } from '../../../src/sim/penalty';
 import { meterOf } from '../../../src/sim/scoring';
 import { play, playUntil } from './drive';
-import { AUTO_XV, chosenBy1, crammed, holdingOn, leftAlone, offTheTee, penaltyAt, penaltyButtons, pressBoth, shotAtGoal, tapped, timeIsUpAt, toTouch } from './driveXV';
+import { AUTO_XV, chosenBy1, crammed, holdingOn, leftAlone, offTheTee, penaltyAt, penaltyButtons, pressBoth, shotAtGoal, tapped, tappedTwice, timeIsUpAt, toTouch } from './driveXV';
 
 test('a defender on the ball before any support wins a penalty 45% of the time, and never once support is there', () => { expect(Math.abs(holdingOn({ support: false }) - 0.45)).toBeLessThan(0.06); expect(holdingOn({ support: true })).toBe(0); });
 test('three buttons, Posts only within 55 m, and none of them in the first 0.45 s', () => expect([penaltyButtons({ far: 40 }), penaltyButtons({ far: 60 }), penaltyButtons({ far: 40, after: 0.2 })]).toEqual([['penaltyTap', 'penaltyTouch', 'penaltyPosts'], ['penaltyTap', 'penaltyTouch'], []]));
@@ -30,3 +30,5 @@ test('matches in which the computer decides have penalties of every kind, and go
   const seen = new Set<string>(); let conceded = 0; for (let seed = 1; seed <= 3; seed++) { const m = createMatch(AUTO_XV(seed, 10)); playUntil(m, s => { for (const e of s.events) if (e.type === 'setPiece') seen.add(e.kind); return s.phase === 'fullTime'; }, 3600); conceded += m.state.stats.conceded[0] + m.state.stats.conceded[1]; play(m, 0.1); }
   expect([...seen]).toEqual(expect.arrayContaining(['penalty', 'penaltyTouch', 'shot'])); expect(conceded).toBeGreaterThan(3);
 }, 20000);
+test.each([0.1, 0.3])('a second tap on Posts after %f s does not kick, one after a second does', after => expect(tappedTwice('posts', after)).toEqual({ kicks: false, later: true }));
+test('a kick at goal is never closer than 20 m, in line with the mark', () => { const m = penaltyAt(6, -45); choose(m.state, 'posts'); playUntil(m, s => s.phase === 'shot', 3); expect(m.state.shot).toMatchObject({ x: 6, z: -30 }); });

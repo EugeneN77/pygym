@@ -53,8 +53,8 @@ function near(state: MatchState): boolean {
 /** One step for a ball that nobody has. */
 export function stepTake(state: MatchState): void {
   const { ball, take, kick } = state;
-  // The ball falls until the whistle, and a kick to touch is out of reach.
-  if (state.dropped || kick?.out) return;
+  // The ball falls until the whistle, and a kick to touch is out of reach unless it comes down in the field.
+  if (state.dropped || kick?.out && ball.bounces === 0) return;
   if (ball.holder >= 0 || ball.state !== 'kick' && ball.state !== 'loose' || state.phase !== 'open') { if (take && ball.holder < 0) drop(state, take); state.take = null; return; }
   if (take) { reachOut(state, take); return; }
   if (ball.state === 'kick' && ball.bounces === 0) {

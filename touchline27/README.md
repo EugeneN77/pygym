@@ -32,7 +32,7 @@ A try is 5 points, a conversion 2, and a penalty goal or a drop goal 3. When the
 
 ### Fifteens
 
-A match of Fifteens is told as 80 minutes, or as 1, 2, 3, 5, 10, 20 or 40. It has what Sevens leaves out: scrums of eight, lineouts of seven, knock-ons, penalties for holding on, kicks at goal from a tee, drop goals, players who are held up over the line, and the 50:22. A tap in the green helps a scrum or a lineout along; the better pack still wins more of them.
+A match of Fifteens lasts 80 minutes, which is about 90 with everything around it, or 1, 2, 3, 5, 10, 20 or 40. It has what Sevens leaves out: scrums of eight, lineouts of seven, knock-ons, penalties for holding on, kicks at goal from a tee, drop goals, players who are held up over the line, and the 50:22. A tap in the green helps to win a scrum or a lineout; without one, the side that puts the ball in wins most of them.
 
 There are no cards, no advantage, no mauls and no substitutes.
 
@@ -137,7 +137,7 @@ The names are in `src/anim/moves.ts`. An unknown name shows the first move and s
 | P | Hold still |
 | Enter | Another match, after full time |
 
-Hold Space to charge a kick and let go. Add `&level=easy`, `medium`, `hard` or `expert`, `&minutes=1`, `2`, `3`, `5` or `14`, `&seed=7` for a certain match, `&nation=NZL`, `&speed=2`, or `&auto=1` to watch the computer play itself.
+Hold Space to charge a kick and let go. Add `&level=easy`, `medium`, `hard` or `expert`, `&minutes=1`, `2`, `3`, `5` or `14` (in Fifteens `1`, `2`, `3`, `5`, `10`, `20`, `40` or `80`), `&seed=7` for a certain match, `&nation=NZL`, `&speed=2`, or `&auto=1` to watch the computer play itself.
 
 ### Balance
 
@@ -260,7 +260,7 @@ The names go to `names.local.json`, which stays out of the repository. Delete th
 
 ## Numbers to change
 
-All but `shots.ts` and `match.ts` check their numbers at start-up, so a typo fails at once instead of looking odd.
+All but `laws.ts`, `skill.ts`, `shots.ts` and `match.ts` check their numbers at start-up, so a typo fails at once instead of looking odd.
 
 | File | Holds |
 | --- | --- |
@@ -273,6 +273,7 @@ All but `shots.ts` and `match.ts` check their numbers at start-up, so a typo fai
 | `src/config/camera.ts` | The camera of a match |
 | `src/config/light.ts` | Sun, floodlights, fog and exposure per weather |
 | `src/config/shots.ts` | Cameras |
+| `src/config/laws.ts` | What differs between Sevens and Fifteens: players, lengths, time for a kick at goal |
 | `src/config/stadium.ts` | Pitch and stands |
 | `src/config/match.ts` | Seed of the stadium, and weather of the phone test |
 

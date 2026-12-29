@@ -83,3 +83,9 @@ export function wornByScrum(): { least: number; beside: number } {
   const m = pieceAt('scrum', 0, 0), turf = createTurfWear(), { j } = pieceWatched('scrum'), wear = createWear(30, { wet: 0, turf }); wear.update(m, j.animator, m.events, 1 / 60);
   return { least: Math.min(...m.state.setPiece!.who.map(i => turf.at(m.state.players[i].x, m.state.players[i].z))), beside: turf.at(5, 0) };
 }
+
+/** What shirt 9 does with a penalty that is tapped. */
+export function tapOf(kind: 'freeKick' | 'penaltyTap'): string[] {
+  const m = kind === 'freeKick' ? pieceAt('freeKick', 0, 0) : penaltyAt(0, 0); if (kind === 'penaltyTap') choose(m.state, 'tap'); playUntil(m, s => s.phase === 'tap' && !s.next, 3);
+  const j = watched(m), { id } = shirt(m.state, 0, 9); goOn(j, 1.5); return j.log.filter(l => l.player === id).map(l => l.move);
+}

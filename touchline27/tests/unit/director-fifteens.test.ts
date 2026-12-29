@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import { seldom, WORST, type Measure } from '../../src/dev/judge';
 import { HOLDS } from '../../src/core/holds';
-import { droppedPass, feetAt, FIFTEENS, idOf, looseHands, offTee, onTee, penaltyGoal, pieceWatched, teeOver, toldOf, wornByScrum } from './helpers/directorXV';
+import { droppedPass, feetAt, FIFTEENS, idOf, looseHands, offTee, onTee, penaltyGoal, pieceWatched, tapOf, teeOver, toldOf, wornByScrum } from './helpers/directorXV';
 import { judge } from './helpers/director';
 
 vi.setConfig({ testTimeout: 120_000 });
@@ -60,3 +60,4 @@ test('what the rules of the full game tell shows in the players', () => {
   const held = toldOf({ type: 'heldUp', player: five }); expect(held.moves(0).every(m => /^celebrate/.test(m))).toBe(true); expect(held.moves(0).length).toBeGreaterThan(8);
   expect(toldOf({ type: 'contest', team: 0, well: true }).moves(0)).toEqual([]);
 });
+test.each(['freeKick', 'penaltyTap'] as const)('shirt 9 taps the ball at a %s', kind => expect(tapOf(kind)).toContain('tapAndGo'));

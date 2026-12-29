@@ -16,8 +16,8 @@ const running = (z = -25): Match => { const m = carrier(openIn('fifteens'), 0, 1
 export const MOMENTS = {
   scrumEarly: () => pieceAt('scrum', 0, 0), scrum: () => later(pieceAt('scrum', 0, 0), 0.6), lineout: () => later(pieceAt('lineout', -34, 0), 0.6), theirLineout: () => later(pieceAt('lineout', -34, 0, 1), 0.6),
   tapped: () => { const m = later(pieceAt('scrum', 0, 0), 1.2); m.step({ ...IDLE, main: true }); return m; },
-  penalty: () => later(penaltyAt(0, -20), 1), farPenalty: () => later(penaltyAt(0, 30), 1), theirPenalty: () => penaltyAt(0, 20, 1), penaltyTap: () => chosen('tap'), penaltyTouch: () => chosen('touch'), shot: () => chosen('posts'), conversion: () => conversionFrom(12),
-  aiming: () => { const m = running(); startAim(m.state); m.step(IDLE); return m; },
+  penalty: () => later(penaltyAt(0, -20), 1), farPenalty: () => later(penaltyAt(0, 30), 1), theirPenalty: () => penaltyAt(0, 20, 1), penaltyTap: () => chosen('tap'), penaltyTouch: () => chosen('touch'), shot: () => later(chosen('posts'), 0.5), conversion: () => later(conversionFrom(12), 0.5),
+  aiming: () => { const m = running(); startAim(m.state); return playUntil(m, s => s.aiming!.left < 3.04, 1); },
   kickOut: () => { const m = running(20); Object.assign(m.state, { lastPlay: true, clock: 0 }); m.step({ ...IDLE, y: -1 }); return m; },
 } satisfies Record<string, () => Match>;
 export type Moment = keyof typeof MOMENTS;

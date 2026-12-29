@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { aimOut, dropFrom, dropsAs, dropsWhen, kickOutOf, mainButton, offered, passWhileAiming, tackledWhile } from './driveXV';
+import { aimOut, dropFrom, dropsAs, dropsWhen, kickOutOf, mainButton, offered, passWhileAiming, shortKickOut, tackledWhile, tappedTwice } from './driveXV';
 
 const FORMATS = ['sevens', 'fifteens'] as const;
 test.each([[43, false], [41, true], [6, true], [4, false]])('%i m out: on offer %s', (out, on) => expect(offered({ out })).toBe(on));
@@ -14,3 +14,5 @@ test('Kick out finds touch from anywhere, in both formats, and the match is over
 test('without the stick back, or before time is up, Kick is Kick', () => expect([mainButton({ back: false, late: true }), mainButton({ back: true, late: false }), mainButton({ back: true, late: true })]).toEqual(['kick', 'kick', 'kickOut']));
 test('forwards leave it to the backs', () => { for (const n of [1, 5, 8]) expect(dropsAs(n), `${n}`).toBe(false); for (const n of [9, 10, 15]) expect(dropsAs(n), `${n}`).toBe(true); });
 test('the computer drops for goal when three points win it in the last two minutes', () => { expect(dropsWhen({ behind: 2, left: 60 })).toBeGreaterThan(0.5); expect(dropsWhen({ behind: 5, left: 60 })).toBe(0); }, 20000);
+test.each([0.1, 0.3])('a second tap on Drop goal after %f s does not kick, one after a second does', after => expect(tappedTwice('dropGoal', after)).toEqual({ kicks: false, later: true }));
+test.each(FORMATS)('a kick out that stays in the field in %s is there to be picked up', format => expect(shortKickOut(format)).toBeLessThan(10));

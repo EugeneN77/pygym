@@ -17,7 +17,7 @@ const WANTED: Record<string, (m: Match) => boolean> = {
   kickOff: m => m.buttons().main?.id === 'kickOff', kickInAir: m => m.buttons().read?.id === 'catch' && inTime(m.state, m.state.players[m.state.selected]),
   held: m => { const { left, right } = m.buttons(); return left?.id === 'offloadL' && (left.enabled || right!.enabled); },
   ruckOurs: m => m.buttons().main?.id === 'secure' && m.buttons().main!.enabled, ruckTheirs: m => m.buttons().main?.id === 'steal' && m.buttons().main!.enabled,
-  ruckDone: m => m.state.phase === 'ruck' && !m.buttons().main?.enabled, conversion: m => m.buttons().main?.id === 'convert', theirConversion: m => m.state.phase === 'conversion' && m.state.shot?.team === 1,
+  ruckDone: m => m.state.phase === 'ruck' && !m.buttons().main?.enabled, conversion: m => m.buttons().main?.id === 'convert' && m.buttons().main!.enabled, theirConversion: m => m.state.phase === 'conversion' && m.state.shot?.team === 1,
 };
 /** The first moment like this in real matches. */
 export function situation(name: string): MatchState {

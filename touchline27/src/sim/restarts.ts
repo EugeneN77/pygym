@@ -38,7 +38,7 @@ export function stoppage(state: MatchState, why: Stoppage): void {
     if (far) emit(state, { type: 'fiftyTwentyTwo', team: from });
     next = { kind: 'lineout', team: far || again ? from : other(from), x: Math.sign(at.x) * PITCH.halfWidth, z: clamp(z, -most, most), in: pieces.pause };
   } else if (why === 'badRestart' && full) { const { team } = players[kick!.by]; next = scrumAt(other(team), 0, lineOf(kick!.restart!, team)); }
-  else if (why === 'knockOn' && at.z * dir(from) <= PITCH.halfLength) next = scrumAt(other(from), dropped!.x, dropped!.z);
+  else if (why === 'knockOn' && dropped!.z * dir(from) <= PITCH.halfLength) next = scrumAt(other(from), dropped!.x, dropped!.z);
   else if (why === 'badRestart') next = { kind: 'freeKick', team: other(players[kick!.by].team), x: 0, z: kick!.restart === 'dropOut' ? -dir(players[kick!.by].team) * PITCH.twentyTwo : 0, in: pieces.pause };
   else {
     const defends: Team = at.z < 0 ? 1 : 0, line = -dir(defends), short = full && why !== 'dead';
