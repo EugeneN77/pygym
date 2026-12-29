@@ -39,7 +39,7 @@ A try is 5 points, a conversion 2, and a penalty goal or a drop goal 3. When the
 
 ### Referee and TMO
 
-The referee, in yellow, runs with play and shows what is given: an arm out for the side that gets the ball, an arm up for a try.
+The referee, in a shirt that neither side wears, runs with play and shows what is given: an arm out for the side that gets the ball, an arm up for a try.
 
 Now and then a decision goes to the TMO: a tackle that may have been high, a try with somebody underneath, and in Fifteens some penalties for holding on. The referee draws the box in the air. Then you see what happened once at half speed, and again from close up at a fifth of it, up to the moment that matters. The decision follows, and it agrees with what you saw: a high tackle has its arm round the neck. The clock stands still meanwhile. Every second or third short match of Sevens has a review, and ten minutes of Fifteens have about two. There are no cards.
 
@@ -207,8 +207,8 @@ plays 200 matches between two equal sides and 600 short games with each of two p
 | Tackles made | 86.0% | – |
 | Offloads a match | 23.38 | – |
 | Interceptions a match | 1.57 | – |
-|  |  | Limit |
-|  |  | Limit || 2 minutes against | Average wins | Points for and against | Stick up wins | Points for and against |
+
+| 2 minutes against | Average wins | Points for and against | Stick up wins | Points for and against |
 | --- | --- | --- | --- | --- |
 | Easy | 95.3% | 16.2 to 3.2 | 75.9% | 10.4 to 3.5 |
 | Medium | 51.0% | 8.5 to 8.3 | 25.6% | 2.9 to 7.7 |
@@ -231,8 +231,8 @@ plays 200 matches between two equal sides and 600 short games with each of two p
 | Kicks in play | 39.20 | 25.00 to 90.00 |
 | Rucks kept | 94.2% | 85.0% to 98.0% |
 | Conversions good | 81.7% | 55.0% to 90.0% |
-|  |  | Limit |
-|  |  | Limit || 5 minutes against | Average wins | Points for and against | Stick up wins | Points for and against |
+
+| 5 minutes against | Average wins | Points for and against | Stick up wins | Points for and against |
 | --- | --- | --- | --- | --- |
 | Easy | 93.5% | 18.2 to 2.9 | 86.0% | 13.8 to 3.4 |
 | Medium | 50.7% | 6.8 to 6.4 | 41.0% | 5.1 to 6.0 |
