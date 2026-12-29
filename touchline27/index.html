@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Touchline Rugby 27</title>
+<style>
+  @font-face { font-family: Barlow; font-weight: 700; src: url(assets/barlow-700.woff2) format('woff2'); }
+  @font-face { font-family: Barlow; font-weight: 500; src: url(assets/barlow-500.woff2) format('woff2'); }
+  :root { --ink: #f3f6f1; --chalk: #f3f6f1; --you: #b8f03a; --them: #ff8b2c; --quiet: #b9c6bd; --turf: #0b1d14; --glass: rgba(9, 24, 17, .72); --line: rgba(243, 246, 241, .22); --ball: #ffcf48; --bad: #ff9a86; }
+  *, ::before { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--turf); color: var(--ink); font: 500 16px/1.35 Barlow, sans-serif; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  [hidden] { display: none !important; }
+
+  /* Everything keeps clear of the camera hole and rounded corners. */
+  .ui { position: fixed; inset: 0; pointer-events: none; user-select: none;
+    padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+  .ui button, .ui textarea { pointer-events: auto; }
+  button { min-height: 48px; min-width: 48px; padding: 0 18px; border: 1px solid var(--line); border-radius: 6px; background: var(--glass); color: var(--ink); font: 700 16px/1 Barlow, sans-serif; white-space: nowrap; }
+  button:active { background: #1c4530; }
+  button:focus-visible, textarea:focus-visible { outline: 3px solid var(--ball); outline-offset: 2px; }
+  button.main, button[aria-pressed=true] { background: var(--ball); border-color: var(--ball); color: #1b1503; }
+  h1, h2, p { margin: 0; }
+
+  .ui[data-screen=menu] { display: flex; align-items: center; background: linear-gradient(90deg, rgba(6, 17, 11, .92) 0, rgba(6, 17, 11, .7) 34%, transparent 62%); }
+  .panel { width: min(360px, 100%); display: grid; gap: 10px; }
+  h1 { font-size: clamp(38px, 12vh, 60px); line-height: .92; letter-spacing: -.01em; }
+  .lead { font-size: 20px; color: var(--ball); }
+  .warning { color: #ff9a86; font-weight: 700; }
+  .panel .main { min-height: 58px; font-size: 21px; margin-top: 6px; }
+  .hint { color: var(--quiet); font-size: 14px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; } .panel .row button { flex: 1 1 auto; padding: 0 12px; }
+
+  .strip { display: flex; align-items: center; gap: 14px; padding: 4px 4px 4px 16px; border-radius: 8px; background: var(--glass); }
+  .status { font-variant-numeric: tabular-nums; min-width: 17em; }
+  .bar { flex: 1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--ball); transform: scaleX(0); transform-origin: 0 50%; }
+
+  .ui[data-screen=results], .ui[data-screen=credits], .ui[data-screen=problem] { background: var(--turf); }
+  .text { flex: 1; min-height: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--quiet); user-select: text; }
+  .sheet { height: 100%; display: flex; flex-direction: column; gap: 10px; }
+  .sheet header { display: flex; align-items: center; gap: 10px; }
+  h2 { font-size: 28px; line-height: 1; flex: 1; } .note { color: var(--ball); }
+  .columns { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(300px, 5fr) 6fr; gap: 14px; }
+  table { width: 100%; border-collapse: collapse; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  th { text-align: left; color: var(--quiet); font-weight: 500; font-size: 14px; }
+  th, td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); } td { font-size: 17px; } .n { font-weight: 700; }
+  th:nth-child(3), th:nth-child(4), .n { text-align: right; padding-right: 14px; }
+  .pass { color: #7fe0a0; font-weight: 700; } .fail { color: #ff9a86; font-weight: 700; }
+  textarea { width: 100%; height: 100%; resize: none; border: 1px solid var(--line); border-radius: 6px; padding: 10px; background: #07130d; color: var(--quiet); font: 500 13px/1.4 Barlow, sans-serif; user-select: text; }
+  .scroll { overflow: auto; pointer-events: auto; }
+
+  .ui[data-screen=look] { display: flex; flex-direction: column; justify-content: space-between; }
+  .top { display: flex; align-items: center; gap: 12px; } .top .status { flex: 1; min-width: 0; text-shadow: 0 1px 4px #000; }
+  .bottom { display: grid; gap: 8px; justify-items: start; }
+  .group { display: flex; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); } .group button { border: 0; border-radius: 0; padding: 0 13px; font-size: 15px; }
+  .group button + button { border-left: 1px solid var(--line); }
+  .wait { align-self: center; padding: 14px 22px; border-radius: 8px; background: var(--glass); font-weight: 700; font-size: 20px; }
+
+  .ui[data-screen=message] { display: grid; place-items: center; background: var(--turf); }
+  .big { max-width: 30em; font-size: 22px; line-height: 1.35; text-align: center; white-space: normal; }
+  button.big { width: 100%; max-width: none; height: 100%; border: 0; background: none; }
+
+  /* The controls. Safe area first, then the thumb's reach: what you do with your body sits lowest, passes above it, the other side's ball to the left. */
+  .controls { position: fixed; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden; }
+  .buttons { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); }
+  .buttons div { position: absolute; display: grid; place-items: center; text-align: center; font: 700 17px/1.02 Barlow, sans-serif; text-shadow: 0 1px 3px rgba(4, 12, 8, .8); }
+  .buttons .main { width: 136px; height: 88px; right: 0; bottom: 0; font-size: 21px; color: #1b1503; text-shadow: none; }
+  .buttons .right { width: 104px; height: 76px; right: 0; bottom: 102px; } .buttons .left { width: 104px; height: 76px; right: 118px; bottom: 102px; }
+  .buttons .skipR { width: 104px; height: 56px; right: 0; bottom: 192px; } .buttons .skipL { width: 104px; height: 56px; right: 118px; bottom: 192px; }
+  .buttons .read { width: 104px; height: 76px; right: 150px; bottom: 6px; }
+  .buttons svg { position: absolute; inset: 0; } .buttons span { position: relative; width: min-content; } .buttons .main span { white-space: nowrap; width: auto; }
+  .buttons path { fill: var(--glass); stroke: var(--chalk); stroke-width: 2.5; } .buttons .main path { fill: var(--ball); stroke: #1b1503; stroke-opacity: .5; }
+  .buttons .right svg, .buttons .skipR svg { transform: scaleX(-1); } .buttons .left span { left: 7px; } .buttons .right span { left: -7px; }
+  .buttons .skipL span { left: 12px; } .buttons .skipR span { left: -12px; }
+  .buttons [data-plain] span { left: 0; }
+  .buttons [data-off] { opacity: .42; }
+  .buttons [data-held] path { fill: var(--chalk); } .buttons [data-held] { color: #0b1d14; text-shadow: none; transform: scale(.95); }
+  .stick { position: absolute; width: 0; height: 0; left: calc(max(16px, env(safe-area-inset-left)) + 78px); top: calc(100% - max(16px, env(safe-area-inset-bottom)) - 78px); opacity: .5; }
+  .stick[data-held] { left: 0; top: 0; opacity: 1; }
+  .stick::before { content: ''; position: absolute; width: 112px; height: 112px; left: -56px; top: -56px; border-radius: 50%; border: 2.5px solid var(--chalk); background: rgba(9, 24, 17, .34); }
+  .stick i { position: absolute; width: 50px; height: 50px; left: -25px; top: -25px; border-radius: 50%; border: 5px solid var(--you); background: rgba(9, 24, 17, .55); }
+  .stick[data-held] i { background: var(--you); }
+
+  /* The match display. Nothing on it can be touched. */
+  .hud { position: fixed; inset: 0; pointer-events: none; user-select: none; overflow: hidden; }
+  .hud b, .hud strong, .hud time { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .board { position: absolute; left: max(16px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); background: var(--glass); border-radius: 4px; overflow: hidden; }
+  .score { display: flex; align-items: center; height: 36px; padding-left: 8px; } .score b { font-size: 18px; padding: 0 9px; }
+  .score strong { min-width: 38px; height: 100%; padding: 0 7px; display: grid; place-items: center; font-size: 25px; line-height: 1; background: var(--chalk); color: var(--turf); } .score strong + strong { border-left: 2px solid var(--turf); }
+  .flag { width: 28px; height: 21px; border-radius: 2px; }
+  .score time { flex: 1; text-align: right; min-width: 66px; padding-right: 12px; font-size: 20px; } .board[data-last] time { color: var(--ball); }
+  .where { display: flex; align-items: center; gap: 14px; height: 25px; padding: 0 10px 0 12px; }
+  /* The pitch from the user's own line to the other one, with the ball on it. */
+  .way { --mark: linear-gradient(var(--chalk), var(--chalk)); position: relative; flex: none; height: 12px; width: 110px;
+    background: var(--mark) 0 50% / 100% 2px, var(--mark) 0 0 / 2px 100%, var(--mark) 22% 0 / 2px 100%, var(--mark) 50% 0 / 2px 100%, var(--mark) 78% 0 / 2px 100%, var(--mark) 100% 0 / 2px 100%; background-repeat: no-repeat; }
+  .way i { position: absolute; left: -7px; top: 1px; width: 14px; height: 10px; border-radius: 50%; background: var(--ball); box-shadow: 0 0 0 2px var(--turf); }
+  .now { font-size: 15px; line-height: 1; white-space: nowrap; min-width: 11.6em; font-variant-numeric: tabular-nums; }
+  /* It has no size of its own: name and power bar stand on the point above the head. */
+  .plate { position: absolute; left: 0; top: 0; width: 0; height: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; } .plate > * { flex: none; }
+  .plate span { display: block; padding: 2px 7px 3px; font: 700 14px/1 Barlow, sans-serif; white-space: nowrap; background: var(--glass); border-bottom: 2px solid var(--you); }
+  .power { width: 92px; height: 9px; background: var(--glass); border: 1px solid var(--chalk); overflow: hidden; } .power i { display: block; height: 100%; background: var(--ball); transform-origin: 0 50%; }
+  /* Advice stands at the top, where no player is. */
+  .prompt { position: absolute; left: 50%; top: max(14px, env(safe-area-inset-top)); transform: translateX(-12%); padding: 6px 12px 7px; font-weight: 700; font-size: 17px; line-height: 1.15; background: var(--glass); border-radius: 4px; max-width: 270px; text-align: center; } .prompt:empty { display: none; }
+  @media (max-width: 800px) { .prompt { max-width: 226px; font-size: 15px; } }
+  /* No room beside the board: under it. */
+  @media (max-width: 744px) { .prompt { left: max(16px, env(safe-area-inset-left)); top: calc(max(12px, env(safe-area-inset-top)) + 66px); transform: none; text-align: left; } }
+  .meter { position: absolute; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); transform: translateX(-54%); display: flex; align-items: center; gap: 12px; } .meter b { font-size: 20px; min-width: 26px; }
+  .track { position: relative; width: 300px; height: 22px; background: var(--glass); border: 2px solid var(--chalk); border-radius: 4px; box-sizing: content-box; }
+  .green { position: absolute; left: 50%; top: 0; bottom: 0; transform: translateX(-50%); background: #37b26a; }
+  .pointer { position: absolute; left: calc(50% - 3px); top: -7px; bottom: -7px; width: 6px; border-radius: 3px; background: var(--ball); box-shadow: 0 0 0 2px var(--turf); }
+  .meter[data-tapped=well] .pointer { background: var(--chalk); } .meter[data-tapped=well] .green { background: var(--you); } .meter[data-tapped=badly] .pointer { background: var(--them); } .meter[data-tapped=badly] .green { background: #37b26a80; }
+  .call { position: absolute; left: 50%; top: 78px; transform: translateX(-50%); display: flex; height: 34px; font-weight: 700; border-radius: 4px; overflow: hidden; }
+  .call > * { display: grid; place-items: center; padding: 0 12px; white-space: nowrap; } .call b { background: var(--chalk); color: var(--turf); font-size: 21px; } .call span { background: var(--glass); font-size: 18px; } .call span:empty { display: none; }
+  .call[data-big] { height: 58px; } .call[data-big] b { font-size: 42px; padding: 0 18px; } .call[data-big] span { font-size: 26px; padding: 0 18px; }
+  /* The TMO. A line around the picture says that it is a replay. The strip stands at the foot, beside the button. */
+  .tmo { position: fixed; inset: 0; pointer-events: none; user-select: none; overflow: hidden; } .tmo[hidden] { display: none; }
+  .rim { position: absolute; inset: 5px; border: 2px solid var(--chalk); border-radius: 10px; opacity: 0; } .tmo[data-framed] .rim { opacity: .85; }
+  .ruling { position: absolute; left: max(16px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); --room: calc(100% - max(16px, env(safe-area-inset-left)) - max(16px, env(safe-area-inset-right))); width: fit-content; max-width: calc(var(--room) - 172px); min-width: min(430px, var(--room) - 172px); box-sizing: border-box; border-radius: 4px; overflow: hidden; background: var(--glass); }
+  .asks { display: flex; align-items: stretch; height: 40px; font-weight: 700; white-space: nowrap; } .asks > * { display: grid; align-items: center; padding: 0 13px; font-style: normal; } .asks b { flex: none; background: var(--chalk); color: var(--turf); font-size: 22px; }
+  .asks span { display: block; flex: 1; min-width: 0; font-size: 17px; line-height: 39px; overflow: hidden; text-overflow: ellipsis; } .asks em { flex: none; font-size: 18px; box-shadow: inset 0 -4px var(--you); } .asks em:empty { display: none; } [data-team='1'] .asks em { box-shadow: inset 0 -4px var(--them); }
+  /* The button has gone by then. */
+  [data-part=verdict] .ruling { max-width: var(--room); } @media (max-width: 800px) { .asks span { font-size: 15px; } }
+  .reel { display: none; align-items: center; height: 30px; padding: 0 13px; font-size: 15px; font-weight: 700; } [data-part=replay] .reel { display: flex; } .reel span { flex: none; width: 5.4em; } .reel span + span { width: 9.4em; font-weight: 500; }
+  .scrub { --mark: linear-gradient(var(--chalk), var(--chalk)); position: relative; flex: 1; height: 12px; margin: 0 20px 0 7px; background: var(--mark) 0 50% / 100% 2px, var(--mark) 0 0 / 2px 100%, var(--mark) 100% 0 / 2px 100%; background-repeat: no-repeat; }
+  .scrub u { position: absolute; top: -3px; width: 4px; height: 18px; margin-left: -2px; background: var(--chalk); } .scrub i { position: absolute; left: 0; top: 1px; width: 14px; height: 10px; margin-left: -7px; border-radius: 50%; background: var(--ball); box-shadow: 0 0 0 2px var(--turf); }
+  .wipe { position: absolute; top: 0; bottom: 0; left: 0; width: 42%; background: var(--chalk); transform: translateX(-160%) skewX(-18deg); }
+  [data-tmo] .stick { visibility: hidden; }
+  .thumb { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); width: 254px; height: 178px; visibility: hidden; }
+
+  /* The match lies between the picture and the menus. While it stands still, only the scoreboard stays, on top. */
+  .game { visibility: hidden; } .game[data-screen=match] { visibility: visible; } .game[data-over] .controls, .game[data-over] .pause, .game[data-over] .eye { visibility: hidden; }
+  .game[data-screen=paused] { position: relative; z-index: 2; } .game[data-screen=paused] .board { visibility: visible; }
+  .pause { position: fixed; right: max(16px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); width: 56px; height: 52px; padding: 0; border: 0; border-radius: 4px; display: flex; align-items: center; justify-content: center; gap: 7px; }
+  .eye { position: fixed; right: calc(max(16px, env(safe-area-inset-right)) + 66px); top: max(12px, env(safe-area-inset-top)); width: 56px; height: 52px; padding: 0; border: 0; border-radius: 4px; display: grid; place-items: center; }
+  .eye svg { fill: none; stroke: currentColor; stroke-width: 2.4; } .eye rect { fill: currentColor; }
+  .pause i { width: 6px; height: 20px; background: var(--chalk); }
+
+  /* The menus: a board on the left, like the scoreboard, and the ball under the right thumb. */
+  .ui:is([data-screen=start], [data-screen=settings], [data-screen=paused], [data-screen=fullTime]) { background: linear-gradient(90deg, rgba(6, 17, 11, .8) 0, rgba(6, 17, 11, .5) 42%, transparent 66%); }
+  .ui[data-screen=paused] { background: rgba(6, 17, 11, .66); }
+  .ui[data-screen=loading] { background: var(--turf); display: grid; place-content: center start; gap: 10px; padding-left: max(60px, env(safe-area-inset-left)); }
+  .name { font-size: 36px; line-height: 1; letter-spacing: -.01em; }
+  .side { position: absolute; left: max(16px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); width: 464px; display: grid; gap: 12px; } .ui[data-screen=paused] .side { top: calc(max(12px, env(safe-area-inset-top)) + 84px); width: 340px; }
+  .head-line { display: flex; justify-content: space-between; align-items: center; height: 36px; }
+  .menu { display: grid; gap: 2px; background: var(--glass); border-radius: 4px; overflow: hidden; }
+  .choice { display: grid; grid-template-columns: 80px 1fr; align-items: center; } .label { padding-left: 12px; color: var(--quiet); }
+  .options { display: flex; } .options button { flex: 1 1 auto; min-height: 48px; padding: 0 8px; border: 0; border-radius: 0; background: none; font-size: 17px; }
+  .row > .hint { flex: 1; min-width: 0; }
+  .beside { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; } .beside .options button { padding: 0; min-width: 44px; }
+  @media (max-height: 380px) { .options button { min-height: 45px; } }
+  .ui > .warm { position: absolute; right: max(16px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); max-width: 230px; padding: 8px 12px; background: var(--glass); border-radius: 4px; font-size: 14px; }
+  /* On the lowest screens what else there is to press goes beside the board. */
+  @media (max-height: 350px) { .ui:is([data-screen=paused], [data-screen=settings]) .side { width: auto; grid-template-columns: 340px auto; align-items: start; } .ui[data-screen=settings] .side { grid-template-columns: 424px auto; } .ui:is([data-screen=paused], [data-screen=settings]) .row { grid-area: 1 / 2; } .row > .hint { display: none; } .ui > .warm { max-width: 200px; } }
+  .options button:active { background: var(--line); } .options [aria-checked=true], .options [aria-checked=true]:active { background: var(--chalk); color: var(--turf); }
+  .options button:focus-visible { outline-offset: -3px; }
+  /* Lime under a country is you, orange is the other side. */
+  .versus { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; }
+  .team { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 12px; border: 0; border-radius: 0; font-size: 17px; font-weight: 700; line-height: 1.05; text-align: left; white-space: normal; } button.team { background: none; }
+  .team.us { box-shadow: inset 0 -4px var(--you); } .team.them { box-shadow: inset 0 -4px var(--them); } .team span { min-width: 0; } .team small { color: var(--quiet); } .versus small { display: block; margin-bottom: 2px; }
+  small { font-weight: 500; font-size: 14px; line-height: 1; }
+  .nation { display: inline-flex; align-items: center; gap: 9px; }
+  .corner { position: absolute; right: max(16px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); left: 496px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; pointer-events: none; }
+  /* On low screens the board of the start screen scrolls, and on narrow ones it stays clear of the ball. */
+  @media (max-height: 380px) { .ui[data-screen=start] .side { max-height: calc(100% - max(12px, env(safe-area-inset-top)) - 6px); overflow-y: auto; pointer-events: auto; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: none; } }
+  @media (max-width: 700px) { .ui[data-screen=start] .side { width: 432px; } .ui[data-screen=start] .side .options button { min-width: 12.5%; padding: 0 2px; } .ui[data-screen=start] .ball { width: 150px; height: 97px; } .ui[data-screen=start] .name { font-size: 27px; } .corner { left: 270px; flex-wrap: nowrap; gap: 6px; } .corner button { padding: 0 13px; } }
+  .ball { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); width: 176px; height: 114px; padding: 0; border: 0; background: none; color: #1b1503; font-size: 26px; }
+  .ball svg { position: absolute; inset: 0; } .ball path { fill: var(--ball); stroke: #1b1503; stroke-opacity: .5; stroke-width: 2; } .ball span { position: relative; } .ball:active { background: none; } .ball:active path { fill: var(--chalk); }
+  .ball:focus-visible { outline: none; } .ball:focus-visible path { stroke: var(--chalk); stroke-opacity: 1; stroke-width: 4; }
+  .ui > .warning { position: absolute; right: max(16px, env(safe-area-inset-right)); top: calc(max(12px, env(safe-area-inset-top)) + 60px); max-width: 330px; padding: 8px 12px; background: var(--glass); border-radius: 4px; }
+  @media (max-width: 860px) { .ui[data-screen=start] > .warning { top: calc(max(12px, env(safe-area-inset-top)) + 118px); max-width: 240px; } }
+  .ui > .note { position: absolute; left: 66%; top: 44%; transform: translateX(-50%); padding: 10px 16px; border-radius: 4px; background: var(--turf); color: var(--chalk); font-weight: 700; font-size: 18px; }
+  /* Lists from edge to edge: countries, and tournaments. */
+  .ui:is([data-screen=teams], [data-screen=cups]) { background: rgba(6, 17, 11, .9); } .sheet > header .name { flex: 1; } .sheet > header .options { background: var(--glass); border-radius: 4px; overflow: hidden; } .sheet > header .options button { padding: 0 14px; }
+  .teams, .cups { flex: 1; min-height: 0; display: grid; gap: 2px; align-content: start; border-radius: 4px; touch-action: pan-y; overscroll-behavior: contain; }
+  .teams { grid-template-columns: repeat(auto-fill, minmax(204px, 1fr)); } .teams .team { background: var(--glass); min-height: 52px; } .teams .team span { flex: 1; }
+  .teams [aria-checked=true] { background: var(--chalk); color: var(--turf); } .teams [aria-checked=true] small { color: inherit; } .teams [data-taken] { box-shadow: inset 0 -4px var(--them); } .teams button:focus-visible, .cups button:focus-visible { outline-offset: -3px; }
+  .cups { grid-template-columns: repeat(3, 1fr); grid-auto-rows: minmax(76px, 1fr); } .cup { display: grid; align-content: center; justify-items: start; gap: 6px; padding: 6px 12px; border: 0; border-radius: 0; text-align: left; font-size: 19px; }
+  .flags { display: flex; gap: 4px; } .flags .flag { width: 23px; height: 17px; } .stands { font-size: 15px; font-weight: 500; line-height: 1.1; color: var(--quiet); } [data-going=on] .stands { color: var(--ball); } [data-going=over] .stands { color: var(--chalk); }
+
+  /* The team sheet, as it is printed: the side in three columns, and the bench under it beside the ball. */
+  .ui:is([data-screen=lineup], [data-screen=reserves]) { background: rgba(6, 17, 11, .9); } .ui:is([data-screen=lineup], [data-screen=reserves]) .sheet { gap: 8px; } .ui:is([data-screen=lineup], [data-screen=reserves]) header :is(button, .options button) { min-height: 44px; }
+  .ui:is([data-screen=lineup], [data-screen=reserves]) .name { display: flex; align-items: center; gap: 12px; min-width: 0; font-size: 28px; } .name .flag { flex: none; width: 36px; height: 27px; } .name span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.15; }
+  .squad { flex: 1; min-height: 0; display: flex; flex-direction: column; touch-action: pan-y; overscroll-behavior: contain; } .people, .bench { display: grid; gap: 1px; } .people { flex: 1 0 auto; grid: repeat(var(--rows), minmax(44px, 1fr)) / auto-flow 1fr; border-radius: 4px; overflow: hidden; }
+  .between { flex: none; display: flex; align-items: center; gap: 14px; height: 24px; font-size: 14px; line-height: 1; white-space: nowrap; } .between b { font-size: 16px; } .between .hint { flex: 1; min-width: 0; color: var(--ball); overflow: hidden; text-overflow: ellipsis; line-height: 1.3; } .legend { display: flex; align-items: center; gap: 8px; color: var(--quiet); } .legend .rates { width: 26px; }
+  .bench { flex: none; grid: auto-flow 44px / repeat(4, 1fr); margin-right: 148px; border-radius: 4px; overflow: hidden; }
+  .person { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 44px; padding: 0 10px; border: 0; border-radius: 0; background: rgba(243, 246, 241, .07); text-align: left; font-size: 16px; line-height: 1; } .person > b { flex: none; width: 22px; font-size: 19px; text-align: right; font-variant-numeric: tabular-nums; }
+  .person > span { display: grid; grid-template-columns: 100%; gap: 3px; min-width: 0; flex: 1; } .person strong, .person small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.1; } .person small { color: var(--quiet); font-size: 13px; }
+  .rates { display: grid; gap: 4px; } .person > .rates { flex: none; width: 54px; gap: 4px; } .bench .person { gap: 7px; padding: 0 8px; } .bench .person > b { width: 20px; font-size: 17px; } .bench .person > .rates { width: 24px; } .bench strong { font-size: 15px; } .bench [data-long] strong { font-size: 13px; } .bench [data-long=very] strong { width: calc(100% + 31px); font-size: 11.5px; letter-spacing: -.2px; } .bench [data-long=very] > .rates { align-self: end; margin-bottom: 7px; gap: 2px; } .rates i { height: 4px; background: linear-gradient(currentColor, currentColor) 0 / var(--much) 100% no-repeat, var(--line); }
+  .person[aria-pressed=true], .person[aria-pressed=true]:active { background: var(--chalk); color: var(--turf); } .person[aria-pressed=true] small { color: inherit; } .person[aria-pressed=true] .rates i { background-color: rgba(11, 29, 20, .2); } .person:focus-visible { outline-offset: -3px; }
+  .people [data-long=very] strong { font-size: 15px; }
+  .person[data-now=changes] { box-shadow: inset 4px 0 var(--ball); } .person[data-now=changes] small { color: var(--ball); } .person[data-now=gone] { opacity: .5; } button:disabled { opacity: .42; }
+  .ui:is([data-screen=lineup], [data-screen=reserves]) .ball { bottom: max(12px, env(safe-area-inset-bottom)); width: 136px; height: 88px; font-size: 23px; }
+  /* On small screens the list scrolls, so the ball has a column to itself. */
+  @media (max-width: 800px), (max-height: 390px) { .squad { margin-right: 148px; } .bench { margin-right: 0; grid: auto-flow 44px / repeat(3, 1fr); } .person { gap: 7px; padding: 0 8px; } .person > b { width: 20px; font-size: 17px; } .person > .rates { width: 24px; } .person strong { font-size: 15px; } .person[data-long] strong { font-size: 13px; } .person[data-long=very] strong { width: calc(100% + 31px); font-size: 11.5px; letter-spacing: -.2px; } .person[data-long=very] > .rates { align-self: end; margin-bottom: 7px; gap: 2px; } .legend { display: none; } }
+
+  /* One tournament: how it stands on the left, the next match above the ball. */
+  .about { font-size: 18px; } .ui[data-screen=cup] { background: linear-gradient(90deg, rgba(6, 17, 11, .86) 0, rgba(6, 17, 11, .6) 50%, transparent 72%); }
+  .cup-side { --high: calc(100vh - 24px - 38px - 50px); gap: 8px; } .title { display: flex; align-items: baseline; gap: 12px; height: 30px; white-space: nowrap; } .title .name { font-size: 28px; } .title .stands { font-size: 16px; }
+  .cup-side .options button { padding: 0 4px; font-size: 16px; }
+  .standing { height: min(var(--high), var(--rows) * 34px); } .standing th, .standing td { padding: 0 4px; border: 0; text-align: center; font-size: 16px; line-height: 1; } .standing th { font-size: 14px; } .standing td:first-child { text-align: left; padding-left: 12px; width: 44%; font-weight: 700; } .standing td:last-child { font-weight: 700; }
+  .standing .flag, .half .flag { width: 22px; height: 16px; } .standing [data-us] { box-shadow: inset 4px 0 var(--you); } .standing .last td { border-bottom: 1px solid var(--quiet); }
+  .bracket, .rounds { display: flex; gap: 10px; height: var(--high); padding: 4px 8px 6px; } .column { flex: 1; min-width: 0; display: flex; flex-direction: column; } .head { font-size: 14px; color: var(--quiet); height: 20px; } .matches { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-around; }
+  .match { display: grid; } .bracket .match { border-left: 2px solid var(--line); } .half { display: flex; align-items: center; gap: 6px; height: min(17px, (100vh - 150px) / 18); padding: 0 4px 0 6px; font-size: 14px; line-height: 1; } .bracket .flag { width: 17px; height: 12px; } .half strong { margin-left: auto; font-variant-numeric: tabular-nums; }
+  .half[data-us] b { color: var(--you); } .half[data-out] { opacity: .62; } .named { display: grid; gap: 4px; } .named small { padding-left: 8px; } .bracket .named .match { min-height: 34px; }
+  .line { grid-template-columns: 1fr 1fr; } .line .half { height: min(26px, (100vh - 140px) / 12); font-size: 16px; } .line .half + .half { flex-direction: row-reverse; } .line .half + .half strong { margin: 0 auto 0 0; } .rounds .named { gap: 0; } .rounds .named small { padding-left: 6px; }
+  .next { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: calc(max(16px, env(safe-area-inset-bottom)) + 124px); width: 236px; display: grid; background: var(--glass); border-radius: 4px; overflow: hidden; } .next small { padding: 8px 12px; color: var(--quiet); } .next .team { min-height: 38px; }
+  [data-asks] { background: var(--bad); border-color: var(--bad); color: var(--turf); }
+  .result .score { height: 58px; justify-content: center; padding: 0; } .result .score b { font-size: 24px; padding: 0 14px; } .result .score strong { min-width: 72px; font-size: 42px; } .result .flag { width: 40px; height: 30px; }
+  .stat { display: grid; grid-template-columns: 124px 34px 1fr 34px; align-items: center; gap: 8px; height: min(31px, (100vh - 156px) / 9); padding-right: 8px; } .stat b { text-align: center; font-size: 18px; font-variant-numeric: tabular-nums; } .stat .way { width: 100%; } .stat .way i { margin-left: -7px; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<script type="module" src="main.js"></script>
+<script>
+  // A web component too old for the game's code cannot run main.js at all, so this part is written the old way.
+  window.addEventListener('load', function () {
+    if (window.__tl27) return;
+    var p = document.createElement('div');
+    p.className = 'ui'; p.setAttribute('data-screen', 'message');
+    p.innerHTML = '<p class="big">This phone\'s web component is too old. Update Android System WebView in the Play Store, then try again.</p>';
+    document.body.appendChild(p);
+  });
+</script>
+</body>
+</html>

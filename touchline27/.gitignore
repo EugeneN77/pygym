@@ -1,0 +1,7 @@
+node_modules/
+dist/
+out/
+pipeline/cache/
+*.jks
+*.keystore
+*.local.json

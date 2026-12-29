@@ -1,0 +1,35 @@
+{
+  "name": "touchline27",
+  "version": "0.7.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "build": "node scripts/build.mjs",
+    "serve": "node scripts/serve.mjs",
+    "assets": "tsx pipeline/run.ts",
+    "motion": "tsx pipeline/motion.ts",
+    "sheets": "tsx pipeline/sheets.ts",
+    "names": "tsx pipeline/names.ts",
+    "season": "tsx scripts/season.ts",
+    "versus": "tsx scripts/versus.ts",
+    "judge": "tsx scripts/judge.ts"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0",
+    "@fontsource/barlow": "6.0.1",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/three": "0.188.0",
+    "esbuild": "0.28.2",
+    "flag-icons": "^7.10.0",
+    "meshoptimizer": "1.3.0",
+    "sharp": "0.35.6",
+    "tsx": "4.23.16",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}

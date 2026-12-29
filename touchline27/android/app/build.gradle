@@ -1,0 +1,42 @@
+plugins { id 'com.android.application' }
+
+def keys = System.getenv('TL27_KEYS')
+
+// The web build goes into the APK as assets/www.
+def web = tasks.register('copyWeb', Sync) {
+    from rootProject.file('../dist')
+    into layout.buildDirectory.dir('web/www')
+}
+
+android {
+    namespace 'game.touchline.rugby27'
+    compileSdk 36
+    buildToolsVersion '36.0.0'
+
+    defaultConfig {
+        applicationId 'game.touchline.rugby27'
+        minSdk 26
+        targetSdk 36
+        versionCode 10
+        versionName '0.7.1'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    signingConfigs {
+        release {
+            if (keys) {
+                storeFile file("$keys/touchline27.jks")
+                storePassword file("$keys/touchline27-password.txt").text.trim()
+                keyAlias 'touchline27'
+                keyPassword storePassword
+            }
+        }
+    }
+    buildTypes { release { signingConfig signingConfigs.release; minifyEnabled false } }
+    sourceSets.main.assets.srcDir layout.buildDirectory.dir('web')
+    dependenciesInfo { includeInApk false; includeInBundle false }
+}
+
+tasks.named('preBuild') { dependsOn web }
