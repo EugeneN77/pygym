@@ -74,13 +74,14 @@ async function hiddenPointers() {
   check('no errors in the page', errors.length === 0, errors.join('\n')); await close();
 }
 
-async function fastScreen() {
-  const { page, errors, go, close } = await open(saved({}));
+/** Low has 30 pictures a second on Auto, and 60 for whoever asks for them. */
+async function fastScreen(fps, pictures) {
+  const { page, errors, go, close } = await open(saved({ fps }));
   // A screen of 120 pictures a second, however fast this computer is.
   await page.addInitScript(() => { let now = 0; window.shown = 0; window.requestAnimationFrame = f => setTimeout(() => { window.shown++; f(now += 1000 / 120); }, 0); });
   await go('?seed=7&pixels=20000'); await startMatch(page);
   const { drawn, shown, passed } = await page.evaluate(async () => { const { play } = window.__tl27, { draw } = play, s = play.session.match.state; let drawn = 0; play.draw = () => { drawn++; draw(); }; const from = window.shown, time = s.time; while (window.shown < from + 120) await new Promise(r => setTimeout(r, 5)); return { drawn, shown: window.shown - from, passed: s.time - time }; });
-  check('a screen of 120 Hz gets 60 pictures a second', Math.abs(drawn / shown - 0.5) < 0.03, `${drawn} of ${shown}`); check('and the match keeps its speed', Math.abs(passed - shown / 120) < 0.06, `${passed.toFixed(2)} s in ${(shown / 120).toFixed(2)} s`);
+  check(`a screen of 120 Hz gets ${pictures} pictures a second when ${fps} is chosen`, Math.abs(drawn / shown - pictures / 120) < 0.03, `${drawn} of ${shown}`); check('and the match keeps its speed', Math.abs(passed - shown / 120) < 0.06, `${passed.toFixed(2)} s in ${(shown / 120).toFixed(2)} s`);
   check('no errors in the page', errors.length === 0, errors.join('\n')); await close();
 }
 /** An opponent runs. The user steers with the left thumb, somebody far off, and picks another with the right one. */
@@ -96,4 +97,4 @@ async function picksChaser() {
   await page.evaluate(() => window.__tl27.advance(3)); const named = await now(); check('and their name is over their head', named.plate.startsWith(`${named.shirt} `), JSON.stringify(named));
   check('no errors in the page', errors.length === 0, errors.join('\n')); await close();
 }
-(async () => { await Promise.all([twoThumbs(), callWhileKicking(), picksChaser()]); await Promise.all([oneChoice(), hiddenPointers()]); await fastScreen(); finish(); })().catch(e => { console.error(e); process.exit(1); });
+(async () => { await Promise.all([twoThumbs(), callWhileKicking(), picksChaser()]); await Promise.all([oneChoice(), hiddenPointers()]); await fastScreen(60, 60); await fastScreen('auto', 30); finish(); })().catch(e => { console.error(e); process.exit(1); });
