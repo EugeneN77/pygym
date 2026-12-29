@@ -37,7 +37,7 @@ export function createWear(count: number, { wet, turf }: { /** 0 dry, 1 soaked. 
     switch (e.type) {
       case 'join': tear(players[e.player].x, players[e.player].z, TORN.join); return;
       case 'grounded': tear(e.x, e.z, TORN.land); return;
-      case 'try': tear(e.x, e.z, e.how === 'dive' ? TORN.dive : TORN.land, e.how === 'dive' ? 0.9 : 0.6); return;
+      case 'try': if (e.how !== 'given') tear(e.x, e.z, e.how === 'dive' ? TORN.dive : TORN.land, e.how === 'dive' ? 0.9 : 0.6); return;
       case 'evade': if (e.how !== 'fend') tear(players[e.player].x, players[e.player].z, TORN.turn, 0.4); return;
       case 'setPiece': if (setPiece?.places === 'pack') { for (const i of setPiece.who) tear(players[i].x, players[i].z, TORN.pack, 0.7); return; }
         if (e.kind === 'scrum') for (let side = -1; side <= 1; side++) for (const way of [-1, 1]) tear(e.x + side * 0.6, e.z + way * 0.8, TORN.scrum); return;

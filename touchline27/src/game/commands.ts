@@ -43,7 +43,7 @@ export function commandFor(e: SimEvent, right: boolean, slow: boolean): Command 
     case 'miss': return MISS;
     case 'evade': return EVADES[e.side][e.how];
     case 'dig': return DIG;
-    case 'try': return e.how === 'tackled' ? null : TRIES[e.how];
+    case 'try': return e.how === 'tackled' || e.how === 'given' ? null : TRIES[e.how];
     default: return null;
   }
 }

@@ -204,7 +204,7 @@ export function holdingOn({ support }: { support: boolean }, n = 500): number {
 }
 /** A penalty for the user's side, or for the other one, so far from the posts. */
 export function penaltyAt(x: number, z: number, team: 0 | 1 = 0, more: Partial<MatchSetup> = {}): Match {
-  const m = openPlayWith({}, { ...XV, ...more }), { state } = m; state.lastPlay = false; award(state, team, x, z, shirt(state, other(team), 5).id, 'holdingOn'); playUntil(m, s => s.phase === 'penalty' && !s.next, 3); return m;
+  const m = openPlayWith({}, { ...XV, ...more }), { state } = m; state.lastPlay = false; award(state, team, x, z, shirt(state, other(team), more.format === 'sevens' ? 12 : 5).id, 'holdingOn'); playUntil(m, s => s.phase === 'penalty' && !s.next, 3); return m;
 }
 export function penaltyButtons({ far, after = 0.5 }: { far: number; after?: number }): string[] {
   const m = penaltyAt(0, -50 + far); play(m, after); const { left, right, main } = m.buttons(); return [left, right, main].filter(b => b?.enabled).map(b => b!.id);

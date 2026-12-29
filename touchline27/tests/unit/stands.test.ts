@@ -21,7 +21,7 @@ test('a good conversion is for the kicker\'s team, a miss for the other', () => 
   for (const [good, team] of [[true, 0], [false, 1]] as const) expect(after(given({ phase: 'conversion' }), [{ type: 'conversion', player: 2, good }]).calls).toMatchObject([{ kind: 'kick', team, x: 0, z: -50 }]);
 });
 test('only a big hit gets the crowd going, and not twice in a row', () => {
-  const hit = (speed: number): SimEvent => ({ type: 'hit', carrier: 3, tackler: 10, hit: 'hitFrontWaist', speed }), state = open(0, 0);
+  const hit = (speed: number): SimEvent => ({ type: 'hit', carrier: 3, tackler: 10, hit: 'hitFrontWaist', speed, high: false }), state = open(0, 0);
   expect(after(state, [hit(4)]).calls).toEqual([]); expect(after(state, [hit(8), hit(9)]).calls).toMatchObject([{ kind: 'hit', team: 1, x: state.players[3].x }]);
 });
 test('a 50:22 is cheered by the side that kicked it, and a ball held up by the side that kept it off the turf', () => {

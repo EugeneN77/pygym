@@ -5,6 +5,7 @@ import { chooseHit, chooseSecond, HITS, paceAfterHit, SLIDE, type HitId } from '
 import { clamp, hypot, smooth, wrapAngle } from '../core/math';
 import { between, chance, emit, enter, lawsOf, STEP, skillOf } from './flow';
 import { ballGone } from './kicking';
+import { wasHigh } from './review';
 import { enterRuck } from './ruck';
 import type { Hold, MatchState, PlayerState } from './types';
 
@@ -89,12 +90,12 @@ function begin(state: MatchState, p: PlayerState, c: PlayerState): void {
     offloaded: state.pass !== null, quality: clamp(0.4 + 0.01 * (p.tackle - 70) + (HITS[hit].side === 'front' ? 0.15 : 0), 0, 1),
   };
   seize(c); seize(p); state.power = 0; state.kick = null; state.aiming = null; state.meter = null; state.stats.tackles[p.team]++;
-  emit(state, { type: 'hit', carrier: c.id, tackler: p.id, hit, speed }); enter(state, 'tackle');
+  emit(state, { type: 'hit', carrier: c.id, tackler: p.id, hit, speed, high: HITS[hit].height === 'chest' && wasHigh(state, state.hold) }); enter(state, 'tackle');
 }
 function join(state: MatchState, hold: Hold, p: PlayerState, c: PlayerState): boolean {
   const hit = hitOf(state, p, c, hold.hit); if (!hit) return false;
   hold.second = p.id; hold.secondHit = hit; hold.joined = hold.time; hold.secondFrom = seenBy(c, p); hold.quality = Math.min(1, hold.quality + 0.3); seize(p);
-  emit(state, { type: 'hit', carrier: c.id, tackler: p.id, hit, speed: hypot(c.vx, c.vz) });
+  emit(state, { type: 'hit', carrier: c.id, tackler: p.id, hit, speed: hypot(c.vx, c.vz), high: false });
   return true;
 }
 function seize(p: PlayerState): void { p.mode = 'held'; p.act = null; p.busy = p.plant = p.dodge = 0; }

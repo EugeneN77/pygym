@@ -6,17 +6,17 @@ import { choiceOf } from './ai/kicker';
 import { dir, emit, holderOf, other, shirt, STEP } from './flow';
 import { kickOut } from './kicking';
 import { goOnWith, halt, lineUp } from './restarts';
-import type { MatchState, PlayerState, Team } from './types';
+import type { MatchState, Offence, PlayerState, Team } from './types';
 
 export type Choice = 'tap' | 'touch' | 'posts';
 const KINDS = { tap: 'penaltyTap', touch: 'penaltyTouch', posts: 'shot' } as const;
 const LONG = PITCH.halfLength - rules.fiveMetres;
 
-/** The side `team` gets a penalty there, for what `player` of the other side has done. */
-export function award(state: MatchState, team: Team, x: number, z: number, player: number, why: 'holdingOn'): void {
+/** The side `team` gets a penalty there, for what `player` of the other side has done. After a review play has stopped already. */
+export function award(state: MatchState, team: Team, x: number, z: number, player: number, why: Offence, pause = penalties.pause): void {
   state.penalty = { team, x: clamp(x, 1 - PITCH.halfWidth, PITCH.halfWidth - 1), z: clamp(z, -LONG, LONG), left: penalties.time }; state.stats.conceded[other(team)]++;
-  halt(state); emit(state, { type: 'penalty', team, why, player });
-  goOnWith(state, { kind: 'penalty', team, x: state.penalty.x, z: state.penalty.z, in: penalties.pause });
+  if (state.phase !== 'review') halt(state); emit(state, { type: 'penalty', team, why, player });
+  goOnWith(state, { kind: 'penalty', team, x: state.penalty.x, z: state.penalty.z, in: pause });
 }
 
 /** Metres from the mark to the middle of the posts. */

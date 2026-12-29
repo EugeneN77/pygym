@@ -6,20 +6,20 @@ import { buttonsOf } from '../sim/buttons';
 import { ends, lawsOf, sudden } from '../sim/flow';
 import { GREEN, pointerOf } from '../sim/contest';
 import { inTime } from '../sim/selection';
-import type { Match, MatchState, Phase, PieceKind, SimEvent, SquadPlayer, Team } from '../sim/types';
+import type { Match, MatchState, Offence, Phase, PieceKind, SimEvent, SquadPlayer, Team } from '../sim/types';
 import { opponentOf } from '../sim/squads';
 import { el } from './theme';
 
 const PIECES: Record<PieceKind, string> = { kickOff: 'Kick-off', dropOut: '22 drop-out', goalDropOut: 'Goal line drop-out', freeKick: 'Free kick', lineout: 'Lineout', scrum: 'Scrum', penalty: 'Penalty', penaltyTap: 'Tap', penaltyTouch: 'Kick to touch', shot: 'Kick at goal' };
-const OFFENCES = { holdingOn: 'Holding on' } as const;
-const PHASES: Partial<Record<Phase, string>> = { lineout: 'Lineout', scrum: 'Scrum', tap: 'Tap and go', try: 'Try', conversion: 'Conversion', penalty: 'Penalty', shot: 'Kick at goal' };
+const OFFENCES: Record<Offence, string> = { holdingOn: 'Holding on', highTackle: 'High tackle' };
+const PHASES: Partial<Record<Phase, string>> = { lineout: 'Lineout', scrum: 'Scrum', tap: 'Tap and go', try: 'Try', conversion: 'Conversion', penalty: 'Penalty', shot: 'Kick at goal', review: 'TMO review' };
 
 /** The line under the score. The distance is what the side with the ball still has to go. */
 export function statusLine(state: MatchState): string {
   const { phase, restart } = state;
   if (phase === 'halfTime') return state.half === 1 ? 'Half-time' : 'Extra time';
   if (phase === 'fullTime') return 'Full time';
-  if (state.lastPlay) return 'Last play';
+  if (state.lastPlay && phase !== 'review') return 'Last play';
   const half = state.half === 1 ? '1st half' : state.half === 2 ? '2nd half' : sudden(state) ? 'Next score wins' : 'Extra time', what = phase === 'restart' ? PIECES[restart?.kind ?? 'kickOff'] : PHASES[phase];
   if (what) return `${half} · ${what}`;
   const far = PITCH.halfLength + state.ball.z * (state.attacking === 0 ? 1 : -1);

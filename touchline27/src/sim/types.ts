@@ -4,6 +4,7 @@
  */
 import type { Format } from '../config/laws';
 import type { Difficulty } from '../config/skill';
+import type { Question } from '../config/tmo';
 import type { HitId } from '../core/hits';
 import type { KickKind } from '../core/kickPath';
 import type { Stream } from '../core/rng';
@@ -34,11 +35,11 @@ export interface MatchSetup {
 export type Press = 'main' | 'left' | 'right' | 'read' | 'skipL' | 'skipR';
 export type Input = { x: number; y: number } & Record<Press, boolean>;
 
-export type ButtonId = 'kickOff' | 'passL' | 'passR' | 'skipL' | 'skipR' | 'kick' | 'offloadL' | 'offloadR' | 'tackle' | 'intercept' | 'catch' | 'secure' | 'steal' | 'convert' | 'drive' | 'jump' | 'penaltyTap' | 'penaltyTouch' | 'penaltyPosts' | 'shoot' | 'dropGoal' | 'shootDrop' | 'kickOut';
+export type ButtonId = 'kickOff' | 'passL' | 'passR' | 'skipL' | 'skipR' | 'kick' | 'offloadL' | 'offloadR' | 'tackle' | 'intercept' | 'catch' | 'secure' | 'steal' | 'convert' | 'drive' | 'jump' | 'penaltyTap' | 'penaltyTouch' | 'penaltyPosts' | 'shoot' | 'dropGoal' | 'shootDrop' | 'kickOut' | 'skipReview';
 export interface Slot { id: ButtonId; enabled: boolean }
 export type Buttons = Record<Press, Slot | null>;
 
-export type Phase = 'restart' | 'open' | 'tackle' | 'ruck' | 'lineout' | 'scrum' | 'tap' | 'penalty' | 'try' | 'conversion' | 'shot' | 'halfTime' | 'fullTime';
+export type Phase = 'restart' | 'open' | 'tackle' | 'ruck' | 'lineout' | 'scrum' | 'tap' | 'penalty' | 'try' | 'conversion' | 'shot' | 'review' | 'halfTime' | 'fullTime';
 
 export interface SquadPlayer { shirt: number; name: string; build: number; pace: number; tackle: number; punt: number; goal: number }
 
@@ -194,13 +195,34 @@ export interface Scored { player: number; team: Team; x: number; z: number; in: 
 
 export interface Restart { kind: Exclude<PieceKind, 'lineout' | 'scrum'>; team: Team; x: number; z: number }
 
+/** What a side is penalised for. */
+export type Offence = 'holdingOn' | 'highTackle';
+/** A tackle that the referee is not happy with: who tackled whom, whether it was high, when and where, and seconds until the whistle. */
+export interface Foul { tackler: number; carrier: number; high: boolean; at: number; x: number; z: number; in: number }
+/** What the TMO looks at, from the whistle until the decision has been told. */
+export interface Review {
+  what: Question;
+  /** Who did it, or who scored, and the other one who had to do with it: the carrier, or the tackler, or whoever has their hands on the ball. */
+  player: number; other: number;
+  /** Who gets something if it stands, and where. */
+  team: Team; x: number; z: number;
+  /** When it happened, in the time of the match. */
+  at: number;
+  /** Whether it stands, which is so from the start. */
+  upheld: boolean;
+  /** Seconds since the whistle, and whether the decision has been told. */
+  time: number; told: boolean;
+  /** What play goes on with if it does not stand. */
+  after: Next;
+}
+
 /** A penalty until it is used up: where the mark is, and seconds left to choose. */
 export interface Penalty { team: Team; x: number; z: number; left: number }
 /** A kick at goal, from the moment everybody is in place until it is over or past the posts: where the ball is struck, and what it is worth. */
 export interface Shot { team: Team; kicker: number; x: number; z: number; points: 2 | 3 }
 
 export type StatName = 'passes' | 'offloads' | 'tackles' | 'kicks' | 'interceptions' | 'tries' | 'conversions' | 'penalties' | 'dropGoals' | 'conceded';
-export type StreamName = 'pass' | 'tackle' | 'ruck' | 'kick' | 'setPiece' | 'attack' | 'defence';
+export type StreamName = 'pass' | 'tackle' | 'ruck' | 'kick' | 'setPiece' | 'attack' | 'defence' | 'review';
 
 export interface MatchState {
   readonly setup: MatchSetup;
@@ -260,6 +282,10 @@ export interface MatchState {
   scored: Scored | null;
   shot: Shot | null;
   penalty: Penalty | null;
+  /** A tackle for which the whistle is about to go. */
+  foul: Foul | null;
+  /** What the TMO looks at, and when the last of that was over, −1 before the first. */
+  review: Review | null; reviewed: number;
   /** A carrier with the pointer of a drop goal running, and seconds left. */
   aiming: { player: number; left: number } | null;
   /** The pointer of a kick at goal from −1 to 1, how far from the middle of the posts that is at the moment and at most, metres, and the time left. */
@@ -290,7 +316,8 @@ export type SimEvent =
   | { type: 'gather'; player: number; how: 'pickUp' | 'dive' | 'steal'; in: number }
   /** Somebody goes for a pass, and would have a hand on it in this many seconds. Whether they do, `turnover` tells. */
   | { type: 'intercept'; player: number; in: number }
-  | { type: 'hit'; carrier: number; tackler: number; hit: HitId; speed: number }
+  /** `high` is around the neck. */
+  | { type: 'hit'; carrier: number; tackler: number; hit: HitId; speed: number; high: boolean }
   | { type: 'miss'; player: number }
   | { type: 'grounded'; player: number; x: number; z: number }
   /** Somebody who is down begins to rise, and is free in this many seconds. */
@@ -308,10 +335,13 @@ export type SimEvent =
   | { type: 'heldUp'; player: number }
   | { type: 'fiftyTwentyTwo'; team: Team }
   | { type: 'contest'; team: Team; well: boolean }
-  | { type: 'penalty'; team: Team; why: 'holdingOn'; player: number }
+  | { type: 'penalty'; team: Team; why: Offence; player: number }
+  /** The referee calls for the TMO, and later tells what they have seen: whether it stands, who has the ball after it, and whom it is about. */
+  | { type: 'review'; what: Question; player: number; other: number }
+  | { type: 'verdict'; what: Question; upheld: boolean; team: Team; player: number }
   /** Everybody has been moved to their places in this step. */
   | { type: 'setPiece'; kind: PieceKind | 'conversion'; team: Team; x: number; z: number }
-  | { type: 'try'; player: number; x: number; z: number; how: 'dive' | 'touchDown' | 'tackled'; in: number }
+  | { type: 'try'; player: number; x: number; z: number; how: 'dive' | 'touchDown' | 'tackled' | 'given'; in: number }
   | { type: 'conversion'; player: number; good: boolean }
   | { type: 'shot'; player: number; good: boolean; points: 3 }
   | { type: 'dropGoal'; player: number; good: boolean };

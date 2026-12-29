@@ -84,7 +84,7 @@ function answers(e: SimEvent): { player: number; moves: RegExp } | null {
     case 'evade': return { player: e.player, moves: new RegExp(`^${e.how}`) };
     case 'join': return { player: e.player, moves: new RegExp(`^${HOLDS[e.hold][e.slot].move}`) };
     case 'dig': return { player: e.player, moves: /^digPass/ };
-    case 'try': return e.how === 'tackled' ? null : { player: e.player, moves: e.how === 'dive' ? /^diveScore/ : /^touchDown/ };
+    case 'try': return e.how === 'tackled' || e.how === 'given' ? null : { player: e.player, moves: e.how === 'dive' ? /^diveScore/ : /^touchDown/ };
     default: return null;
   }
 }

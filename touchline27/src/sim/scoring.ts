@@ -22,13 +22,18 @@ export const isGood = (error: number): boolean => Math.abs(error) <= rules.goalW
 /** The carrier is over the line. The points count at once, the ball is on the turf a moment later. */
 export function scoreTry(state: MatchState, p: PlayerState): void {
   const speed = hypot(p.vx, p.vz), tackled = p.mode === 'held' || p.mode === 'down', how = tackled ? 'tackled' : speed > scoring.dives || chased(state, p) ? 'dive' : 'touchDown';
-  const wait = how === 'dive' ? timing.dive : how === 'touchDown' ? timing.touchDown : timing.fallAfter;
-  state.score[p.team] += rules.tryPoints; state.stats.tries[p.team]++; state.attacking = p.team;
+  const wait = how === 'dive' ? timing.dive : how === 'touchDown' ? timing.touchDown : timing.fallAfter; count(state, p);
   state.pass = null; state.kick = null; state.take = null; state.landing = null; state.queued = null; state.power = 0;
   if (!tackled) { p.mode = 'busy'; p.act = 'ground'; p.busy = rules.tryPause; p.dodge = p.plant = 0; }
   state.scored = { player: p.id, team: p.team, x: p.x, z: p.z, in: wait };
   enter(state, 'try'); emit(state, { type: 'whistle', why: 'try' }); emit(state, { type: 'try', player: p.id, x: p.x + p.vx * wait * 0.75, z: p.z + p.vz * wait * 0.75, how, in: wait });
 }
+/** The TMO has seen it grounded there. Everybody is on their feet again by now. */
+export function giveTry(state: MatchState, p: PlayerState, x: number, z: number): void {
+  count(state, p); state.scored = { player: p.id, team: p.team, x, z, in: 0 };
+  enter(state, 'try'); emit(state, { type: 'whistle', why: 'try' }); emit(state, { type: 'try', player: p.id, x: p.x, z: p.z, how: 'given', in: 0 });
+}
+function count(state: MatchState, { team }: PlayerState): void { state.score[team] += rules.tryPoints; state.stats.tries[team]++; state.attacking = team; state.foul = null; }
 function chased(state: MatchState, p: PlayerState): boolean {
   for (const q of state.players) if (q.team !== p.team && hypot(q.x - p.x, q.z - p.z) < scoring.near) return true;
   return false;

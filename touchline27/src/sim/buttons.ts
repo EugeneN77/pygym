@@ -10,6 +10,7 @@ import { canRun } from './movement';
 import { pass, receiverOn, tryIntercept } from './passing';
 import { canChoose, choose } from './penalty';
 import { canStart } from './restarts';
+import { canSkip, skipReview } from './review';
 import { canCommit, commit } from './ruck';
 import { canShoot, shoot } from './scoring';
 import { lunge } from './tackling';
@@ -21,6 +22,7 @@ const slot = (id: ButtonId, enabled = true): Slot => ({ id, enabled });
 /** The buttons as they are now. Null where there is none. */
 export function buttonsOf(state: MatchState): Buttons {
   const none: Buttons = { main: null, left: null, right: null, read: null, skipL: null, skipR: null }, ours = state.attacking === 0, { ball } = state, rested = state.turnedFor >= control.rests;
+  if (state.review) return { ...none, main: state.review.told ? null : slot('skipReview', canSkip(state)) };
   if (state.phase === 'tackle' && ours && state.hold) {
     const can = !state.hold.offloaded && !state.pass;
     return { ...none, left: slot('offloadL', can && receiverOn(state, 'L') >= 0), right: slot('offloadR', can && receiverOn(state, 'R') >= 0) };
@@ -59,6 +61,7 @@ function press(state: MatchState, id: ButtonId): void {
     case 'penaltyTap': choose(state, 'tap'); return;
     case 'penaltyTouch': choose(state, 'touch'); return;
     case 'penaltyPosts': choose(state, 'posts'); return;
+    case 'skipReview': skipReview(state); return;
     case 'drive': case 'jump': tapContest(state); return;
     case 'catch': callCatch(state); return;
     case 'secure': case 'steal': commit(state, 0); return;

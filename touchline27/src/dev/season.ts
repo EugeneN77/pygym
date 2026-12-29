@@ -15,6 +15,8 @@ export interface Tally {
   rucks: number; kept: number; hits: number; misses: number; offloads: number; interceptions: number;
   /** Only in Fifteens. */
   lineouts: number; scrums: number; penalties: number; penaltyGoals: number; dropGoals: number; knockOns: number; heldUp: number; fifties: number;
+  /** High tackles that were punished, and reviews. */
+  highs: number; reviews: number;
 }
 
 /** Watches every step of a match. Throws with the seed, the time and what is wrong. */
@@ -48,7 +50,7 @@ export function checkInvariants(match: Match, thumbs?: (m: Match) => Partial<Inp
 /** Plays one match and counts. */
 export function playSeason(setup: MatchSetup, thumbs?: (m: Match) => Partial<Input>): Tally {
   const match = createMatch(setup), { state } = match, check = watch(match);
-  const t: Tally = { minutes: setup.minutes, seconds: 0, points: [0, 0], tries: [0, 0], conversions: 0, attempts: 0, passes: [0, 0], kicks: 0, possessions: 0, phases: 0, rucks: 0, kept: 0, hits: 0, misses: 0, offloads: 0, interceptions: 0, lineouts: 0, scrums: 0, penalties: 0, penaltyGoals: 0, dropGoals: 0, knockOns: 0, heldUp: 0, fifties: 0 };
+  const t: Tally = { minutes: setup.minutes, seconds: 0, points: [0, 0], tries: [0, 0], conversions: 0, attempts: 0, passes: [0, 0], kicks: 0, possessions: 0, phases: 0, rucks: 0, kept: 0, hits: 0, misses: 0, offloads: 0, interceptions: 0, lineouts: 0, scrums: 0, penalties: 0, penaltyGoals: 0, dropGoals: 0, knockOns: 0, heldUp: 0, fifties: 0, highs: 0, reviews: 0 };
   let had = -1, rucked = -1;
   while (state.phase !== 'fullTime') {
     match.step({ ...IDLE, ...thumbs?.(match) }); check();
@@ -67,6 +69,8 @@ export function playSeason(setup: MatchSetup, thumbs?: (m: Match) => Partial<Inp
       case 'knockOn': t.knockOns++; break;
       case 'heldUp': t.heldUp++; break;
       case 'fiftyTwentyTwo': t.fifties++; break;
+      case 'penalty': if (e.why === 'highTackle') t.highs++; break;
+      case 'review': t.reviews++; break;
     }
   }
   const { stats, score } = state, sum = ([a, b]: [number, number]): number => a + b;
@@ -83,7 +87,7 @@ export function shapeOf(all: Tally[], format: Format = 'sevens'): Line[] {
     return [
       some('points in total', t => t.points[0] + t.points[1], 35, 75), some('tries, first side', t => t.tries[0], 2, 6), some('tries, second side', t => t.tries[1], 2, 6),
       line('decided games won by the first side', wins(0) / decided, 0.4, 0.6, true), line('draws', 1 - decided / n, 0, 0.25, true),
-      some('lineouts', t => t.lineouts, 12, 35), some('scrums', t => t.scrums, 5, 20), some('penalties', t => t.penalties, 5, 25), some('kicks in play', t => t.kicks, 25, 90),
+      some('lineouts', t => t.lineouts, 12, 35), some('scrums', t => t.scrums, 5, 20), some('penalties in rucks', t => t.penalties - t.highs, 5, 25), line('reviews in ten minutes', mean(t => t.reviews * 10 / t.minutes), 1, 3.5), some('kicks in play', t => t.kicks, 25, 90),
       line('rucks kept', mean(t => t.kept) / mean(t => t.rucks), 0.85, 0.98, true), line('conversions good', mean(t => t.conversions) / mean(t => t.attempts), 0.55, 0.9, true),
       line('real time against playing time, longest', Math.max(...all.map(t => t.seconds / (t.minutes * 60))), 1, 4),
       line('phases a possession', mean(t => t.phases) / mean(t => t.possessions), 0, 99), line('tackles made', mean(t => t.hits) / mean(t => t.hits + t.misses), 0, 1, true),
@@ -94,7 +98,7 @@ export function shapeOf(all: Tally[], format: Format = 'sevens'): Line[] {
     line('points in total', mean(t => t.points[0] + t.points[1]), 25, 55), line('tries, first side', mean(t => t.tries[0]), 1.8, 4.5), line('tries, second side', mean(t => t.tries[1]), 1.8, 4.5),
     line('decided games won by the first side', wins(0) / decided, 0.4, 0.6, true), line('draws', 1 - decided / n, 0, 0.15, true),
     line('phases a possession', mean(t => t.phases) / mean(t => t.possessions), 1.2, 4), line('passes a team in 2 minutes', mean(t => (t.passes[0] + t.passes[1]) / t.minutes), 4, 20),
-    line('conversions good', mean(t => t.conversions) / mean(t => t.attempts), 0.45, 0.8, true), line('kicks in play a match', mean(t => t.kicks), 1, 20),
+    line('conversions good', mean(t => t.conversions) / mean(t => t.attempts), 0.45, 0.8, true), line('kicks in play a match', mean(t => t.kicks), 1, 20), line('reviews in two minutes', mean(t => t.reviews * 2 / t.minutes), 0.25, 0.9),
     line('real time against playing time, longest', Math.max(...all.map(t => t.seconds / (t.minutes * 60))), 1, 4),
     line('rucks kept', mean(t => t.kept) / mean(t => t.rucks), 0, 1, true), line('tackles made', mean(t => t.hits) / mean(t => t.hits + t.misses), 0, 1, true),
     line('offloads a match', mean(t => t.offloads), 0, 99), line('interceptions a match', mean(t => t.interceptions), 0, 99),

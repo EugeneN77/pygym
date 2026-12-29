@@ -1,0 +1,53 @@
+import { defineConfig } from './define';
+
+/** What the TMO can be asked: whether a tackle was high, whether a try was one, and whether somebody held on to the ball. */
+export type Question = 'highTackle' | 'grounding' | 'holdingOn';
+
+/** Reviews. Seconds, shares. */
+export const tmo = defineConfig('tmo', {
+  /** Share of tackles around the chest that the referee wants to see again, and of those that were high. */
+  suspects: 0.42, high: 0.65,
+  /** Share of carriers brought down over the line whose try is in doubt, and of those in Sevens who had not got it down. In Fifteens the laws of the full game say how many are held up. */
+  doubts: 0.6, heldUpSevens: 0.3,
+  /** Share of penalties for holding on that are looked at again, and of those that do not stand. */
+  checks: 0.3, overturned: 0.35,
+  /** So much time lies between two reviews, or this share of a long match, and before the first. */
+  apart: 60, share: 0.08, first: 12,
+  /** From a tackle until the whistle for it. */
+  whistle: 0.9,
+  /** How long the referee calls for the pictures, and how long the decision is told. Between them is the replay. */
+  call: 2.2, verdict: 2.6,
+  /** A press of Skip counts from then on, for those whose thumb is still at work, and play goes on so soon after the decision. */
+  settles: 0.7, after: 0.25,
+}, {
+  suspects: [0, 1], high: [0, 1], doubts: [0, 1], heldUpSevens: [0, 1], checks: [0, 1], overturned: [0, 1], apart: [0, 600], share: [0, 0.5], first: [0, 120], whistle: [0.2, 3], call: [0.5, 5], verdict: [0.5, 6], settles: [0, 2], after: [0, 3],
+});
+
+/** One look at what happened, in seconds from the moment that matters: from when to when, how fast compared with what it was, how long the last picture stands, and how long it takes to run back to the next look. */
+export interface Look { readonly from: number; readonly to: number; readonly speed: number; readonly stands: number; readonly back: number }
+const look = (from: number, to: number, speed: number, stands: number, back = 0): Look => Object.freeze({ from, to, speed, stands, back });
+/** The whole of it first, and then closer and slower. */
+export const SHOTS: Readonly<Record<Question, readonly [Look, Look]>> = Object.freeze({
+  highTackle: [look(-1.4, 0.7, 0.45, 0, 0.6), look(-0.5, 0, 0.2, 1.4)],
+  grounding: [look(-1.6, 0.4, 0.45, 0, 0.6), look(-0.55, 0, 0.2, 1.4)],
+  holdingOn: [look(-1.7, 0.2, 0.45, 0, 0.6), look(-0.5, 0, 0.2, 1.4)],
+});
+const runs = ({ from, to, speed }: Look): number => (to - from) / speed;
+/** Seconds that the whole replay takes. */
+export const lengthOf = (what: Question): number => SHOTS[what].reduce((s, l) => s + runs(l) + l.stands + l.back, 0);
+export interface Playback {
+  /** Which look it is, and which moment it shows, in seconds from the one that matters. */
+  shot: 0 | 1; time: number;
+  /** The picture stands still. Otherwise how fast it runs, below nought while it runs back. */
+  frozen: boolean; speed: number;
+  /** How far along the whole of it that moment is, 0 to 1. */
+  share: number;
+}
+/** What a replay shows `t` seconds after it began. */
+export function playbackOf(what: Question, t: number, out: Playback = { shot: 0, time: 0, frozen: false, speed: 0, share: 0 }): Playback {
+  const [first, second] = SHOTS[what], ends = runs(first), again = ends + first.stands + first.back, back = (second.from - first.to) / first.back; t = Math.max(0, t);
+  if (t < ends) { out.shot = 0; out.time = first.from + t * first.speed; out.speed = first.speed; }
+  else if (t < again) { out.shot = 0; out.time = first.to + Math.max(0, t - ends - first.stands) * back; out.speed = back; }
+  else { out.shot = 1; out.time = Math.min(second.to, second.from + (t - again) * second.speed); out.speed = out.time < second.to ? second.speed : 0; }
+  out.frozen = out.speed === 0; out.share = (out.time - first.from) / (first.to - first.from); return out;
+}

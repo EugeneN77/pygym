@@ -41,6 +41,6 @@ test('G drops at goal like F, and every button of the full game has a name', () 
   expect(['drive', 'jump', 'penaltyTap', 'penaltyTouch', 'penaltyPosts', 'dropGoal', 'shootDrop', 'shoot', 'kickOut'].map(id => LABELS[id as keyof typeof LABELS])).toEqual(['Drive', 'Jump', 'Tap', 'Touch', 'Posts', 'Drop goal', 'Shoot', 'Shoot', 'Kick out']);
 });
 test('the phone taps back for the own hits and kicks, and for a well timed tap', () => {
-  const hit: SimEvent = { type: 'hit', carrier: 3, tackler: 18, hit: 'hitFrontWaist', speed: 5 }; expect(tapFor(hit, 3)).toBe('tackle'); expect(tapFor(hit, 18)).toBe('tackle'); expect(tapFor(hit, 4)).toBeNull();
+  const hit: SimEvent = { type: 'hit', carrier: 3, tackler: 18, hit: 'hitFrontWaist', speed: 5, high: false }; expect(tapFor(hit, 3)).toBe('tackle'); expect(tapFor(hit, 18)).toBe('tackle'); expect(tapFor(hit, 4)).toBeNull();
   expect(tapFor({ type: 'launch', player: 9, kick: 'punt' }, 9)).toBe('kick'); expect(tapFor({ type: 'contest', team: 0, well: true }, 5)).toBe('kick'); expect(tapFor({ type: 'contest', team: 0, well: false }, 5)).toBeNull();
 });

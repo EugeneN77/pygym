@@ -7,6 +7,7 @@ import { startKick } from './kicking';
 import { stand } from './movement';
 import { AWAITS, KICKS, RECEIVES, TAPS, type Places } from './places';
 import { lineUpShot, scoreTry } from './scoring';
+import { callFoul, inDoubt } from './review';
 import { formLineout, formScrum } from './setPieces';
 import type { MatchState, Next, Phase, PieceKind, PlayerState, Stoppage, Team } from './types';
 
@@ -26,8 +27,10 @@ export function halt(state: MatchState): void {
   emit(state, { type: 'whistle', why: 'stoppage' });
 }
 
-/** Play has stopped. Chooses what comes next, from where the ball is and who had it last. */
-export function stoppage(state: MatchState, why: Stoppage): void {
+/** Play has stopped. */
+export function stoppage(state: MatchState, why: Stoppage): void { const next = nextAfter(state, why); halt(state); goOnWith(state, next); }
+/** What comes next, from where the ball is and who had it last. */
+export function nextAfter(state: MatchState, why: Stoppage): Next {
   const { ball, players, kick, dropped } = state, { full } = lawsOf(state), holder = holderOf(state), at = holder ?? ball, last = holder ?? players[ball.last], from: Team = last.team;
   let next: Next;
   if (why === 'touch') {
@@ -46,10 +49,11 @@ export function stoppage(state: MatchState, why: Stoppage): void {
       ? scrumAt(other(defends), at.x, line * PITCH.halfLength)
       : { kind: short ? 'goalDropOut' : 'dropOut', team: defends, x: 0, z: line * (short ? PITCH.halfLength : PITCH.twentyTwo), in: pieces.pause };
   }
-  halt(state); goOnWith(state, next);
+  return next;
 }
-/** What play goes on with, if there is time for it. */
+/** What play goes on with, if there is time for it, and once a tackle has been looked at for which the whistle was about to go. */
 export function goOnWith(state: MatchState, next: Next): void {
+  if (state.foul && callFoul(state, state.foul, next)) return;
   const { phase } = state;
   endPlay(state);
   if (state.phase !== phase) return;
@@ -65,7 +69,7 @@ export function form(state: MatchState, team: Team, places: Places, x: number, z
   const wide = PITCH.halfWidth - 1; let left = -wide, right = wide;
   for (const [a, f] of at) { least = Math.min(least, -f); most = Math.max(most, -f); left = Math.min(left, x - a * d); right = Math.max(right, x - a * d); }
   // Near their own line there is less room behind them, and nobody has to go further back than that line for the first of them.
-  const { full } = lawsOf(state), moves = full ? wide - right - (left + wide) : 0, tight = full && most > room, first = Math.min(least, Math.max(0, line + 0.2));
+  const moves = wide - right - (left + wide), tight = most > room, first = Math.min(least, Math.max(0, line + 0.2));
   for (const p of state.players) if (p.team === team) {
     const [a, f] = at[p.id - from], back = tight ? first + (-f - least) * (room - first) / (most - least) : -f;
     stand(p, clamp(x - a * d + (a || f ? moves : 0), -wide, wide), clamp(z - back * d, -DEEP, DEEP), onward(team));
@@ -75,7 +79,7 @@ export function form(state: MatchState, team: Team, places: Places, x: number, z
 /** Puts everybody in their places, all in one step. */
 export function lineUp(state: MatchState, next: Next): void {
   const { kind, team, x, z } = next, { ball } = state;
-  state.next = null; state.hold = null; state.ruck = null; state.take = null; state.attacking = team; state.brought = state.broughtHalf = false; state.dropped = null; state.onsideIn = 0; ball.bounces = 0;
+  state.next = null; state.foul = null; state.hold = null; state.ruck = null; state.take = null; state.attacking = team; state.brought = state.broughtHalf = false; state.dropped = null; state.onsideIn = 0; ball.bounces = 0;
   state.restart = null; state.setPiece = null; if (kind !== 'penalty' && kind !== 'penaltyTouch') state.penalty = null;
   if (kind === 'shot') { lineUpShot(state, team, x, z, 3); return; }
   if (kind === 'lineout') formLineout(state, next); else if (kind === 'scrum') formScrum(state, next);
@@ -129,6 +133,7 @@ export function stepLines(state: MatchState): void {
   // Whoever carries it over the goal line and a touchline at once is in touch.
   if (wide && (!inGoal || holder && !mine)) { stoppage(state, 'touch'); return; }
   if (holder && !mine && (inGoal || drives(holder))) {
+    if (inGoal && hold?.carrier === holder.id && holder.mode === 'held' && inDoubt(state, hold)) return;
     if (lawsOf(state).full && holder.mode === 'held' && hold?.carrier === holder.id && chance(state, 'tackle') < errors.heldUp) { emit(state, { type: 'heldUp', player: holder.id }); stoppage(state, 'heldUp'); return; }
     scoreTry(state, holder); return;
   }
