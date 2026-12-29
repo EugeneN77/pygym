@@ -1,6 +1,8 @@
 const LOWEST = 0.6, STEP = 0.05, WINDOW = 30;
 /** Frames of comfort needed before trying a sharper picture, and the most that a failed try can stretch it to. */
 const PATIENCE = 180, MOST_PATIENCE = 3600;
+/** Milliseconds of play, too slow and the least sharp, after which the phone cannot do it. */
+const STRAIN = 8000;
 
 /** Trades sharpness for speed: a slow phone draws fewer pixels rather than fewer frames. */
 export class ResolutionScaler {
@@ -9,30 +11,40 @@ export class ResolutionScaler {
   private comfortable = 0;
   private patience = PATIENCE;
   private sinceRaise = Infinity;
+  private most = 1;
+  private slow = 0;
 
-  constructor(private readonly targetMs: number) {}
+  constructor(private targetMs: number) {}
+
+  /** Another time for one picture, or another limit of sharpness. */
+  aim(targetMs: number, most: number): void {
+    if (targetMs === this.targetMs && most === this.most) return;
+    this.targetMs = targetMs; this.most = most; this.scale = Math.min(this.scale, most); this.recent.length = this.slow = this.comfortable = 0; this.patience = PATIENCE;
+  }
+  /** Whether even the least sharp picture takes too long, for a good while already. */
+  get strained(): boolean { return this.slow >= STRAIN; }
 
   /** Takes the time of the last frame and returns the share of full width and height to draw, 0.6 to 1. */
   push(frameMs: number): number {
-    if (frameMs > 1000) { this.recent.length = 0; return this.scale; } // the app was paused
+    if (frameMs > 1000) { this.recent.length = this.slow = 0; return this.scale; } // the app was paused
     this.recent.push(frameMs);
     this.comfortable++; this.sinceRaise++;
     if (this.recent.length < WINDOW) return this.scale;
 
-    const middle = this.recent.slice().sort((a, b) => a - b)[WINDOW >> 1];
-    this.recent.length = 0;
-    if (middle > this.targetMs * 1.08) {
+    const middle = this.recent.slice().sort((a, b) => a - b)[WINDOW >> 1], late = middle > this.targetMs * 1.08;
+    this.recent.length = 0; this.slow = late && this.scale === LOWEST ? this.slow + middle * WINDOW : 0;
+    if (late) {
       // The last sharper try was too much, so wait longer before the next.
       if (this.sinceRaise < PATIENCE) this.patience = Math.min(MOST_PATIENCE, this.patience * 2);
       this.move(-(middle > this.targetMs * 1.4 ? 2 : 1));
-    } else if (this.comfortable >= this.patience && this.scale < 1) {
+    } else if (this.comfortable >= this.patience && this.scale < this.most) {
       this.move(1); this.sinceRaise = 0;
     }
     return this.scale;
   }
 
   private move(steps: number): void {
-    this.scale = Math.min(1, Math.max(LOWEST, Math.round((this.scale + steps * STEP) * 100) / 100));
+    this.scale = Math.min(this.most, Math.max(LOWEST, Math.round((this.scale + steps * STEP) * 100) / 100));
     this.comfortable = 0;
   }
 }
