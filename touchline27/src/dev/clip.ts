@@ -46,7 +46,7 @@ export async function clipScene(canvas: HTMLCanvasElement): Promise<void> {
     },
     /** Three players from the side, going from a jog to a run. */
     side(weather: Weather, seconds: number, angle: 'side' | 'low' = 'side') {
-      const view = createMatchView(renderer, assets, { weather, quality: QUALITY.high, players: 3, seed: 27 }), looks = sampleLooks(3, 31);
+      const view = createMatchView(renderer, assets, { weather, quality: QUALITY.high, players: 3, seed: 27 }), looks = sampleLooks(3, 31); view.setSides('RSA', 'NZL');
       looks.forEach((l, i) => { l.team = (i === 1 ? 1 : 0); l.build = [2, 4, 1][i]; l.number = [12, 4, 9][i]; });
       view.setLooks(looks); view.setSize(innerWidth, innerHeight);
       const agents: AgentState[] = [0, 1, 2].map(i => newAgent({ x: -i * 1.7, z: i * 1.5 - 1.5, speed: 2.4, build: looks[i].build }));
@@ -63,7 +63,7 @@ export async function clipScene(canvas: HTMLCanvasElement): Promise<void> {
     /** One of the films in films.ts, `dt` seconds a picture. Returns how many pictures it has. */
     async movement(name: Film, dt: number) {
       const scenes = filmOf(name, assets.moves), most = Math.max(...scenes.map(s => s.cast.actors.length)), show = new Show(assets.players, assets.clips, assets.moves, await loadFalls(assets.players)), ball = createBall();
-      const view = createMatchView(renderer, assets, { weather: 'clear', quality: QUALITY.high, players: most, seed: 27 }); view.setSize(innerWidth, innerHeight); view.scene.add(ball.mesh);
+      const view = createMatchView(renderer, assets, { weather: 'clear', quality: QUALITY.high, players: most, seed: 27 }); view.setSize(innerWidth, innerHeight); view.scene.add(ball.mesh); view.setSides('RSA', 'NZL');
       const long = scenes.map(s => Math.round((s.to - s.from) / dt)); let scene = -1, left = 0;
       const begin = (n: number): void => {
         // Nobody else is in the picture.

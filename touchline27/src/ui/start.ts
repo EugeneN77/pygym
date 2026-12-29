@@ -3,7 +3,8 @@ import { PRESET_NAMES } from '../bench/report';
 import { CHOICES, lengthOf, type Settings } from '../save/store';
 import { ball, choice, flag, onOff } from './parts';
 import { button, el, type Child } from './theme';
-import { FORMATS, LEVELS, NATIONS, WEATHERS } from './words';
+import { country } from '../config/nations';
+import { FORMATS, LEVELS, WEATHERS } from './words';
 
 export interface StartHandlers { change(to: Partial<Settings>): void; play(): void; settings(): void; credits(): void; phoneTest(): void; home(): void }
 
@@ -17,7 +18,7 @@ export function startScreen(now: Settings, warning: string, on: StartHandlers): 
       el('h1', 'name', 'Touchline Rugby 27'),
       el('div', 'menu',
         choice('Match', CHOICES.format, f => FORMATS[f], now.format, format => { chosen.format = format; on.change({ format }); const fresh = length(); minutes.replaceWith(fresh); minutes = fresh; }),
-        choice('Play as', CHOICES.nation, code => el('span', 'nation', flag(code), NATIONS[code]), now.nation, nation => on.change({ nation }), 'choice sides'),
+        choice('Play as', CHOICES.nation, code => el('span', 'nation', flag(code), country(code).name), now.nation, nation => on.change({ nation }), 'choice sides'),
         minutes,
         choice('Level', CHOICES.difficulty, d => LEVELS[d], now.difficulty, difficulty => on.change({ difficulty })),
         choice('Kick-off', CHOICES.userKicks, mine => (mine ? 'You' : 'They'), now.userKicks, userKicks => on.change({ userKicks })),

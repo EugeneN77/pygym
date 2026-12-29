@@ -5,12 +5,14 @@ import type { Assets } from '../assets';
 import { LIGHT, type Weather } from '../config/light';
 import type { QualityPreset } from '../config/quality';
 import type { CameraShot } from '../config/shots';
+import type { Kit, Nation } from '../config/nations';
 import { stadium as stadiumConfig } from '../config/stadium';
 import { hypot } from '../core/math';
 import { createCrowd } from '../world/crowd';
 import { createPitch } from '../world/pitch';
 import { buildStadium } from '../world/stadium';
 import { planStadium } from '../world/stadiumPlan';
+import { contrast, kitsFor } from './kits';
 import { GroundShadows } from './groundShadows';
 import { pickLevels } from './levels';
 import { createLighting } from './lighting';
@@ -21,6 +23,9 @@ import { createWeather } from './weather';
 
 export interface MatchOptions { weather: Weather; quality: QualityPreset; players: number; seed: number }
 export type MatchView = ReturnType<typeof createMatchView>;
+
+/** Whichever of its colours a side is known by on a dark screen. */
+const onDark = ({ shirt, accent }: Kit): string => contrast(shirt, '#0e2a4a') >= 1.6 ? shirt : accent;
 
 /** Everything on screen for one match: stadium, pitch, crowd, players, light, weather and effects. */
 export function createMatchView(renderer: THREE.WebGLRenderer, assets: Assets, { weather, quality, players: count, seed }: MatchOptions) {
@@ -42,7 +47,7 @@ export function createMatchView(renderer: THREE.WebGLRenderer, assets: Assets, {
 
   const distance = new Float32Array(count), priority = new Uint8Array(count), levels = new Uint8Array(count).fill(1), next = new Uint8Array(count);
   const focus = new THREE.Vector3(), target = new THREE.Vector3();
-  let time = 0, used = count, theirs = levels;
+  let time = 0, used = count, theirs = levels, sides = '';
   const pick = (agents: readonly AgentState[]): Uint8Array => {
     for (let i = used; i < count; i++) distance[i] = Infinity;
     for (let i = 0; i < used; i++) distance[i] = hypot(agents[i].x - camera.position.x, camera.position.y - 1, agents[i].z - camera.position.z);
@@ -58,6 +63,11 @@ export function createMatchView(renderer: THREE.WebGLRenderer, assets: Assets, {
     scene, camera, animator, players, pitch, plan, crowd,
     /** Who plays. There may be fewer of them than there is room for. */
     setLooks(looks: readonly PlayerLook[]) { used = Math.min(count, looks.length); theirs = levels.subarray(0, used); players.setLooks(looks); },
+    /** Which countries play: their kits, their supporters and the big screen. */
+    setSides(us: Nation, them: Nation) {
+      if (sides === us + them) return; sides = us + them; const kits = kitsFor(us, them);
+      players.setKits(kits); crowd.setSides(kits); stadium.setSides([us, them].map((code, i) => ({ code, colour: onDark(kits[i]) })));
+    },
     /** Players who must stay sharp, such as the ball carrier. */
     setPriority(player: number, value: number) { priority[player] = value; },
     setSize(width: number, height: number) { camera.aspect = width / height; camera.updateProjectionMatrix(); post.setSize(width, height); },

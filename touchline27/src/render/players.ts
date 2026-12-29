@@ -3,7 +3,8 @@ import { CAP_STYLE, type PlayerLevel, type PlayerPack } from '../anim/playerPack
 import { BONE, BONES } from '../anim/skeleton';
 import { MOVING_SHADOWS } from './lighting';
 import { createPlayerMaterial, DELTA_WIDTH, playerUniforms, POSE_WIDTH, type PlayerUniforms } from './playerMaterial';
-import type { PlayerTextures } from './textures';
+import type { Kit } from '../config/nations';
+import { paintKits, type PlayerTextures } from './textures';
 
 /** What one player looks like. */
 export interface PlayerLook {
@@ -71,7 +72,7 @@ export class PlayerRenderer {
   private readonly view = new THREE.Matrix4();
   private readonly ball = new THREE.Sphere(new THREE.Vector3(), REACH);
 
-  constructor(pack: PlayerPack, textures: PlayerTextures, private readonly maxPlayers: number, allShadows = true) {
+  constructor(pack: PlayerPack, private readonly textures: PlayerTextures, private readonly maxPlayers: number, allShadows = true) {
     this.pose = floats(new Float32Array(POSE_WIDTH * 4 * maxPlayers), POSE_WIDTH, maxPlayers);
     this.looks = floats(new Float32Array(LOOKS * 4 * maxPlayers), LOOKS, maxPlayers);
     this.shown = new Uint8Array(maxPlayers).fill(255);
@@ -112,6 +113,8 @@ export class PlayerRenderer {
   /** Players part-way through a change of detail. */
   get fading(): number { return this.fade.reduce((n, t) => n + (t < FADE_TIME ? 1 : 0), 0); }
 
+  /** What the two teams wear. */
+  setKits(kits: readonly [Kit, Kit]): void { paintKits(this.textures, kits); this.shared.uNumberColour.value.forEach((c, i) => c.set(kits[i].number)); }
   /** How wet kits and skin are, 0 to 1. */
   setWet(wet: number): void { this.shared.uWet.value = wet; }
   /** How sweaty players are, 0 to 1. */

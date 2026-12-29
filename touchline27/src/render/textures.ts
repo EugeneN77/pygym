@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { HAIR_PICTURES } from '../anim/playerPack';
 import { createRng } from '../core/rng';
 import { cloudTexture } from './clouds';
-import { drawKitLayer, drawNumberAtlas, KIT_SIZE, KITS } from './kits';
+import { drawKitLayer, drawNumberAtlas, KIT_SIZE, type Kit } from './kits';
 
 export interface PlayerTextures {
   /** Four skins, darkest first. */
@@ -44,11 +44,16 @@ function finish<T extends THREE.Texture>(t: T, srgb: boolean): T {
 }
 
 function layers(images: CanvasImageSource[], size: number): THREE.DataArrayTexture {
-  const layer = size * size * 4, data = new Uint8Array(layer * images.length);
+  const t = finish(new THREE.DataArrayTexture(new Uint8Array(size * size * 4 * images.length), size, size, images.length), true); fill(t, images, size); return t;
+}
+function fill(t: THREE.DataArrayTexture, images: readonly CanvasImageSource[], size: number): void {
+  const layer = size * size * 4, data = t.image.data as Uint8Array;
   const pen = new OffscreenCanvas(size, size).getContext('2d', { willReadFrequently: true })!;
   images.forEach((image, i) => { pen.drawImage(image, 0, 0); data.set(pen.getImageData(0, 0, size, size).data, i * layer); });
-  return finish(new THREE.DataArrayTexture(data, size, size, images.length), true);
+  t.needsUpdate = true;
 }
+/** Puts other kits on the two teams. The texture stays the same one. */
+export function paintKits({ kit }: PlayerTextures, kits: readonly [Kit, Kit]): void { fill(kit, kits.map(drawKitLayer), KIT_SIZE); }
 
 /** Hair, two numbers a texel: how bright, and how much of the spot is hair. Pictures have the one above the other. */
 function strands(images: ImageBitmap[]): THREE.DataArrayTexture {
@@ -67,7 +72,7 @@ export async function loadPlayerTextures(): Promise<PlayerTextures> {
   numbers.wrapS = numbers.wrapT = THREE.ClampToEdgeWrapping;
   return {
     skin, hair, numbers,
-    kit: layers([drawKitLayer(KITS.RSA), drawKitLayer(KITS.NZL)], KIT_SIZE),
+    kit: finish(new THREE.DataArrayTexture(new Uint8Array(KIT_SIZE * KIT_SIZE * 4 * 2), KIT_SIZE, KIT_SIZE, 2), true),
     cloth: finish(new THREE.Texture(cloth), false),
     boots: finish(new THREE.Texture(boots), true),
     face: finish(new THREE.Texture(face), false),

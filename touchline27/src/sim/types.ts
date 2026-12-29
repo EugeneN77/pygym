@@ -11,7 +11,8 @@ import type { Stream } from '../core/rng';
 /** 0 is the user's. */
 export type Team = 0 | 1;
 export type Side = 'L' | 'R';
-export type Nation = 'RSA' | 'NZL';
+export type { Nation } from '../config/nations';
+import type { Nation } from '../config/nations';
 export interface MatchSetup {
   seed: number;
   /** Sevens if there is none. */
@@ -20,6 +21,8 @@ export interface MatchSetup {
   minutes: number;
   difficulty: Difficulty;
   nation: Nation;
+  /** Whom they play. South Africa and New Zealand play each other if nobody is named. */
+  against?: Nation;
   userKicks: boolean;
   /** The computer plays for the user as well. */
   autoplay?: boolean;

@@ -5,6 +5,7 @@ import { BONE } from '../anim/skeleton';
 import { loadAssets } from '../assets';
 import { hooks } from '../debug';
 import { createBall } from '../render/ball';
+import { kitsFor } from '../render/kits';
 import { PlayerRenderer } from '../render/players';
 import { ALL_IDS, castFor, type Cast, type ViewName } from './casts';
 import { sampleLooks } from './shots';
@@ -30,7 +31,7 @@ export async function movesScene(canvas: HTMLCanvasElement, query: URLSearchPara
 
   const begin = (actors: Actor[], settle?: number): void => {
     if (players) { scene.remove(players.group); players.dispose(); }
-    levels = new Uint8Array(actors.length); players = new PlayerRenderer(pack, textures, actors.length); scene.add(players.group);
+    levels = new Uint8Array(actors.length); players = new PlayerRenderer(pack, textures, actors.length); scene.add(players.group); players.setKits(kitsFor('RSA', 'NZL'));
     players.setLooks(sampleLooks(actors.length, 31).map((l, i) => ({ ...l, build: actors[i].state?.build ?? 3, team: actors[i].team ?? (i % 2) as 0 | 1, number: actors[i].number ?? 9 + i, bald: false })));
     show.begin(actors, settle);
   };

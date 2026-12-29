@@ -92,7 +92,7 @@ export const triangles = (level: 'near' | 'middle' | 'far') => {
   const l = ['near', 'middle', 'far'].indexOf(level);
   return pack.levels[l].triangles + (l < 2 ? Math.max(...pack.hair.map(h => h.levels[l].triangles)) : 0);
 };
-export const looksOfMatch = (seed: number, format: Format = 'sevens'): PlayerLook[] => (['RSA', 'NZL'] as const).flatMap(n => looksOf(seed, n, format));
+export const looksOfMatch = (seed: number, format: Format = 'sevens'): PlayerLook[] => looksOf({ seed, nation: 'RSA', format });
 /** What one tells a player by: the face, and whatever is on top of it. */
 export const signature = (p: PlayerLook) => [p.head, p.skin, p.beard, p.cap ? 'cap' : p.bald ? 'bald' : `${p.hair} ${p.hairColor}`].join('/');
 

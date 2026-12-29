@@ -253,7 +253,7 @@ These carry over from v4. Where a number is listed, it is a starting value.
 | | Sevens | Fifteens *(stage 2)* |
 | --- | --- | --- |
 | Players | 7 a side: shirts 9–15 | 15 a side |
-| Match length, total minutes | 1, **2**, 3, 5, 14 | 1, 2, 3, 5, 10, 20, 40, **80** |
+| Match length, total minutes | 1, **2**, 3, 5, 14 | 1, 2, 3, 5, **10**, 20, 40, 80 |
 | Restart after a score | Scoring team kicks | Conceding team kicks |
 | Points | Try 5, conversion 2 | Also penalty 3, drop goal 3 |
 | Conversion timer | 30 s | 60 s |
@@ -351,30 +351,46 @@ green share   = 2.72 / spread
 | Difficulty | Offload window | First AI pass decision |
 | --- | --- | --- |
 | Easy | 630 ms | 790 ms |
-| Medium (default) | 589 ms | 665 ms |
-| Hard | 548 ms | 540 ms |
-| Expert | 507 ms | 415 ms |
+| Medium (default) | 548 ms | 540 ms |
+| Hard | 507 ms | 415 ms |
+| Expert | 466 ms | 290 ms |
 
-Harder levels also run, react, pass, intercept, support and convert better. Stage 1 ships all four, selectable on the start screen.
+Harder levels also run, react, pass, intercept, support and convert better. In 0.3.1 Medium, Hard and Expert each became harder by one step, because the owner found Medium too easy. The user's team-mates, and both sides of a match without a user, play at 589 ms and 665 ms whatever the level. Stage 1 ships all four, selectable on the start screen.
 
-### 7.5 Ratings, teams, tutorial, tournaments *(stage 3)*
+### 7.5 Countries and tournaments *(stage 3)*
 
-- **Ratings** (30–99): Pace, Tackle, Punt, Goal. They change running speed, tackle reach, kick range and the goal-kick meter. Shirt 10 kicks at goal by default, and stage 3 lets the user pick another player. Stage 1 uses position-based ratings for its two teams.
-- **Teams:** the 114 national sides in the appendix, with kit colours, alternate kits and flags.
-- **Names:** players on the pitch have fictional surnames in both formats. v4's dated sheets of 1,125 real starters stay out of this public repository until the owner decides otherwise at stage 3.
-- **Tutorial:** kick-off, run and pass, kick and chase, offload, tackle, intercept and conversion, plus scrum, lineout, penalty and drop goal for Fifteens. Always on Easy.
-- **Tournaments**, each with its own save per format:
+Changed on 29 December 2026 at the owner's request: every country with its players' names, and all the big tournaments under other names.
 
-| Competition | Teams | Structure |
-| --- | --- | --- |
-| Crownvale Shield | FRA IRE SCO WAL ENG ITA | Single round robin. Winning all five adds 3 points |
-| Crosswind Series | RSA NZL ARG AUS | Home and away. Try bonus needs 3 more tries than the opponent |
-| Meridian Twelve | Crownvale six v Crosswind four + FIJ JPN | Play every team in the other group, then placement finals |
-| Atlas Grand Trophy | Top 24 | Six pools of four, round of 16 to final, bronze match |
+- **Countries:** the 114 national sides in the appendix, each with a flag, a home kit in its national colours, a strength from the World Rugby ranking points of 28 December 2026, and faces that suit it. The user picks both sides of a single match.
+- **Kits never clash:** the user's side wears its home kit. The other side changes when the two shirts are too alike.
+- **Strength** shifts the ratings that belong to a shirt number. South Africa and New Zealand keep the ratings of stage 2. The level of difficulty still counts.
+- **Names:** the app has 15 real names for every country. They come from the owner's 75 team sheets of 2026 and, for the other 39, from the newest sheet or squad that could be found. The names stay out of this repository. A build without them shows position names.
+- **Tournaments**, each with a save of its own for each format. The user plays their own fixtures, and the rest is worked out from the strengths.
+
+| Here | Stands for | Teams | Structure |
+| --- | --- | --- | --- |
+| Atlas Grand Trophy | World Cup | Top 24 | Six pools of four, round of 16 to final, bronze match |
+| Crownvale Shield | Six Nations | FRA IRE SCO WAL ENG ITA | Single round robin. Winning all five adds 3 points |
+| Crosswind Series | Rugby Championship | RSA NZL ARG AUS | Home and away. The try bonus needs 3 more tries than the opponent |
+| Meridian Twelve | Nations Championship | Crownvale six v Crosswind four, FIJ, JPN | Every team in the other group, then placement finals |
+| Equator Twelve | Nations Cup | CAN CHI SAM TGA URU USA v GEO HKG POR ROU ESP ZIM | Every team in the other group. The table decides |
+| Coral Seas Cup | Pacific Nations Cup | FIJ SAM TGA and JPN USA CAN | Two pools of three, semi-finals, final, bronze match |
+| Amber Road Cup | Rugby Europe Championship | GEO ESP NED SUI and POR ROU BEL GER | Two pools of four, semi-finals, final, bronze match |
+| Savanna Crown | Africa Cup | ZIM NAM KEN MAR ALG SEN UGA CIV | Quarter-finals to final, bronze match |
+| Monsoon Cup | Asia Championship | HKG KOR UAE SRI | Single round robin |
+| Condor Cup | South American Championship | URU CHI PAR BRA | Single round robin |
+| Golden Laurel | Olympic sevens | FRA RSA FIJ AUS NZL ARG IRE USA KEN URU SAM JPN | Three pools of four, quarter-finals to final, bronze match. Sevens only |
+| Harbour Sevens Tour | World sevens series | ARG AUS FIJ FRA NZL RSA ESP KEN | Six legs of two pools of four, semi-finals, finals. 20, 18, 16, 14, 12, 10, 8 and 6 points a leg. Sevens only |
+
+Club competitions are left out, because the teams are countries.
 
 Atlas pools: A FRA GEO JPN HKG · B IRE ITA SAM ROU · C NZL FIJ POR BEL · D RSA WAL USA CAN · E ENG AUS CHI URU · F SCO ARG TGA ESP. The top two and four best third-placed teams advance.
 
-Table points: win 4, draw 2, losing by 7 or fewer 1, scoring four or more tries 1. Ties are split by score difference, tries, then seeding.
+Table points: win 4, draw 2, losing by 7 or fewer 1, scoring four or more tries 1. Ties are split by score difference, tries, then ranking.
+
+A knockout or placement match cannot end in a draw. Extra time is as in 7.1, with periods as long in proportion as the match, and at least a minute.
+
+Moved to a later stage: the tutorial, and choosing who kicks at goal.
 
 ### 7.6 Sound
 

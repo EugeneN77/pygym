@@ -16,7 +16,7 @@ import { stepRuck } from './ruck';
 import { stepScoring } from './scoring';
 import { select } from './selection';
 import { stepSetPiece } from './setPieces';
-import { squadOf } from './squads';
+import { opponentOf, squadOf } from './squads';
 import { stepLunge, stepTackle } from './tackling';
 import { stepTake } from './taking';
 import type { Input, Match, MatchSetup, MatchState, Phase, PlayerState, SquadPlayer, StreamName, Team } from './types';
@@ -65,7 +65,7 @@ function tick(state: MatchState): void {
 }
 
 export function createMatch(setup: MatchSetup): Match {
-  const squads: [SquadPlayer[], SquadPlayer[]] = [squadOf(setup.nation, setup.format), squadOf(setup.nation === 'RSA' ? 'NZL' : 'RSA', setup.format)], state = newState(setup, squads);
+  const squads: [SquadPlayer[], SquadPlayer[]] = [squadOf(setup.nation, setup.format), squadOf(opponentOf(setup), setup.format)], state = newState(setup, squads);
   // In place from the first picture on. The first step says so.
   const first = state.next!; lineUp(state, first); state.next = first; state.events.length = 0;
   return {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { expect, test } from 'vitest';
-import { KITS } from '../../src/render/kits';
+import { kitsFor } from '../../src/render/kits';
 import { REACTION_KINDS } from '../../src/world/reactions';
 import { crowdDraws, crowdOf, phaseSpread, reaction } from './helpers/crowd';
 
@@ -16,13 +16,13 @@ test('everything that can happen gets a reaction that is over in half a minute',
 test('a big hit is for those who sit nearby', () => { const far = reaction('hit', 34, 0); expect(far.beside(1)).toBeGreaterThan(0.5); expect(reaction('hit', 0, 0).beside(1)).toBeLessThan(far.beside(1)); });
 test('most supporters are the user\'s, in the colours of whichever nation that is, and the others sit together', () => {
   const crowd = crowdOf(20000), who = crowd.mesh.geometry.getAttribute('who'), colour = new THREE.Color(), at = new THREE.Matrix4();
-  for (const [us, them] of [['RSA', 'NZL'], ['NZL', 'RSA']] as const) {
-    crowd.setSides(us, them);
+  for (const [us, them] of [['RSA', 'NZL'], ['NZL', 'RSA'], ['JPN', 'GEO']] as const) {
+    const kits = kitsFor(us, them); crowd.setSides(kits);
     const count = [0, 0, 0], away = { north: 0, south: 0 }; let shirts = 0;
     for (let i = 0; i < crowd.mesh.count; i++) {
       const side = who.getZ(i); count[side]++; if (side === 2) continue;
       crowd.mesh.getColorAt(i, colour); crowd.mesh.getMatrixAt(i, at); if (side === 1) away[at.elements[14] < 0 ? 'north' : 'south']++;
-      const kit = KITS[side === 0 ? us : them], like = (hex: string) => { const c = new THREE.Color(hex), k = Math.hypot(colour.r, colour.g, colour.b) / Math.hypot(c.r, c.g, c.b); return Math.abs(colour.r - c.r * k) + Math.abs(colour.g - c.g * k) + Math.abs(colour.b - c.b * k) < 1e-3; };
+      const kit = kits[side], like = (hex: string) => { const c = new THREE.Color(hex), k = Math.hypot(colour.r, colour.g, colour.b) / Math.hypot(c.r, c.g, c.b); return Math.abs(colour.r - c.r * k) + Math.abs(colour.g - c.g * k) + Math.abs(colour.b - c.b * k) < 1e-3; };
       if (like(kit.shirt) || like(kit.accent)) shirts++;
     }
     expect(count[0]).toBeGreaterThan(count[1] * 1.5); expect(count[1]).toBeGreaterThan(2500); expect(count[2]).toBeGreaterThan(4000);

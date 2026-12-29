@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { BUILDS } from '../../pipeline/makehuman';
+import { COUNTRIES, MIXED } from '../../src/config/nations';
 import { looksOf } from '../../src/game/looks';
 import { CAP, collar, eyesInSockets, HAIR, hairDraws, HEADS, looksOfMatch, lowest, minHeadDifference, overFace, scalpCovered, signature, triangles } from './helpers/variety';
 
@@ -26,7 +27,9 @@ test('the budget holds with every style on the pitch', () => {
   expect(hairDraws(14)).toBeLessThanOrEqual(28); expect(hairDraws(30)).toBeLessThanOrEqual(28);
 });
 test('a player looks the same whichever side the user picks, and one match differs from the next', () => {
-  expect(looksOf(7, 'NZL')).toEqual(looksOf(7, 'NZL'));
+  const [a, b] = [looksOf({ seed: 7, nation: 'NZL' }), looksOf({ seed: 7, nation: 'RSA' })]; expect(a).toEqual(looksOf({ seed: 7, nation: 'NZL' }));
+  // Whichever side the user picks, everybody keeps their face.
+  expect(a.map(l => ({ ...l, team: 1 - l.team }))).toEqual([...b.slice(7), ...b.slice(0, 7)]);
   expect(new Set(SEEDS.map(s => looksOfMatch(s).map(signature).join())).size).toBe(SEEDS.length);
 });
 test('most wear short hair, some a cap or tape, and only the darker have tight curls', () => {
@@ -37,4 +40,11 @@ test('most wear short hair, some a cap or tape, and only the darker have tight c
   expect(all.some(p => (p.hair === 4 || p.hair === 7) && p.skin > 1)).toBe(false);
   for (const v of [...HAIR]) expect(share(p => p.hair === v), `style ${v}`).toBeGreaterThan(0.01);
   for (const s of [0, 1, 2]) expect(share(p => p.socks === s)).toBeGreaterThan(0.05);
+});
+test('a country has its own faces, and nobody in a match looks like anybody else', () => {
+  for (const { code, faces, name } of COUNTRIES) {
+    const skins = [0, 0, 0, 0]; let fair = 0;
+    for (let seed = 1; seed <= 20; seed++) { const looks = looksOf({ seed, nation: code, against: code === 'WAL' ? 'JPN' : 'WAL', format: 'fifteens' }), ours = looks.slice(0, 15); if (seed < 4) expect(new Set(looks.map(signature)).size, name).toBe(30); for (const l of ours) { skins[l.skin]++; if (l.hairColor > 0x300000) fair++; } }
+    skins.forEach((n, s) => expect(Math.abs(n / 3 - faces[s]), `${name}, skin ${s}`).toBeLessThan(code === 'NZL' || faces === MIXED ? 15 : 8)); if (faces[2] < 30) expect(fair, name).toBe(0);
+  }
 });

@@ -1,9 +1,9 @@
 /** What everybody looks like: faces, hair, headgear and tape, made up anew for every match. */
 import { createRng, type Rng } from '../core/rng';
 import { BOOTS, STRAP, type PlayerLook } from '../render/players';
-import { squadOf } from '../sim/squads';
-import type { Format } from '../config/laws';
-import type { Nation } from '../sim/types';
+import { opponentOf, squadOf } from '../sim/squads';
+import { country, MIXED, type Faces } from '../config/nations';
+import type { MatchSetup } from '../sim/types';
 
 /** The eight faces, each with the skins that go with it. */
 const FACES: readonly (readonly PlayerLook['skin'][])[] = [[0, 1], [0, 1], [0, 1], [2], [2], [2, 3], [3, 1], [3]];
@@ -15,35 +15,48 @@ type Face = Omit<PlayerLook, 'build' | 'team' | 'number'>;
 /** What one tells a player by from the stands. */
 const plainly = (f: Face) => [f.head, f.skin, f.beard, f.cap ? 'cap' : f.bald ? 'bald' : `${f.hair} ${f.hairColor}`].join();
 
-function face(rng: Rng, head: number, forward: boolean): Face {
-  const skin = rng.pick(FACES[head]), weights = STYLES.map((w, s) => (CURLS.includes(s) && skin > 1 ? 0 : w)), cap = rng.next() < (forward ? 0.22 : 0.06);
+function face(rng: Rng, head: number, forward: boolean, own: { skin: PlayerLook['skin']; dark: boolean } | null): Face {
+  const skin = own ? own.skin : rng.pick(FACES[head]), weights = STYLES.map((w, s) => (CURLS.includes(s) && skin > 1 ? 0 : w)), cap = rng.next() < (forward ? 0.22 : 0.06);
   let at = rng.next() * weights.reduce((a, b) => a + b), hair = 0; while (hair < weights.length - 1 && (at -= weights[hair]) > 0) hair++;
   const beard = rng.next(), strap = (Object.values(STRAP) as number[]).reduce((bits, bit) => bits | (rng.next() < (bit === STRAP.thigh ? (forward ? 0.4 : 0.05) : bit === STRAP.wrist ? 0.35 : 0.14) ? bit : 0), 0), socks = rng.next();
   return {
-    head, skin, hair, cap, strap, bald: !cap && rng.next() < 0.1, hairColor: rng.pick(skin === 2 ? FAIR : DARK), beard: beard < 0.34 ? 0 : beard < 0.68 ? 1 : beard < 0.82 ? 2 : 3,
+    head, skin, hair, cap, strap, bald: !cap && rng.next() < 0.1, hairColor: rng.pick(skin === 2 && !own?.dark ? FAIR : DARK), beard: beard < 0.34 ? 0 : beard < 0.68 ? 1 : beard < 0.82 ? 2 : 3,
     boots: rng.int(0, BOOTS.length - 1), socks: socks < 0.6 ? 0 : socks < 0.88 ? 1 : 2,
   };
 }
 
-/** Two teams, one after the other, in which no two players look alike. `forward` tells who goes into scrums. */
-export function facesFor(rng: Rng, teams: readonly (readonly boolean[])[]): Face[][] {
+/** Where fewer than this many of a hundred are light, fair hair is rare enough to leave out. */
+const FAIR_FROM = 30;
+/** Skins for a team, as their country has them. Everybody comes from a stretch of their own, so that a small team is not all of one kind by chance. */
+function skinsFor(rng: Rng, faces: Faces, count: number): PlayerLook['skin'][] {
+  const skins = Array.from({ length: count }, (_, i) => { let at = (i + rng.next()) / count * 100, s = 0; while (s < 3 && (at -= faces[s]) >= 0) s++; return s as PlayerLook['skin']; });
+  for (let i = count - 1; i > 0; i--) { const j = rng.int(0, i); [skins[i], skins[j]] = [skins[j], skins[i]]; }
+  return skins;
+}
+
+/** Two teams, one after the other, in which no two players look alike. `forward` tells who goes into scrums, and `faces` which skins a country has. */
+export function facesFor(rng: Rng, teams: readonly (readonly boolean[])[], faces: readonly Faces[] = []): Face[][] {
   const taken = new Set<string>();
-  return teams.map(team => {
+  return teams.map((team, t) => {
+    const own = faces[t] && faces[t] !== MIXED ? faces[t] : null, skins = own && skinsFor(rng, own, team.length), dark = own !== null && own[2] < FAIR_FROM;
     // Everybody in a small team has a face of their own.
     const heads = [...FACES.keys()]; for (let i = heads.length - 1; i > 0; i--) { const j = rng.int(0, i); [heads[i], heads[j]] = [heads[j], heads[i]]; }
     return team.map((forward, i) => {
-      let f = face(rng, heads[i % heads.length], forward); while (taken.has(plainly(f))) f = face(rng, heads[i % heads.length], forward);
+      // Of the heads that go with a skin, those that nobody in the team has come first.
+      const skin = skins?.[i], at = skin === undefined ? i % heads.length : heads.findIndex(h => FACES[h].includes(skin)), head = heads[at]; if (skin !== undefined) heads.push(...heads.splice(at, 1));
+      const draw = (): Face => face(rng, head, forward, skin === undefined ? null : { skin, dark }); let f = draw(); while (taken.has(plainly(f))) f = draw();
       taken.add(plainly(f));
       return f;
     });
   });
 }
 
-/** What the players of a squad look like. The first kit is South Africa's, the second New Zealand's. */
-export function looksOf(seed: number, nation: Nation, format?: Format): PlayerLook[] {
-  // Both teams are drawn every time, so that a player does not depend on which side the user picked.
-  const nations: readonly Nation[] = ['RSA', 'NZL'], team = nations.indexOf(nation) as 0 | 1, faces = facesFor(createRng(seed).fork('looks'), nations.map(n => squadOf(n, format).map(p => p.build < 3 || p.shirt === 8)));
-  return squadOf(nation, format).map(({ build, shirt }, i) => ({ build, team, number: shirt, ...faces[team][i] }));
+/** What everybody in a match looks like, the user's side first. */
+export function looksOf(setup: Pick<MatchSetup, 'seed' | 'nation' | 'against' | 'format'>): PlayerLook[] {
+  // The two sides are drawn in the same order every time, so that a player does not depend on which side the user picked.
+  const sides = [setup.nation, opponentOf(setup)], drawn = [...sides].sort().reverse(), squads = drawn.map(n => squadOf(n, setup.format));
+  const faces = facesFor(createRng(setup.seed).fork('looks'), squads.map(s => s.map(p => p.build < 3 || p.shirt === 8)), drawn.map(n => country(n).faces));
+  return sides.flatMap((n, team) => { const at = drawn.indexOf(n); return squads[at].map(({ build, shirt }, i) => ({ build, team: team as 0 | 1, number: shirt, ...faces[at][i] })); });
 }
 
 /** Any number of players in two teams, for scenes without a match. */

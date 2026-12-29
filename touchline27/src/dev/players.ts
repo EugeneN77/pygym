@@ -5,6 +5,7 @@ import { createRng } from '../core/rng';
 import { hooks } from '../debug';
 import { looksFor } from '../game/looks';
 import { pickLevels } from '../render/levels';
+import { kitsFor } from '../render/kits';
 import { PlayerRenderer } from '../render/players';
 import { stage } from './stage';
 
@@ -14,7 +15,7 @@ export async function playersScene(canvas: HTMLCanvasElement, query: URLSearchPa
   const { renderer, stats, scene, camera, draw } = stage(canvas);
   const { players: pack, clips, moves, textures } = await loadAssets();
   const players = new PlayerRenderer(pack, textures, count), animator = new Animator(clips, moves, pack, count, 27), rng = createRng(27);
-  scene.add(players.group);
+  scene.add(players.group); players.setKits(kitsFor('RSA', 'NZL'));
   const looks = looksFor(createRng(27).fork('looks'), Array.from({ length: count }, (_, i) => ({ build: i % 6, team: (i % 2) as 0 | 1, number: i % 15 + 1 })));
   players.setLooks(looks);
   const agents: AgentState[] = Array.from({ length: count }, (_, i) => newAgent({

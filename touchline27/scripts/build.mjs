@@ -23,7 +23,9 @@ await cp(`${root}node_modules/@fontsource/barlow/files/barlow-latin-700-normal.w
 await cp(`${root}node_modules/@fontsource/barlow/files/barlow-latin-500-normal.woff2`, `${root}dist/assets/barlow-500.woff2`);
 // The flags of the teams in the game, by the code on the scoreboard.
 await mkdir(`${root}dist/assets/flags`, { recursive: true });
-for (const [code, file] of Object.entries({ RSA: 'za', NZL: 'nz' })) await sharp(`${root}node_modules/flag-icons/flags/4x3/${file}.svg`, { density: 300 }).resize(112, 84).webp({ lossless: true }).toFile(`${root}dist/assets/flags/${code}.webp`);
+const { outputFiles: [table] } = await build({ entryPoints: [`${root}src/config/nations.ts`], bundle: true, format: 'esm', write: false });
+const { COUNTRIES } = await import(`data:text/javascript;base64,${Buffer.from(table.text).toString('base64')}`);
+await Promise.all(COUNTRIES.map(({ code, flag }) => sharp(`${root}node_modules/flag-icons/flags/4x3/${flag}.svg`).resize(112, 84).webp({ quality: 92, alphaQuality: 100, effort: 6 }).toFile(`${root}dist/assets/flags/${code}.webp`)));
 
 // The licences of three.js and Barlow say that their text must travel with every copy.
 const text = path => readFile(root + path, 'utf8');

@@ -1,10 +1,10 @@
 /** How the match ended, and what both sides did in it. */
-import { other } from '../game/nations';
+import { country } from '../config/nations';
 import { lawsOf } from '../sim/flow';
+import { opponentOf } from '../sim/squads';
 import type { Match, StatName } from '../sim/types';
 import { ball, flag } from './parts';
 import { button, el, type Child } from './theme';
-import { NATIONS } from './words';
 
 type Row = readonly [StatName, string];
 const ROWS: readonly Row[] = [['tries', 'Tries'], ['conversions', 'Conversions'], ['passes', 'Passes'], ['offloads', 'Offloads'], ['tackles', 'Tackles'], ['kicks', 'Kicks'], ['interceptions', 'Interceptions']];
@@ -14,7 +14,7 @@ const GOALS: readonly Row[] = [['penalties', 'Penalty goals'], ['dropGoals', 'Dr
 export const statRows = ({ state }: Pick<Match, 'state'>): readonly Row[] => lawsOf(state).full ? [...ROWS.slice(0, 2), ...GOALS, ...ROWS.slice(2)] : ROWS;
 
 export function fullTimeScreen(match: Match, on: { again(): void; home(): void }): Child[] {
-  const { setup, state: { score, stats } } = match, codes = [setup.nation, other(setup.nation)], [mine, theirs] = score, won = mine === theirs ? 'A draw' : `${NATIONS[codes[mine > theirs ? 0 : 1]]} won`;
+  const { setup, state: { score, stats } } = match, codes = [setup.nation, opponentOf(setup)], [mine, theirs] = score, won = mine === theirs ? 'A draw' : `${country(codes[mine > theirs ? 0 : 1]).name} won`;
   return [
     el('div', 'side',
       el('h1', 'name', won),

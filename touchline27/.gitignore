@@ -4,4 +4,4 @@ out/
 pipeline/cache/
 *.jks
 *.keystore
-names.local.json
+*.local.json

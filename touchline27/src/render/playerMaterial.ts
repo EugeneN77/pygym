@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { HAIR_PICTURES } from '../anim/playerPack';
 import { BONES } from '../anim/skeleton';
-import { KITS, NUMBERS, SHIRT } from './kits';
+import { NUMBERS, SHIRT } from './kits';
 import { put } from './shader';
 import type { PlayerTextures } from './textures';
 
@@ -42,7 +42,7 @@ export function playerUniforms(pose: THREE.DataTexture, looks: THREE.DataTexture
     uPose: { value: pose }, uLooks: { value: looks },
     uSkin: { value: t.skin }, uCloth: { value: t.cloth }, uBoots: { value: t.boots }, uHair: { value: t.hair },
     uFace: { value: t.face }, uKit: { value: t.kit }, uNumbers: { value: t.numbers }, uDirt: { value: t.dirt },
-    uNumberColour: { value: [new THREE.Color(KITS.RSA.number), new THREE.Color(KITS.NZL.number)] },
+    uNumberColour: { value: [new THREE.Color(), new THREE.Color()] },
     uCaps: { value: CAPS.map(c => new THREE.Color(c)) }, uTape: { value: tape },
     uSweat: { value: 0.35 }, uWet: { value: 0 },
   };

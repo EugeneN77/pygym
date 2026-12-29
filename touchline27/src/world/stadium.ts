@@ -16,6 +16,8 @@ export interface Stadium {
   group: THREE.Group;
   /** Brightness of the boards and screens, of the floodlight lamps, and of the light that reaches the stands. */
   setLights(boards: number, lamps: number, stands: number): void;
+  /** Puts the two sides on the big screen. */
+  setSides(sides: readonly OnScreen[]): void;
   /** Middle of each bank of lamps. */
   lamps: THREE.Vector3[];
   dispose(): void;
@@ -59,6 +61,7 @@ export function buildStadium(plan: StadiumPlan): Stadium {
   return {
     group, lamps,
     setLights(b, l, s) { glow.color.setScalar(b); lamp.color.setRGB(l, l * 0.98, l * 0.93); solid.color.setScalar(s); seatPaint.color.setScalar(s); },
+    setSides(sides) { drawSheet(plan.sponsors, sides, sheet.image); sheet.needsUpdate = true; },
     dispose() {
       for (const m of group.children as THREE.Mesh[]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); }
       sheet.dispose(); seatRow.dispose(); group.removeFromParent();
@@ -259,9 +262,10 @@ function drawSeat(colour: number): HTMLCanvasElement {
   return c;
 }
 
+/** Who is on the big screen, and the colour that stands under their name. */
+export interface OnScreen { code: string; colour: string }
 /** Sponsor boards and the big screen, all in one picture. Barlow must be loaded first. */
-function drawSheet(sponsors: string[]): HTMLCanvasElement {
-  const c = document.createElement('canvas');
+function drawSheet(sponsors: string[], sides: readonly OnScreen[] = [], c = document.createElement('canvas')): HTMLCanvasElement {
   c.width = SHEET.width; c.height = SHEET.height;
   const pen = c.getContext('2d')!, w = SHEET.width / 2, h = SHEET.row;
   const schemes = [['#0b3d91', '#ffffff'], ['#f4f4f0', '#a3182c'], ['#0c5a3a', '#ffd85a'], ['#1b1b1f', '#ff8a2a'], ['#ffd23f', '#1c1c1c'],
@@ -286,9 +290,8 @@ function drawSheet(sponsors: string[]): HTMLCanvasElement {
   pen.fillStyle = sky; pen.fillRect(0, top, sw, sh);
   pen.textAlign = 'center'; pen.fillStyle = '#9fd0ff'; pen.font = '500 46px Barlow'; pen.fillText('TOUCHLINE RUGBY', sw / 2, top + 52);
   pen.fillStyle = '#ffffff'; pen.font = '700 150px Barlow';
-  pen.fillText('RSA', sw * 0.24, top + 190); pen.fillText('NZL', sw * 0.76, top + 190);
-  pen.fillStyle = '#ffcf48'; pen.fillRect(sw * 0.24 - 110, top + 270, 220, 14);
-  pen.fillStyle = '#ffffff'; pen.fillRect(sw * 0.76 - 110, top + 270, 220, 14);
+  sides.forEach(({ code, colour }, i) => { const x = sw * (i ? 0.76 : 0.24); pen.fillStyle = '#ffffff'; pen.fillText(code, x, top + 190); pen.fillStyle = colour; pen.fillRect(x - 110, top + 270, 220, 14); });
+  pen.fillStyle = '#ffffff';
   pen.font = '700 84px Barlow'; pen.fillText('0  –  0', sw / 2, top + 330);
   return c;
 }

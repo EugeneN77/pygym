@@ -34,7 +34,7 @@ export async function shotsScene(canvas: HTMLCanvasElement): Promise<void> {
   Object.assign(hooks, {
     setUp(weather: Weather, quality: QualityName, seed = 27) {
       view?.dispose();
-      view = createMatchView(renderer, assets, { weather, quality: QUALITY[quality], players: PLAY.length, seed });
+      view = createMatchView(renderer, assets, { weather, quality: QUALITY[quality], players: PLAY.length, seed }); view.setSides('RSA', 'NZL');
       const looks = sampleLooks(PLAY.length, seed);
       view.setLooks(looks); view.setPriority(0, 1); view.setSize(innerWidth, innerHeight); view.setMood(0.35);
       agents = PLAY.map(([x, z, deg, speed], i) => newAgent({ x, z, heading: deg * Math.PI / 180, speed, level: 1, build: looks[i].build }));

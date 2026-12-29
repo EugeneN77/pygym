@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { createMatch, digest, endPlay } from '../../../src/sim/match';
-import { squadOf } from '../../../src/sim/squads';
-import type { Phase } from '../../../src/sim/types';
+import { opponentOf, squadOf } from '../../../src/sim/squads';
+import type { Nation, Phase } from '../../../src/sim/types';
 import { ALL_PHASES, clockRuns, inPhase, openPlayWith, play, scripted, secondHalf, SETUP } from './drive';
 
 test.each([1, 2, 3, 5, 14] as const)('%i minutes means two equal halves', minutes => expect(createMatch({ ...SETUP, minutes }).state.clock).toBe(minutes * 30));
@@ -39,4 +39,9 @@ test('the squads are seven a side, shirts 9 to 15, with the ratings of the plan'
 test('two sides of the computer play the same whatever the level, and opponents of the user do not', () => {
   const after = (difficulty: 'easy' | 'expert', autoplay: boolean): string => { const m = createMatch({ ...SETUP, difficulty, autoplay, userKicks: false }); play(m, 20); return JSON.stringify([m.state.players.map(p => [p.x, p.z]), m.state.score]); };
   expect(after('easy', true)).toBe(after('expert', true)); expect(after('easy', false)).not.toBe(after('expert', false));
+});
+test('any two countries can play each other', () => {
+  const { state } = createMatch({ ...SETUP, nation: 'JPN', against: 'GEO' }), names = (sheets: null, code: Nation) => squadOf(code, 'sevens', sheets).map(p => p.name);
+  expect(opponentOf({ nation: 'JPN', against: 'GEO' })).toBe('GEO'); expect(opponentOf({ nation: 'RSA' })).toBe('NZL'); expect(opponentOf({ nation: 'NZL' })).toBe('RSA');
+  expect(state.players).toHaveLength(14); expect(names(null, 'JPN')).toEqual(['SCRUM-HALF', 'FLY-HALF', 'WING', 'CENTRE', 'CENTRE', 'WING', 'FULL-BACK']); expect(names(null, 'RSA')).toContain('MABUZA');
 });

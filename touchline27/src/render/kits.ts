@@ -1,32 +1,30 @@
-export interface Kit {
-  shirt: string;
-  /** Trim on cuffs, hoops or stripes. */
-  accent: string;
-  pattern: 'plain' | 'hoops' | 'stripes';
-  collar: string;
-  shorts: string;
-  socks: string;
-  number: string;
+/** What the two sides wear, and how it is painted. */
+import { contrast, country, numberOn, type Kit, type Nation } from '../config/nations';
+
+export { contrast, type Kit };
+export const KITS: { readonly RSA: Kit; readonly NZL: Kit } = { RSA: country('RSA').kit, NZL: country('NZL').kit };
+
+const WHITE = '#F4F4F1', BLACK = '#17181C';
+/** A colour as the eye has it: light, green to red, blue to yellow. */
+function seen(hex: string): [number, number, number] {
+  const [r, g, b] = [1, 3, 5].map(i => { const c = parseInt(hex.slice(i, i + 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+  const root = (t: number): number => t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116;
+  const x = root((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.9505), y = root(0.2126 * r + 0.7152 * g + 0.0722 * b), z = root((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.089);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
 }
-
-/** Fictional kits: national colours only, with no crests, sponsors or maker's marks. */
-export const KITS: { RSA: Kit; NZL: Kit } = {
-  RSA: { shirt: '#076A32', accent: '#FFCF48', pattern: 'plain', collar: '#FFCF48', shorts: '#F2F2EE', socks: '#076A32', number: '#FFCF48' },
-  NZL: { shirt: '#111214', accent: '#F4F4F4', pattern: 'plain', collar: '#F4F4F4', shorts: '#111214', socks: '#111214', number: '#F4F4F4' },
-};
-
-function luminance(hex: string): number {
-  const [r, g, b] = [1, 3, 5].map(i => {
-    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+/** How different two colours look: 2 can hardly be seen, 100 is black and white. */
+export function apart(a: string, b: string): number { const p = seen(a), q = seen(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); }
+/** Nobody mistakes one shirt for the other, not even somebody who cannot tell red from green. */
+export function differ(a: string, b: string): boolean { const p = seen(a), q = seen(b); return apart(a, b) >= 40 && Math.hypot(p[0] - q[0], p[2] - q[2]) >= 25; }
+/** The same colours the other way round: on white, or on black. */
+function change({ shirt, accent }: Kit, on: string): Kit {
+  const trim = [shirt, accent].sort((a, b) => contrast(b, on) - contrast(a, on))[0], own = contrast(trim, on) >= 1.6 ? trim : on === WHITE ? BLACK : WHITE;
+  return { shirt: on, accent: own, pattern: 'plain', collar: own, shorts: on, socks: own, number: numberOn(on, own) };
 }
-
-/** How far apart two colours are in brightness, 1 to 21, as the web accessibility rules define it. */
-export function contrast(a: string, b: string): number {
-  const [x, y] = [luminance(a), luminance(b)];
-  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+/** The user's side wears its own colours. The other one changes if the shirts are too much alike. */
+export function kitsFor(us: Nation, them: Nation): [Kit, Kit] {
+  const ours = country(us).kit, theirs = country(them).kit;
+  return [ours, [theirs, change(theirs, WHITE), change(theirs, BLACK)].find(k => differ(ours.shirt, k.shirt)) ?? theirs];
 }
 
 /** Texels along each side of a kit. */
@@ -57,6 +55,8 @@ export function drawKitLayer(kit: Kit): HTMLCanvasElement {
         if (kit.pattern === 'hoops') pen.fillRect(-0.4, 1.02 + i * 0.11, 0.8, 0.055);
         else pen.fillRect(-0.33 + i * 0.12, 1, 0.06, 0.7);
       }
+      // A plain patch, so that the number can be read.
+      if (back) { pen.fillStyle = kit.shirt; pen.beginPath(); pen.roundRect(-0.15, 1.155, 0.3, 0.38, 0.02); pen.fill(); }
     }
     const stroke = (width: number, colour: string, path: () => void) => {
       pen.lineWidth = width; pen.strokeStyle = colour; pen.beginPath(); path(); pen.stroke();

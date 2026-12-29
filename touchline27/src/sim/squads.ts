@@ -1,6 +1,6 @@
-/** Two squads. Their names are made up, unless the build was given team sheets. */
+/** The squad of every country. Without team sheets in the build, the names of two are made up and the others wear their positions. */
 import type { Format } from '../config/laws';
-import type { Nation, SquadPlayer } from './types';
+import type { MatchSetup, Nation, SquadPlayer } from './types';
 
 /** Fifteen names for each team, shirt 1 first. The build fills this in from `names.local.json`. */
 type Sheets = Partial<Record<string, readonly string[]>> | null;
@@ -16,9 +16,11 @@ const RATED: Readonly<Record<Format, readonly Rated[]>> = {
     [9, 4, 84, 66, 74, 62], [10, 4, 82, 64, 88, 90], [11, 5, 96, 62, 60, 46], [12, 3, 84, 82, 66, 52], [13, 3, 88, 78, 62, 50], [14, 5, 95, 64, 60, 46], [15, 5, 90, 68, 84, 66],
   ],
 };
-const NAMES: Record<Nation, readonly string[]> = {
+const POSITIONS = ['PROP', 'HOOKER', 'PROP', 'LOCK', 'LOCK', 'FLANKER', 'FLANKER', 'NUMBER 8', 'SCRUM-HALF', 'FLY-HALF', 'WING', 'CENTRE', 'CENTRE', 'WING', 'FULL-BACK'];
+const NAMES: { readonly [N in Nation]?: readonly string[] } = {
   RSA: ['LANGEVELD', 'NDIMANDE', 'ZIETSMAN', 'WESSELINK', 'RADEBE', 'SNYDERS', 'MASHIGWANE', 'BREYTENBOS', 'MABUZA', 'VAN TONDER', 'KHOZA', 'BRANDT', 'DLOMO', 'ADENDORFF', 'MOODLEY'],
   NZL: ['TE MOANA', 'MARSDEN', 'LEALAIFEA', 'PICKERING', 'RAUKAWA', 'HOLLOWELL', 'SIOSAIA', 'CARMODY', 'HARAWIRA', 'KINGSTON', 'TAMIHANA', 'FALEOLO', 'WHITCOMBE', 'PARAONE', 'SEFTON'],
 };
 export const squadOf = (nation: Nation, format: Format = 'sevens', sheets = SHEETS): SquadPlayer[] =>
-  RATED[format].map(([shirt, build, pace, tackle, punt, goal]) => ({ shirt, name: sheets?.[nation]?.[shirt - 1] ?? NAMES[nation][shirt - 1], build, pace, tackle, punt, goal }));
+  RATED[format].map(([shirt, build, pace, tackle, punt, goal]) => ({ shirt, name: sheets?.[nation]?.[shirt - 1] ?? (NAMES[nation] ?? POSITIONS)[shirt - 1], build, pace, tackle, punt, goal }));
+export const opponentOf = ({ nation, against }: Pick<MatchSetup, 'nation' | 'against'>): Nation => against ?? (nation === 'RSA' ? 'NZL' : 'RSA');

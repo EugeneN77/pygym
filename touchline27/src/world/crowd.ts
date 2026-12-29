@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createRng } from '../core/rng';
-import { KITS, type Kit } from '../render/kits';
+import type { Kit } from '../config/nations';
 import { patch } from '../render/shader';
 import { AT_ONCE, POSES, REACTION_GLSL, REACTIONS, SHEET, type Feeling, type ReactionKind } from './reactions';
 import { chooseSeats, type StadiumPlan } from './stadiumPlan';
@@ -13,7 +13,7 @@ export interface Crowd {
   /** What goes on now: x, z and the second it started. */
   readonly reactions: readonly THREE.Vector4[];
   /** Dresses the supporters: the user's nation, for team 0, and the other one. */
-  setSides(us: keyof typeof KITS, them: keyof typeof KITS): void;
+  setSides(kits: readonly [Kit, Kit]): void;
   /** Something for `team` happens at a place on the pitch, now or in so many seconds. */
   react(kind: ReactionKind, x: number, z: number, team: Team, wait?: number): void;
   /** Share of the people who are on their feet while nothing special goes on, 0 to 1. */
@@ -122,8 +122,8 @@ export function createCrowd(plan: StadiumPlan, count: number, seed: number, shee
   const feel = (to: THREE.Vector4, { up: u, leap, clap, sink }: Feeling): void => { to.set(u, leap, clap, sink); };
   const crowd: Crowd = {
     group, mesh, flags, reactions: where,
-    setSides(us, them) {
-      const kits: Kit[] = [KITS[us], KITS[them]], pick = createRng(seed).fork('clothes');
+    setSides(kits) {
+      const pick = createRng(seed).fork('clothes');
       for (let i = 0; i < n; i++) { const side = who[i * 4 + 2]; if (side < 2) colour.set(pick.next() < 0.75 ? kits[side].shirt : kits[side].accent); else colour.set(pick.pick(PLAIN)); mesh.setColorAt(i, colour.multiplyScalar(shade[i])); }
       for (let k = 0; k < holders.length; k++) { const kit = kits[held[k * 4 + 2]]; flags.setColorAt(k, colour.set(kit.shirt)); colour.set(kit.accent).toArray(second.array, k * 3); }
       mesh.instanceColor!.needsUpdate = flags.instanceColor!.needsUpdate = second.needsUpdate = true;
@@ -138,7 +138,6 @@ export function createCrowd(plan: StadiumPlan, count: number, seed: number, shee
     update(t) { shared.uTime.value = t; },
     dispose() { for (const part of [people, material, cloth, dye, mesh, flags]) part.dispose(); group.removeFromParent(); },
   };
-  crowd.setSides('RSA', 'NZL');
   return crowd;
 }
 

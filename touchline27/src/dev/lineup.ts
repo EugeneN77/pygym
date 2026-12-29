@@ -3,6 +3,8 @@ import { loadAssets } from '../assets';
 import { createRng } from '../core/rng';
 import { hooks } from '../debug';
 import { looksFor, looksOf } from '../game/looks';
+import type { Nation } from '../config/nations';
+import { kitsFor } from '../render/kits';
 import { PlayerRenderer, type PlayerLook } from '../render/players';
 import { stage } from './stage';
 
@@ -12,7 +14,7 @@ const APART = 1.05;
 export async function lineupScene(canvas: HTMLCanvasElement): Promise<void> {
   const { scene, camera, draw } = stage(canvas), { players: pack, clips, moves, textures } = await loadAssets();
   const players = new PlayerRenderer(pack, textures, 14), animator = new Animator(clips, moves, pack, 14, 5);
-  scene.add(players.group);
+  scene.add(players.group); players.setKits(kitsFor('RSA', 'NZL'));
   const agents: AgentState[] = Array.from({ length: 14 }, () => newAgent({}));
   const levels = new Uint8Array(14); let last: readonly PlayerLook[] = [];
   const show = (looks: readonly PlayerLook[], heading: number, level: 0 | 1 | 2) => {
@@ -30,9 +32,9 @@ export async function lineupScene(canvas: HTMLCanvasElement): Promise<void> {
       show(looksFor(createRng(5), Array.from({ length: 6 }, (_, i) => ({ build: i, team, number: [1, 5, 7, 10, 14, 23][i] }))), heading, level);
     },
     /** Everybody in the match with this seed, with something changed about them if one likes. */
-    match(seed: number, heading: number, level: 0 | 1 | 2 = 0, change?: (look: PlayerLook, i: number) => Partial<PlayerLook>) {
-      players.setWet(0);
-      const looks = (['RSA', 'NZL'] as const).flatMap(n => looksOf(seed, n)); show(change ? looks.map((l, i) => ({ ...l, ...change(l, i) })) : looks, heading, level);
+    match(seed: number, heading: number, level: 0 | 1 | 2 = 0, change?: ((look: PlayerLook, i: number) => Partial<PlayerLook>) | null, nation: Nation = 'RSA', against: Nation = 'NZL') {
+      players.setWet(0); players.setKits(kitsFor(nation, against));
+      const looks = looksOf({ seed, nation, against }); show(change ? looks.map((l, i) => ({ ...l, ...change(l, i) })) : looks, heading, level);
       return looks;
     },
     /** Changes something about everybody while they hold still. */

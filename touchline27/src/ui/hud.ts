@@ -6,7 +6,7 @@ import { buttonsOf } from '../sim/buttons';
 import { GREEN, pointerOf } from '../sim/contest';
 import { inTime } from '../sim/selection';
 import type { Match, MatchState, Phase, PieceKind, SimEvent, SquadPlayer, Team } from '../sim/types';
-import { other } from '../game/nations';
+import { opponentOf } from '../sim/squads';
 import { el } from './theme';
 
 const PIECES: Record<PieceKind, string> = { kickOff: 'Kick-off', dropOut: '22 drop-out', goalDropOut: 'Goal line drop-out', freeKick: 'Free kick', lineout: 'Lineout', scrum: 'Scrum', penalty: 'Penalty', penaltyTap: 'Tap', penaltyTouch: 'Kick to touch', shot: 'Kick at goal' };
@@ -118,7 +118,7 @@ export function createHud(root: HTMLElement): Hud {
   return {
     get call() { return saidAs; },
     update(match, camera, events = match.events, places = match.state.players) {
-      const { state, setup } = match, teams = [setup.nation, other(setup.nation)];
+      const { state, setup } = match, teams = [setup.nation, opponentOf(setup)];
       if (stale) { stale = false; wide = layer.clientWidth; high = layer.clientHeight; const r = thumb.getBoundingClientRect(); thumbX = r.left; thumbY = r.top; }
       if (nations !== setup.nation) { nations = setup.nation; teams.forEach((code, i) => { set.codes[i](code); flags[i].src = `assets/flags/${code}.webp`; }); }
       for (const team of [0, 1] as Team[]) set.points[team](String(state.score[team]));

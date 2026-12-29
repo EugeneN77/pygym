@@ -32,6 +32,11 @@ const { open, check, finish, out } = require('./helpers.cjs');
     const above = await look(2.05, 1.45, change), below = await look(0.85, 0, change), [here, there] = high ? [above, below] : [below, above];
     check(`${name} is there to see`, here > 1 && there < 0.05, `${here.toFixed(1)} and ${there.toFixed(1)} in a thousand`);
   }
+  // Ten matches between other countries: plain, hooped and striped shirts, and sides that had to change.
+  const pairs = [['FRA', 'ENG'], ['ARG', 'URU'], ['JPN', 'GEO'], ['WAL', 'TGA'], ['FIJ', 'SAM'], ['IRE', 'ZIM'], ['UGA', 'KEN'], ['PAR', 'BRA'], ['CRO', 'POL'], ['GRE', 'VAN']];
+  for (const [us, them] of pairs) for (const [view, heading] of [['front', Math.PI], ['back', 0]]) {
+    await page.evaluate(([h, us, them]) => { window.__tl27.match(3, h, 0, null, us, them); window.__tl27.view(0, 1.1, 30, 0, 1.0, 5.6); }, [heading, us, them]); await shoot(`nations-${us}-${them}-${view}`);
+  }
   check('no console errors', errors.length === 0, errors.join('\n'));
   await close();
   finish();
