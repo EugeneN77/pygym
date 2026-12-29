@@ -285,9 +285,9 @@ export const control = defineConfig('control', {
   late: 0.2,
   /** When a ruck is over, the ball is won or a kick at goal is chosen, a button means something else. It rests for so long, for those who are still tapping, seconds. */
   rests: 0.45,
-  /** Whoever presses Switch again within so many seconds stays with the closest. Whoever they picked stays theirs for so long, seconds. */
-  again: 0.8, keeps: 4,
-}, { again: [0, 3], keeps: [0, 10], gain: [0.1, 3], steered: [0, 3], settling: [0, 4], settled: [0.2, 4], late: [0, 1], rests: [0, 1] });
+  /** Whoever the user picked with Switch stays theirs for so long, seconds. */
+  keeps: 4,
+}, { keeps: [0, 10], gain: [0.1, 3], steered: [0, 3], settling: [0, 4], settled: [0.2, 4], late: [0, 1], rests: [0, 1] });
 
 /** How the computer plays. Metres, seconds, shares of top speed or of all cases. */
 export const minds = defineConfig('minds', {

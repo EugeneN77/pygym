@@ -19,6 +19,11 @@ describe('while play stands they come on at once', () => {
   test.each([['before the kick-off', () => createMatch(SETUP)], ['before a conversion', () => untilConversion(breakaway())]] as const)('%s', (_, make) => { const m = make(); m.swap(2, 23); m.step(IDLE); expect(subs(m.events)).toHaveLength(1); expect(m.squads[0][2].shirt).toBe(23); });
   test('but not under a kick that is on its way', () => { const m = createMatch(SETUP); m.step(IDLE); play(m, 0.6); m.step({ ...IDLE, main: true }); m.step(IDLE); expect(m.state.kick).not.toBeNull(); m.swap(2, 23); m.step(IDLE); expect(m.squads[0][2].shirt).toBe(11); });
 });
+test('at half-time they come on for the kick-off, so that nobody changes in the tackle that ends the half', () => {
+  const m = untilConversion(breakaway()), { state } = m; state.clock = 0; state.lastPlay = true; m.step({ ...IDLE, main: true }); m.step(IDLE); m.swap(2, 23); let whistle = -1;
+  for (let i = 0; i < 900 && m.squads[0][2].shirt !== 23; i++) { m.step(IDLE); if (m.events.some(e => e.type === 'whistle' && e.why === 'halfTime')) whistle = state.time; }
+  expect(whistle).toBeGreaterThan(0); expect(m.squads[0][2].shirt).toBe(23); expect(state.phase).toBe('restart'); expect(state.time - whistle).toBeGreaterThan(2.5);
+});
 test('whoever went off cannot come back, and whoever is on is not on the bench', () => { const m = createMatch(SETUP); m.swap(0, 21); m.step(IDLE); expect(m.swap(1, 9)).toBe(false); expect(m.swap(1, 21)).toBe(false); expect(m.swap(1, 10)).toBe(false); expect(m.state.changes).toEqual([]); expect(m.swap(0, 22)).toBe(true); m.step(IDLE); expect(m.gone.map(p => p.shirt)).toEqual([9, 21]); });
 test('only for places of the user, and only people from the bench', () => { const m = match({ carrier: [0, 0] }); for (const [player, shirt] of [[7, 21], [-1, 21], [99, 21], [0, 15], [0, 99], [0, NaN], [0.5, 21]]) expect(m.swap(player, shirt), `${player} ${shirt}`).toBe(false); expect(m.state.changes).toEqual([]); });
 test('a change can be taken back, and made again otherwise', () => {

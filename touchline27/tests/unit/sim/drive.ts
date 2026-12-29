@@ -801,7 +801,7 @@ export const SITUATIONS: { name: string; make: () => Match; buttons: Buttons }[]
   { name: 'a ruck with their ball', make: () => rucking({ team: 1 }), buttons: only({ main: on('steal') }) },
   { name: 'a kick in the air', make: () => { const m = kicker(); startKick(m.state, 'punt', 0, 0.5); return launched(m); }, buttons: only({ read: on('catch') }) },
   { name: 'they carry', make: () => match({ team: 1, carrier: [0, 0] }), buttons: only({ main: on('tackle'), read: on('intercept'), right: on('switch') }) },
-  { name: 'they carry, and only one of yours can go after them', make: () => { const m = match({ team: 1, carrier: [0, 0], foes: [[0, 8]] }); for (const p of m.state.players) if (p.team === 0 && p.id) p.onside = false; m.state.selected = 0; return m; }, buttons: only({ main: on('tackle'), read: on('intercept'), right: on('switch', false) }) },
+  { name: 'they carry, and only one of yours can go after them', make: () => { const m = match({ team: 1, carrier: [0, 0], foes: [[0, 8]] }); for (const p of m.state.players) if (p.team === 0 && p.id) p.onside = false; m.state.selected = 0; return m; }, buttons: only({ main: on('tackle'), read: on('intercept'), right: on('switch') }) },
   { name: 'your conversion', make: () => { const m = untilConversion(breakaway()); m.step(IDLE); return m; }, buttons: only({ main: on('convert') }) },
   { name: 'a lineout', make: () => setPiece('lineout', 0, 1), buttons: only({}) },
 ];

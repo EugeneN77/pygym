@@ -45,7 +45,7 @@ function newState(setup: MatchSetup, squads: [SquadPlayer[], SquadPlayer[]]): Ma
     setup, time: 0, placed: 0, half: 1, clock: setup.minutes * 30, phase: 'restart', phaseTime: 0, phaseCount: 1, lastPlay: false, late: 0, attacking: first, score: [0, 0],
     players: squads.flatMap((squad, team) => squad.map((p, i) => playerOf(p, places[i], team * perSide + i, team as Team, team === 0 && !setup.autoplay ? 1 : skillOf({ setup }, team as Team).pace))),
     ball: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, holder: -1, state: 'dead', last: -1, bounces: 0, odd: stream(setup.seed, 'bounce') },
-    selected: perSide - 6, chosenFor: 9, kept: 0, power: 0, landing: null, pass: null, kick: null, take: null, called: 9, brought: false, broughtHalf: false, dropped: null, onsideIn: 0, hold: null, lunge: null, ruck: null, heldFor: 0, caught: false, turnedFor: 9, queued: null, queuedSkip: false, changes: [], scored: null, shot: null, penalty: null, foul: null, review: null, reviewed: -1, aiming: null, meter: null, kicksAt: 0, pressed: { main: false, left: false, right: false, read: false, skipL: false, skipR: false }, stickX: 0, stickY: 0, restart: null, next: { kind: 'kickOff', team: first, x: 0, z: 0, in: 0 }, setPiece: null,
+    selected: perSide - 6, chosenFor: 9, switchedFor: 9, kept: 0, power: 0, landing: null, pass: null, kick: null, take: null, called: 9, brought: false, broughtHalf: false, dropped: null, onsideIn: 0, hold: null, lunge: null, ruck: null, heldFor: 0, caught: false, turnedFor: 9, queued: null, queuedSkip: false, changes: [], scored: null, shot: null, penalty: null, foul: null, review: null, reviewed: -1, aiming: null, meter: null, kicksAt: 0, pressed: { main: false, left: false, right: false, read: false, skipL: false, skipR: false }, stickX: 0, stickY: 0, restart: null, next: { kind: 'kickOff', team: first, x: 0, z: 0, in: 0 }, setPiece: null,
     stats: { passes: [0, 0], offloads: [0, 0], tackles: [0, 0], kicks: [0, 0], interceptions: [0, 0], tries: [0, 0], conversions: [0, 0], penalties: [0, 0], dropGoals: [0, 0], conceded: [0, 0] },
     events: [], dice: Object.fromEntries(STREAMS.map(name => [name, stream(setup.seed, name)])) as MatchState['dice'],
   };
@@ -66,8 +66,8 @@ function tick(state: MatchState): void {
 }
 
 /** While these go on, somebody can come on without anybody noticing a jump in play. */
-const STANDS: Partial<Record<Phase, true>> = { restart: true, penalty: true, conversion: true, shot: true, halfTime: true };
-/** Whether reserves can come on now. */
+const STANDS: Partial<Record<Phase, true>> = { restart: true, penalty: true, conversion: true, shot: true };
+/** Whether reserves can come on now. The whistle for half-time blows in the middle of a tackle, so they wait for the kick-off after it. */
 const stands = ({ events, phase, next, kick }: MatchState): boolean => events.some(e => e.type === 'setPiece') || !!STANDS[phase] && !next && !kick;
 
 export function createMatch(setup: MatchSetup): Match {
@@ -90,7 +90,7 @@ export function createMatch(setup: MatchSetup): Match {
       state.events.length = 0;
       state.time += STEP; state.phaseTime += STEP;
       if (state.phase === 'halfTime' && state.phaseTime >= rules.halfTimePause) startPeriod(state);
-      state.heldFor += STEP; state.turnedFor += STEP;
+      state.heldFor += STEP; state.turnedFor += STEP; state.switchedFor += STEP;
       think(state, 0, skillOf(state, 0), state.dice.attack); think(state, 1, skillOf(state, 1), state.dice.defence);
       if (!setup.autoplay) { useStick(state, input); useButtons(state, input); stepLunge(state); }
       stepReview(state); stepRestart(state); stepPenalty(state); stepSetPiece(state); stepScoring(state); stepAim(state); stepRuck(state); stepKick(state); stepTake(state); stepDropped(state);

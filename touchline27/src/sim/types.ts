@@ -262,6 +262,8 @@ export interface MatchState {
   selected: number;
   /** Seconds since that changed. */
   chosenFor: number;
+  /** Seconds since the user last pressed Switch. Its place is Pass right as soon as the ball is won. */
+  switchedFor: number;
   /** Seconds for which it does not change by itself, after the user has picked somebody. */
   kept: number;
   /** How far a kick is charged, 0 to 1. */
@@ -357,8 +359,9 @@ export type SimEvent =
   /** The referee calls for the TMO, and later tells what they have seen: whether it stands, who has the ball after it, and whom it is about. */
   | { type: 'review'; what: Question; player: number; other: number }
   | { type: 'verdict'; what: Question; upheld: boolean; team: Team; player: number }
-  /** Everybody has been moved to their places in this step. */
+  /** A reserve has come on for somebody of the user's side. */
   | { type: 'substitute'; player: number; on: SquadPlayer; off: SquadPlayer }
+  /** Everybody has been moved to their places in this step. */
   | { type: 'setPiece'; kind: PieceKind | 'conversion'; team: Team; x: number; z: number }
   | { type: 'try'; player: number; x: number; z: number; how: 'dive' | 'touchDown' | 'tackled' | 'given'; in: number }
   | { type: 'conversion'; player: number; good: boolean }

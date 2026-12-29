@@ -13,7 +13,7 @@ Asked for by the owner on 29 December 2026, for version 0.6.0. An addition to `2
 
 | Question | Considered | Chosen, and why |
 | --- | --- | --- |
-| Which player the button gives | (a) Step through everybody by distance. (b) Always the closest, and nothing when one has them already. (c) The closest, and from there, a moment later, the next one | **(c).** Hammering the button stays on the closest. A calm second press gives another chaser when the closest is beaten |
+| Which player the button gives | (a) Step through everybody by distance. (b) Always the closest, and nothing when one has them already. (c) The closest, and from there, a moment later, the next one | **(b).** The owner asked for a button that "keeps selecting the closest player". (c) was built first, and one press in three by somebody who already had the closest took them away |
 | When a reserve comes on | (a) At once. (b) When play next stops | **(b)**, as the laws have it, and nobody changes in full view. If play stands already, at once |
 | Where the try replay runs | (a) The session holds the rules and plays a film. (b) The rules wait during the try, as they do for the TMO | **(b).** Skip, pause, lost graphics and the clock work already that way |
 | How the chosen team is kept | (a) In the settings. (b) By country and format, on its own | **(b).** Every country has its own people, also in tournaments |
@@ -26,7 +26,7 @@ Asked for by the owner on 29 December 2026, for version 0.6.0. An addition to `2
 ## Switch
 
 - **Switch**, above Tackle, whenever the other side has the ball in open play. **E** on a keyboard.
-- A press gives the player closest to the ball carrier who is on their feet and onside. Within 0.8 s of the last change it stays with them. After that a press by whoever has the closest already gives the next closest.
+- A press gives the player closest to the ball carrier who is on their feet and onside. Whoever has the closest already stays with them.
 - Whoever was picked stays under the thumb for 4 s, even if the computer would hand control on, unless they are on the ground or out of play, or one's own side gets the ball.
 
 ## Team sheet

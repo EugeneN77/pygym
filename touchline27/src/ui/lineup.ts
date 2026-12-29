@@ -9,13 +9,14 @@ import { button, el, type Child } from './theme';
 interface Person { who: SquadPlayer; /** What stands under the name. */ says: string; /** What a tap on them does. Without it they are only there to look at. */ press?: () => void; /** They are to come on or go off, or have gone off for good. */ now?: 'changes' | 'gone' }
 interface Sheet { people: Person[]; bench: Person[]; hint: string; /** The shirt that was tapped first. */ first: number | null }
 
-/** Names with more letters than that are written smaller. */
-const LONG = 10;
+/** Names with more letters than the first are written smaller, and with more than the second also over the bars. */
+const LONG = 10, VERY_LONG = 12;
+export const lengthOf = (name: string): 'long' | 'very' | null => (name.length > VERY_LONG ? 'very' : name.length > LONG ? 'long' : null);
 /** Ratings run from about 30 to 99. The bars show the part of that which tells people apart. */
 const bar = (rating: number): HTMLElement => { const i = el('i'); i.style.setProperty('--much', `${Math.max(4, Math.round((rating - 30) / 0.69))}%`); return i; };
 function personOf({ who, says, press, now }: Person, first: number | null): HTMLElement {
   const { shirt, name, pace, tackle, punt, goal } = who, kick = Math.round((punt + goal) / 2), e = press ? button('', 'person', press) : el('div', 'person');
-  e.append(el('b', '', String(shirt)), el('span', '', el('strong', '', name), el('small', '', says)), el('span', 'rates', bar(pace), bar(tackle), bar(kick))); e.dataset.shirt = String(shirt); e.toggleAttribute('data-long', name.length > LONG); if (now) e.dataset.now = now;
+  e.append(el('b', '', String(shirt)), el('span', '', el('strong', '', name), el('small', '', says)), el('span', 'rates', bar(pace), bar(tackle), bar(kick))); e.dataset.shirt = String(shirt); const long = lengthOf(name); if (long) e.dataset.long = long; if (now) e.dataset.now = now;
   if (press) { e.setAttribute('aria-pressed', String(shirt === first)); e.setAttribute('aria-label', `${shirt} ${name}, ${says}. Pace ${pace}, tackling ${tackle}, kicking ${kick}`); } return e;
 }
 /** The list itself. `sheet` says what is on it now, and is asked again after every tap. */

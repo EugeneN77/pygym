@@ -22,12 +22,12 @@ const slot = (id: ButtonId, enabled = true): Slot => ({ id, enabled });
 
 /** The buttons as they are now. Null where there is none. */
 export function buttonsOf(state: MatchState): Buttons {
-  const none: Buttons = { main: null, left: null, right: null, read: null, skipL: null, skipR: null }, ours = state.attacking === 0, { ball } = state, rested = state.turnedFor >= control.rests;
+  const none: Buttons = { main: null, left: null, right: null, read: null, skipL: null, skipR: null }, ours = state.attacking === 0, { ball } = state, rested = state.turnedFor >= control.rests, calm = state.switchedFor >= control.rests;
   if (state.scored) return state.scored.shown < 0 ? none : { ...none, main: slot('skipReview', canSkip(state)) };
   if (state.review) return { ...none, main: state.review.told ? null : slot('skipReview', canSkip(state)) };
   if (state.phase === 'tackle' && ours && state.hold) {
     const can = !state.hold.offloaded && !state.pass;
-    return { ...none, left: slot('offloadL', can && receiverOn(state, 'L') >= 0), right: slot('offloadR', can && receiverOn(state, 'R') >= 0) };
+    return { ...none, left: slot('offloadL', can && receiverOn(state, 'L') >= 0), right: slot('offloadR', can && calm && receiverOn(state, 'R') >= 0) };
   }
   if (state.phase === 'tackle') return { ...none, main: slot('tackle', false), read: slot('intercept', state.pass !== null) };
   if (state.phase === 'ruck' && state.ruck) return { ...none, main: slot(state.ruck.team === 0 ? 'secure' : 'steal', canCommit(state.ruck, 0)) };
@@ -39,10 +39,10 @@ export function buttonsOf(state: MatchState): Buttons {
   // A ball on its way to touch or to the posts is out of reach.
   if (state.kick?.launched && (state.kick.out && ball.bounces === 0 || state.kick.goal !== null)) return none;
   if (ball.holder < 0 && ball.state === 'kick') return { ...none, read: slot('catch') };
-  if (state.pass && ours) return { ...none, main: slot('kick', false), left: slot('passL', receiverOn(state, 'L') >= 0), right: slot('passR', receiverOn(state, 'R') >= 0), skipL: slot('skipL', receiverOn(state, 'L', undefined, true) >= 0), skipR: slot('skipR', receiverOn(state, 'R', undefined, true) >= 0) };
+  if (state.pass && ours) return { ...none, main: slot('kick', false), left: slot('passL', receiverOn(state, 'L') >= 0), right: slot('passR', calm && receiverOn(state, 'R') >= 0), skipL: slot('skipL', receiverOn(state, 'L', undefined, true) >= 0), skipR: slot('skipR', receiverOn(state, 'R', undefined, true) >= 0) };
   const ends = state.lastPlay && state.stickY < -kicks.pullBack;
-  if (ball.holder >= 0 && ours) return { ...none, main: slot(ends ? 'kickOut' : 'kick', rested && canKick(state, 0) && (!ends || ready(state))), read: state.aiming ? slot('shootDrop', canShootDrop(state) && drops.aims - state.aiming.left >= control.rests) : canDrop(state, 0) ? slot('dropGoal', rested && ready(state)) : null, left: slot('passL', !state.kick && receiverOn(state, 'L') >= 0), right: slot('passR', !state.kick && receiverOn(state, 'R') >= 0), skipL: slot('skipL', !state.kick && receiverOn(state, 'L', undefined, true) >= 0), skipR: slot('skipR', !state.kick && receiverOn(state, 'R', undefined, true) >= 0) };
-  if (!ours) return { ...none, main: slot('tackle', rested), read: slot('intercept'), right: slot('switch', rested && nextChaser(state) >= 0) };
+  if (ball.holder >= 0 && ours) return { ...none, main: slot(ends ? 'kickOut' : 'kick', rested && canKick(state, 0) && (!ends || ready(state))), read: state.aiming ? slot('shootDrop', canShootDrop(state) && drops.aims - state.aiming.left >= control.rests) : canDrop(state, 0) ? slot('dropGoal', rested && ready(state)) : null, left: slot('passL', !state.kick && receiverOn(state, 'L') >= 0), right: slot('passR', calm && !state.kick && receiverOn(state, 'R') >= 0), skipL: slot('skipL', !state.kick && receiverOn(state, 'L', undefined, true) >= 0), skipR: slot('skipR', !state.kick && receiverOn(state, 'R', undefined, true) >= 0) };
+  if (!ours) return { ...none, main: slot('tackle', rested), read: slot('intercept'), right: slot('switch', nextChaser(state) >= 0) };
   return none;
 }
 

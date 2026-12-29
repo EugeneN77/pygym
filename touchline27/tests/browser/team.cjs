@@ -1,4 +1,5 @@
-// The team sheet before a match, and reserves in the middle of one. Usage: node tests/browser/team.cjs [folder]
+// The team sheet before a match, and reserves in the middle of one. Usage: node tests/browser/team.cjs [folder] [phone|small|sevens|low|names|fifteens|elsewhere]
+const { existsSync, readFileSync } = require('node:fs'); const { join } = require('node:path');
 const { open, check, finish, out, startMatch } = require('./helpers.cjs');
 
 const PHONE = { width: 915, height: 412, phone: 1830 }, SMALL = { width: 740, height: 360, phone: 1110 }, LOW = { width: 640, height: 296, phone: 960 }, Q = '?still=1&auto=1&seed=3&pixels=40000&stats=1';
@@ -70,6 +71,16 @@ async function during(size, label, format) {
   check('no errors in the page', errors.length === 0, errors.join('\n')); await close();
 }
 
+/** Every name of every country, real ones if this build has them, in every place on the sheet. */
+async function names() {
+  const file = join(__dirname, '../../names.local.json'), all = existsSync(file) ? Object.values(JSON.parse(readFileSync(file, 'utf8'))) : [['OUTSIDE BACK', 'VAN DER QUILLERMOND', 'OMBASHI-LANDER']];
+  for (const size of [PHONE, SMALL]) for (const format of ['sevens', 'fifteens']) {
+    const { page, go, close } = await open(saved(size, { format })); await go(Q); await page.locator('.ball').tap(); await page.evaluate(() => document.fonts.ready);
+    // As lengthOf in src/ui/lineup.ts has it.
+    const cut = await page.evaluate(all => { let cut = 0; for (const e of document.querySelectorAll('.person')) for (const list of all) { const name = list[+e.dataset.shirt - 1] ?? list[0]; if (!name) continue; const s = e.querySelector('strong'); s.textContent = name; if (name.length > 10) e.dataset.long = name.length > 12 ? 'very' : 'long'; else delete e.dataset.long; if (s.scrollWidth > s.clientWidth + 1) cut++; } return cut; }, all);
+    check(`${size.width} wide, ${format}: every name of ${all.length} countries fits`, cut === 0, `${cut} are cut`); await close();
+  }
+}
 /** The lowest screen there is. */
 async function low() { const { page, errors, go, close } = await open(saved(LOW, {})); await go(Q); await startMatch(page); await until(page, 's.time > 1'); await paused(page, 'a very low screen'); await asked(page, 'a very low screen'); check('no errors in the page', errors.length === 0, errors.join('\n')); await close(); }
 /** The same in a tournament, and in a stadium that still has to be built. */
@@ -83,6 +94,6 @@ async function elsewhere() {
 
 (async () => {
   // Parts by name, so that they can run next to each other.
-  const only = process.argv[3], parts = { phone: () => before(PHONE, 'phone'), small: () => before(SMALL, 'small'), sevens: () => during(PHONE, 'Sevens', 'sevens'), low, fifteens: () => during(SMALL, 'Fifteens on a small phone', 'fifteens'), elsewhere };
+  const only = process.argv[3], parts = { phone: () => before(PHONE, 'phone'), small: () => before(SMALL, 'small'), sevens: () => during(PHONE, 'Sevens', 'sevens'), low, names, fifteens: () => during(SMALL, 'Fifteens on a small phone', 'fifteens'), elsewhere };
   for (const [name, part] of Object.entries(parts)) if (!only || only === name) await part(); finish();
 })();

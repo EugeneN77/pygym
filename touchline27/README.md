@@ -20,7 +20,7 @@ The left thumb steers: put it down anywhere on the left side of the screen. The 
 | You want to kick | Tap **Kick** for a chip, hold it for a long one | Space |
 | A kick is coming down | Get into the ring, **Catch** | F |
 | They have the ball | **Tackle**, or **Intercept** a pass | Space, F |
-| Somebody else is closer to the ball carrier | **Switch** gives you the closest. Once you have them, another press gives you the next closest | E |
+| Somebody else is closer to the ball carrier | **Switch** gives you the closest, every time you press it | E |
 | A ruck | **Secure** yours, **Steal** theirs | Space |
 | Conversion | **Convert** while the marker is in the green | Space |
 | Your scrum or lineout, or theirs, in Fifteens | One tap on **Drive** or **Jump** while the marker is in the green | Space |
@@ -43,7 +43,7 @@ A try is 5 points, a conversion 2, and a penalty goal or a drop goal 3. When the
 
 Before every match you see who runs on and who sits on the bench. Tap two players to swap them. The three bars show pace, tackling and kicking. **Default team** brings the usual one back, and **They** shows the other side. Each country keeps the team that you picked, one for Sevens and one for Fifteens.
 
-During a match, **Pause** and **Reserves** show the same sheet. Tap a reserve and then whoever goes off, for as many as you like. They come on, fresh, when play next stops: at a scrum, a lineout, a penalty, a restart or half-time. Whoever has gone off cannot come back. The other side never changes anybody.
+During a match, **Pause** and **Reserves** show the same sheet. Tap a reserve and then whoever goes off, for as many as you like. They come on, fresh, when play next stops: at a scrum, a lineout, a penalty, a conversion or a kick-off. Whoever has gone off cannot come back. The other side never changes anybody.
 
 ### Replays
 
