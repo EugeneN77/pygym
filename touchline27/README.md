@@ -32,7 +32,7 @@ A try is 5 points, a conversion 2, and a penalty goal or a drop goal 3. When the
 
 ### Fifteens
 
-A match of Fifteens lasts 80 minutes, which is about 90 with everything around it, or 1, 2, 3, 5, 10, 20 or 40. It has what Sevens leaves out: scrums of eight, lineouts of seven, knock-ons, penalties for holding on, kicks at goal from a tee, drop goals, players who are held up over the line, and the 50:22. A tap in the green helps to win a scrum or a lineout; without one, the side that puts the ball in wins most of them.
+A match of Fifteens lasts 10 minutes, or 1, 2, 3, 5, 20, 40 or 80. The full 80 take about 90 with everything around them. It has what Sevens leaves out: scrums of eight, lineouts of seven, knock-ons, penalties for holding on, kicks at goal from a tee, drop goals, players who are held up over the line, and the 50:22. A tap in the green helps to win a scrum or a lineout; without one, the side that puts the ball in wins most of them.
 
 There are no cards, no advantage, no mauls and no substitutes.
 
@@ -147,7 +147,7 @@ npm run season -- --matches 200
 
 plays 200 matches between two equal sides and 600 short games with each of two players on each difficulty, and fails if they do not look like Sevens. The *average* player sees the match 0.3 s late, is off by 0.1 s, and passes, kicks and tackles. *Stick up* only holds the stick towards the other end, taps in rucks and kicks at goal. The last run:
 
-| 14 minutes, both sides Medium | Result | Limit |
+| 14 minutes, computer against computer | Result | Limit |
 | --- | --- | --- |
 | Points in total | 43.66 | 25.00 to 55.00 |
 | Tries, first side | 3.56 | 1.80 to 4.50 |
@@ -167,13 +167,13 @@ plays 200 matches between two equal sides and 600 short games with each of two p
 | 2 minutes against | Average wins | Points for and against | Stick up wins | Points for and against |
 | --- | --- | --- | --- | --- |
 | Easy | 94.9% | 16.3 to 3.3 | 75.1% | 10.5 to 3.6 |
-| Medium | 74.2% | 11.6 to 6.3 | 42.1% | 5.3 to 6.4 |
-| Hard | 53.9% | 8.8 to 8.1 | 24.0% | 2.7 to 8.1 |
-| Expert | 32.8% | 6.1 to 10.3 | 11.3% | 1.5 to 9.9 |
+| Medium | 53.9% | 8.8 to 8.1 | 24.0% | 2.7 to 8.1 |
+| Hard | 32.8% | 6.1 to 10.3 | 11.3% | 1.5 to 9.9 |
+| Expert | 17.3% | 4.4 to 12.1 | 7.2% | 0.7 to 11.3 |
 
 `npm run season -- --format fifteens --matches 200` does the same for Fifteens and takes about five minutes. Its matches last 14 minutes, and what is counted in them is given as it would be in 80:
 
-| 80 minutes, both sides Medium | Result | Limit |
+| 80 minutes, computer against computer | Result | Limit |
 | --- | --- | --- |
 | Points in total | 59.51 | 35.00 to 75.00 |
 | Tries, first side | 3.23 | 2.00 to 6.00 |
@@ -190,11 +190,11 @@ plays 200 matches between two equal sides and 600 short games with each of two p
 | 5 minutes against | Average wins | Points for and against | Stick up wins | Points for and against |
 | --- | --- | --- | --- | --- |
 | Easy | 94.8% | 17.7 to 2.6 | 87.0% | 14.5 to 3.1 |
-| Medium | 73.5% | 9.9 to 5.2 | 52.8% | 7.1 to 5.8 |
-| Hard | 44.0% | 5.8 to 6.7 | 32.5% | 4.1 to 6.6 |
-| Expert | 29.8% | 3.8 to 7.5 | 26.5% | 3.5 to 7.0 |
+| Medium | 46.3% | 5.9 to 6.7 | 32.5% | 3.8 to 6.4 |
+| Hard | 30.8% | 3.9 to 7.5 | 24.3% | 3.6 to 7.1 |
+| Expert | 15.8% | 2.4 to 8.7 | 14.0% | 1.9 to 7.3 |
 
-With a person playing, long matches end higher than these: the average player and the computer scored 200 to 251 points between them in five matches of 80 minutes on Medium.
+With a person playing, long matches end higher than these: the average player and the computer scored 166 to 216 points between them in four matches of 80 minutes on Medium.
 
 The limits for these are `FAIR` in `src/dev/season.ts`.
 

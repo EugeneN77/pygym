@@ -17,5 +17,5 @@ export interface Laws {
 }
 export const LAWS: Readonly<Record<Format, Laws>> = Object.freeze({
   sevens: Object.freeze({ perSide: 7, minutes: [1, 2, 3, 5, 14], usual: 2, ruckFrom: 1.62, ruckLimit: 2.5, shotTime: 30, scorersKickOff: true, tee: false, full: false }),
-  fifteens: Object.freeze({ perSide: 15, minutes: [1, 2, 3, 5, 10, 20, 40, 80], usual: 80, ruckFrom: 2.55, ruckLimit: 3.4, shotTime: 60, scorersKickOff: false, tee: true, full: true }),
+  fifteens: Object.freeze({ perSide: 15, minutes: [1, 2, 3, 5, 10, 20, 40, 80], usual: 10, ruckFrom: 2.55, ruckLimit: 3.4, shotTime: 60, scorersKickOff: false, tee: true, full: true }),
 } satisfies Record<Format, Laws>);

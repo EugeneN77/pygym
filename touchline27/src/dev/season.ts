@@ -100,9 +100,9 @@ export function shapeOf(all: Tally[], format: Format = 'sevens'): Line[] {
 }
 /** What share of games somebody at the controls may win: the bot, who plays like an average person, and somebody who only holds the stick up. */
 export const FAIR = {
-  sevens: { easy: { bot: [0.75, 0.97], simple: [0.5, 0.9] }, medium: { bot: [0.55, 0.85], simple: [0.3, 0.6] }, hard: { bot: [0.4, 0.7], simple: [0.15, 0.45] }, expert: { bot: [0.2, 0.5], simple: [0.03, 0.25] } },
+  sevens: { easy: { bot: [0.75, 0.97], simple: [0.5, 0.9] }, medium: { bot: [0.45, 0.7], simple: [0.12, 0.38] }, hard: { bot: [0.22, 0.48], simple: [0.03, 0.25] }, expert: { bot: [0.08, 0.3], simple: [0, 0.15] } },
   // Few points and many draws bring everybody nearer to the middle.
-  fifteens: { easy: { bot: [0.75, 0.97], simple: [0.5, 0.9] }, medium: { bot: [0.55, 0.85], simple: [0.3, 0.6] }, hard: { bot: [0.4, 0.7], simple: [0.15, 0.45] }, expert: { bot: [0.2, 0.5], simple: [0.03, 0.32] } },
+  fifteens: { easy: { bot: [0.75, 0.98], simple: [0.5, 0.92] }, medium: { bot: [0.35, 0.62], simple: [0.15, 0.45] }, hard: { bot: [0.18, 0.45], simple: [0.08, 0.38] }, expert: { bot: [0.08, 0.35], simple: [0.03, 0.32] } },
 } as const;
 /** Share of games the user wins; a draw is half a win. */
 export const winShare = (all: Tally[]): number => all.reduce((s, t) => s + (t.points[0] > t.points[1] ? 1 : t.points[0] === t.points[1] ? 0.5 : 0), 0) / all.length;

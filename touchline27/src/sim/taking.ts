@@ -69,22 +69,25 @@ export function stepTake(state: MatchState): void {
   const { x, y, z } = ahead(ball, timing.pickUp);
   if (y > handling.high) return;
   const p = nearest(state, x, z, timing.pickUp, reach);
-  if (p) begin(state, p, y > LOW ? 'chest' : kick && inOwnGoal(p.team, z) ? 'dive' : 'pickUp', x, z, timing.pickUp);
+  // Whoever dives on the ball stays down, so that has to be the end of play.
+  if (p) begin(state, p, y > LOW ? 'chest' : theirs(state, p) && inOwnGoal(p.team, z) ? 'dive' : 'pickUp', x, z, timing.pickUp);
 }
 
+/** Whether the other side kicked it. */
+const theirs = ({ kick, players }: MatchState, p: PlayerState): boolean => kick !== null && players[kick.by].team !== p.team;
 /** The feet bring the hands to where the ball will be. */
 function reachOut(state: MatchState, take: Take): void {
-  const p = state.players[take.player], { ball, kick } = state;
+  const p = state.players[take.player], { ball } = state;
   if (p.mode !== 'busy') { state.take = null; return; }
   const dx = take.x - (p.x + p.vx * take.in), dz = take.z - (p.z + p.vz * take.in), off = hypot(dx, dz), most = handling.shifts * STEP, k = take.in > STEP ? Math.min(1, STEP / take.in, off > 0 ? most / off : 1) : 0;
   p.x += dx * k; p.z += dz * k; take.in -= STEP;
   if (take.in > STEP / 2) return;
   drop(state, take);
   if (hypot(ball.x - p.x, ball.z - p.z) > handling.reach + 0.35) return;
-  const theirs = kick !== null && state.players[kick.by].team !== p.team;
+  const dead = theirs(state, p) && (take.how === 'dive' || take.how !== 'pickUp' && inOwnGoal(p.team, p.z));
   if (take.how !== 'pickUp' && take.how !== 'dive' && drops(state, p)) return;
   gather(state, p);
   // The defence makes an attacking kick dead at once.
-  if (theirs && inOwnGoal(p.team, p.z)) stoppage(state, 'groundedInGoal');
+  if (dead) stoppage(state, 'groundedInGoal');
 }
 function drop(state: MatchState, { player }: Take): void { const p = state.players[player]; state.take = null; if (p.mode === 'busy' && (p.act === 'gather' || p.act === 'catch')) { p.mode = 'free'; p.act = null; p.busy = 0; } }

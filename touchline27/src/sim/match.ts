@@ -1,11 +1,10 @@
 /** A whole match, one sixtieth of a second at a time. No graphics, no clock on the wall, and no chance that is not seeded. */
 import { rules } from '../config/rules';
-import { SKILL } from '../config/skill';
 import { stream } from '../core/rng';
 import { think } from './ai/think';
 import { moveBall } from './ball';
 import { buttonsOf, useButtons, useStick } from './buttons';
-import { enter, lawsOf, onward, STEP } from './flow';
+import { enter, lawsOf, onward, STEP, skillOf } from './flow';
 import { stepKick } from './kicking';
 import { stepAim } from './dropGoal';
 import { stepDropped } from './knockOn';
@@ -43,7 +42,7 @@ function newState(setup: MatchSetup, squads: [SquadPlayer[], SquadPlayer[]]): Ma
   const first: Team = setup.userKicks ? 0 : 1, { perSide } = lawsOf({ setup });
   return {
     setup, time: 0, half: 1, clock: setup.minutes * 30, phase: 'restart', phaseTime: 0, phaseCount: 1, lastPlay: false, late: 0, attacking: first, score: [0, 0],
-    players: squads.flatMap((squad, team) => squad.map((p, i) => playerOf(p, team * perSide + i, team as Team, setup.autoplay ? SKILL.medium.pace : team === 0 ? 1 : SKILL[setup.difficulty].pace))),
+    players: squads.flatMap((squad, team) => squad.map((p, i) => playerOf(p, team * perSide + i, team as Team, team === 0 && !setup.autoplay ? 1 : skillOf({ setup }, team as Team).pace))),
     ball: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, holder: -1, state: 'dead', last: -1, bounces: 0, odd: stream(setup.seed, 'bounce') },
     selected: perSide - 6, chosenFor: 9, power: 0, landing: null, pass: null, kick: null, take: null, called: 9, brought: false, broughtHalf: false, dropped: null, onsideIn: 0, hold: null, lunge: null, ruck: null, heldFor: 0, caught: false, turnedFor: 9, queued: null, scored: null, shot: null, penalty: null, aiming: null, meter: null, kicksAt: 0, pressed: { main: false, left: false, right: false, read: false }, stickX: 0, stickY: 0, restart: null, next: { kind: 'kickOff', team: first, x: 0, z: 0, in: 0 }, setPiece: null,
     stats: { passes: [0, 0], offloads: [0, 0], tackles: [0, 0], kicks: [0, 0], interceptions: [0, 0], tries: [0, 0], conversions: [0, 0], penalties: [0, 0], dropGoals: [0, 0], conceded: [0, 0] },
@@ -78,7 +77,7 @@ export function createMatch(setup: MatchSetup): Match {
       state.time += STEP; state.phaseTime += STEP;
       if (state.phase === 'halfTime' && state.phaseTime >= rules.halfTimePause) startSecondHalf(state);
       state.heldFor += STEP; state.turnedFor += STEP;
-      think(state, 0, SKILL.medium, state.dice.attack); think(state, 1, setup.autoplay ? SKILL.medium : SKILL[setup.difficulty], state.dice.defence);
+      think(state, 0, skillOf(state, 0), state.dice.attack); think(state, 1, skillOf(state, 1), state.dice.defence);
       if (!setup.autoplay) { useStick(state, input); useButtons(state, input); stepLunge(state); }
       stepRestart(state); stepPenalty(state); stepSetPiece(state); stepScoring(state); stepAim(state); stepRuck(state); stepKick(state); stepTake(state); stepDropped(state);
       move(state); separate(state.players, STEP); stepTackle(state, STEP); moveBall(state, STEP); stepPass(state); stepLines(state); select(state);

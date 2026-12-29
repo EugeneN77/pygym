@@ -36,3 +36,7 @@ test('the squads are seven a side, shirts 9 to 15, with the ratings of the plan'
   expect(state.players.map(p => p.team)).toEqual([...Array(7).fill(0), ...Array(7).fill(1)]);
   expect(squadOf('RSA').filter(p => p.build <= 2)).toHaveLength(3);
 });
+test('two sides of the computer play the same whatever the level, and opponents of the user do not', () => {
+  const after = (difficulty: 'easy' | 'expert', autoplay: boolean): string => { const m = createMatch({ ...SETUP, difficulty, autoplay, userKicks: false }); play(m, 20); return JSON.stringify([m.state.players.map(p => [p.x, p.z]), m.state.score]); };
+  expect(after('easy', true)).toBe(after('expert', true)); expect(after('easy', false)).not.toBe(after('expert', false));
+});

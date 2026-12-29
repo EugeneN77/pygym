@@ -46,7 +46,8 @@ export function cameraOver(match: Iterable<Match>): Film {
     film.push({
       you: [state.players[state.selected].x, 0, state.players[state.selected].z], what: ends ? 'end' : converted && phase !== 'conversion' ? 'converted' : theirs ? 'theirRestart' : ball.state === 'kick' && phase === 'open' ? 'kick' : camera.mode === 'play' && !state.next && had > 1 && (phase === 'open' || phase === 'tackle' || phase === 'ruck') ? 'play' : null,
       mode: camera.mode, at: state.time, open: state.phase === 'open' || state.phase === 'tackle', eye, target: camera.target.clone(), fov: camera.fov, carrier: ball.state === 'held' && ball.holder >= 0 ? at(ball.holder) : null,
-      ball: [ball.x, ball.y, ball.z], flying: ball.state === 'kick' && ball.bounces === 0 && Math.abs(ball.z) < PITCH.halfLength + PITCH.inGoal, landing: state.landing ? [state.landing.x, 0, state.landing.z] : null, players: state.players.map((_, i) => at(i)), cut,
+      ball: [ball.x, ball.y, ball.z], // A kick at goal is over once it is past the posts.
+      flying: ball.state === 'kick' && ball.bounces === 0 && Math.abs(ball.z) < PITCH.halfLength + (state.landing ? PITCH.inGoal : 0), landing: state.landing ? [state.landing.x, 0, state.landing.z] : null, players: state.players.map((_, i) => at(i)), cut,
     });
   }
   return film;

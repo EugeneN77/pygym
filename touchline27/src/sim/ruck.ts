@@ -1,12 +1,11 @@
 /** Rucks: who comes, who wins the ball, and how it gets out. */
 import { penalties, rucks } from '../config/play';
 import { PITCH, rules } from '../config/rules';
-import { SKILL } from '../config/skill';
 import { timing } from '../config/timing';
 import { HOLDS, type Slot } from '../core/holds';
 import { clamp, hypot, wrapAngle } from '../core/math';
 import { gather } from './ball';
-import { across, chance, emit, endPlay, enter, lawsOf, other, STEP } from './flow';
+import { across, chance, emit, endPlay, enter, lawsOf, other, STEP, skillOf } from './flow';
 import { canRun, runTo } from './movement';
 import { flightTime, receiverOn } from './passing';
 import { award } from './penalty';
@@ -111,7 +110,7 @@ function gatherRound(state: MatchState, r: Ruck): number {
       const far = runTo(p, x, z, facing);
       if (far > rucks.takes) { waits = Math.max(waits, far / canRun(p)); continue; }
       p.mode = 'bound'; p.act = null; p.vx = p.vz = 0; r.since[n] = r.time;
-      r.strength[p.team] += Math.max(0, rucks.arrival - r.time) * (p.team === 1 && !state.setup.autoplay ? SKILL[state.setup.difficulty].ruckSupport : 1);
+      r.strength[p.team] += Math.max(0, rucks.arrival - r.time) * skillOf(state, p.team).ruckSupport;
       emit(state, { type: 'join', player: p.id, hold: n === STEAL ? 'steal' : 'ruck', role: PLACES[n].role, slot: n === STEAL ? 1 : n, on: there(r, PLACES[n].on), also: there(r, PLACES[n].also) });
       rebind(state, r, n);
     }

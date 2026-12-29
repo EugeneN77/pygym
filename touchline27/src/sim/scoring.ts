@@ -1,11 +1,10 @@
 /** Tries, and the kick at goal that follows. */
 import { handling, kicks, penalties, scoring } from '../config/play';
 import { PITCH, rules } from '../config/rules';
-import { SKILL } from '../config/skill';
 import { timing } from '../config/timing';
 import { kickerAt, kickTimes, launchPoint, type KickKind } from '../core/kickPath';
 import { clamp, hypot } from '../core/math';
-import { chance, dir, emit, enter, lawsOf, onward, other, STEP } from './flow';
+import { chance, dir, emit, enter, lawsOf, onward, other, STEP, skillOf } from './flow';
 import { startGoalKick } from './kicking';
 import { stand } from './movement';
 import { kickerOf } from './penalty';
@@ -68,7 +67,7 @@ export function lineUpShot(state: MatchState, team: Team, x: number, z: number, 
   const { speed } = meterAt(state, 0), off = Math.sqrt(-2 * Math.log(1 - chance(state, 'kick') * 0.999)) * Math.cos(2 * Math.PI * chance(state, 'kick'));
   // The first time after they have steadied themselves at which the pointer is in the middle, give or take.
   let best = Math.PI / 2 / speed; while (best < scoring.steadies) best += Math.PI / speed;
-  state.kicksAt = Math.max(0.5, best + off * SKILL[state.setup.autoplay && team === 0 ? 'medium' : state.setup.difficulty].goalKickError);
+  state.kicksAt = Math.max(0.5, best + off * skillOf(state, team).goalKickError);
   enter(state, points === 2 ? 'conversion' : 'shot'); emit(state, { type: 'setPiece', kind: points === 2 ? 'conversion' : 'shot', team, x: mark, z: from }); aim(state);
 }
 /** The meter of the kick at goal that is on, so many seconds after everybody was in place. */

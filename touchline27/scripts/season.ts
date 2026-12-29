@@ -32,7 +32,7 @@ if (part) {
   })));
   const all = (key: keyof Result): Tally[] => parts.flatMap(p => p[key]), show = (v: number, share: boolean): string => share ? `${(v * 100).toFixed(1)}%` : v.toFixed(2); let bad = 0;
   const row = (name: string, value: string, limits: string, ok: boolean): void => { if (!ok) bad++; console.log(`| ${name} | ${value} | ${limits} | ${ok ? 'ok' : 'OUTSIDE'} |`); };
-  console.log(`${matches} matches of ${format} of ${long} minutes, both sides Medium${format === 'fifteens' ? ', told for 80 minutes' : ''}\n\n| | | Limit | |\n| --- | --- | --- | --- |`);
+  console.log(`${matches} matches of ${format} of ${long} minutes between two sides of the computer${format === 'fifteens' ? ', told for 80 minutes' : ''}\n\n| | | Limit | |\n| --- | --- | --- | --- |`);
   for (const { name, value, min, max, share } of shapeOf(all('shape'), format)) row(name, show(value, share), max >= 99 || share && max === 1 ? '–' : `${show(min, share)} to ${show(max, share)}`, value >= min && value <= max);
   console.log(`\n${matches * games} games of ${short} minutes each, with an average person at the controls and with somebody who only holds the stick up\n\n| Difficulty, who | Wins | Points for and against | Limit | |\n| --- | --- | --- | --- | --- |`);
   for (const who of WHO) for (const level of LEVELS) {

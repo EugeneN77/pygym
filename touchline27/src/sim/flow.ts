@@ -1,6 +1,7 @@
 /** Phases, the end of play and the small things that every part of the rules needs. */
 import { LAWS, type Laws } from '../config/laws';
 import { PITCH } from '../config/rules';
+import { MATES, SKILL, type Skill } from '../config/skill';
 import { roll } from '../core/rng';
 import type { MatchSetup, MatchState, Phase, PlayerState, SimEvent, Side, StreamName, Team } from './types';
 
@@ -23,6 +24,8 @@ export const inOwnGoal = (team: Team, z: number): boolean => -z * dir(team) > PI
 export const onward = (team: Team): number => (team === 0 ? 0 : Math.PI);
 
 export const lawsOf = ({ setup }: { readonly setup: MatchSetup }): Laws => LAWS[setup.format ?? 'sevens'];
+/** How well a side plays. The level of difficulty is only about opponents of the user. */
+export const skillOf = ({ setup }: { readonly setup: MatchSetup }, team: Team): Readonly<Skill> => (team === 0 || setup.autoplay ? MATES : SKILL[setup.difficulty]);
 /** Whoever wears a shirt: 9 to 15 in Sevens, 1 to 15 in Fifteens. */
 export function shirt(state: MatchState, team: Team, n: number): PlayerState { const { perSide } = lawsOf(state); return state.players[team * perSide + n - 16 + perSide]; }
 

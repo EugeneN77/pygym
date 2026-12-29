@@ -1,11 +1,10 @@
 /** Passes from hand to hand, and those who step in between. */
 import { handling, passes } from '../config/play';
 import { rules } from '../config/rules';
-import { SKILL } from '../config/skill';
 import { timing } from '../config/timing';
 import { hypot } from '../core/math';
 import { gather } from './ball';
-import { across, dir, emit, STEP } from './flow';
+import { across, dir, emit, STEP, skillOf } from './flow';
 import { drops } from './knockOn';
 import { steer } from './movement';
 import type { MatchState, Pass, PlayerState, Side } from './types';
@@ -76,7 +75,7 @@ export function tryIntercept(state: MatchState, p: PlayerState): void {
   p.mode = 'busy'; p.act = 'intercept'; p.busy = timing.intercept; p.lock = timing.interceptLock;
   emit(state, { type: 'intercept', player: p.id, in: handOn(state, p) });
 }
-const reachOf = ({ setup }: MatchState, p: PlayerState): number => (p.team === 0 && !setup.autoplay ? passes.interceptReach : SKILL[setup.difficulty].interceptReach);
+const reachOf = (state: MatchState, p: PlayerState): number => (p.team === 0 && !state.setup.autoplay ? passes.interceptReach : skillOf(state, p.team).interceptReach);
 /** Seconds until a pass comes within somebody's reach, or gets closest to them, if both go on as they are: they may still be turning to where they want to run. */
 function handOn(state: MatchState, p: PlayerState): number {
   // The ball still flies on in the step in which this is asked.

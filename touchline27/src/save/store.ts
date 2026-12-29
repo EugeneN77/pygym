@@ -13,6 +13,8 @@ export interface Settings {
 }
 
 const KEY = 'tl27';
+/** Which defaults the choices were made with. Before 1, Fifteens started at 80 minutes. */
+const SINCE = 1;
 /** Everything that can be chosen, in the order in which it is offered. */
 export const CHOICES: { readonly [K in keyof Settings]: readonly Settings[K][] } = {
   format: ['sevens', 'fifteens'], nation: ['RSA', 'NZL'], minutes: LAWS.sevens.minutes, minutesXV: LAWS.fifteens.minutes, difficulty: Object.keys(SKILL) as Difficulty[], userKicks: [true, false], weather: Object.keys(LIGHT) as Weather[],
@@ -36,10 +38,11 @@ export function loadSettings(gpu: string): Settings {
   const now: Settings = { ...DEFAULTS, quality: isFast(gpu) ? 'high' : 'balanced' }; let kept: unknown;
   try { kept = JSON.parse(localStorage.getItem(KEY) ?? 'null'); } catch { return now; }
   if (typeof kept !== 'object' || kept === null) return now;
-  for (const key of Object.keys(CHOICES) as (keyof Settings)[]) { const value = (kept as Record<string, unknown>)[key]; if (allows(key, value)) Object.assign(now, { [key]: value }); }
+  const old = !((kept as { since?: unknown }).since === SINCE);
+  for (const key of Object.keys(CHOICES) as (keyof Settings)[]) { if (old && key === 'minutesXV' && (kept as Settings).minutesXV === 80) continue; const value = (kept as Record<string, unknown>)[key]; if (allows(key, value)) Object.assign(now, { [key]: value }); }
   return now;
 }
 /** False when the phone will not keep them. They still count until the game is closed. */
 export function saveSettings(s: Settings): boolean {
-  try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch { return false; }
+  try { localStorage.setItem(KEY, JSON.stringify({ ...s, since: SINCE })); return true; } catch { return false; }
 }

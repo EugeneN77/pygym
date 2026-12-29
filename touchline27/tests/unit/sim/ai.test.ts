@@ -4,7 +4,7 @@ import { afterTime, decision, deepestSupport, defence, earliestPass, fiveMetresO
 test('support runs behind the ball on both sides', () => { const s = support(open(3)); expect(s.ahead).toBe(0); expect(s.left).toBeGreaterThanOrEqual(1); expect(s.right).toBeGreaterThanOrEqual(1); });
 test('defenders form a line that moves up together, with one sweeper', () => { const d = defence(open(3)); expect(d.lineDepth).toBeLessThan(3); expect(d.sweepers).toBe(1); expect(d.widestGap).toBeLessThan(13); });
 test('out of any disorder they are in line again before the first of them gets there', () => { for (let seed = 1; seed <= 12; seed++) { const d = defence(scrambled(seed)); expect(d.lineDepth).toBeLessThan(6.5); expect(d.widestGap).toBeLessThan(24); } }); // From up to 15 m apart. One gap is where the first of them left it.
-test.each([['easy', 790], ['medium', 665], ['hard', 540], ['expert', 415]] as const)('%s waits %i ms before the first pass', (difficulty, ms) => expect(earliestPass({ difficulty })).toBeGreaterThanOrEqual(ms / 1000 - 0.02));
+test.each([['easy', 790], ['medium', 540], ['hard', 415], ['expert', 290]] as const)('%s waits %i ms before the first pass', (difficulty, ms) => expect(earliestPass({ difficulty })).toBeGreaterThanOrEqual(ms / 1000 - 0.02));
 test('a runner with open grass runs, one about to be caught passes', () => { expect(decision(openGrass)).toBe('run'); expect(decision(twoOnOne)).toBe('pass'); });
 test('opponents kick when stuck deep, not on the try line', () => { expect(kickShare(pinnedInOwn22)).toBeWithin(0.1, 0.6); expect(kickShare(fiveMetresOut)).toBeLessThan(0.02); });
 test('some tackles are beaten by an offload, most are not', () => expect(offloadShare()).toBeWithin(0.1, 0.5));

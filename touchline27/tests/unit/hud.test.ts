@@ -20,7 +20,7 @@ test('and little when only the clock and one player move', () => expect(pageWrit
 test.each([[84, '1:24'], [83.2, '1:24'], [60, '1:00'], [0.4, '0:01'], [0, '0:00'], [-1, '0:00'], [420, '7:00']])('%d s is %s', (s, text) => expect(clockText(s)).toBe(text));
 test('the plate names the player under the thumb', () => expect(plateOf(squadOf('RSA')[2])).toBe('11 KHOZA'));
 test('a try and what comes of it are called out, once', () => {
-  const calls = callsOf(1); expect(calls.filter(c => c.startsWith('Try'))).toHaveLength(calls.filter(c => c.startsWith('Conversion')).length); for (const c of calls.filter(c => c.startsWith('Try'))) expect(c).toMatch(/^Try\|(9|1[0-5]) [A-Z ]+$/);
+  const calls = callsOf(5); expect(calls.filter(c => c.startsWith('Try'))).toHaveLength(calls.filter(c => c.startsWith('Conversion')).length); for (const c of calls.filter(c => c.startsWith('Try'))) expect(c).toMatch(/^Try\|(9|1[0-5]) [A-Z ]+$/);
   expect(new Set(calls.map(c => c.split('|')[0])).size).toBeGreaterThan(4);
 });
 

@@ -38,7 +38,7 @@ export class Carrying {
   private readonly on: Uint8Array;
   private readonly coming: Uint8Array; // 1 until a ball from elsewhere has been taken into the hands
   private readonly fast: Uint8Array; // 1 while such a ball settles: it comes in at speed and slows down, where one that changes hands starts slowly
-  private readonly stays: Uint8Array; // 1 while a hand that has just become the main one stays where it was on the ball
+  private readonly stays: Float32Array; // how far a hand that has just become the main one was on the ball, 0 to 1, and there it stays
   private readonly at: Float64Array; // ball position and rotation
   private readonly left: Float64Array; // what is still to fade after changing hands: position, seconds so far, rotation
   private readonly poses: Float64Array[]; // tucked left, tucked right, both
@@ -47,7 +47,7 @@ export class Carrying {
   constructor(count: number, private readonly moves: MoveSet, sample: (move: Move, out: Float64Array) => void) {
     this.holds = new Uint8Array(count * 2); this.tucked = new Uint8Array(count); this.main = new Uint8Array(count).fill(1);
     this.next = new Uint8Array(count); this.swap = new Float32Array(count); this.arm = new Float32Array(count * 2);
-    this.grip = new Float32Array(count).fill(1); this.second = new Float32Array(count); this.on = new Uint8Array(count); this.slow = new Uint8Array(count); this.lifted = new Float32Array(count); this.coming = new Uint8Array(count); this.fast = new Uint8Array(count); this.stays = new Uint8Array(count);
+    this.grip = new Float32Array(count).fill(1); this.second = new Float32Array(count); this.on = new Uint8Array(count); this.slow = new Uint8Array(count); this.lifted = new Float32Array(count); this.coming = new Uint8Array(count); this.fast = new Uint8Array(count); this.stays = new Float32Array(count);
     this.at = new Float64Array(count * 7); this.left = new Float64Array(count * 8);
     this.poses = (['carryL', 'carryR', 'carryBoth'] as const).map(id => { const out = new Float64Array(N * 4); sample(moves.get(id), out); return out; });
   }
@@ -117,7 +117,7 @@ export class Carrying {
         // Nor may a ball jump that was still on its way into the first hand.
         const still = this.rest(i);
         for (let c = 0; c < 3; c++) left[l + c] = t[c] - t[8 + c] + left[l + c] * still;
-        qMulInv(left, l + 4, t, 4, t, 12); left[l + 3] = 0; this.stays[i] = Number(this.second[i] > 0.9); this.fast[i] = 0;
+        qMulInv(left, l + 4, t, 4, t, 12); left[l + 3] = 0; this.stays[i] = smooth(this.second[i]) * g; this.fast[i] = 0;
       }
     }
     if (!this.on[i]) left[l + 3] = 9;
@@ -161,8 +161,9 @@ export class Carrying {
       if (this.stays[i]) {
         t[16] = -t[16]; t[17] = -t[17]; t[18] = -t[18]; qMul(t, 12, t, 4, t, 16);
         const from = h * 7, to = (2 + h) * 7, at = (c: number) => grips[from + c] + (grips[to + c] - grips[from + c]) * g;
-        qApply(t, 8, t, 12, at(0), at(1), at(2));
-        bendLimb(q, p, bind, arms[h], t[0] - t[8], t[1] - t[9], t[2] - t[10], 0.99);
+        qBlend(t, 12, q, hand * 4, t, 12, this.stays[i]); qApply(t, 8, t, 12, at(0), at(1), at(2));
+        const go = (c: number) => p[hand * 3 + c] + (t[c] - t[8 + c] - p[hand * 3 + c]) * this.stays[i];
+        bendLimb(q, p, bind, arms[h], go(0), go(1), go(2), 0.99);
         for (let c = 0; c < 4; c++) q[hand * 4 + c] = t[12 + c];
         for (const b of FINGERS[h]) hang(b);
       }

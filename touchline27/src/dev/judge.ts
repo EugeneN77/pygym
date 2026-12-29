@@ -30,7 +30,8 @@ export type Measure = keyof typeof LIMITS;
 export const SELDOM: Record<Measure, number> = { footSlip: 0, largestJump: 0.002, ballToHand: 0.002, bootToBall: 0, tacklerHands: 0.005, overlap: 0.03, ballJump: 0.002, offPlace: 0.05 };
 /** Fifteens spends nearly half of a match in rucks and Sevens a quarter, with more players in each, so that bodies touch in more pictures although they do so no more often in a ruck. */
 export const seldom = (of: Measure, format: Format = 'sevens'): number => of === 'overlap' && LAWS[format].full ? 0.045 : SELDOM[of];
-export const WORST: Record<Measure, number> = { footSlip: 0.02, largestJump: 95, ballToHand: 0.3, bootToBall: 0.02, tacklerHands: 0.55, overlap: 0.25, ballJump: 0.3, offPlace: 1.5 };
+/** Hips may end up a body's length from the place in the rules: somebody who hardly moves and is hit from behind falls that far. */
+export const WORST: Record<Measure, number> = { footSlip: 0.02, largestJump: 95, ballToHand: 0.3, bootToBall: 0.02, tacklerHands: 0.55, overlap: 0.25, ballJump: 0.3, offPlace: 1.7 };
 export interface Verdict extends Record<Measure, number> {
   /** Share of all pictures in which something was beyond the limit. */
   often: Record<Measure, number>;
@@ -160,7 +161,7 @@ export class Judged {
       for (const [f, toe] of [BONE.toeL, BONE.toeR].entries()) {
         const k = (i * 2 + f) * 2; animator.bone(i, toe, o);
         // In the picture in which it comes down a foot is still on its way.
-        const stood = this.stood[i * 2 + f]; this.stood[i * 2 + f] = planted[i * 2 + f]; if (!planted[i * 2 + f] || !stood || agents[i].level === 2) { this.anchors[k] = NaN; continue; }
+        const stood = this.stood[i * 2 + f]; this.stood[i * 2 + f] = planted[i * 2 + f]; if (!planted[i * 2 + f] || !stood || agents[i].level === 2 || this.lies(i)) { this.anchors[k] = NaN; continue; }
         if (Number.isNaN(this.anchors[k])) { this.anchors[k] = o[0]; this.anchors[k + 1] = o[2]; }
         this.worst('footSlip', hypot(o[0] - this.anchors[k], o[2] - this.anchors[k + 1]), () => `${f ? 'right' : 'left'} foot of ${this.who(i)}`);
       }
@@ -216,6 +217,9 @@ export class Judged {
       this.worst('bootToBall', Math.abs(deep), () => `${kick.kind} of ${this.who(kick.by)}`);
     }
   }
+
+  /** Nobody stands yet who has only just begun to get up out of a fall. */
+  private lies(i: number): boolean { const last = this.log.findLast(l => l.player === i); return !!last?.move.startsWith('getUp') && this.session.match.state.time - last.at < 0.1; }
 
   private ask({ state }: Match, events: readonly SimEvent[]): void {
     const { asked, log } = this, now = state.time;

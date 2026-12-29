@@ -76,6 +76,8 @@ const HARD_TURN = 0.85;
 const OVER_TURF = { wrist: 0.12, elbow: 0.06, within: 0.25 };
 /** Fastest that such a move swings an arm, and that falling and getting up do, and reaching for a ball does, radians a second. */
 const SWINGS = 22, THROWN = 28, REACHES = 40;
+/** An elbow swings round the line from shoulder to hand no faster than this, radians a second. */
+const ELBOWS = 40;
 /** In a scrum there is no room for a foot that had to go round somebody to land where that took it. */
 const CLOSE = /^scrum/;
 /** Nor does a foot stand in a tackle while somebody pushes it this far from where the tackle has it, metres. */
@@ -540,7 +542,7 @@ export class Animator {
     this.stand(i, a, body, set.body, dt);
     if (this.falls && this.tumble(i, a.build, set.body, dt)) {
       this.carrying.place(i, a.build, true, this.overlays.share(i) > 0, dt, this.q, this.p, body.bind, body.arms, this.hangBone);
-      this.lay(i, body, dt);
+      this.lay(i, body, dt); if (!fresh) this.slowElbows(i, ELBOWS * dt);
       this.finish(i, a, body, set.extra, dt, fresh);
       last[l] = a.x; last[l + 1] = a.z; last[l + 2] = a.speed; last[l + 3] = this.p[BONE.pelvis * 3 + 1];
       this.write(i, body, set.bones);
@@ -563,7 +565,7 @@ export class Animator {
     this.pairs.hands(i, this.builds, time, dt, this.q, this.p, body.bind, body.arms, this.turns, this.joints, this.late, this.hangHand);
     this.makeRoom(i, a, other, dt);
     this.carrying.place(i, a.build, false, false, dt, this.q, this.p, body.bind, body.arms, this.hangBone);
-    this.lay(i, body, dt); if (move?.blend === 'getUp' && !fresh) this.slowLegs(i, THROWN * dt);
+    this.lay(i, body, dt); if (!fresh) this.slowElbows(i, ELBOWS * dt); if (move?.blend === 'getUp' && !fresh) this.slowLegs(i, THROWN * dt);
     this.finish(i, a, body, set.extra, dt, fresh);
     if (!Number.isNaN(this.fallTo[l])) this.letFall(i, a.build, dt);
     last[l] = a.x; last[l + 1] = a.z; last[l + 2] = a.speed; last[l + 3] = this.p[BONE.pelvis * 3 + 1];
@@ -610,6 +612,19 @@ export class Animator {
       if (late) { rejoin(q, p, bind, arms[h]); this.hangHand(h); behind = 1; }
     }
     return behind;
+  }
+
+  /** Nor does an elbow swing round between a shoulder and a hand that are where they should be. The hand stays there. */
+  private slowElbows(i: number, most: number): void {
+    const { t, q, p, turns, drawing: { bind, arms } } = this, from = i * N * 4;
+    for (const h of SIDES) {
+      const { upper, lower, end } = arms[h], b = upper * 4; let x = p[end * 3] - p[upper * 3], y = p[end * 3 + 1] - p[upper * 3 + 1], z = p[end * 3 + 2] - p[upper * 3 + 2]; const n = hypot(x, y, z);
+      if (n < 0.05) continue;
+      x /= n; y /= n; z /= n; for (let c = 0; c < 4; c++) t[c] = (c < 3 ? -1 : 1) * turns[from + b + c];
+      qMul(t, 0, q, b, t, 0); const round = 2 * halfTwist(t, 0, x, y, z, 0), over = round - clamp(round, -most, most);
+      if (over === 0) continue;
+      qAxis(t, 4, x, y, z, -over); qMul(q, b, t, 4, q, b); qMul(q, lower * 4, t, 4, q, lower * 4); rejoin(q, p, bind, arms[h]);
+    }
   }
 
   /** Nor do the legs of somebody who gets up come round any faster. A foot that cannot keep up does not stand. */
@@ -708,7 +723,7 @@ export class Animator {
     for (const h of SIDES) layHand(this.q, this.p, body.bind, body.arms[h], h, this.carrying.busy(i, h), falling, this.palms, (i * 2 + h) * PALM_SIZE, this.lastDt);
     // Nor do arms jump out of the turf's way.
     // The ball goes with the main hand. The other one may come after.
-    if (this.carrying.hands(i)) { if (this.carrying.hands(i) === 2 && this.actions.move[i]?.blend === 'getUp') this.slowArms(i, THROWN * dt, this.carrying.helper(i)); return; }
+    if (this.carrying.hands(i)) { if (this.behind[i]) this.behind[i] = this.slowArms(i, REACHES * dt); else if (this.carrying.hands(i) === 2 && this.actions.move[i]?.blend === 'getUp') this.slowArms(i, THROWN * dt, this.carrying.helper(i)); return; }
     if (this.behind[i] || this.overlays.share(i) > 0) this.behind[i] |= this.slowArms(i, SWINGS * dt); else if (falling || this.actions.move[i]?.blend === 'getUp') this.slowArms(i, THROWN * dt);
     // Nor do they swap sides in one picture to get to a ball.
     else if (this.toBall[i * 4 + 3] > 0) this.slowArms(i, REACHES * dt);

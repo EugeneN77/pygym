@@ -483,7 +483,7 @@ class Directing implements Director {
     // The boot has just sent it off.
     const sent = this.struck && !path; this.struck = path;
     if (sent) { real[0] = b.x - b.vx * this.lag; real[1] = b.y - b.vy * this.lag; real[2] = b.z - b.vz * this.lag; }
-    else if (!path) { real[0] = before.ball[0] + (b.x - before.ball[0]) * blend; real[1] = before.ball[1] + (b.y - before.ball[1]) * blend; real[2] = before.ball[2] + (b.z - before.ball[2]) * blend; if (moved || b.state === 'dead') { real[0] = b.x; real[1] = b.y; real[2] = b.z; } }
+    else if (!path) { real[0] = before.ball[0] + (b.x - before.ball[0]) * blend; real[1] = before.ball[1] + (b.y - before.ball[1]) * blend; real[2] = before.ball[2] + (b.z - before.ball[2]) * blend; if (moved || b.state === 'dead' && !b.vx && !b.vy && !b.vz) { real[0] = b.x; real[1] = b.y; real[2] = b.z; } }
     if (holder >= 0) { this.animator.ball(holder, ball); for (let c = 0; c < 3; c++) away[c] = ball[c] - real[c]; this.fades = 9; this.tumbles = 0; return; }
     if (moved) { away.fill(0); off.fill(0); this.fades = 9; }
     if (sent) { off[0] = ball[0] + b.vx * dt - real[0]; off[1] = ball[1] + b.vy * dt - real[1]; off[2] = ball[2] + b.vz * dt - real[2]; this.fades = 0; }

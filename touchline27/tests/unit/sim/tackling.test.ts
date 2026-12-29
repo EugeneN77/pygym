@@ -5,16 +5,17 @@ import { createMatch, digest, IDLE } from '../../../src/sim/match';
 import { actionTime, beaten, broughtDown, doubleTackle, evasionsIn, held, hitAgainst, largestStep, lateTackle, lockAfter, longestSpell, longestStep, offloadAfterTackle, offloaded, offloadWindow, phasesSeen, placesAfterHit, play, pressedEarly, SETUP, tackled, tackledTwice, tacklersApart, tacklesBy, tackleRate, tackleReach, tap } from './drive';
 
 test('a good tackle brings the carrier down and starts a ruck', () => { const m = tackled(); expect(phasesSeen(m, 3)).toEqual(['tackle', 'ruck']); expect(m.state.players[m.carrier].mode).toBe('down'); });
-test.each([['easy', 630], ['medium', 589], ['hard', 548], ['expert', 507]] as const)('on %s the offload window is %i ms', (difficulty, ms) => expect(offloadWindow({ difficulty })).toBeCloseTo(ms / 1000, 1.5));
+test.each([['easy', 630], ['medium', 548], ['hard', 507], ['expert', 466]] as const)('on %s the offload window is %i ms', (difficulty, ms) => expect(offloadWindow({ difficulty })).toBeCloseTo(ms / 1000, 1.5));
 test('one offload per tackle, none after it', () => { const m = held(); expect(tap(m, 'left')).toBe(true); expect(tap(m, 'right')).toBe(false); expect(offloadAfterTackle()).toBe(false); });
 test('an offload keeps play going while the two of them fall', () => {
   const o = offloaded(); expect(o).toMatchObject({ phases: ['tackle', 'open'], holder: 1, carrier: 'down', tackler: 'down', offloads: 1 }); expect(o.leftAfter).toBeCloseTo(timing.passShort, 1);
 });
 test('a tap of Tackle reaches further than just standing there', () => expect(tackleReach({ manual: true }) - tackleReach({ manual: false })).toBeCloseTo(0.5, 1));
 test('a mistimed tackle takes 0.49 s and locks the player out for 1.04 s', () => { expect(actionTime('miss')).toBeCloseTo(0.49, 1.5); expect(lockAfter('main')).toBeCloseTo(1.04, 2); });
-test('better tacklers tackle better', () => expect(tackleRate({ tackle: 90 }) - tackleRate({ tackle: 50 })).toBeGreaterThan(0.1));
+test('better tacklers tackle better', () => expect(tackleRate({ tackle: 90, difficulty: 'easy' }) - tackleRate({ tackle: 50, difficulty: 'easy' })).toBeGreaterThan(0.1));
 test('a fast carrier and a tackler at their back make it harder', () => {
-  expect(tackleRate({ speed: 3 }) - tackleRate({ speed: 9 })).toBeGreaterThan(0.05); expect(tackleRate({ from: 0 }) - tackleRate({ from: 180, faces: 90 })).toBeGreaterThan(0.05);
+  const rate = (setup: Parameters<typeof tackleRate>[0]): number => tackleRate({ ...setup, difficulty: 'easy' });
+  expect(rate({ speed: 3 }) - rate({ speed: 9 })).toBeGreaterThan(0.05); expect(rate({ from: 0 }) - rate({ from: 180, faces: 90 })).toBeGreaterThan(0.05);
 });
 test.each([[{ tackle: 99, speed: 0 }, 0.95], [{ tackle: 30, speed: 9.5, from: 180, faces: 120 }, 0.35]])('nobody is certain and nobody without hope: %o', (setup, rate) => expect(tackleRate(setup)).toBeCloseTo(rate, 1));
 test('a broken tackle is shown as what it was', () => expect(evasionsIn(200)).toEqual(new Set(['sidestep', 'spin', 'fend', 'cut'])));

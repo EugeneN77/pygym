@@ -1,10 +1,9 @@
 /** Tackles: who gets hold of the carrier, how the two of them go down, the offload in between, and those who are beaten. */
 import { tackles } from '../config/play';
-import { SKILL } from '../config/skill';
 import { timing } from '../config/timing';
 import { chooseHit, chooseSecond, HITS, paceAfterHit, SLIDE, type HitId } from '../core/hits';
 import { clamp, hypot, smooth, wrapAngle } from '../core/math';
-import { between, chance, emit, enter, lawsOf, STEP } from './flow';
+import { between, chance, emit, enter, lawsOf, STEP, skillOf } from './flow';
 import { ballGone } from './kicking';
 import { enterRuck } from './ruck';
 import type { Hold, MatchState, PlayerState } from './types';
@@ -20,7 +19,7 @@ function chanceOf(state: MatchState, p: PlayerState, carrier: PlayerState, gap: 
   const x = p.vx - carrier.vx, z = p.vz - carrier.vz, closing = hypot(x, z);
   const square = closing > 1 ? (x * (carrier.x - p.x) + z * (carrier.z - p.z)) / (closing * (gap || 1)) : hypot(p.vx, p.vz) > 1.5 ? 0.8 : Math.cos(wrapAngle(towards(p, carrier) - p.facing));
   const far = clamp((gap - 0.6) / (reach - 0.6), 0, 1);
-  const byUser = p.id === selected && !setup.autoplay, c = tackles.base + (byUser ? manual ? tackles.timed : lawsOf(state).full ? -tackles.passiveXV : -tackles.passive : p.team === 1 && !setup.autoplay ? SKILL[setup.difficulty].tackling : 0) + tackles.byRating * (p.tackle - 70) - tackles.bySpeed * (hypot(carrier.vx, carrier.vz) - 5) + tackles.square * (square - 0.8) - tackles.stretch * far;
+  const byUser = p.id === selected && !setup.autoplay, c = tackles.base + (byUser ? manual ? tackles.timed : lawsOf(state).full ? -tackles.passiveXV : -tackles.passive : skillOf(state, p.team).tackling) + tackles.byRating * (p.tackle - 70) - tackles.bySpeed * (hypot(carrier.vx, carrier.vz) - 5) + tackles.square * (square - 0.8) - tackles.stretch * far;
   return lawsOf(state).full ? clamp(c + tackles.moreXV, tackles.least, tackles.mostXV) : clamp(c, tackles.least, tackles.most);
 }
 
@@ -150,7 +149,7 @@ export function stepTackle(state: MatchState, dt: number): void {
   } else hold.time += dt;
   if (state.phase === 'tackle') {
     if (ball.holder !== c.id) enter(state, 'open');
-    else if (hold.time >= SKILL[state.setup.difficulty].offloadWindow && !state.pass) enterRuck(state, hold);
+    else if (hold.time >= skillOf(state, 1).offloadWindow && !state.pass) enterRuck(state, hold);
   }
   if (state.phase !== 'tackle' && hold.time >= timing.fallAfter) state.hold = null;
 }
