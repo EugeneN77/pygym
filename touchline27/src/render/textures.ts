@@ -14,7 +14,7 @@ export interface PlayerTextures {
   hair: THREE.DataArrayTexture;
   /** Where eyebrows (red), beard (green) and scalp hair (blue) grow. */
   face: THREE.Texture;
-  /** One layer per team, laid out in kit space. */
+  /** One layer for each team and one for the referee, laid out in kit space. */
   kit: THREE.DataArrayTexture;
   numbers: THREE.Texture;
   /** Cloudy noise that dirt and sweat follow. */
@@ -52,8 +52,8 @@ function fill(t: THREE.DataArrayTexture, images: readonly CanvasImageSource[], s
   images.forEach((image, i) => { pen.drawImage(image, 0, 0); data.set(pen.getImageData(0, 0, size, size).data, i * layer); });
   t.needsUpdate = true;
 }
-/** Puts other kits on the two teams. The texture stays the same one. */
-export function paintKits({ kit }: PlayerTextures, kits: readonly [Kit, Kit]): void { fill(kit, kits.map(drawKitLayer), KIT_SIZE); }
+/** Puts other kits on the two teams and the referee. The texture stays the same one. */
+export function paintKits({ kit }: PlayerTextures, kits: readonly Kit[]): void { fill(kit, kits.map(drawKitLayer), KIT_SIZE); }
 
 /** Hair, two numbers a texel: how bright, and how much of the spot is hair. Pictures have the one above the other. */
 function strands(images: ImageBitmap[]): THREE.DataArrayTexture {
@@ -72,7 +72,7 @@ export async function loadPlayerTextures(): Promise<PlayerTextures> {
   numbers.wrapS = numbers.wrapT = THREE.ClampToEdgeWrapping;
   return {
     skin, hair, numbers,
-    kit: finish(new THREE.DataArrayTexture(new Uint8Array(KIT_SIZE * KIT_SIZE * 4 * 2), KIT_SIZE, KIT_SIZE, 2), true),
+    kit: finish(new THREE.DataArrayTexture(new Uint8Array(KIT_SIZE * KIT_SIZE * 4 * 3), KIT_SIZE, KIT_SIZE, 3), true),
     cloth: finish(new THREE.Texture(cloth), false),
     boots: finish(new THREE.Texture(boots), true),
     face: finish(new THREE.Texture(face), false),

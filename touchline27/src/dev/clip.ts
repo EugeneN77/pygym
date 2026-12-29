@@ -11,7 +11,7 @@ import { IDLE } from '../sim/match';
 import type { MatchSetup } from '../sim/types';
 import { bot } from './bot';
 import type { Weather } from '../config/match';
-import { LAWS } from '../config/laws';
+import { bodiesIn } from '../game/looks';
 import { QUALITY } from '../config/quality';
 import { SHOTS, type CameraShot } from '../config/shots';
 import { hooks } from '../debug';
@@ -39,7 +39,7 @@ export async function clipScene(canvas: HTMLCanvasElement): Promise<void> {
     /** A real match with an average person at the controls, from `from` seconds on. */
     async play(seed: number, from: number, weather: Weather = 'floodlit', more: Partial<MatchSetup> = {}) {
       const setup: MatchSetup = { seed, minutes: 3, difficulty: 'medium', nation: 'RSA', userKicks: true, autoplay: false, ...more };
-      const picture = createMatchPicture(createGround(renderer, assets, { weather, quality: 'high', players: LAWS[more.format ?? 'sevens'].perSide * 2 }).view, assets, await loadFalls(assets.players), setup, weather);
+      const picture = createMatchPicture(createGround(renderer, assets, { weather, quality: 'high', players: bodiesIn(more.format) }).view, assets, await loadFalls(assets.players), setup, weather);
       const session = createSession({ setup, picture, input: () => ({ ...IDLE, ...bot(session.match) }) }); hooks.session = session; hooks.picture_ = picture;
       while (session.match.state.time < from) session.frame(1 / 60);
       step = dt => session.frame(dt); draw = () => picture.draw();

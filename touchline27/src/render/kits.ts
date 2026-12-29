@@ -29,6 +29,16 @@ export function kitsFor(us: Nation, them: Nation): [Kit, Kit] {
   return [ours, [theirs, change(theirs, WHITE), change(theirs, BLACK)].find(k => !alike(ours, k)) ?? theirs];
 }
 
+/** What referees wear, the best first: colours that no grass has. */
+const REFEREES = ['#F2D21F', '#F0609E', '#35B4E6', '#F57F1F', '#B9A5F0', '#F4F4F1'];
+/** Whatever nobody on the pitch can take for either side. */
+export function refereeKit(kits: readonly [Kit, Kit]): Kit {
+  const like = (shirt: string): number => Math.min(...kits.map(k => (differ(shirt, k.shirt) ? 100 : 0) + (k.pattern === 'plain' || differ(shirt, k.accent) ? 50 : 0) + Math.min(49, apart(shirt, k.shirt) / 4)));
+  // The first that is like neither shirt nor stripes, or else the one furthest from them.
+  const shirt = REFEREES.find(c => like(c) >= 150) ?? REFEREES.reduce((a, b) => (like(b) > like(a) ? b : a));
+  return { shirt, accent: BLACK, pattern: 'plain', collar: BLACK, shorts: BLACK, socks: BLACK, number: BLACK };
+}
+
 /** Texels along each side of a kit. */
 export const KIT_SIZE = 1024;
 /** Where the shirt sits in kit space: metres to kit units, matching pipeline/players.ts. */

@@ -4,6 +4,7 @@ import type { Assets } from '../assets';
 import { match } from '../config/match';
 import { QUALITY } from '../config/quality';
 import { SHOTS, type CameraShot } from '../config/shots';
+import { bodiesIn } from '../game/looks';
 import { createMatchView, type MatchView } from '../render/matchView';
 import { fitPixels } from '../render/resolution';
 import { createAgents, type Agents } from './agents';
@@ -34,7 +35,7 @@ export function createStage(renderer: THREE.WebGLRenderer, assets: Assets, falls
     announce(s: Scene) { const first = announced !== key(s); announced = key(s); return first; },
     build(s: Scene) {
       show?.dispose(); show = null; agents = null; view?.dispose();
-      view = createMatchView(renderer, assets, { weather: s.weather, quality: QUALITY[s.preset], players: s.players, seed: match.seed }); view.setSides('RSA', 'NZL');
+      view = createMatchView(renderer, assets, { weather: s.weather, quality: QUALITY[s.preset], players: s.match ? bodiesIn(s.players === 30 ? 'fifteens' : 'sevens') : s.players, seed: match.seed }); view.setSides('RSA', 'NZL');
       if (s.match && falls) show = createMatchShow(view, assets, falls[0], falls[1], s.weather, s.players === 30 ? 'fifteens' : 'sevens'); else crowded(view, s);
       shown = key(s); fit(s.preset);
     },

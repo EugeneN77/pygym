@@ -14,7 +14,7 @@ import { createWear, type Wear } from '../render/wear';
 import type { MatchSetup } from '../sim/types';
 import { createDirector, type Director } from './director';
 import { opponentOf } from '../sim/squads';
-import { looksOf } from './looks';
+import { looksOf, refereeLook } from './looks';
 import type { Picture } from './session';
 import { createStands } from './stands';
 
@@ -30,13 +30,13 @@ export interface MatchPicture extends Picture {
 
 /** One match in a stadium that stands already, and that stays when the match is over. `from` is another picture of the same match, whose mud this one takes over. */
 export function createMatchPicture(view: MatchView, assets: Assets, falls: Falls, setup: MatchSetup, weather: Weather, from?: MatchPicture): MatchPicture {
-  const looks = looksOf(setup);
-  const animator = new Animator(assets.clips, assets.moves, assets.players, looks.length, setup.seed), director = createDirector(animator), camera = createMatchCamera(view.plan), ball = createBall(), tee = createTee(), markers = createMarkers(view.scene);
+  const players = looksOf(setup), looks = [...players, refereeLook(setup)];
+  const animator = new Animator(assets.clips, assets.moves, assets.players, looks.length, setup.seed), director = createDirector(animator, players.length), camera = createMatchCamera(view.plan), ball = createBall(), tee = createTee(), markers = createMarkers(view.scene);
   if (from) camera.view = from.camera.view;
   animator.setFalls(falls); view.setLooks(looks); view.setSides(setup.nation, opponentOf(setup)); const stands = createStands(view.crowd); view.scene.add(ball.mesh, tee.mesh); ball.setWet(LIGHT[weather].wet);
   // Whoever has the ball, whoever goes for them, and the player under the thumb stay sharp.
   const sharp = new Uint8Array(looks.length), before = { eye: new Vector3(), target: new Vector3(), focus: new Vector3(), fov: 30 }; let clock = 0;
-  const { wear: turf } = view.pitch, wear = createWear(looks.length, { wet: LIGHT[weather].wet, turf }); if (from) { wear.amounts.set(from.wear.amounts); if (from.view !== view) turf.copy(from.view.pitch.wear); } else turf.clear();
+  const { wear: turf } = view.pitch, wear = createWear(players.length, { wet: LIGHT[weather].wet, turf }); if (from) { wear.amounts.set(from.wear.amounts); if (from.view !== view) turf.copy(from.view.pitch.wear); } else turf.clear();
   view.players.setWear(wear.amounts); let worn = wear.version;
   return {
     view, camera, director, animator, markers, wear, home: false, beside: false,

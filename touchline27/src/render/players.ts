@@ -4,14 +4,16 @@ import { BONE, BONES } from '../anim/skeleton';
 import { MOVING_SHADOWS } from './lighting';
 import { createPlayerMaterial, DELTA_WIDTH, playerUniforms, POSE_WIDTH, type PlayerUniforms } from './playerMaterial';
 import type { Kit } from '../config/nations';
+import { refereeKit } from './kits';
 import { paintKits, type PlayerTextures } from './textures';
 
 /** What one player looks like. */
 export interface PlayerLook {
   /** Body build, 0–5. */
   build: number;
-  team: 0 | 1;
-  /** Shirt number, 1–23. */
+  /** 2 for the referee. */
+  team: 0 | 1 | 2;
+  /** Shirt number, 1–23, or 0 for none. */
   number: number;
   skin: 0 | 1 | 2 | 3;
   hairColor: number;
@@ -113,8 +115,8 @@ export class PlayerRenderer {
   /** Players part-way through a change of detail. */
   get fading(): number { return this.fade.reduce((n, t) => n + (t < FADE_TIME ? 1 : 0), 0); }
 
-  /** What the two teams wear. */
-  setKits(kits: readonly [Kit, Kit]): void { paintKits(this.textures, kits); this.shared.uNumberColour.value.forEach((c, i) => c.set(kits[i].number)); }
+  /** What the two teams wear, and with them the referee. */
+  setKits(teams: readonly [Kit, Kit]): void { const kits = [...teams, refereeKit(teams)]; paintKits(this.textures, kits); this.shared.uNumberColour.value.forEach((c, i) => c.set(kits[i].number)); }
   /** How wet kits and skin are, 0 to 1. */
   setWet(wet: number): void { this.shared.uWet.value = wet; }
   /** How sweaty players are, 0 to 1. */

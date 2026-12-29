@@ -2,6 +2,7 @@
 import { createRng, type Rng } from '../core/rng';
 import { BOOTS, STRAP, type PlayerLook } from '../render/players';
 import { opponentOf, squadOf } from '../sim/squads';
+import { LAWS, type Format } from '../config/laws';
 import { country, MIXED, type Faces } from '../config/nations';
 import type { MatchSetup } from '../sim/types';
 
@@ -57,6 +58,16 @@ export function looksOf(setup: Pick<MatchSetup, 'seed' | 'nation' | 'against' | 
   const sides = [setup.nation, opponentOf(setup)], drawn = [...sides].sort().reverse(), squads = drawn.map(n => squadOf(n, setup.format));
   const faces = facesFor(createRng(setup.seed).fork('looks'), squads.map(s => s.map(p => p.build < 3 || p.shirt === 8)), drawn.map(n => country(n).faces));
   return sides.flatMap((n, team) => { const at = drawn.indexOf(n); return squads[at].map(({ build, shirt }, i) => ({ build, team: team as 0 | 1, number: shirt, ...faces[at][i] })); });
+}
+
+/** How many bodies a match has room for: both sides and the referee. */
+export const bodiesIn = (format: Format = 'sevens'): number => LAWS[format].perSide * 2 + 1;
+
+/** The referee: nobody in the match looks like them. */
+export function refereeLook(setup: Pick<MatchSetup, 'seed' | 'nation' | 'against' | 'format'>): PlayerLook {
+  const taken = new Set(looksOf(setup).map(plainly)), rng = createRng(setup.seed).fork('referee'), draw = (): Face => ({ ...face(rng, rng.int(0, FACES.length - 1), false, null), cap: false, strap: 0, socks: 0, boots: 1 });
+  let f = draw(); while (taken.has(plainly(f))) f = draw();
+  return { build: 4, team: 2, number: 0, ...f };
 }
 
 /** Any number of players in two teams, for scenes without a match. */

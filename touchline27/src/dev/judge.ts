@@ -7,6 +7,7 @@ import type { MoveSet } from '../anim/moves';
 import type { PlayerPack } from '../anim/playerPack';
 import { BONE, BONES, LEVEL_BONES } from '../anim/skeleton';
 import { LAWS, type Format } from '../config/laws';
+import { bodiesIn } from '../game/looks';
 import { timing } from '../config/timing';
 import { ballIn } from '../core/ball';
 import { HOLDS } from '../core/holds';
@@ -42,7 +43,7 @@ export interface Verdict extends Record<Measure, number> {
 }
 export interface Kit { clips: ClipSet; moves: MoveSet; players: PlayerPack; falls: Falls | null; shapes: BodyShapes; /** Skin of both boots in the world, three numbers a point. */ boots(animator: Animator, agent: number): Float64Array }
 
-const N = BONES.length, DEG = 180 / Math.PI, IN_ALL = (setup: MatchSetup): number => LAWS[setup.format ?? 'sevens'].perSide * 2;
+const N = BONES.length, DEG = 180 / Math.PI;
 /** Trunk and head, which nobody ever walks through. */
 const TRUNK = [PART.head, PART.chest, PART.pelvis];
 /** Seconds before and after an event in which its move has to begin, and for how long a cut counts for the next one. */
@@ -105,10 +106,10 @@ export class Judged {
   private holder = -1; private heldFor = 0;
 
   constructor(private readonly kit: Kit, setup: MatchSetup, thumbs: (match: Match) => object = bot) {
-    const n = this.n = IN_ALL(setup); this.deep = new Float64Array(n * n * WHILE); this.levels = new Uint8Array(n); this.stood = new Uint8Array(n * 2); this.shapes = Array.from({ length: n }, () => new Float64Array(COUNT * 6));
+    const n = this.n = bodiesIn(setup.format); this.deep = new Float64Array(n * n * WHILE); this.levels = new Uint8Array(n); this.stood = new Uint8Array(n * 2); this.shapes = Array.from({ length: n }, () => new Float64Array(COUNT * 6));
     this.animator = new Animator(kit.clips, kit.moves, kit.players, n, setup.seed); this.animator.setFalls(kit.falls);
     this.log = record(this.animator, () => this.session.match.state.time);
-    this.director = createDirector(this.animator);
+    this.director = createDirector(this.animator, n - 1);
     this.session = createSession({
       setup, input: () => ({ ...IDLE, ...thumbs(this.session.match) }),
       picture: { dispose() { /* nothing to let go */ }, frame: (match, was, blend, dt, events) => { this.director.update(match, was, blend, dt, events); this.watch(match, was, blend, dt, events); } },
@@ -135,7 +136,7 @@ export class Judged {
     if (value <= this.verdict[of]) return;
     this.verdict[of] = value; this.verdict.where[of] = `${value.toFixed(3)} at ${this.session.match.state.time.toFixed(2)} s, ${this.session.match.state.phase}: ${where()}`;
   }
-  private who(i: number): string { const p = this.session.match.state.players[i], last = this.log.findLast(l => l.player === i); return `player ${i} (${p.mode}${p.act ? ` ${p.act}` : ''}, ${this.animator.current(i) ?? 'runs'}, last ${last ? `${last.move} at ${last.at.toFixed(2)}` : 'nothing'})`; }
+  private who(i: number): string { const p = this.session.match.state.players[i] ?? { mode: 'referee', act: null }, last = this.log.findLast(l => l.player === i); return `player ${i} (${p.mode}${p.act ? ` ${p.act}` : ''}, ${this.animator.current(i) ?? 'runs'}, last ${last ? `${last.move} at ${last.at.toFixed(2)}` : 'nothing'})`; }
 
   private watch(match: Match, before: Snapshot, blend: number, dt: number, events: readonly SimEvent[]): void {
     const { state } = match, { animator } = this;
@@ -166,7 +167,7 @@ export class Judged {
         this.worst('footSlip', hypot(o[0] - this.anchors[k], o[2] - this.anchors[k + 1]), () => `${f ? 'right' : 'left'} foot of ${this.who(i)}`);
       }
       animator.bone(i, BONE.pelvis, o); shapeOf(shapes, animator, i, this.shapes[i]);
-      const p = players[i], x = before.x[i] + (p.x - before.x[i]) * blend, z = before.z[i] + (p.z - before.z[i]) * blend;
+      const p = players[i]; if (!p) continue; const x = before.x[i] + (p.x - before.x[i]) * blend, z = before.z[i] + (p.z - before.z[i]) * blend;
       // Tacklers throw themselves at the legs with the hips far behind the hands, and that is where the move has them.
       const dives = animator.current(i)?.endsWith('Legs') && hold !== null && i !== hold.carrier && hold.time < DIVES; this.worst('offPlace', hypot(o[0] - x, o[2] - z) - (dives ? HIPS_BEHIND : 0), () => this.who(i));
     }
@@ -175,7 +176,7 @@ export class Judged {
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
       const d = (i * n + j) * WHILE; if (this.cut) this.deep.fill(0, d, d + WHILE);
       this.deep.copyWithin(d, d + 1, d + WHILE); this.deep[d + WHILE - 1] = 0;
-      if (hypot(players[i].x - players[j].x, players[i].z - players[j].z) > 2.4) continue;
+      const one = players[i] ?? agents[i], two = players[j] ?? agents[j]; if (hypot(one.x - two.x, one.z - two.z) > 2.4) continue;
       let worst = 0, x = 0, y = 0;
       const all = locked(i) > 0 && locked(i) === locked(j), ri = shapes[animator.build(i)].radius, rj = shapes[animator.build(j)].radius;
       for (let a = 0; a < COUNT; a++) for (let b = 0; b < COUNT; b++) if (all || TRUNK.includes(a) && TRUNK.includes(b)) {

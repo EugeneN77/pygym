@@ -1,6 +1,7 @@
 /** The game from the first moment to the last: start screen, match, pause and full time, and whatever may come between. */
 import { CUPS, type CupId } from '../config/cups';
-import { LAWS, type Format } from '../config/laws';
+import type { Format } from '../config/laws';
+import { bodiesIn } from '../game/looks';
 import { COUNTRIES, type Nation } from '../config/nations';
 import * as THREE from 'three';
 import { createMixer, type Mixer } from '../audio/mixer';
@@ -90,7 +91,7 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
     try { ground.dispose(); renderer.dispose(); connect(); ground = build(); play.move(ground); } catch (error) { fail(error); return; }
     renew(); if (before === 'match') { screens.hide(); resume(); } else back(before);
   };
-  const build = (): Ground => createGround(renderer, assets, { weather: settings.weather, quality: settings.quality, players: LAWS.fifteens.perSide * 2, pixels: Number(query.get('pixels')) || undefined });
+  const build = (): Ground => createGround(renderer, assets, { weather: settings.weather, quality: settings.quality, players: bodiesIn('fifteens'), pixels: Number(query.get('pixels')) || undefined });
   const renew = (): void => { scaler = new ResolutionScaler(FRAME_MS); };
 
   // --- Sound and touch

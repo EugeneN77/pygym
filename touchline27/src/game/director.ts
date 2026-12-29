@@ -17,11 +17,12 @@ import { lastsFor } from '../sim/setPieces';
 import { ahead } from '../sim/taking';
 import type { Match, MatchState, PlayerState, SimEvent } from '../sim/types';
 import { CATCHES, commandFor, type Meets } from './commands';
+import { createReferee, type Referee } from './referee';
 import { Room } from './room';
 import type { Snapshot } from './session';
 
 export interface Director {
-  /** Where everybody is drawn and how they move, for the animator. */
+  /** Where everybody is drawn and how they move, for the animator. The referee comes after the players. */
   readonly agents: AgentState[];
   /** The level at which the picture draws each player. Nobody is worked out more coarsely than that. */
   readonly drawn: Uint8Array;
@@ -65,6 +66,8 @@ const SEES_AFTER = 0.25;
 const SPIRAL = 22, TUMBLE = 11;
 /** Whoever is this near celebrates with the scorer, metres. */
 const WITH_SCORER = 22;
+/** How much more readily than players the referee makes room. */
+const GIVES_WAY = 40;
 /** Seconds after the rules lay a ball down in a ruck at which whoever lies there puts it back. */
 const LAYS = 0.1;
 
@@ -104,10 +107,11 @@ class Directing implements Director {
   private lastPass = { by: -1, to: -1, at: -9 };
 
   private readonly room: Room; private readonly yields: Uint8Array;
+  private readonly referee: Referee | null;
 
-  constructor(private readonly animator: Animator) {
-    const n = this.n = animator.count; this.room = new Room(animator); this.yields = new Uint8Array(n);
-    this.agents = Array.from({ length: n }, () => newAgent()); this.drawn = new Uint8Array(n).fill(2);
+  constructor(private readonly animator: Animator, players: number) {
+    const n = this.n = players, all = animator.count; this.room = new Room(animator); this.yields = new Uint8Array(all); this.referee = all > n ? createReferee() : null;
+    this.agents = Array.from({ length: n }, () => newAgent()); if (this.referee) { this.agents.push(this.referee.agent); this.yields[n] = GIVES_WAY; } this.drawn = new Uint8Array(all).fill(2);
     this.speeds = new Float64Array(n * 3); this.shift = new Float64Array(n * 3); this.aims = new Float64Array(n * 4).fill(NaN);
     this.bound = new Uint8Array(n); this.slot = new Uint8Array(n); this.frames = new Uint16Array(n); this.cutAt = new Float64Array(n).fill(-9);
     this.spinning = new Float64Array(n).fill(-1); this.mood = new Float64Array(n).fill(Infinity); this.glad = new Uint8Array(n);
@@ -124,6 +128,7 @@ class Directing implements Director {
     this.place(state, before, blend, moved);
     for (let k = first; k < events.length; k++) this.answer(state, events[k]);
     this.release(state); this.pieces(state); this.ruck(state); this.hands(state); this.moods(state); this.carries(state); this.looks(state); this.shifts();
+    this.official(state, events, moved);
     this.room.apply(this.agents, dt); this.animator.update(dt, this.agents); this.room.look(this.agents, this.yielding(state), dt);
     this.show(state, before, blend, moved);
     for (let i = 0; i < this.n; i++) if (this.frames[i] < 9999) this.frames[i]++;
@@ -131,7 +136,7 @@ class Directing implements Director {
 
   /** Everybody has been put somewhere else. Nothing that went on before does any more. */
   private startAfresh(): void {
-    for (let i = 0; i < this.n; i++) this.animator.reset(i); this.room.clear();
+    for (let i = 0; i < this.agents.length; i++) this.animator.reset(i); this.room.clear();
     this.shift.fill(0); this.aims.fill(NaN); this.bound.fill(0); this.frames.fill(0); this.spinning.fill(-1); this.mood.fill(Infinity); this.cutAt.fill(-9);
     this.holder = -1; this.how = 'none'; this.fades = 9; this.laid = false; this.taker = -1; this.reached.fill(0); this.lastPass.by = this.lastPass.to = -1;
   }
@@ -155,8 +160,18 @@ class Directing implements Director {
         spinning[i] += dt; const f = Math.min(turn.frames - 1, spinning[i] * 60), g = Math.min(turn.frames - 2, Math.floor(f)), { travel } = turn;
         if (this.animator.current(i) !== 'spin' && spinning[i] > dt || spinning[i] >= turn.seconds) { a.heading += this.turned(i); this.unspin(i); } else a.heading += travel[g * 3 + 2] + (travel[g * 3 + 5] - travel[g * 3 + 2]) * (f - g);
       }
-      const far = hypot(a.x - ball.x, a.z - ball.z); a.level = Math.min(far < DETAIL.within ? 0 : far > DETAIL.beyond ? 1 : a.level, this.drawn[i]) as 0 | 1 | 2;
+      this.detail(i, ball);
     }
+  }
+  /** How finely somebody is worked out. */
+  private detail(i: number, ball: MatchState['ball']): void { const a = this.agents[i], far = hypot(a.x - ball.x, a.z - ball.z); a.level = Math.min(far < DETAIL.within ? 0 : far > DETAIL.beyond ? 1 : a.level, this.drawn[i]) as 0 | 1 | 2; }
+
+  /** The referee follows what the players do in the picture, and watches the ball. */
+  private official(state: MatchState, events: readonly SimEvent[], moved: boolean): void {
+    const { referee, n, ball, dt } = this; if (!referee) return;
+    referee.update(state, events, dt, this.agents, moved); this.detail(n, state.ball);
+    if (referee.signal) this.animator.play(n, referee.signal);
+    this.animator.look(n, ball[0], ball[1], ball[2], 1);
   }
 
   /** How far the spin has turned somebody until now. */
@@ -525,4 +540,5 @@ class Directing implements Director {
 const TAPS = 0.5;
 const CATCH_BY = [CATCHES.chest.move, CATCHES.overhead.move, CATCHES.low.move, CATCHES.jump.move] as const;
 
-export const createDirector = (animator: Animator): Director => new Directing(animator);
+/** `players` of the bodies play. If there is one more, that is the referee. */
+export const createDirector = (animator: Animator, players = animator.count): Director => new Directing(animator, players);

@@ -42,7 +42,7 @@ export function playerUniforms(pose: THREE.DataTexture, looks: THREE.DataTexture
     uPose: { value: pose }, uLooks: { value: looks },
     uSkin: { value: t.skin }, uCloth: { value: t.cloth }, uBoots: { value: t.boots }, uHair: { value: t.hair },
     uFace: { value: t.face }, uKit: { value: t.kit }, uNumbers: { value: t.numbers }, uDirt: { value: t.dirt },
-    uNumberColour: { value: [new THREE.Color(), new THREE.Color()] },
+    uNumberColour: { value: [new THREE.Color(), new THREE.Color(), new THREE.Color()] },
     uCaps: { value: CAPS.map(c => new THREE.Color(c)) }, uTape: { value: tape },
     uSweat: { value: 0.35 }, uWet: { value: 0 },
   };
@@ -125,14 +125,14 @@ const FADE = /* glsl */`
 const SURFACE_PARS = /* glsl */`
   uniform highp sampler2DArray uSkin, uKit, uHair;
   uniform sampler2D uCloth, uBoots, uFace, uNumbers, uDirt;
-  uniform vec3 uNumberColour[2], uCaps[4], uTape[6];
+  uniform vec3 uNumberColour[3], uCaps[4], uTape[6];
   uniform float uSweat, uWet, uPicture;
   float tlRough, tlFlesh = 0.0, tlShade = 1.0, tlRaised = 0.0;
   vec3 tlFold = vec3(0.0, 0.0, 1.0);
 
   /** How much of a printed number covers this spot. p runs 0 to 1 across the number. */
   float tlNumber(vec2 p, float n) {
-    if (p.x <= 0.0 || p.x >= 1.0 || p.y <= 0.0 || p.y >= 1.0) return 0.0;
+    if (n < 0.5 || p.x <= 0.0 || p.x >= 1.0 || p.y <= 0.0 || p.y >= 1.0) return 0.0;
     float i = n - 1.0;
     vec2 cell = vec2(mod(i, ${NUMBERS.across}.0), floor(i / ${NUMBERS.across}.0));
     float ink = texture2D(uNumbers, (cell + vec2(p.x, 1.0 - p.y)) / vec2(${NUMBERS.across}.0, ${NUMBERS.down}.0)).r;
