@@ -79,15 +79,15 @@ test('a match is held to the limits of High', () => {
 });
 test('the long test reports each of its 14 minutes', () => {
   clock.now = 0;
-  const { cases, timing } = longTest(), r = new BenchRunner(cases, timing);
+  const { cases, timing } = longTest('balanced'), r = new BenchRunner(cases, timing);
   r.start(); feed(r, 14 * 60 + 5, 50);
   expect(r.results).toHaveLength(14);
   expect(r.results[13].label).toBe('Minute 14');
-  expect(cases.every(c => c.preset === 'high' && c.players === 14 && c.weather === 'rain' && c.match)).toBe(true);
+  expect(cases.every(c => c.preset === 'balanced' && c.players === 14 && c.weather === 'rain' && c.match)).toBe(true);
 });
 test('the long test lets the phone settle at the start and after an interruption, and loses no time between minutes', () => {
   clock.now = 0;
-  const { cases, timing } = longTest(), r = new BenchRunner(cases, timing), waking = () => { for (const ms of [400, 120, 80, 50]) r.frame(clock.now += ms, cost); };
+  const { cases, timing } = longTest('balanced'), r = new BenchRunner(cases, timing), waking = () => { for (const ms of [400, 120, 80, 50]) r.frame(clock.now += ms, cost); };
   r.start(); r.frame(clock.now, cost); waking(); feed(r, 90);
   expect(r.results).toHaveLength(1);
   r.interrupt(); clock.now += 30_000; r.frame(clock.now, cost); waking(); feed(r, 63);
@@ -192,4 +192,21 @@ test('the test shows most of the attack, and nobody as only a head at the bottom
   }
   expect(Math.min(...seen)).toBeGreaterThanOrEqual(9);
   expect(cut).toEqual([]);
+});
+test('a minute is held to the pace that was asked for, and to the slower one if that changed on the way', () => {
+  const facts = { calls: 20, triangles: 1000, width: 10, height: 5, textureMB: 90, scale: 1 }, { cases, timing } = longTest('balanced'), r = new BenchRunner(cases, timing); clock.now = 0; r.start(); r.frame(0, cost);
+  while (!r.results.length) { const fps = clock.now < 40_000 ? 60 : 30; r.frame(clock.now += 1000 / fps, cost, { ...facts, goal: fps }); }
+  while (r.results.length < 2) r.frame(clock.now += 1000 / 30, cost, { ...facts, goal: 30 });
+  expect(r.results.map(c => c.goal)).toEqual([30, 30]); expect(formatReport(r.results, device).match(/PASS/g)).toHaveLength(2);
+});
+test.each([['balanced', 30, 30, 25, 'PASS'], ['balanced', 30, 30, 24, 'FAIL'], ['balanced', 30, 28, 27, 'FAIL'], ['balanced', 60, 30, 28, 'FAIL'], ['performance', 60, 60, 45, 'PASS'], ['performance', 60, 40, 40, 'FAIL'], ['high', 60, 60, 49, 'FAIL']] as const)('%s asked for %s pictures a second: %s, slowest %s is a %s', (preset, goal, medianFps, low1Fps, verdict) =>
+  expect(formatReport(sample({ preset, goal, medianFps, low1Fps }), device)).toContain(`slowest 1% ${low1Fps} fps, ${verdict}`));
+test('the report says how warm the phone got, as far as it is known', () => {
+  const cool = { status: 0, headroom: 0.41, battery: 30.5, saver: false }, warm = { status: 2, headroom: 0.93, battery: 40.2, saver: false };
+  const lines = (heat: DeviceInfo['heat']) => formatReport(sample({}), { ...device, heat }).split('\n').filter(l => l.startsWith('Heat'));
+  expect(lines({ from: cool, to: warm, worst: 3 })).toEqual(['Heat: battery 30.5 °C, then 40.2 °C · headroom 0.41, then 0.93 · status 0, then 2, at most 3']);
+  expect(lines({ from: { ...cool, headroom: NaN, status: NaN }, to: { ...warm, headroom: NaN, status: NaN }, worst: NaN })).toEqual(['Heat: battery 30.5 °C, then 40.2 °C']);
+  // As it comes back from the store.
+  expect(lines(JSON.parse(JSON.stringify({ from: { ...cool, headroom: NaN }, to: { ...warm, headroom: NaN }, worst: 2 })))).toEqual(['Heat: battery 30.5 °C, then 40.2 °C · status 0, then 2, at most 2']);
+  expect(lines(undefined)).toEqual([]); expect(lines({ from: { ...cool, headroom: NaN, status: NaN, battery: NaN }, to: { ...cool, headroom: NaN, status: NaN, battery: NaN }, worst: NaN })).toEqual([]);
 });

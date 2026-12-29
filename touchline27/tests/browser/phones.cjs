@@ -1,5 +1,5 @@
 // Which phone gets what: graphics by chip, pictures a second, heat, and changing the graphics in the middle of a match.
-// Usage: node tests/browser/phones.cjs [folder] [start|heat|pause|strain|screens]
+// Usage: node tests/browser/phones.cjs [folder] [start|heat|stall|pause|strain|screens]
 const { check, finish, looking, open, out, startMatch } = require('./helpers.cjs');
 const { join } = require('node:path');
 
@@ -76,7 +76,14 @@ async function strain() {
   check('no errors', errors.length === 0, errors.join('\n')); await close();
 }
 
+/** The first tackle came with a freeze, because the phone translated the physics only then. */
+async function stall() {
+  const { page, errors, go, close } = await phone(S24); await go(STILL); await startMatch(page);
+  const took = await page.evaluate(() => { const t = window.__tl27, { falls } = t.play.picture.animator, { world } = falls, { step } = world, all = []; world.step = function (...a) { const from = performance.now(); step.apply(this, a); if (falls.busy) all.push(performance.now() - from); }; for (let i = 0; i < 6000 && all.length < 60; i++) t.advance(1); return all; });
+  check('the first tackle comes without a freeze', took.length >= 60 && Math.max(...took.slice(0, 10)) < 30, `first steps ${took.slice(0, 5).map(t => t.toFixed(1)).join(', ')} ms`); check('no errors', errors.length === 0, errors.join('\n')); await close();
+}
+
 (async () => {
-  for (const [name, run] of Object.entries({ start, heat, pause, strain })) if (wants(name)) await run();
+  for (const [name, run] of Object.entries({ start, heat, stall, pause, strain })) if (wants(name)) await run();
   finish();
 })().catch(e => { console.error(e); process.exit(1); });

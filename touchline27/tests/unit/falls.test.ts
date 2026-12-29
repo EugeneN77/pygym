@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { interrupted, falling, fallingAt, fallingWithout, frameCost, Heap, kitGap, layingBack, poseGap, rising, standing, standsAgain } from './helpers/fall';
+import { interrupted, falling, falls, fallingAt, fallingWithout, frameCost, Heap, kitGap, layingBack, poseGap, rising, standing, standsAgain } from './helpers/fall';
 import { gridOf, HIT_IDS } from './helpers/pair';
 import type { HitId } from '../../src/core/hits';
 
@@ -64,4 +64,9 @@ test('14 players with 6 falls fit the budget', () => expect(Math.min(frameCost(1
 test.each([...HIT_IDS.map(id => [id, 0] as const), ['hitBehindChest', 0.2]] as const)('after %s, getting up can be cut short twice in a row after %s s', (id, wait) => {
   const { jump, jumpAt } = interrupted(id, wait);
   expect(jump, jumpAt).toBeLessThan(36);
+});
+test('warming up leaves no trace: nobody has a place, and a fall ends exactly as without it', () => {
+  falls.reset(); const cold = falling('hitFrontWaist', 5); falls.warm();
+  expect(falls.busy).toBe(false); for (let agent = 0; agent < 30; agent++) expect(falls.state(agent)).toBeNull();
+  expect(falling('hitFrontWaist', 5)).toEqual(cold);
 });

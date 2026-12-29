@@ -196,11 +196,14 @@ const groupsOf = (slot: number, part: number): number =>
 const POST = { radius: 0.17, high: 1.5, near: 2, clear: 0.05, pace: 4 }, POST_BIT = 1 << 13;
 interface Post { agent: number; body: Rapier.RigidBody; collider: Rapier.Collider; x: number; z: number; solid: boolean; seen: boolean }
 
+/** Steps of a fall that nobody sees. They reach from the first touch to lying on the turf. */
+const WARM = 90;
+
 /** `falls` turns the physics on. The file is large, so ask for it when there is time. */
 export async function loadFalls(pack: PlayerPack): Promise<Falls> {
   const physics = await import('@dimforge/rapier3d-compat');
   await physics.init();
-  return new Falls(physics, pack);
+  const falls = new Falls(physics, pack); falls.warm(); return falls;
 }
 
 export class Falls {
@@ -254,6 +257,25 @@ export class Falls {
       this.posts.push({ agent: -1, body, collider, x: 0, z: 0, solid: false, seen: false });
     }
     this.ahead = 0;
+  }
+
+  /**
+   * Lets two people whom nobody sees fall over each other and against a third. The phone translates the physics when it is first
+   * used, which takes a tenth of a second and more. That belongs to loading, not to the first tackle.
+   */
+  warm(): void {
+    const { bind } = this.builds[0], q = new Float64Array(N * 4), p = new Float64Array(N * 3), at = [0, 0, 0];
+    for (let b = 0; b < N; b++) q[b * 4 + 3] = 1;
+    for (const agent of [0, 1]) {
+      for (let b = 0; b < N; b++) { p[b * 3] = bind[b * 3] + agent * 0.25; p[b * 3 + 1] = bind[b * 3 + 1] + 0.02; p[b * 3 + 2] = bind[b * 3 + 2]; }
+      // Neither of them moved before.
+      const turns = new Float64Array((agent + 1) * N * 4), joints = new Float64Array((agent + 1) * N * 3); turns.set(q, agent * N * 4); joints.set(p, agent * N * 3);
+      this.reserve(agent); this.begin(agent, 0, q, p, turns, joints, STEP, agent ? -4 : 4, 0, 0, 0); this.aim(agent, q, true);
+    }
+    for (let c = 0; c < 3; c++) at[c] = (this.slots[0].at[PART.foreArmL * 3 + c] + this.slots[0].at[PART.foreArmR * 3 + c]) / 2;
+    this.hold(0, 2, at); this.cling(1, 0, 0, PART.chest);
+    for (let k = 0; k < WARM; k++) { this.stand(2, 0.9, 0, STEP); this.update(STEP); }
+    this.reset();
   }
 
   /** True while somebody is falling. */

@@ -21,9 +21,11 @@ async function wellPlaced(page, screen) {
 const back = page => page.evaluate(() => window.__tl27.back());
 const screenOf = page => page.evaluate(() => document.querySelector('.ui').dataset.screen);
 
-async function start() {
+/** `heat` is what the app says, if there is one. */
+async function start(heat) {
   const it = await open({ ...SIZE, before: canHide }), cdp = await it.page.context().newCDPSession(it.page);
   await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: INSETS });
+  if (heat) await it.page.addInitScript(h => { window.heat = h; window.awake = []; window.tl27Phone = { heat: () => JSON.stringify(window.heat), awake: on => { window.awake.push(on); } }; }, heat);
   await it.go('?test=1&fast=1');
   return it;
 }
@@ -101,10 +103,12 @@ async function lookFlow() {
 }
 
 async function longFlow() {
-  const { page, close } = await start();
-  await page.click('text=Long test');
+  const { page, close } = await start({ status: 0, headroom: 0.4, battery: 30 });
+  await page.click('text=Long test'); await page.waitForFunction(() => window.__tl27.runner?.results.length > 0, null, { timeout: 30_000 }); await page.evaluate(() => { window.heat = { status: 3, headroom: 0.97, battery: 42 }; });
   await page.waitForSelector('textarea', { timeout: 60_000 });
-  check('the long test lists all 14 minutes', (await page.locator('tbody tr').count()) === 14 && (await page.inputValue('textarea')).includes('Minute 14 · High · 14 players · rain'));
+  check('the long test lists all 14 minutes', (await page.locator('tbody tr').count()) === 14 && (await page.inputValue('textarea')).includes('Minute 14 · Medium · 14 players · rain'));
+  check('it says how warm the phone got', (await page.inputValue('textarea')).includes('Heat: battery 30.0 °C, then 42.0 °C · headroom 0.40, then 0.97 · status 0, then 3, at most 3'), (await page.inputValue('textarea')).split('\n').find(l => l.startsWith('Heat')));
+  check('the screen stayed on for the test, and may sleep now', (await page.evaluate(() => window.awake.join())).endsWith('true,false'), await page.evaluate(() => window.awake.join()));
   const played = await page.evaluate(() => { const { show } = window.__tl27.stage, { state } = show.session.match; return { minutes: state.time / 60, tries: state.stats }; });
   // Each minute lasts about a second here. A match that began anew every minute would be no older than that, 0.02 minutes, and a busy computer plays fewer of them.
   check('all of it is one match', played.minutes > 0.05, JSON.stringify(played));

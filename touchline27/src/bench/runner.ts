@@ -19,10 +19,10 @@ export interface Timing {
 /** Milliseconds one frame took: moving players, drawing them, and the graphics chip if it can be timed. */
 export interface FrameCost { animMs: number; drawMs: number; gpuMs?: number | null; /** A match only: the rules, and bodies that fall. */ simMs?: number; physicsMs?: number }
 /** What was on screen. */
-export type Facts = Pick<CaseResult, 'calls' | 'triangles' | 'width' | 'height' | 'textureMB' | 'scale'>;
+export type Facts = Pick<CaseResult, 'calls' | 'triangles' | 'width' | 'height' | 'textureMB' | 'scale' | 'goal'>;
 const NOTHING: Facts = { calls: 0, triangles: 0, width: 0, height: 0, textureMB: 0, scale: 1 };
 
-const one = (preset: QualityName, players: 14 | 30, weather: Weather): BenchCase => ({ label: '', preset, players, weather }), match = (label: string, players: 14 | 30 = 14): BenchCase => ({ label, preset: 'high', players, weather: 'rain', match: true });
+const one = (preset: QualityName, players: 14 | 30, weather: Weather): BenchCase => ({ label: '', preset, players, weather }), match = (label: string, players: 14 | 30 = 14, preset: QualityName = 'high'): BenchCase => ({ label, preset, players, weather: 'rain', match: true });
 
 export const CASES: readonly BenchCase[] = [
   one('performance', 30, 'floodlit'), one('balanced', 14, 'floodlit'), one('balanced', 30, 'floodlit'),
@@ -30,9 +30,9 @@ export const CASES: readonly BenchCase[] = [
 ];
 export const STANDARD: Timing = { warmUpMs: 2000, measureMs: 15000, matchMs: 60000 };
 
-/** A whole match, measured minute by minute to show what heat does. */
-export function longTest(): { cases: BenchCase[]; timing: Timing } {
-  return { cases: Array.from({ length: 14 }, (_, i) => match(`Minute ${i + 1}`)), timing: { warmUpMs: 2000, measureMs: 60000, seamless: true } };
+/** A whole match as it is played on this phone, measured minute by minute to show what heat does. */
+export function longTest(preset: QualityName): { cases: BenchCase[]; timing: Timing } {
+  return { cases: Array.from({ length: 14 }, (_, i) => match(`Minute ${i + 1}`, 14, preset)), timing: { warmUpMs: 2000, measureMs: 60000, seamless: true } };
 }
 
 /**
@@ -92,8 +92,8 @@ export class BenchRunner {
       this.frames.push(took); this.anim.push(cost.animMs); this.draw.push(cost.drawMs);
       if (typeof cost.gpuMs === 'number') this.gpu.push(cost.gpuMs);
       if (c.match) { const { simMs = 0, physicsMs = 0 } = cost; this.sim.push(simMs); this.physics.push(physicsMs); this.busy.push(simMs + physicsMs + cost.animMs); }
-      const f = this.facts, calls = Math.max(f.calls, facts.calls), triangles = Math.max(f.triangles, facts.triangles), scale = Math.min(f.scale, facts.scale);
-      Object.assign(f, facts); f.calls = calls; f.triangles = triangles; f.scale = scale;
+      const f = this.facts, calls = Math.max(f.calls, facts.calls), triangles = Math.max(f.triangles, facts.triangles), scale = Math.min(f.scale, facts.scale), goal = f.goal && facts.goal ? Math.min(f.goal, facts.goal) as Facts['goal'] : facts.goal;
+      Object.assign(f, facts); f.calls = calls; f.triangles = triangles; f.scale = scale; if (goal) f.goal = goal;
     }
     if (nowMs - this.began >= this.warmUp + this.measure && this.frames.length) this.finish(c);
   }
