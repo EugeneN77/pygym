@@ -10,14 +10,14 @@ import { createMatch, IDLE, STEP } from '../sim/match';
 import type { Input, Match, MatchSetup, Press } from '../sim/types';
 import { bot } from './bot';
 
-const KEYS: Record<string, Press> = { ' ': 'main', q: 'left', j: 'left', e: 'right', l: 'right', f: 'read', k: 'read' };
-const SAYS: Record<Press, string> = { left: 'Q', main: 'Space', right: 'E', read: 'F' };
+const KEYS: Record<string, Press> = { ' ': 'main', q: 'left', j: 'left', e: 'right', l: 'right', f: 'read', k: 'read', z: 'skipL', c: 'skipR' };
+const SAYS: Record<Press, string> = { left: 'Q', main: 'Space', right: 'E', read: 'F', skipL: 'Z', skipR: 'C' };
 const LEVELS: readonly Difficulty[] = ['easy', 'medium', 'hard', 'expert'];
 const OURS = '#3fa66b', THEIRS = '#e9ecef';
 
 /**
  * `?scene=board`, with `&level=easy|medium|hard|expert`, `&format=fifteens`, `&minutes=`, `&seed=`, `&nation=` and `&against=` (any country, such as FRA), `&speed=` and `&auto=1` (the computer plays both sides) or `&auto=bot`.
- * Arrow keys or WASD run, Space, Q, E and F are the buttons, P holds still, Enter starts another match.
+ * Arrow keys or WASD run, Space, Q, E, F, Z and C are the buttons, P holds still, Enter starts another match.
  */
 export async function boardScene(canvas: HTMLCanvasElement, query: URLSearchParams): Promise<void> {
   await document.fonts.load('700 20px Barlow');

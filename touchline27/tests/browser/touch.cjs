@@ -2,8 +2,8 @@
 const { join } = require('node:path');
 const { open, check, finish, out } = require('./helpers.cjs');
 
-const SLOT = (id, enabled = true) => ({ id, enabled }), NONE = { main: null, left: null, right: null, read: null };
-const CARRY = { main: SLOT('kick'), left: SLOT('passL'), right: SLOT('passR'), read: null }, DEFEND = { ...NONE, main: SLOT('tackle'), read: SLOT('intercept') };
+const SLOT = (id, enabled = true) => ({ id, enabled }), NONE = { main: null, left: null, right: null, read: null, skipL: null, skipR: null };
+const CARRY = { main: SLOT('kick'), left: SLOT('passL'), right: SLOT('passR'), read: null, skipL: SLOT('skipL'), skipR: SLOT('skipR', false) }, DEFEND = { ...NONE, main: SLOT('tackle'), read: SLOT('intercept') };
 
 (async () => {
   const { page, errors, go, close } = await open({ width: 891, height: 411, phone: 2340 });
@@ -15,11 +15,11 @@ const CARRY = { main: SLOT('kick'), left: SLOT('passL'), right: SLOT('passR'), r
   const put = (id, x, y) => { fingers.set(id, [x, y]); return send('touchStart'); }, slide = (id, x, y) => { fingers.set(id, [x, y]); return send('touchMove'); };
   // For 'touchEnd' the list says who goes, not who stays.
   const lift = async id => { const [x, y] = fingers.get(id); fingers.delete(id); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: fingers.size ? [{ id, x, y }] : [] }); await frames(2); };
-  const now = () => page.evaluate(() => { const { x, y, main, left, right, read } = window.__tl27.last(); return { x: +x.toFixed(2), y: +y.toFixed(2), main, left, right, read }; });
+  const now = () => page.evaluate(() => { const { at, x, y, ...held } = window.__tl27.last(); return { x: +x.toFixed(2), y: +y.toFixed(2), ...held }; });
   const show = b => page.evaluate(b => window.__tl27.show(b), b);
   const box = name => page.locator(`.buttons .${name}`).evaluate(e => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, cx: r.left + r.width / 2, cy: r.top + r.height / 2 }; });
   const is = (name, got, want) => check(name, Object.entries(want).every(([k, v]) => (typeof v === 'number' ? Math.abs(got[k] - v) < 0.02 : got[k] === v)), JSON.stringify(got));
-  const STILL = { x: 0, y: 0, main: false, left: false, right: false, read: false };
+  const STILL = { x: 0, y: 0, main: false, left: false, right: false, read: false, skipL: false, skipR: false };
 
   await show(CARRY); const main = await box('main'), left = await box('left'), right = await box('right');
   await page.evaluate(() => { window.ups = []; for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => window.ups.push(e.pointerId), true); });
@@ -54,15 +54,17 @@ const CARRY = { main: SLOT('kick'), left: SLOT('passL'), right: SLOT('passR'), r
   }), [left.cx, left.cy]);
   check('a tap shorter than a picture still counts, once, in the next one', quick.first && quick.taps === 1, `${quick.ms.toFixed(0)} ms`);
   await put(2, main.x - 5, main.cy); is('a near miss counts', await now(), { main: true, read: false }); await lift(2);
+  const skip = await box('skipL'); await put(2, skip.cx, skip.cy); is('a skip is not a pass', await now(), { skipL: true, left: false, main: false }); await lift(2);
+  await put(2, skip.cx, skip.y + skip.h + 11); is('and between the two it is only one of them', await now(), { skipL: false, left: true }); await lift(2);
   await page.keyboard.down('KeyW'); await page.keyboard.down('Space'); await frames(2); is('keys work', await now(), { y: 1, main: true }); await page.keyboard.up('KeyW'); await page.keyboard.up('Space'); await frames(2); is('and let go', await now(), STILL);
 
-  const ALL = { main: SLOT('kickOff'), left: SLOT('offloadL'), right: SLOT('offloadR'), read: SLOT('intercept', false) };
+  const ALL = { main: SLOT('kickOff'), left: SLOT('offloadL'), right: SLOT('offloadR'), read: SLOT('intercept', false), skipL: SLOT('skipL'), skipR: SLOT('skipR') };
   for (const [w, h, wide, inset] of [[891, 411, 2340, [0, 34, 0, 34]], [891, 411, 2340, [0, 0, 0, 48]], [800, 360, 1600, [0, 0, 0, 0]], [800, 360, 1600, [0, 40, 21, 0]]]) {
     await page.setViewportSize({ width: w, height: h }); const [top, r, bottom, l] = inset;
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, right: r, bottom, left: l } }); await show(ALL); await frames(3);
-    const boxes = await Promise.all(['main', 'left', 'right', 'read'].map(box)), stick = await page.locator('.stick').evaluate(e => { const r = e.getBoundingClientRect(); return { x: r.left - 56, y: r.top - 56, w: 112, h: 112 }; }), name = `${wide} wide, safe area ${inset}`;
+    const boxes = await Promise.all(['main', 'left', 'right', 'read', 'skipL', 'skipR'].map(box)), stick = await page.locator('.stick').evaluate(e => { const r = e.getBoundingClientRect(); return { x: r.left - 56, y: r.top - 56, w: 112, h: 112 }; }), name = `${wide} wide, safe area ${inset}`;
     const inside = b => b.x >= l && b.y >= top && b.x + b.w <= w - r && b.y + b.h <= h - bottom;
-    check(`${name}: every button is inside`, [...boxes, stick].every(inside)); check(`${name}: at least 72 across and right of the stick's part`, boxes.every(b => b.w >= 72 && b.h >= 72 && b.x > w * 0.45));
+    check(`${name}: every button is inside`, [...boxes, stick].every(inside)); check(`${name}: at least 72 across, 56 high and right of the stick's part`, boxes.every(b => b.w >= 72 && b.h >= 56 && b.x > w * 0.45));
     const gap = (a, b) => Math.max(a.x - b.x - b.w, b.x - a.x - a.w, a.y - b.y - b.h, b.y - a.y - a.h);
     const gaps = boxes.flatMap((a, i) => boxes.slice(i + 1).map(b => gap(a, b))); check(`${name}: at least 14 between`, Math.min(...gaps) >= 13.9, Math.min(...gaps).toFixed(1));
     const tight = await page.locator('.buttons span').evaluateAll(all => all.filter(s => s.scrollWidth > s.parentElement.clientWidth - 14).map(s => s.textContent)); check(`${name}: words fit`, tight.length === 0, tight.join());

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { flightTime, receiverOn } from '../../../src/sim/passing';
-import { attempts, atSpeed, caughtAt, dropped, interceptAt, intercepted, line, lockAfter, passing, passToFallenReceiver, play, queuedPass, startPass, tap, wayOf } from './drive';
+import { flightTime, pass, receiverOn } from '../../../src/sim/passing';
+import { ALL_PHASES, attempts, atSpeed, caughtAt, dropped, inPhase, interceptAt, intercepted, line, lockAfter, match, passing, passToFallenReceiver, play, playUntil, queuedPass, startPass, tap, wayOf } from './drive';
 
 test('the nearest runner on that side who is level or behind gets it', () => expect(receiverOn(line({ carrier: [0, 0], mates: [[-4, 1], [-9, 1], [5, 2]] }), 'L')).toBe(1));
 test.each([['ahead of the ball', [-4, -0.5]], ['15 m away', [-15, 1]], ['only 0.85 m across', [-0.85, 2]], ['on the ground', [-4, 1, 'down']], ['on the other side', [4, 1]]] as const)(
@@ -22,3 +22,25 @@ test('a pass arrives whatever the thumb does meanwhile', () => { for (const mate
 test('going for a pass is told as it begins, with the moment at which the hand gets there', () => { const a = attempts(); expect(a.good.told).toEqual(['intercept']); expect(a.good.off).toBeLessThan(0.05); expect(a.missed.told).toEqual(['intercept']); });
 test('nobody who is offside may go for a pass', () => { const { offside } = attempts(); expect(offside.told).toEqual([]); expect(offside.got).toBe(false); });
 test('a receiver runs onto the ball and on for a moment, even if the thumb has let go', () => { for (const speed of [4, 7]) { const a = atSpeed(speed); expect(a.atCatch).toBeGreaterThan(speed * 0.9); expect(a.after).toBeGreaterThan(speed * 0.8); expect(a.later).toBeLessThan(1); } });
+
+test('a skip goes past the nearest to the next one on that side, and needs one there', () => {
+  const three = line({ carrier: [0, 0], mates: [[-5, 1], [-20, 2], [-11, 2], [6, 1]] }); expect(receiverOn(three, 'L', undefined, true)).toBe(3); expect(receiverOn(three, 'R', undefined, true)).toBe(-1); expect(receiverOn(three, 'L')).toBe(1);
+  // Whoever could not be passed to is not skipped either.
+  expect(receiverOn(line({ carrier: [0, 0], mates: [[-5, 1, 'down'], [-11, 2], [-16, 2]] }), 'L', undefined, true)).toBe(3);
+  expect(receiverOn(line({ carrier: [0, 0], mates: [[-5, 1], [-23.5, 2]] }), 'L', undefined, true)).toBe(2); expect(receiverOn(line({ carrier: [0, 0], mates: [[-5, 1], [-24.5, 2]] }), 'L', undefined, true)).toBe(-1);
+});
+test('a skip has the long wind-up even when it is not far, and flies as long as its way takes', () => {
+  const m = match({ carrier: [0, 0], mates: [[-4, 1], [-8, 1]] }); expect(pass(m.state, 'L', false, true)).toBe(true);
+  expect(m.state.events.find(e => e.type === 'pass')).toMatchObject({ to: 2, long: true, releaseIn: 0.2 }); expect(m.state.pass!.flight).toBeCloseTo(flightTime(Math.hypot(8, 1)), 5);
+  playUntil(m, s => s.ball.holder === 2, 2); expect(m.state.stats.passes).toEqual([1, 0]);
+});
+test('the buttons for it are there whenever the user may pass, and faint with nobody to skip to', () => {
+  const m = match({ carrier: [0, 0], mates: [[-5, 1], [-11, 2], [6, 1]] }); expect(m.buttons()).toMatchObject({ skipL: { id: 'skipL', enabled: true }, skipR: { id: 'skipR', enabled: false }, right: { id: 'passR', enabled: true } });
+  tap(m, 'skipR'); expect(m.state.pass).toBeNull(); tap(m, 'skipL'); expect(m.state.pass).toMatchObject({ to: 2, side: 'L' });
+  const theirs = match({ carrier: [0, 0], team: 1 }).buttons(); expect(theirs.skipL).toBeNull(); expect(theirs.skipR).toBeNull();
+  for (const phase of ALL_PHASES) if (phase !== 'open') { const b = inPhase(phase).buttons(); expect([b.skipL, b.skipR], phase).toEqual([null, null]); }
+});
+test('a skip asked for while the ball is in the air follows the catch', () => {
+  const m = passing(); Object.assign(m.state.players[2], { x: -4, z: 2 }); Object.assign(m.state.players[3], { x: 2, z: 3 }); tap(m, 'skipR'); tap(m, 'left');
+  playUntil(m, s => s.ball.holder === 1, 2); expect(m.state.pass).toMatchObject({ by: 1, to: 3, side: 'R' }); expect(m.state.queued).toBeNull();
+});

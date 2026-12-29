@@ -15,12 +15,12 @@ import { canShoot, shoot } from './scoring';
 import { lunge } from './tackling';
 import type { ButtonId, Buttons, Input, MatchState, PlayerState, Press, Slot } from './types';
 
-const PRESSES: readonly Press[] = ['main', 'left', 'right', 'read'];
+const PRESSES: readonly Press[] = ['main', 'left', 'right', 'read', 'skipL', 'skipR'];
 const slot = (id: ButtonId, enabled = true): Slot => ({ id, enabled });
 
 /** The buttons as they are now. Null where there is none. */
 export function buttonsOf(state: MatchState): Buttons {
-  const none: Buttons = { main: null, left: null, right: null, read: null }, ours = state.attacking === 0, { ball } = state, rested = state.turnedFor >= control.rests;
+  const none: Buttons = { main: null, left: null, right: null, read: null, skipL: null, skipR: null }, ours = state.attacking === 0, { ball } = state, rested = state.turnedFor >= control.rests;
   if (state.phase === 'tackle' && ours && state.hold) {
     const can = !state.hold.offloaded && !state.pass;
     return { ...none, left: slot('offloadL', can && receiverOn(state, 'L') >= 0), right: slot('offloadR', can && receiverOn(state, 'R') >= 0) };
@@ -35,18 +35,18 @@ export function buttonsOf(state: MatchState): Buttons {
   // A ball on its way to touch or to the posts is out of reach.
   if (state.kick?.launched && (state.kick.out && ball.bounces === 0 || state.kick.goal !== null)) return none;
   if (ball.holder < 0 && ball.state === 'kick') return { ...none, read: slot('catch') };
-  if (state.pass && ours) return { ...none, main: slot('kick', false), left: slot('passL', receiverOn(state, 'L') >= 0), right: slot('passR', receiverOn(state, 'R') >= 0) };
+  if (state.pass && ours) return { ...none, main: slot('kick', false), left: slot('passL', receiverOn(state, 'L') >= 0), right: slot('passR', receiverOn(state, 'R') >= 0), skipL: slot('skipL', receiverOn(state, 'L', undefined, true) >= 0), skipR: slot('skipR', receiverOn(state, 'R', undefined, true) >= 0) };
   const ends = state.lastPlay && state.stickY < -kicks.pullBack;
-  if (ball.holder >= 0 && ours) return { ...none, main: slot(ends ? 'kickOut' : 'kick', rested && canKick(state, 0) && (!ends || ready(state))), read: state.aiming ? slot('shootDrop', canShootDrop(state) && drops.aims - state.aiming.left >= control.rests) : canDrop(state, 0) ? slot('dropGoal', rested && ready(state)) : null, left: slot('passL', !state.kick && receiverOn(state, 'L') >= 0), right: slot('passR', !state.kick && receiverOn(state, 'R') >= 0) };
+  if (ball.holder >= 0 && ours) return { ...none, main: slot(ends ? 'kickOut' : 'kick', rested && canKick(state, 0) && (!ends || ready(state))), read: state.aiming ? slot('shootDrop', canShootDrop(state) && drops.aims - state.aiming.left >= control.rests) : canDrop(state, 0) ? slot('dropGoal', rested && ready(state)) : null, left: slot('passL', !state.kick && receiverOn(state, 'L') >= 0), right: slot('passR', !state.kick && receiverOn(state, 'R') >= 0), skipL: slot('skipL', !state.kick && receiverOn(state, 'L', undefined, true) >= 0), skipR: slot('skipR', !state.kick && receiverOn(state, 'R', undefined, true) >= 0) };
   if (!ours) return { ...none, main: slot('tackle', rested), read: slot('intercept') };
   return none;
 }
 
 function press(state: MatchState, id: ButtonId): void {
   switch (id) {
-    case 'passL': case 'passR': {
-      const side = id === 'passL' ? 'L' : 'R';
-      if (state.pass) state.queued ??= side; else pass(state, side, false);
+    case 'passL': case 'passR': case 'skipL': case 'skipR': {
+      const side = id === 'passL' || id === 'skipL' ? 'L' : 'R', skip = id === 'skipL' || id === 'skipR';
+      if (!state.pass) pass(state, side, false, skip); else if (!state.queued) { state.queued = side; state.queuedSkip = skip; }
       return;
     }
     case 'offloadL': case 'offloadR': if (pass(state, id === 'offloadL' ? 'L' : 'R', true)) state.hold!.offloaded = true; return;

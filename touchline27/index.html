@@ -68,10 +68,12 @@
   .buttons div { position: absolute; display: grid; place-items: center; text-align: center; font: 700 17px/1.02 Barlow, sans-serif; text-shadow: 0 1px 3px rgba(4, 12, 8, .8); }
   .buttons .main { width: 136px; height: 88px; right: 0; bottom: 0; font-size: 21px; color: #1b1503; text-shadow: none; }
   .buttons .right { width: 104px; height: 76px; right: 0; bottom: 102px; } .buttons .left { width: 104px; height: 76px; right: 118px; bottom: 102px; }
+  .buttons .skipR { width: 104px; height: 56px; right: 0; bottom: 192px; } .buttons .skipL { width: 104px; height: 56px; right: 118px; bottom: 192px; }
   .buttons .read { width: 104px; height: 76px; right: 150px; bottom: 6px; }
   .buttons svg { position: absolute; inset: 0; } .buttons span { position: relative; width: min-content; } .buttons .main span { white-space: nowrap; width: auto; }
   .buttons path { fill: var(--glass); stroke: var(--chalk); stroke-width: 2.5; } .buttons .main path { fill: var(--ball); stroke: #1b1503; stroke-opacity: .5; }
-  .buttons .right svg { transform: scaleX(-1); } .buttons .left span { left: 7px; } .buttons .right span { left: -7px; }
+  .buttons .right svg, .buttons .skipR svg { transform: scaleX(-1); } .buttons .left span { left: 7px; } .buttons .right span { left: -7px; }
+  .buttons .skipL span { left: 12px; } .buttons .skipR span { left: -12px; }
   .buttons [data-off] { opacity: .42; }
   .buttons [data-held] path { fill: var(--chalk); } .buttons [data-held] { color: #0b1d14; text-shadow: none; transform: scale(.95); }
   .stick { position: absolute; width: 0; height: 0; left: calc(max(16px, env(safe-area-inset-left)) + 78px); top: calc(100% - max(16px, env(safe-area-inset-bottom)) - 78px); opacity: .5; }

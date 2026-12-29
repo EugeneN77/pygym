@@ -9,6 +9,7 @@ test('the middle 12% does nothing, then speed follows the thumb', () => {
   expect(Math.hypot(...Object.values(stickFrom(200, 200, 50)))).toBeCloseTo(1, 5);
 });
 test('keys match the spec', () => expect(keysHeld(['KeyW', 'KeyA', 'Space', 'KeyQ', 'KeyE', 'KeyF'])).toMatchObject({ x: -Math.SQRT1_2, y: Math.SQRT1_2, main: true, left: true, right: true, read: true }));
+test('Z and C skip a player', () => { expect(keysHeld(['KeyZ'])).toMatchObject({ skipL: true, skipR: false, left: false }); expect(keysHeld(['KeyC'])).toMatchObject({ skipL: false, skipR: true, right: false }); });
 test('opposite keys cancel out, and one key is full speed', () => {
   expect(keysHeld(['KeyA', 'KeyD'])).toMatchObject({ x: 0, y: 0, main: false }); expect(keysHeld(['KeyS'])).toMatchObject({ x: 0, y: -1 }); expect(keysHeld([])).toMatchObject({ x: 0, y: 0 });
 });

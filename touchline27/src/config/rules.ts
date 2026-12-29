@@ -20,6 +20,8 @@ export const rules = defineConfig('rules', {
   fiveMetres: 5,
   /** A pass goes to somebody nearer than this, and further across than this. */
   passReach: 15, passAcross: 0.85,
+  /** And how far a pass goes that skips the nearest of them. */
+  skipReach: 24,
   /** Secure or Steal counts for this long. */
   ruckCommit: 1.48,
   /** Height above which, and distance from the middle of the posts within which, a kick at goal is good. */
@@ -32,6 +34,6 @@ export const rules = defineConfig('rules', {
   longEnough: 60,
 }, {
   tryPoints: [1, 10], conversionPoints: [1, 5], penaltyPoints: [1, 5], conversionFrom: [10, 45], tryPause: [1, 10], halfTimePause: [1, 30],
-  tenMetres: [5, 20], fiveMetres: [3, 10], passReach: [5, 30], passAcross: [0, 3], ruckCommit: [0.2, 5],
+  tenMetres: [5, 20], fiveMetres: [3, 10], passReach: [5, 30], skipReach: [10, 40], passAcross: [0, 3], ruckCommit: [0.2, 5],
   goalHeight: [3, 5], goalWidth: [1, 2.8], tackledShort: [0, 2], onsideRun: [1, 20], longEnough: [0, 600],
 });

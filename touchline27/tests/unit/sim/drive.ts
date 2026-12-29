@@ -773,7 +773,7 @@ export function interceptedOnLine(): Match { const m = match({ carrier: [0, -48]
 
 // Control
 
-const only = (some: Partial<Buttons>): Buttons => ({ main: null, left: null, right: null, read: null, ...some });
+const only = (some: Partial<Buttons>): Buttons => ({ main: null, left: null, right: null, read: null, skipL: null, skipR: null, ...some });
 const on = (id: ButtonId, enabled = true) => ({ id, enabled });
 const between3 = (): Match => match({ carrier: [0, 0], mates: [[-5, 2], [5, 2]] });
 /** One for every line of the table of buttons. */
@@ -781,9 +781,9 @@ export const SITUATIONS: { name: string; make: () => Match; buttons: Buttons }[]
   { name: 'your kick-off', make: () => atKickOff(), buttons: only({ main: on('kickOff') }) },
   { name: 'your drop-out', make: () => { const m = openPlayWith({}); goOnWith(m.state, { kind: 'dropOut', team: 0, x: 0, z: 28, in: 0 }); m.step(IDLE); return m; }, buttons: only({ main: on('kickOff') }) },
   { name: 'their kick-off', make: () => atKickOff(1, 1), buttons: only({}) },
-  { name: 'you carry, with receivers', make: between3, buttons: only({ main: on('kick'), left: on('passL'), right: on('passR') }) },
-  { name: 'you carry, with nobody on the right', make: () => match({ carrier: [0, 0], mates: [[-5, 2]] }), buttons: only({ main: on('kick'), left: on('passL'), right: on('passR', false) }) },
-  { name: 'your pass in the air', make: passing, buttons: only({ main: on('kick', false), left: on('passL'), right: on('passR') }) },
+  { name: 'you carry, with receivers', make: between3, buttons: only({ main: on('kick'), left: on('passL'), right: on('passR'), skipL: on('skipL', false), skipR: on('skipR', false) }) },
+  { name: 'you carry, with nobody on the right', make: () => match({ carrier: [0, 0], mates: [[-5, 2]] }), buttons: only({ main: on('kick'), left: on('passL'), right: on('passR', false), skipL: on('skipL', false), skipR: on('skipR', false) }) },
+  { name: 'your pass in the air', make: passing, buttons: only({ main: on('kick', false), left: on('passL'), right: on('passR'), skipL: on('skipL', false), skipR: on('skipR', false) }) },
   { name: 'held, with the window open', make: held, buttons: only({ left: on('offloadL'), right: on('offloadR') }) },
   { name: 'a ruck with your ball', make: () => rucking(), buttons: only({ main: on('secure') }) },
   { name: 'a ruck with their ball', make: () => rucking({ team: 1 }), buttons: only({ main: on('steal') }) },

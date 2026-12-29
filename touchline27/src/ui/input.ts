@@ -1,18 +1,19 @@
-/** The player's thumbs: a stick that appears under the left one, and buttons under the right one that change with the play. On a computer: W A S D, Space, Q, E and F. */
+/** The player's thumbs: a stick that appears under the left one, and buttons under the right one that change with the play. On a computer: W A S D, Space, Q, E, F, and Z and C. */
 import type { ButtonId, Buttons, Input, Press } from '../sim/types';
 import { el } from './theme';
 
 export const LABELS: Record<ButtonId, string> = {
-  kickOff: 'Kick off', passL: 'Pass left', passR: 'Pass right', kick: 'Kick', offloadL: 'Offload left', offloadR: 'Offload right',
+  kickOff: 'Kick off', passL: 'Pass left', passR: 'Pass right', skipL: 'Skip left', skipR: 'Skip right', kick: 'Kick', offloadL: 'Offload left', offloadR: 'Offload right',
   tackle: 'Tackle', intercept: 'Intercept', catch: 'Catch', secure: 'Secure', steal: 'Steal', convert: 'Convert', drive: 'Drive', jump: 'Jump',
   penaltyTap: 'Tap', penaltyTouch: 'Touch', penaltyPosts: 'Posts', shoot: 'Shoot', dropGoal: 'Drop goal', shootDrop: 'Shoot', kickOut: 'Kick out',
 };
-const PRESSES: readonly Press[] = ['main', 'left', 'right', 'read'];
-const KEYS: Record<string, Press> = { Space: 'main', KeyQ: 'left', KeyE: 'right', KeyF: 'read', KeyG: 'read' };
-/** The shapes: a ball for what you do with your body, arrows for the way a pass goes, and a plain one for reading the other side's ball. Width, height and outline. */
-const ARROW = 'M3 38 24 8Q28 3 34 3H94Q102 3 102 11V65Q102 73 94 73H34Q28 73 24 68Z';
+const PRESSES: readonly Press[] = ['main', 'left', 'right', 'read', 'skipL', 'skipR'];
+const KEYS: Record<string, Press> = { Space: 'main', KeyQ: 'left', KeyE: 'right', KeyF: 'read', KeyG: 'read', KeyZ: 'skipL', KeyC: 'skipR' };
+/** The shapes: a ball for what you do with your body, arrows for the way a pass goes, with two heads if it skips somebody, and a plain one for reading the other side's ball. Width, height and outline. */
+const ARROW = 'M3 38 24 8Q28 3 34 3H94Q102 3 102 11V65Q102 73 94 73H34Q28 73 24 68Z', TWICE = 'M3 28 19 6Q22 3 27 3H95Q102 3 102 10V46Q102 53 95 53H27Q22 53 19 50ZM30 14 20 28 30 42';
 export const SHAPES: Record<Press, readonly [number, number, string]> = {
   main: [136, 88, 'M3 44C8 20 36 3 68 3S128 20 133 44C128 68 100 85 68 85S8 68 3 44Z'], left: [104, 76, ARROW], right: [104, 76, ARROW], read: [104, 76, 'M20 3H84Q101 3 101 38T84 73H20Q3 73 3 38T20 3Z'],
+  skipL: [104, 56, TWICE], skipR: [104, 56, TWICE],
 };
 
 /** How far the thumb may go, in the page's pixels: 8 mm. */
@@ -31,7 +32,7 @@ export function stickFrom(dx: number, dy: number, radius: number, out: { x: numb
 
 /** What these keys ask for, by their place on the keyboard, whatever is printed on them. */
 export function keysHeld(codes: Iterable<string>): Input {
-  const now: Input = { x: 0, y: 0, main: false, left: false, right: false, read: false };
+  const now: Input = { x: 0, y: 0, main: false, left: false, right: false, read: false, skipL: false, skipR: false };
   for (const code of codes) {
     if (code === 'KeyD') now.x++; else if (code === 'KeyA') now.x--; else if (code === 'KeyW') now.y++; else if (code === 'KeyS') now.y--;
     else if (KEYS[code]) now[KEYS[code]] = true;
@@ -50,7 +51,7 @@ export interface Controls {
 }
 
 export function createInput(root: HTMLElement): Controls {
-  const layer = el('div', 'controls'), ring = el('div', 'stick'), knob = el('i'), out: Input = { x: 0, y: 0, main: false, left: false, right: false, read: false };
+  const layer = el('div', 'controls'), ring = el('div', 'stick'), knob = el('i'), out: Input = { x: 0, y: 0, main: false, left: false, right: false, read: false, skipL: false, skipR: false };
   ring.append(knob); layer.append(ring);
   const cluster = el('div', 'buttons'); layer.append(cluster);
   const slots = PRESSES.map(press => {

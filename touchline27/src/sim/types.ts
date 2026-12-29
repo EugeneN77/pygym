@@ -31,10 +31,10 @@ export interface MatchSetup {
 }
 
 /** Stick from −1 to 1, where y > 0 is up the screen. Buttons say whether they are held now. */
-export interface Input { x: number; y: number; main: boolean; left: boolean; right: boolean; read: boolean }
-export type Press = 'main' | 'left' | 'right' | 'read';
+export type Press = 'main' | 'left' | 'right' | 'read' | 'skipL' | 'skipR';
+export type Input = { x: number; y: number } & Record<Press, boolean>;
 
-export type ButtonId = 'kickOff' | 'passL' | 'passR' | 'kick' | 'offloadL' | 'offloadR' | 'tackle' | 'intercept' | 'catch' | 'secure' | 'steal' | 'convert' | 'drive' | 'jump' | 'penaltyTap' | 'penaltyTouch' | 'penaltyPosts' | 'shoot' | 'dropGoal' | 'shootDrop' | 'kickOut';
+export type ButtonId = 'kickOff' | 'passL' | 'passR' | 'skipL' | 'skipR' | 'kick' | 'offloadL' | 'offloadR' | 'tackle' | 'intercept' | 'catch' | 'secure' | 'steal' | 'convert' | 'drive' | 'jump' | 'penaltyTap' | 'penaltyTouch' | 'penaltyPosts' | 'shoot' | 'dropGoal' | 'shootDrop' | 'kickOut';
 export interface Slot { id: ButtonId; enabled: boolean }
 export type Buttons = Record<Press, Slot | null>;
 
@@ -255,6 +255,8 @@ export interface MatchState {
   turnedFor: number;
   /** The pass that follows the one in the air. */
   queued: Side | null;
+  /** Whether that one skips a player. */
+  queuedSkip: boolean;
   scored: Scored | null;
   shot: Shot | null;
   penalty: Penalty | null;

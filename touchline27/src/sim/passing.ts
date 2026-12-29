@@ -11,23 +11,24 @@ import type { MatchState, Pass, PlayerState, Side } from './types';
 
 export const flightTime = (metres: number): number => passes.flight + passes.perMetre * metres;
 
-/** Who would get a pass to that side from whoever has the ball, or from `passer`: the nearest runner there who is level or behind. −1 for nobody. */
-export function receiverOn(state: MatchState, side: Side, passer?: PlayerState): number {
-  const { players, ball } = state, from = passer ?? players[ball.holder >= 0 ? ball.holder : state.pass ? state.pass.to : ball.last]; let best = -1, least = rules.passReach as number;
+/** Who would get a pass to that side from whoever has the ball, or from `passer`: the nearest runner there who is level or behind, or the next one if it skips them. −1 for nobody. */
+export function receiverOn(state: MatchState, side: Side, passer?: PlayerState, skip = false): number {
+  const { players, ball } = state, from = passer ?? players[ball.holder >= 0 ? ball.holder : state.pass ? state.pass.to : ball.last]; let best = -1, next = -1, least: number = skip ? rules.skipReach : rules.passReach, second = least;
   if (!from) return -1;
   for (const p of players) {
     if (p.team !== from.team || p === from || p.mode !== 'free' || !p.onside) continue;
     const dx = (p.x - from.x) * across(from.team, side), dz = (p.z - from.z) * dir(from.team), far = hypot(dx, dz);
-    if (dx > rules.passAcross && dz <= 0.05 && far < least) { best = p.id; least = far; }
+    if (!(dx > rules.passAcross && dz <= 0.05)) continue;
+    if (far < least) { next = best; second = least; best = p.id; least = far; } else if (far < second) { next = p.id; second = far; }
   }
-  return best;
+  return skip ? next : best;
 }
 
 /** The carrier begins to pass. False if there is nobody to pass to. */
-export function pass(state: MatchState, side: Side, offload: boolean): boolean {
-  const { ball, players } = state, to = ball.holder < 0 || state.pass || state.kick ? -1 : receiverOn(state, side);
+export function pass(state: MatchState, side: Side, offload: boolean, skip = false): boolean {
+  const { ball, players } = state, to = ball.holder < 0 || state.pass || state.kick ? -1 : receiverOn(state, side, undefined, skip);
   if (to < 0) return false;
-  const p = players[ball.holder], q = players[to], far = hypot(q.x - p.x, q.z - p.z), long = far >= passes.long, wait = long && !offload ? timing.passLong : timing.passShort;
+  const p = players[ball.holder], q = players[to], far = hypot(q.x - p.x, q.z - p.z), long = skip || far >= passes.long, wait = long && !offload ? timing.passLong : timing.passShort;
   state.pass = { by: p.id, to, side, offload, wait, time: 0, flight: flightTime(far), fromX: p.x, fromY: handling.holdHeight, fromZ: p.z, toX: q.x, toZ: q.z };
   state.queued = null; state.power = 0;
   emit(state, { type: 'pass', player: p.id, to, side, long, offload, releaseIn: wait, flight: state.pass.flight });
@@ -55,7 +56,7 @@ export function stepPass(state: MatchState): void {
   const { pass: thrown, ball, players } = state;
   if (!thrown) return;
   if (thrown.wait > 0) { thrown.wait -= STEP; if (thrown.wait <= STEP / 2) { thrown.wait = 0; release(state, thrown); } return; }
-  const { x, y, z } = ball, q = players[thrown.to], next = state.queued;
+  const { x, y, z } = ball, q = players[thrown.to], next = state.queued, skip = state.queuedSkip;
   thrown.time += STEP; aim(state, thrown, passes.bends * STEP);
   const u = Math.min(1, thrown.time / thrown.flight), rise = passes.arc * thrown.flight * 4 * u * (1 - u);
   ball.x = thrown.fromX + (thrown.toX - thrown.fromX) * u; ball.z = thrown.fromZ + (thrown.toZ - thrown.fromZ) * u; ball.y = thrown.fromY + (handling.holdHeight + 0.1 - thrown.fromY) * u + rise;
@@ -65,7 +66,7 @@ export function stepPass(state: MatchState): void {
   if (q.mode === 'free' && hypot(ball.x - q.x, ball.z - q.z) <= passes.catchReach) {
     if (drops(state, q)) return;
     gather(state, q); state.caught = true;
-    if (next) pass(state, next, false);
+    if (next) pass(state, next, false, skip);
   } else { ball.state = 'loose'; state.queued = null; }
 }
 
