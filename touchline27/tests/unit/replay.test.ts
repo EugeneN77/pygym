@@ -3,12 +3,13 @@ import { bodiesIn } from '../../src/game/looks';
 import { createReplay } from '../../src/game/replay';
 import { SHOTS, tmo } from '../../src/config/tmo';
 import { replays } from '../../src/config/replay';
+import { fromLine } from '../../src/render/sight';
 import { dir } from '../../src/sim/flow';
 import { seen } from './helpers/camera';
 import { filmReview, hiddenBy, inTheWay, inSeats, nearest, plan, point, reviewsIn, type Filmed } from './helpers/replay';
 import { suspect } from './sim/driveTmo';
 
-const films: Filmed[] = [...reviewsIn('sevens', 19, { highTackle: 4, grounding: 1 }), ...reviewsIn('sevens', 45, { grounding: 1 }), ...reviewsIn('fifteens', 2, { highTackle: 1, holdingOn: 1 }), ...reviewsIn('fifteens', 4, { holdingOn: 1 }), ...reviewsIn('fifteens', 8, { grounding: 1 })].map(filmReview);
+const films: Filmed[] = [...reviewsIn('fifteens', 5, { highTackle: 3 }), ...reviewsIn('sevens', 19, { highTackle: 4, grounding: 1 }), ...reviewsIn('sevens', 45, { grounding: 1 }), ...reviewsIn('fifteens', 2, { highTackle: 1, holdingOn: 1 }), ...reviewsIn('fifteens', 4, { holdingOn: 1 }), ...reviewsIn('fifteens', 8, { grounding: 1 })].map(filmReview);
 const named = films.map(f => [`${f.found.format} ${f.found.seed}, ${f.found.what}, ${f.found.upheld ? 'yes' : 'no'}`, f] as const), degrees = (a: number): number => Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) * 180 / Math.PI;
 
 test('all three questions are looked at, with both answers', () => { expect(new Set(films.map(f => f.found.what)).size).toBe(3); expect(new Set(films.map(f => f.found.upheld)).size).toBe(2); });
@@ -43,8 +44,8 @@ describe.each(named)('the referee during %s', (_, f) => {
   });
   test('is seen from in front, calling and deciding, by a camera that nobody stands in', () => {
     for (const at of [asked + 1.1, asked + 2, decided + 0.6, decided + 1.6]) {
-      const s = after(at); expect(s.mode).toBe('referee'); expect(turned(s), `${(at - asked).toFixed(1)} s`).toBeLessThan(75); const [x, y] = seen(s, [s.referee[0], 1.3, s.referee[1]]); expect(Math.abs(x)).toBeLessThan(0.15); expect(Math.abs(y)).toBeLessThan(0.3);
-      expect(inSeats(s.eye)).toBe(false); for (const [px, pz] of s.people) expect(Math.hypot(px - s.eye.x, pz - s.eye.z)).toBeGreaterThan(0.5);
+      const s = after(at); expect(s.mode).toBe('referee'); expect(turned(s), `${(at - asked).toFixed(1)} s`).toBeLessThan(60); const [x, y] = seen(s, [s.referee[0], 1.3, s.referee[1]]); expect(Math.abs(x)).toBeLessThan(0.15); expect(Math.abs(y)).toBeLessThan(0.3);
+      expect(inSeats(s.eye)).toBe(false); for (const [px, pz] of s.people) { expect(Math.hypot(px - s.eye.x, pz - s.eye.z)).toBeGreaterThan(0.5); expect(fromLine(s.eye.x, 0, s.eye.z, s.referee[0], 0, s.referee[1], px, 0, pz), `${(at - asked).toFixed(1)} s`).toBeGreaterThan(0.4); }
     }
   });
   test('stands still from the call to the decision', () => { const a = after(asked + 1), b = after(decided + 1.5); expect(Math.hypot(a.referee[0] - b.referee[0], a.referee[1] - b.referee[1])).toBeLessThan(0.6); });

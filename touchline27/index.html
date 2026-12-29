@@ -111,6 +111,19 @@
   .call { position: absolute; left: 50%; top: 78px; transform: translateX(-50%); display: flex; height: 34px; font-weight: 700; border-radius: 4px; overflow: hidden; }
   .call > * { display: grid; place-items: center; padding: 0 12px; white-space: nowrap; } .call b { background: var(--chalk); color: var(--turf); font-size: 21px; } .call span { background: var(--glass); font-size: 18px; } .call span:empty { display: none; }
   .call[data-big] { height: 58px; } .call[data-big] b { font-size: 42px; padding: 0 18px; } .call[data-big] span { font-size: 26px; padding: 0 18px; }
+  /* The TMO. A line around the picture says that it is a replay. The strip stands at the foot, beside the button. */
+  .tmo { position: fixed; inset: 0; pointer-events: none; user-select: none; overflow: hidden; } .tmo[hidden] { display: none; }
+  .rim { position: absolute; inset: 5px; border: 2px solid var(--chalk); border-radius: 10px; opacity: 0; } .tmo[data-framed] .rim { opacity: .85; }
+  .ruling { position: absolute; left: max(16px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); --room: calc(100% - max(16px, env(safe-area-inset-left)) - max(16px, env(safe-area-inset-right))); width: fit-content; max-width: calc(var(--room) - 172px); min-width: min(430px, var(--room) - 172px); box-sizing: border-box; border-radius: 4px; overflow: hidden; background: var(--glass); }
+  .asks { display: flex; align-items: stretch; height: 40px; font-weight: 700; white-space: nowrap; } .asks > * { display: grid; align-items: center; padding: 0 13px; font-style: normal; } .asks b { flex: none; background: var(--chalk); color: var(--turf); font-size: 22px; }
+  .asks span { display: block; flex: 1; min-width: 0; font-size: 17px; line-height: 39px; overflow: hidden; text-overflow: ellipsis; } .asks em { flex: none; font-size: 18px; box-shadow: inset 0 -4px var(--you); } .asks em:empty { display: none; } [data-team='1'] .asks em { box-shadow: inset 0 -4px var(--them); }
+  /* The button has gone by then. */
+  [data-part=verdict] .ruling { max-width: var(--room); } @media (max-width: 800px) { .asks span { font-size: 15px; } }
+  .reel { display: none; align-items: center; height: 30px; padding: 0 13px; font-size: 15px; font-weight: 700; } [data-part=replay] .reel { display: flex; } .reel span { flex: none; width: 5.4em; } .reel span + span { width: 7.4em; font-weight: 500; }
+  .scrub { --mark: linear-gradient(var(--chalk), var(--chalk)); position: relative; flex: 1; height: 12px; margin: 0 20px 0 7px; background: var(--mark) 0 50% / 100% 2px, var(--mark) 0 0 / 2px 100%, var(--mark) 100% 0 / 2px 100%; background-repeat: no-repeat; }
+  .scrub u { position: absolute; top: -3px; width: 4px; height: 18px; margin-left: -2px; background: var(--chalk); } .scrub i { position: absolute; left: 0; top: 1px; width: 14px; height: 10px; margin-left: -7px; border-radius: 50%; background: var(--ball); box-shadow: 0 0 0 2px var(--turf); }
+  .wipe { position: absolute; top: 0; bottom: 0; left: 0; width: 42%; background: var(--chalk); transform: translateX(-160%) skewX(-18deg); }
+  [data-tmo] .stick { visibility: hidden; }
   .thumb { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); width: 254px; height: 178px; visibility: hidden; }
 
   /* The match lies between the picture and the menus. While it stands still, only the scoreboard stays, on top. */

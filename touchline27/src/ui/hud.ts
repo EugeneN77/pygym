@@ -64,13 +64,14 @@ interface Call { title: string; more: string; for: number }
 function callOf(e: SimEvent, match: Match, codes: readonly string[]): Call | null {
   const nameOf = (id: number): string => { const n = match.squads[0].length; return plateOf(match.squads[id < n ? 0 : 1][id % n]); };
   switch (e.type) {
-    case 'try': return { title: 'Try', more: nameOf(e.player), for: rules.tryPause };
+    // What the TMO has decided stands on their own strip.
+    case 'try': return e.how === 'given' ? null : { title: 'Try', more: nameOf(e.player), for: rules.tryPause };
     case 'conversion': return { title: e.good ? 'Conversion good' : 'Conversion missed', more: '', for: 1.8 };
     case 'shot': return { title: e.good ? 'Penalty goal' : 'Penalty missed', more: e.good ? nameOf(e.player) : '', for: 1.8 };
     case 'dropGoal': return { title: e.good ? 'Drop goal' : 'Drop goal missed', more: e.good ? nameOf(e.player) : '', for: 1.8 };
-    case 'penalty': return { title: 'Penalty', more: OFFENCES[e.why], for: 1.8 };
+    case 'penalty': return match.state.reviewed === match.state.time ? null : { title: 'Penalty', more: OFFENCES[e.why], for: 1.8 };
     case 'knockOn': return { title: 'Knock-on', more: nameOf(e.player), for: 1.8 };
-    case 'heldUp': return { title: 'Held up', more: nameOf(e.player), for: 1.8 };
+    case 'heldUp': return match.state.review ? null : { title: 'Held up', more: nameOf(e.player), for: 1.8 };
     case 'fiftyTwentyTwo': return { title: '50:22', more: codes[e.team], for: 1.8 };
     case 'turnover': return { title: 'Turnover', more: codes[e.team], for: 1.4 };
     case 'setPiece': return e.kind === 'conversion' || e.kind === 'kickOff' ? null : { title: PIECES[e.kind], more: codes[e.team], for: 1.8 };
@@ -129,7 +130,7 @@ export function createHud(root: HTMLElement): Hud {
       set.spot(`translateX(${fine(clamp(0.5 - state.ball.z / PITCH.halfLength / 2, 0, 1) * 110)}px)`);
 
       const { x, z } = places[state.selected], { squads } = match; at.set(x, HEAD, z).project(camera);
-      const px = fine((at.x + 1) / 2 * wide), py = fine((1 - at.y) / 2 * high) - 6, clear = !(px > thumbX - 60 && py > thumbY), { phase } = state, inPlay = phase !== 'fullTime' && phase !== 'halfTime' && phase !== 'try' && phase !== 'conversion' && phase !== 'shot' && !state.setPiece?.contest;
+      const px = fine((at.x + 1) / 2 * wide), py = fine((1 - at.y) / 2 * high) - 6, clear = !(px > thumbX - 60 && py > thumbY), { phase } = state, inPlay = phase !== 'fullTime' && phase !== 'halfTime' && phase !== 'try' && phase !== 'conversion' && phase !== 'shot' && phase !== 'review' && !state.setPiece?.contest;
       set.plate(inPlay && clear && at.z < 1 && Math.abs(at.x) < 0.97 && Math.abs(at.y) < 0.97);
       set.name(plateOf(squads[0][state.selected])); set.plateAt(`translate(${px}px, ${py}px)`);
       set.bar(state.power > 0); if (state.power > 0) set.power(`scaleX(${state.power.toFixed(2)})`);
@@ -138,7 +139,7 @@ export function createHud(root: HTMLElement): Hud {
       if (aims) { set.green(`${(aims.green * 100).toFixed(1)}%`); set.pointer(`translateX(${fine(aims.x * 150)}px)`); set.left(aims.left); set.tapped(aims.tapped); }
 
       for (const e of events) { const c = callOf(e, match, teams); if (c) { said = c; until = state.time + c.for; call.toggleAttribute('data-big', c.title === 'Try'); } }
-      if (said && state.time >= until) said = null;
+      if (said && (state.time >= until || state.review)) said = null;
       saidAs = said ? `${said.title}|${said.more}` : ''; set.call(said !== null); if (said) { set.title(said.title); set.more(said.more); }
     },
     dispose() { removeEventListener('resize', resized); layer.remove(); },

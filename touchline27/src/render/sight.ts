@@ -19,12 +19,12 @@ export function fromLine(ax: number, ay: number, az: number, bx: number, by: num
   const ux = bx - ax, uy = by - ay, uz = bz - az, t = clamp(((x - ax) * ux + (y - ay) * uy + (z - az) * uz) / (ux * ux + uy * uy + uz * uz || 1), 0, 1);
   return hypot(ax + ux * t - x, ay + uy * t - y, az + uz * t - z);
 }
-/** 0 for a clear view from one place on the pitch to another, past people who stand at `x`, `z`, and more for everybody in between, as they are seen from above. */
-export function crowded(ax: number, az: number, bx: number, bz: number, people: readonly { x: number; z: number; mode?: string }[]): number {
+/** 0 for a clear view from one place on the pitch to another, past people who stand at `x`, `z`, and more for everybody in between, as they are seen from above. Whoever still runs counts where they will be `soon`, seconds from now. */
+export function crowded(ax: number, az: number, bx: number, bz: number, people: readonly { x: number; z: number; vx?: number; vz?: number; mode?: string }[], soon = 0): number {
   let sum = 0;
   for (const p of people) {
     if (p.mode === 'down') continue;
-    sum += clamp((1.7 - fromLine(ax, 0, az, bx, 0, bz, p.x, 0, p.z)) / 1.2, 0, 1);
+    sum += clamp((1.7 - fromLine(ax, 0, az, bx, 0, bz, p.x + (p.vx ?? 0) * soon, 0, p.z + (p.vz ?? 0) * soon)) / 1.2, 0, 1);
   }
   return sum;
 }

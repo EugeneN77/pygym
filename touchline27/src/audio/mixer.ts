@@ -2,6 +2,7 @@
 import type { Camera } from 'three';
 import { clamp, hypot } from '../core/math';
 import { threat } from '../game/stands';
+import { stageOf } from '../sim/review';
 import type { Match, MatchState, SimEvent } from '../sim/types';
 import type { SoundId } from './sounds';
 
@@ -24,8 +25,8 @@ export interface MixerOptions { context?: BaseAudioContext; /** Without the crow
 /** Most sounds at once, and as loud as it ever gets: −1 dB. */
 const MOST = 12, CEILING = 0.891;
 /** How loud each thing is next to the others. */
-const LOUD = { whistle: 0.3, boot: 0.75, thud: 0.8, catch: 0.32, land: 0.3, roar: 1.5, groan: 0.8, swell: 0.6, turnover: 0.45, pack: 0.7, goodKick: 0.9, missedKick: 0.6 };
-/** The murmur while nothing goes on, how much a chance to score adds, and its share while somebody kicks at goal. */
+const LOUD = { whistle: 0.3, boot: 0.75, thud: 0.8, catch: 0.32, land: 0.3, roar: 1.5, groan: 0.8, swell: 0.6, turnover: 0.45, pack: 0.7, goodKick: 0.9, missedKick: 0.6, ruled: 0.8 };
+/** The murmur while nothing goes on, how much a chance to score adds, and its share while somebody kicks at goal or everybody watches a replay. */
 const MURMUR = { calm: 0.15, tense: 0.16, hush: 0.45 };
 /** Metres from which a sound gets quieter, and the least that is left of it. */
 const NEAR = 15, LEAST = 0.3;
@@ -74,6 +75,8 @@ export function createMixer(sounds: Record<SoundId, AudioBuffer>, { context = ne
       case 'try': { const ours = players[e.player].team === 0; play(ours ? 'roar' : 'groan', ours ? LOUD.roar : LOUD.groan, 0, e.in); rose = context.currentTime; return; }
       case 'conversion': case 'shot': case 'dropGoal': { const ours = players[e.player].team === 0; if (ours) play(e.good ? 'roar' : 'groan', e.good ? LOUD.goodKick : LOUD.missedKick, 0, 0.1, 1.05); return; }
       case 'turnover': case 'penalty': case 'fiftyTwentyTwo': if (e.team === 0) rise(LOUD.turnover); return;
+      // What comes of a ball over the line is heard as a try or as one that was held up.
+      case 'verdict': if (e.what !== 'grounding') { rose = context.currentTime; play(e.team === 0 ? 'swell' : 'groan', LOUD.ruled, 0, 0.1); } return;
       case 'heldUp': if (players[e.player].team === 0) play('groan', LOUD.missedKick, 0, 0.1, 1.05); else rise(LOUD.turnover); return;
       // Eight a side meet when the front rows have bound.
       case 'setPiece': if (setPiece?.places === 'pack') playAt('thud3', LOUD.pack, e.x, e.z, camera, 0.95, 0.8); return;
@@ -87,7 +90,7 @@ export function createMixer(sounds: Record<SoundId, AudioBuffer>, { context = ne
     hear({ state }, events, camera) {
       for (let i = 0; i < events.length; i++) answer(events[i], events, state, camera);
       const now = context.currentTime, was = near; near = threat(state); if (near > 0.5 && was <= 0.5) rise(LOUD.swell);
-      level = state.phase === 'conversion' || state.phase === 'shot' ? MURMUR.calm * MURMUR.hush : MURMUR.calm + MURMUR.tense * near;
+      level = state.phase === 'conversion' || state.phase === 'shot' || state.review && stageOf(state.review) === 'replay' ? MURMUR.calm * MURMUR.hush : MURMUR.calm + MURMUR.tense * near;
       if (Math.abs(level - told) > 0.015 && now - toldAt > 0.12) { told = level; toldAt = now; crowd.gain.setTargetAtTime(level, now, 0.6); }
     },
     setOn(value) { on = value; if (!on) clear(); settle(); }, stop() { stopped = true; settle(); }, resume() { stopped = false; settle(); }, clear,

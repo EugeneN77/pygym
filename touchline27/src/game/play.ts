@@ -6,6 +6,7 @@ import type { Assets } from '../assets';
 import type { Input, Match, MatchSetup, SimEvent } from '../sim/types';
 import { createHud, type Hud } from '../ui/hud';
 import { createInput, type Controls } from '../ui/input';
+import { createTmo } from '../ui/tmo';
 import type { Ground } from './ground';
 import { createMatchPicture, type MatchPicture } from './picture';
 import { createSession, type Picture, type Session } from './session';
@@ -36,12 +37,15 @@ export interface PlayOptions {
 
 export function createPlay(ground: Ground, assets: Assets, falls: Falls, root: HTMLElement, setup: MatchSetup, { input, hear }: PlayOptions = {}): Play {
   // The controls lie on top of the display.
-  const hud = createHud(root), controls = createInput(root); let begun = false;
+  const hud = createHud(root), tmo = createTmo(root), controls = createInput(root); let begun = false, asks = false;
   const see = (g: Ground, from?: MatchPicture): Picture & { real: MatchPicture } => {
     const real = createMatchPicture(g.view, assets, falls, setup, g.weather, from); real.home = !begun; real.beside = from?.beside ?? false;
     return {
       real, dispose() { real.dispose(); },
-      frame(match, before, blend, dt, events) { real.frame(match, before, blend, dt, events); hud.update(match, real.view.camera, events, real.director.agents); controls.show(match.buttons()); hear?.(match, events, real.view.camera); },
+      frame(match, before, blend, dt, events) { real.frame(match, before, blend, dt, events); hud.update(match, real.view.camera, events, real.director.agents); tmo.update(match, real.replaying ? real.replay.now : null, events);
+        // While the TMO is at work there is nothing to steer.
+        if (asks !== (tmo.part !== '')) { asks = !asks; root.toggleAttribute('data-tmo', asks); }
+        controls.show(match.buttons()); hear?.(match, events, real.view.camera); },
     };
   };
   let shown = see(ground);
@@ -54,6 +58,6 @@ export function createPlay(ground: Ground, assets: Assets, falls: Falls, root: H
     draw() { shown.real.draw(); },
     // One moment for everybody to take their place in it.
     move(to) { ground = to; shown = see(to, shown.real); session.replacePicture(shown); session.wait(1 / 60); },
-    dispose() { shown.dispose(); hud.dispose(); controls.dispose(); },
+    dispose() { shown.dispose(); hud.dispose(); tmo.dispose(); root.removeAttribute('data-tmo'); controls.dispose(); },
   };
 }

@@ -1,0 +1,23 @@
+/** What the display and the TMO's strip show over a review, without a browser. */
+import { PerspectiveCamera } from 'three';
+import { playbackOf } from '../../../src/config/tmo';
+import { IDLE, STEP } from '../../../src/sim/match';
+import { replayTime, stageOf } from '../../../src/sim/review';
+import type { Match } from '../../../src/sim/types';
+import { createHud } from '../../../src/ui/hud';
+import { createTmo, type Part } from '../../../src/ui/tmo';
+import { onFakePage } from './hud';
+
+export interface Said { part: Part; framed: boolean; seconds: number }
+/** From just before the whistle until play has gone on for a second. `filmed` says whether there are pictures. */
+export const tmoShows = (m: Match, filmed = true): Said[] => onFakePage(root => {
+  const tmo = createTmo(root), all: Said[] = []; let after = 0, seen = false;
+  tmo.update(m, null, []); all.push({ part: tmo.part, framed: tmo.framed, seconds: 0 });
+  for (let t = 0; t < 40 && after < 1; t += STEP) {
+    m.step(IDLE); const { review } = m.state; tmo.update(m, filmed && review && stageOf(review) === 'replay' ? playbackOf(review.what, replayTime(review)) : null, m.events); if (review) seen = true; else if (seen && !tmo.part) after += STEP;
+    const last = all.at(-1)!; if (tmo.part === last.part && tmo.framed === last.framed) last.seconds += STEP; else all.push({ part: tmo.part, framed: tmo.framed, seconds: 0 });
+  }
+  return all;
+});
+/** Everything that is called out above the pitch in so many seconds. */
+export const callIn = (m: Match, seconds: number): string[] => onFakePage(root => { const hud = createHud(root), camera = new PerspectiveCamera(), calls: string[] = []; for (let t = 0; t < seconds; t += STEP) { m.step(IDLE); hud.update(m, camera); if (hud.call && hud.call !== calls.at(-1)) calls.push(hud.call); } return calls; });

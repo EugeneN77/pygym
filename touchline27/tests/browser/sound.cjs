@@ -26,6 +26,11 @@ async function sounds() {
   }
   check('theirs is not cheered', level(heard.ours.levels, 3.3, 7) - level(heard.theirs.levels, 3.3, 7) > 3, `${n(level(heard.ours.levels, 3.3, 7) - level(heard.theirs.levels, 3.3, 7), 1)} dB`);
 
+  // The TMO: quiet while everybody looks, and an answer to the decision.
+  const VERDICT = team => [{ at: 0, events: [], state: { phase: 'review', review: { time: 4, told: false } } }, { at: 6, events: [{ type: 'verdict', what: 'highTackle', upheld: true, team, player: 3 }], state: { phase: 'review', review: { time: 10, told: true } } }];
+  const ruled = {}; for (const team of [0, 1]) { const { levels, peak } = ruled[team] = await rehearse(9, VERDICT(team), true); check(`the crowd answers a decision for ${team ? 'them' : 'us'}`, level(levels, 6.2, 7.4) - level(levels, 4, 6) > 4 && peak <= CEILING, `${n(level(levels, 6.2, 7.4) - level(levels, 4, 6), 1)} dB up`); }
+  const calm = level((await rehearse(6, [], true)).levels, 4, 6); check('and is quieter while the pictures run', calm - level(ruled[0].levels, 4, 6) > 3, `${n(calm - level(ruled[0].levels, 4, 6), 1)} dB`);
+
   // Far too much at once.
   const storm = await rehearse(4, Array.from({ length: 40 }, (_, i) => ({ at: 0.5 + i * 0.03, events: [ALONE.hit, ALONE.launch, ALONE.start, TRY(2)[0].events[0]] })), true); check('at most twelve sounds at once, and still no clipping', storm.most <= 12 && storm.most > 9 && storm.peak <= CEILING, `${storm.most}, ${n(dB(storm.peak), 1)} dB`);
   // Eight a side meet 0.95 s after everybody was put in place. Three a side do so without a sound.

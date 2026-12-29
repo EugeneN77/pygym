@@ -159,7 +159,7 @@ class Following implements MatchCamera {
       let least = Infinity;
       for (let k = 0; k < SIDES.length; k++) {
         const a = faces + SIDES[k]; clearOfSeats(plan, x + Math.sin(a) * r.refAway, z - Math.cos(a) * r.refAway, spot);
-        const cost = Math.abs(SIDES[k]) * 0.5 + crowded(spot.x, spot.z, x, z, players) * 3 + posted(spot.x, spot.z, x, z) * 2 + Math.max(0, r.refAway - 1 - hypot(spot.x - x, spot.z - z));
+        const cost = Math.abs(SIDES[k]) * 2 + crowded(spot.x, spot.z, x, z, players, 0.5) * 2 + posted(spot.x, spot.z, x, z) * 2 + Math.max(0, r.refAway - 1 - hypot(spot.x - x, spot.z - z));
         if (cost < least) { least = cost; this.around = a; }
       }
     }
