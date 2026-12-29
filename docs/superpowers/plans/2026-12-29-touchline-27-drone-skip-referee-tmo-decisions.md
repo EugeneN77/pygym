@@ -45,3 +45,24 @@ Each line says what was decided, why, and what it costs if it was wrong.
 ## Task 9: Balance
 
 - With high tackles there were 8 more penalties in 80 minutes of Fifteens, and with them more lineouts than the limit allows. Holding on is now called for 38% of the balls lost that way instead of 45%, and there are as many lineouts as before. Cost: a few more balls lost without a penalty.
+
+## After the final review
+
+Fixed, each with a check that failed first:
+
+- Changing the view while the camera was on the referee, a kick at goal or the end of a half made the picture jump by up to 5.6 m.
+- After a tackle that was fine, a knock-on in the same moment was forgotten, and the side that had knocked on got the scrum.
+- On a computer, Space flipped the view after a click on the drone button.
+- "Penalty, High tackle" could be called out again after the decision when a picture held more than one step of the rules.
+- Textures took 203 MB of the 200 allowed in clear weather, because the referee's kit is one more layer. The map of folds in the cloth now has half the size, which cannot be seen, and it is 199 MB.
+
+Settled:
+
+- Behind the pause menu a new view shows at once, as a preview.
+- Skip waits for 0.7 s, so that a thumb that is still tapping does not skip every review.
+- After "no offence" the scrum is for whoever has the ball at the whistle, even after a steal.
+
+Left for later:
+
+- If the side that made a high tackle steals the offload and scores within 0.9 s, the try stands. It did not happen once in 750 minutes.
+- If the graphics are lost during a review, the referee stands on the centre spot until the decision.
