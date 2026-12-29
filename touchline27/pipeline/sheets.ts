@@ -1,7 +1,7 @@
 /**
  * Looks up a whole team sheet for every country that the owner's own sheets leave out: the newest one in World Rugby's match records.
  * It writes `sheets.local.json`, which stays out of the repository. Entries with `"by": "hand"` are kept: they come from squad lists elsewhere.
- * With `--benches <the markdown>` it looks up the reserves of every country that has a sheet, for `benches.local.json`: those of the match on the sheet, and where they leave a place open, whoever played there last.
+ * With `--benches <the markdown>` it looks up the reserves of every country that has a sheet and no reserves yet, for `benches.local.json`: those of the match on the sheet, and where they leave a place open, whoever played there last.
  * Usage: npm run sheets [-- CODE CODE] or npm run sheets -- --benches <the markdown> [CODE CODE]. Then `npm run names -- <the markdown>` puts everything together.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -66,10 +66,10 @@ async function newest(team: Side): Promise<Sheet | null> {
 const BACK = 10;
 /** The reserves to go with the sheet of that match. */
 async function reserves(code: string, id: string, starters: readonly string[]): Promise<Sheet | null> {
-  const first = await get<Summary>(`match/${id}/summary?language=en`), team = first.match.teams.find(t => t?.abbreviation === code); if (!team) return null; const { label } = first.match.time;
+  const first = await get<Summary | null>(`match/${id}/summary?language=en`), team = first?.match?.teams.find(t => t?.abbreviation === code); if (!first || !team) return null; const { label } = first.match.time;
   const seats = ({ match, teams }: Summary): Seat[] => (teams[match.teams.findIndex(t => t?.id === team.id)]?.teamList?.list ?? []).filter(p => p.number).map(p => ({ shirt: Number(p.number), name: p.player.name.display, plays: p.positionLabel ?? 'Replacement' }));
   const { content } = await get<{ content: Played[] }>(`match?startDate=2002-01-01&endDate=${label}&sort=desc&page=0&pageSize=50&sports=mru&teams=${team.id}`), matches = [seats(first)];
-  for (const m of content.filter(m => m.status.startsWith('C') && m.matchId !== id && m.time.label <= label).sort((a, b) => b.time.label.localeCompare(a.time.label))) { if (matches.length > BACK) break; const list = seats(await get<Summary>(`match/${m.matchId}/summary?language=en`)); if (list.length) matches.push(list); }
+  for (const m of content.filter(m => m.status.startsWith('C') && m.matchId !== id && m.time.label <= label).sort((a, b) => b.time.label.localeCompare(a.time.label))) { if (matches.length > BACK) break; const then = await get<Summary | null>(`match/${m.matchId}/summary?language=en`), list = then?.match ? seats(then) : []; if (list.length) matches.push(list); }
   return { from: `World Rugby, match ${id}, ${label}, and the ${matches.length - 1} before it`, names: benchOf(starters, matches) };
 }
 
@@ -79,11 +79,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (at > 0) {
     // The matches of the owner's own sheets stand in the markdown, with their starters. The others are known from here.
     const benches = read<Sheet>('benches'), wanted: [code: string, id: string, starters: string[]][] = [];
-    for (const section of readFileSync(process.argv[at + 1], 'utf8').split(/^### /m).slice(1)) { const code = /^.*\(([A-Z]{3})\)/.exec(section)?.[1], id = /\/match\/([0-9a-f-]{36})\//.exec(section)?.[1]; if (code && id) wanted.push([code, id, [...section.matchAll(/^\| *(?:\d+|—) *\| *([^|]+?) *\| *[^|]+\|$/gm)].map(m => m[1])]); }
-    for (const code in sheets) { const id = /match ([0-9a-f-]{36})/.exec(sheets[code].from)?.[1]; if (id && !wanted.some(w => w[0] === code)) wanted.push([code, id, sheets[code].names.filter(n => n !== null)]); }
-    const queue = wanted.filter(([code]) => !only.length || only.includes(code));
-    await Promise.all(Array.from({ length: AT_ONCE }, async () => { for (let next; (next = queue.shift());) { const bench = await reserves(...next); if (bench) benches[next[0]] = bench; console.log(next[0], bench ? bench.names.filter(Boolean).length : 'nothing'); } }));
-    writeFileSync(file('benches'), JSON.stringify(benches, null, 1)); console.log(`${Object.keys(benches).length} teams in benches.local.json`); process.exit();
+    for (const section of readFileSync(process.argv[at + 1], 'utf8').split(/^### /m).slice(1)) { const code = /^.*\(([A-Z]{3})\)/.exec(section)?.[1], id = /\/match\/([^/]+)\//.exec(section)?.[1]; if (code && id) wanted.push([code, id, [...section.matchAll(/^\| *(?:\d+|—) *\| *([^|]+?) *\| *[^|]+\|$/gm)].map(m => m[1])]); }
+    for (const code in sheets) { const id = /match ([^,]+),/.exec(sheets[code].from)?.[1]; if (id && !wanted.some(w => w[0] === code)) wanted.push([code, id, sheets[code].names.filter(n => n !== null)]); }
+    const queue = wanted.filter(([code]) => only.length ? only.includes(code) : !benches[code]), save = (): void => writeFileSync(file('benches'), JSON.stringify(benches, null, 1));
+    await Promise.all(Array.from({ length: AT_ONCE }, async () => { for (let next; (next = queue.shift());) { const bench = await reserves(...next); if (bench) { benches[next[0]] = bench; save(); } console.log(next[0], bench ? bench.names.filter(Boolean).length : 'nothing'); } }));
+    console.log(`${Object.keys(benches).length} teams in benches.local.json`); process.exit();
   }
   const named = read<string[]>('names');
   const { entries } = await get<{ entries: { team: Side }[] }>('rankings/mru?language=en');

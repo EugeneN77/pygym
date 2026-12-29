@@ -7,8 +7,9 @@ import { VIEWS } from './words';
 export interface PauseHandlers { change(to: Partial<Settings>): void; resume(): void; reserves(): void; restart(): void; exit(): void }
 export const pauseScreen = (now: Settings, on: PauseHandlers): Child[] => [
   el('div', 'side',
-    el('h1', 'name', 'Paused'),
+    // Not under the icon that brought this screen, or the same finger would press it.
+    el('div', 'head-line', el('h1', 'name', 'Paused'), button('Reserves', '', on.reserves)),
     el('div', 'menu', choice('View', CHOICES.view, v => VIEWS[v], now.view, view => on.change({ view })), onOff('Sound', now.sound, sound => on.change({ sound })), onOff('Vibration', now.vibration, vibration => on.change({ vibration }))),
-    el('div', 'row', button('Reserves', '', on.reserves), sure('Restart', 'Lose this match?', on.restart), sure('Exit', 'Lose this match?', on.exit))),
+    el('div', 'row', sure('Restart', 'Lose this match?', on.restart), sure('Exit', 'Lose this match?', on.exit))),
   ball('Resume', on.resume),
 ];

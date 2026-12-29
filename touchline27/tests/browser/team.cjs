@@ -1,7 +1,7 @@
 // The team sheet before a match, and reserves in the middle of one. Usage: node tests/browser/team.cjs [folder]
-const { open, check, finish, out } = require('./helpers.cjs');
+const { open, check, finish, out, startMatch } = require('./helpers.cjs');
 
-const PHONE = { width: 915, height: 412, phone: 1830 }, SMALL = { width: 740, height: 360, phone: 1110 }, Q = '?still=1&auto=1&seed=3&pixels=40000&stats=1';
+const PHONE = { width: 915, height: 412, phone: 1830 }, SMALL = { width: 740, height: 360, phone: 1110 }, LOW = { width: 640, height: 296, phone: 960 }, Q = '?still=1&auto=1&seed=3&pixels=40000&stats=1';
 const saved = (size, more) => ({ ...size, before: page => page.addInitScript(more => { localStorage.tl27 ??= JSON.stringify({ minutes: 1, minutesXV: 2, quality: 'performance', since: 1, ...more }); }, more) });
 const screenOf = page => page.evaluate(() => window.__tl27.screen), back = page => page.evaluate(() => window.__tl27.back());
 const tap = (page, shirt) => page.locator(`.person[data-shirt="${shirt}"]`).tap(), press = (page, text) => page.locator('.ui button:not(.person)', { hasText: text }).tap();
@@ -25,6 +25,11 @@ const faults = page => page.evaluate(() => {
   for (const a of parts) for (const b of parts) if (a !== b && !a.e.contains(b.e) && !b.e.contains(a.e) && Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 1) bad.push(`${a.e.className || name(a.e)} on ${b.e.className || name(b.e)}`);
   return [...new Set(bad)];
 });
+/** Pauses with the icon. The same finger must not press anything that appears under it. */
+const paused = async (page, label) => { await page.locator('.pause').tap(); check(`${label}: the icon pauses, and presses nothing else`, (await screenOf(page)) === 'paused', await screenOf(page)); };
+/** Buttons that lie on each other or on the board, or that stick out of the screen. */
+const stacked = page => page.evaluate(() => { const all = [...document.querySelectorAll('.ui button, .game .board')].map(e => ({ e, r: e.getBoundingClientRect() })).filter(b => b.r.width), bad = []; for (const a of all) { if (a.r.left < 0 || a.r.top < 0 || a.r.right > innerWidth || a.r.bottom > innerHeight) bad.push(`${a.e.textContent} is off the screen`); for (const b of all) if (a !== b && Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 1 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 1) bad.push(`${a.e.textContent} on ${b.e.textContent}`); } return bad; });
+const asked = async (page, label) => { for (const name of ['Restart', 'Exit']) { await press(page, name); await page.waitForTimeout(250); const bad = await stacked(page); check(`${label}: ${name} asks, and nothing covers anything`, (await page.locator('[data-asks]').count()) === 1 && bad.length === 0, `${await page.locator('.ui .row').innerText()} ${bad.join()}`); } };
 const clean = async (page, name) => { const bad = await faults(page); check(`${name}: nothing is cut, covered or too small`, bad.length === 0, bad.slice(0, 6).join('; ')); };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), USUAL = Array.from({ length: 15 }, (_, i) => i + 1), BENCH = [16, 17, 18, 19, 20, 21, 22, 23];
 
@@ -48,7 +53,8 @@ async function before(size, label) {
 
 async function during(size, label, format) {
   const { page, errors, go, close } = await open(saved(size, { format, nation: 'NZL', against: 'RSA' })), [on, on2, off, off2] = format === 'sevens' ? [22, 23, 10, 14] : [16, 23, 2, 14]; page.setDefaultTimeout(15_000); await go(Q); await page.locator('.ball').tap(); await clean(page, `${label}, before`); await page.locator('.ball').tap();
-  await until(page, "s.phase === 'open' && s.ball.state === 'held' && s.time > 6"); await page.locator('.pause').tap(); await press(page, 'Reserves'); let now = await sheet(page); check(`${label}: Pause has the reserves`, (await screenOf(page)) === 'reserves' && now.bench.includes(on) && /goes off/.test(now.hint), JSON.stringify(now)); await clean(page, `${label}, reserves`);
+  await until(page, "s.phase === 'open' && s.ball.state === 'held' && s.time > 6"); await paused(page, label);
+  await asked(page, label); await press(page, 'Reserves'); let now = await sheet(page); check(`${label}: Pause has the reserves`, (await screenOf(page)) === 'reserves' && now.bench.includes(on) && /goes off/.test(now.hint), JSON.stringify(now)); await clean(page, `${label}, reserves`);
   await tap(page, on); await tap(page, off); await tap(page, off2); await tap(page, on2); now = await sheet(page); check('a reserve and whoever goes off, in either order', now.said[on] === `changes: Comes on for ${off}` && now.said[off] === `changes: Goes off for ${on}` && now.said[on2] === `changes: Comes on for ${off2}`, JSON.stringify(now.said)); await clean(page, `${label}, two to come on`);
   await page.screenshot({ path: `${out}/reserves-${format}.png` }); await tap(page, off2); now = await sheet(page); check('a tap takes it back', !now.said[on2] && !now.said[off2] && !!now.said[on], JSON.stringify(now.said));
   check('Back goes to the pause', (await back(page)) && (await screenOf(page)) === 'paused'); await press(page, 'Reserves'); check('where nothing is forgotten', !!(await sheet(page)).said[on]);
@@ -64,6 +70,8 @@ async function during(size, label, format) {
   check('no errors in the page', errors.length === 0, errors.join('\n')); await close();
 }
 
+/** The lowest screen there is. */
+async function low() { const { page, errors, go, close } = await open(saved(LOW, {})); await go(Q); await startMatch(page); await until(page, 's.time > 1'); await paused(page, 'a very low screen'); await asked(page, 'a very low screen'); check('no errors in the page', errors.length === 0, errors.join('\n')); await close(); }
 /** The same in a tournament, and in a stadium that still has to be built. */
 async function elsewhere() {
   const { page, errors, go, close } = await open(saved(PHONE, { format: 'sevens', nation: 'RSA', against: 'NZL' })); page.setDefaultTimeout(15_000); await go(Q);
@@ -75,6 +83,6 @@ async function elsewhere() {
 
 (async () => {
   // Parts by name, so that they can run next to each other.
-  const only = process.argv[3], parts = { phone: () => before(PHONE, 'phone'), small: () => before(SMALL, 'small'), sevens: () => during(PHONE, 'Sevens', 'sevens'), fifteens: () => during(SMALL, 'Fifteens on a small phone', 'fifteens'), elsewhere };
+  const only = process.argv[3], parts = { phone: () => before(PHONE, 'phone'), small: () => before(SMALL, 'small'), sevens: () => during(PHONE, 'Sevens', 'sevens'), low, fifteens: () => during(SMALL, 'Fifteens on a small phone', 'fifteens'), elsewhere };
   for (const [name, part] of Object.entries(parts)) if (!only || only === name) await part(); finish();
 })();

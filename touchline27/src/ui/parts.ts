@@ -27,5 +27,6 @@ export function side(whose: 'You' | 'They', code: Nation, press: () => void): HT
 /** A button for something that cannot be undone: it asks first, and forgets the question when something else is pressed. */
 export function sure(label: string, question: string, press: () => void): HTMLButtonElement {
   let asked = false; const b = button(label, '', () => { if (asked) { press(); return; } asked = true; b.textContent = question; b.toggleAttribute('data-asks', true); });
-  b.addEventListener('blur', () => { asked = false; b.textContent = label; b.toggleAttribute('data-asks', false); }); return b;
+  // The label is shorter, so whatever stands next to it moves. Not before the tap that is just landing there has landed.
+  b.addEventListener('blur', () => { asked = false; setTimeout(() => { if (asked) return; b.textContent = label; b.toggleAttribute('data-asks', false); }, 150); }); return b;
 }
