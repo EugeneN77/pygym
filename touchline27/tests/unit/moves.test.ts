@@ -9,9 +9,9 @@ const clips = loadClips(read('clips.bin'));
 
 test('the catalogue is the spec\'s list', () => {
   const counts = Object.fromEntries(Object.entries(MOVE_IDS).map(([g, ids]) => [g, ids.length]));
-  expect(counts).toEqual({ locomotion: 13, evasion: 8, ball: 12, kicking: 4, tackling: 12, breakdown: 5, ground: 4, mood: 8, setPieces: 8 });
+  expect(counts).toEqual({ locomotion: 13, evasion: 8, ball: 12, kicking: 4, tackling: 12, breakdown: 5, ground: 4, mood: 8, setPieces: 8, referee: 6 });
   expect(LOOP_IDS).toHaveLength(11);
-  expect(new Set(Object.values(MOVE_IDS).flat()).size).toBe(74);
+  expect(new Set(Object.values(MOVE_IDS).flat()).size).toBe(80);
 });
 
 test.each([['getUpFront', 'chestUp', -1], ['getUpBack', 'chestUp', 1], ['getUpLeft', 'chestSide', 1], ['getUpRight', 'chestSide', -1]] as const)(

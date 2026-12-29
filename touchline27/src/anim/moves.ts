@@ -14,12 +14,13 @@ export const MOVE_IDS = {
   ground: ['getUpFront', 'getUpBack', 'getUpLeft', 'getUpRight'],
   mood: ['diveScore', 'touchDown', 'celebrate1', 'celebrate2', 'celebrate3', 'dejected1', 'dejected2', 'kickerRoutine'],
   setPieces: ['scrumBind', 'scrumDrive', 'packBind', 'packDrive', 'lineoutThrow', 'lineoutJump', 'lineoutLift', 'tapAndGo'],
+  referee: ['whistle', 'awardL', 'awardR', 'signalTry', 'signalTmo', 'noOffence'],
 } as const;
 export type MoveId = (typeof MOVE_IDS)[keyof typeof MOVE_IDS][number];
 /** Poses for carrying the ball. They hold one or both arms still over any other movement. */
 export type HoldId = 'carryL' | 'carryR' | 'carryBoth';
 
-/** These repeat for as long as they are needed and live in clips.bin. The other 63 play once and live in moves.bin. */
+/** These repeat for as long as they are needed and live in clips.bin. The other 69 play once and live in moves.bin. */
 export const LOOP_IDS = ['idle', 'idleReady', 'idleHands', 'walk', 'jog', 'run', 'fast', 'sprint', 'shuffleL', 'shuffleR', 'backpedal'] as const satisfies readonly MoveId[];
 
 /** Frames per second of every move. */

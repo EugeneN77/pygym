@@ -75,7 +75,7 @@ test('a kicker looks at the posts and at the ball before the kick, with the ball
   expect(Math.hypot(...travelAt(m, m.seconds))).toBeLessThan(0.05); // the kick starts where the rules put the kicker
 });
 test('every move in the catalogue exists and is humanly possible', () => {
-  expect(ALL_MOVES).toHaveLength(63);
+  expect(ALL_MOVES).toHaveLength(69);
   for (const id of ALL_MOVES) expectHuman(moves.get(id));
 });
 test('every loop exists', () => { for (const id of LOOP_IDS) expect(loop(id).frames).toBeGreaterThan(10); });

@@ -48,7 +48,7 @@ async function strips(ids, folder) {
   const folder = join(out, 'moves'); mkdirSync(folder, { recursive: true });
   const { page, go, close } = await open(SIZE); await go('?scene=moves');
   const all = await page.evaluate(() => window.__tl27.ids?.() ?? []); await close();
-  check('the viewer knows all 74 moves', all.length === 74, String(all.length));
+  check('the viewer knows all 80 moves', all.length === 80, String(all.length));
   const ids = only ?? all;
   await Promise.all(Array.from({ length: WORKERS }, (_, w) => strips(ids.filter((_, i) => i % WORKERS === w), folder)));
   if (!only) await byAddress();
