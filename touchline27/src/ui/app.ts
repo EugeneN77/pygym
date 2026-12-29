@@ -114,7 +114,8 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
     warning = ''; over = 0; renew(); screens.hide(); delete root.dataset.over; play.begin(); go('match');
   };
   const again = (): void => { prepare(); begin(); };
-  function hold(): void { if (screen !== 'match') return; play.session.pause(); play.controls.reset(); go('paused'); screens.show('paused', ...pauseScreen(settings, { change, resume, restart: again, exit: leave })); }
+  /** Pauses the match. One that is over cannot be paused, let alone played again: then its result is shown. */
+  function hold(): void { if (screen !== 'match') return; if (over) { ended(); return; } play.session.pause(); play.controls.reset(); go('paused'); screens.show('paused', ...pauseScreen(settings, { change, resume, restart: again, exit: leave })); }
   function resume(): void { screens.hide(); play.controls.reset(); play.session.resume(); go('match'); }
 
   // --- The screens
@@ -149,7 +150,8 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
   const onCup: CupHandlers = {
     change(to) { enterCup(createCup({ ...cup!.setup, ...to })); }, start() { keep(cup!); showCup(); }, tab(id) { tab = id; showCup(); }, play: begin, back: toCups,
     pick() { const { plan, setup: now } = cup!; pickTeam('You play as', plan.groups.flat(), now.nation, null, nation => enterCup(createCup({ ...now, nation })), showCup); },
-    anew() { const { id, format } = cup!.setup; begun.delete(cupKey(id, format)); dropCup(id, format); tab = null; enterCup(fresh(id, format)); },
+    // One that is over is kept until the new one starts.
+    anew() { const { champion, setup: { id, format } } = cup!; if (!champion) { begun.delete(cupKey(id, format)); dropCup(id, format); } tab = null; enterCup(fresh(id, format)); },
   };
   /** Out of a match, or away from its result. A match of a tournament that was not played to its end is still to be played. */
   function leave(): void { if (cup) { tab = null; enterCup(cup); } else toStart(); }

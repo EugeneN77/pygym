@@ -16,6 +16,8 @@ function seen(hex: string): [number, number, number] {
 export function apart(a: string, b: string): number { const p = seen(a), q = seen(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); }
 /** Nobody mistakes one shirt for the other, not even somebody who cannot tell red from green. */
 export function differ(a: string, b: string): boolean { const p = seen(a), q = seen(b); return apart(a, b) >= 40 && Math.hypot(p[0] - q[0], p[2] - q[2]) >= 25; }
+/** Two shirts are alike when their colours are, or when both are half one colour and half the other. */
+const alike = (a: Kit, b: Kit): boolean => !differ(a.shirt, b.shirt) || a.pattern !== 'plain' && b.pattern !== 'plain' && !differ(a.shirt, b.accent) && !differ(a.accent, b.shirt);
 /** The same colours the other way round: on white, or on black. */
 function change({ shirt, accent }: Kit, on: string): Kit {
   const trim = [shirt, accent].sort((a, b) => contrast(b, on) - contrast(a, on))[0], own = contrast(trim, on) >= 1.6 ? trim : on === WHITE ? BLACK : WHITE;
@@ -24,7 +26,7 @@ function change({ shirt, accent }: Kit, on: string): Kit {
 /** The user's side wears its own colours. The other one changes if the shirts are too much alike. */
 export function kitsFor(us: Nation, them: Nation): [Kit, Kit] {
   const ours = country(us).kit, theirs = country(them).kit;
-  return [ours, [theirs, change(theirs, WHITE), change(theirs, BLACK)].find(k => differ(ours.shirt, k.shirt)) ?? theirs];
+  return [ours, [theirs, change(theirs, WHITE), change(theirs, BLACK)].find(k => !alike(ours, k)) ?? theirs];
 }
 
 /** Texels along each side of a kit. */

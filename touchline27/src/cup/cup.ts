@@ -95,7 +95,7 @@ export interface Overall { nation: Nation; points: number; wins: number }
 export function order(cup: Cup, leg: number): Nation[] | null {
   const finals = cup.rounds.find(r => r.leg === leg && r.name === NAMES[1]); if (!finals || finals.fixtures.some(f => !f.result)) return null;
   const [bronze, final] = finals.fixtures, four = [winner(final), loser(final), winner(bronze), loser(bronze)], tables = cup.groups[leg].map((_, g) => tableOf(cup, g, leg));
-  return [...four, ...[2, 3].flatMap(n => tables.map(t => t[n]).sort(byRow)).map(r => r.nation)];
+  return [...four, .../* Some pools have only three. */ [2, 3].flatMap(n => tables.flatMap(t => t[n] ?? []).sort(byRow)).map(r => r.nation)];
 }
 /** How the teams of a tour stand over all cities, best first. */
 export function overall(cup: Cup): Overall[] {

@@ -35,6 +35,11 @@ test('any two sides can be told apart, and all numbers can be read', () => {
   for (const c of COUNTRIES) if (contrast(c.kit.shirt, c.kit.number) < 3) alike.push(`number of ${c.code}`);
   expect(alike).toEqual([]);
 });
+test('nor are half of one shirt and half of the other the same: red with white stripes is white with red ones', () => {
+  const alike: string[] = [];
+  for (const us of COUNTRIES) for (const them of COUNTRIES) { if (us === them) continue; const [a, b] = kitsFor(us.code, them.code); if (a.pattern !== 'plain' && b.pattern !== 'plain' && !differ(a.shirt, b.accent) && !differ(a.accent, b.shirt)) alike.push(`${us.code} v ${them.code}`); }
+  expect(alike).toEqual([]);
+});
 test('red and green of the same brightness are alike for one man in twelve', () => { expect(differ('#C61A27', '#0B7A43')).toBe(false); expect(differ('#C61A27', '#1F3F94')).toBe(true); });
 test('a side changes only when it has to', () => {
   expect(kitsFor('FRA', 'WAL')[1]).toBe(country('WAL').kit); expect(kitsFor('WAL', 'TGA')[1]).not.toBe(country('TGA').kit); expect(kitsFor('RSA', 'IRE')[1].shirt).not.toBe(country('IRE').kit.shirt);

@@ -32,6 +32,13 @@ test('how it ended for the user, in words', () => {
   expect(finishOf(play(start('savanna'), won, won, lost))).toBe('You lost the final'); expect(finishOf(play(start('savanna'), won, lost, won))).toBe('You came 3rd'); expect(finishOf(play(start('savanna'), won, lost, lost))).toBe('You came 4th'); expect(finishOf(all(start('atlas', 'ESP'), lost))).toBe('You went out in the pools');
   expect(finishOf(all(start('meridian'), lost))).toBe('You came 12th of 12'); expect(finishOf(all(start('harbour', 'KEN'), lost))).toBe('You came 8th of 8'); expect(finishOf(play(start('atlas'), won, won, won, lost))).toBe('You went out in the round of 16');
 });
+test('every tournament has an end in words, whatever the user wins and loses on the way', () => {
+  const ways: Result[][] = []; for (let first = 0; first <= 5; first++) for (const rest of [[won, won], [won, lost], [lost, won], [lost, lost]]) ways.push([...Array<Result>(first).fill(won), ...rest]);
+  for (const id of Object.keys(CUPS) as CupId[]) for (const format of CUPS[id].formats) for (const nation of CUPS[id].groups.flat().filter((_, i) => i % 3 === 0)) for (const way of ways) {
+    const cup = createCup({ id, format, nation, minutes: 5, difficulty: 'hard', seed: 5 }); for (let i = 0; mine(cup); i++) record(cup, way[i % way.length]); expect(finishOf(cup), `${id} ${format} ${nation}`).toMatch(/^You (won|lost the final|came \d+(st|nd|rd|th)( of \d+)?|went out in the [a-z0-9 -]+)$/);
+  }
+});
+test('pools of three have an order too', () => { expect(finishOf(play(start('coral', 'FIJ'), won, won, lost, lost))).toBe('You came 4th'); expect(finishOf(play(start('coral', 'FIJ'), won, won, lost, won))).toBe('You came 3rd'); expect(finishOf(play(start('coral', 'FIJ'), won, won, won, lost))).toBe('You lost the final'); });
 test('the next match has a name', () => { const cup = start('savanna'); expect(nextName(cup)).toBe('Quarter-final'); play(cup, won); expect(nextName(cup)).toBe('Semi-final'); play(cup, won); expect(nextName(cup)).toBe('Final'); expect(nextName(start('harbour'))).toBe('Pool round 1'); });
 test('the match in the stadium is the user\'s next one, with extra time where somebody has to win', () => {
   const cup = start('crownvale', 'ITA'), f = mine(cup)!, m = matchOf(cup, 9); expect(m).toMatchObject({ seed: 9, format: 'fifteens', minutes: 5, difficulty: 'hard', nation: 'ITA', against: f.a === 'ITA' ? f.b : f.a, autoplay: false }); expect(m.decides).toBeUndefined(); expect(matchOf(start('savanna'), 9).decides).toBe(true);
