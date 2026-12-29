@@ -1,6 +1,6 @@
 /** The start screen and the settings, over the stadium in which the next match waits. */
 import { CHOICES, lengthOf, type Settings } from '../save/store';
-import { ball, choice, onOff, side } from './parts';
+import { ball, beside, choice, onOff, side } from './parts';
 import { button, el, type Child } from './theme';
 import { FORMATS, GRAPHICS, LEVELS, VIEWS, WEATHERS } from './words';
 
@@ -26,15 +26,18 @@ export function startScreen(now: Settings, warning: string, on: StartHandlers): 
   ];
 }
 
-export function settingsScreen(now: Settings, on: StartHandlers): Child[] {
+/** `about` says what Auto is on this phone, or that it is warm. */
+export function settingsScreen(now: Settings, about: () => string, on: StartHandlers): Child[] {
+  const says = el('p', 'hint', about()), change = (to: Partial<Settings>): void => { on.change(to); says.textContent = about(); };
   return [
     el('div', 'side',
       el('h1', 'name', 'Settings'),
       el('div', 'menu',
-        choice('Graphics', CHOICES.quality, q => GRAPHICS[q], now.quality, quality => on.change({ quality })),
+        choice('Graphics', CHOICES.quality, q => GRAPHICS[q], now.quality, quality => change({ quality })),
+        choice('Frames', CHOICES.fps, f => (f === 'auto' ? 'Auto' : String(f)), now.fps, fps => change({ fps })),
         choice('View', CHOICES.view, v => VIEWS[v], now.view, view => on.change({ view })),
-        onOff('Sound', now.sound, sound => on.change({ sound })), onOff('Vibration', now.vibration, vibration => on.change({ vibration }))),
-      el('div', 'row', button('Phone test', '', on.phoneTest)), el('p', 'hint', 'Measures how fast this phone draws the game.')),
+        beside(onOff('Sound', now.sound, sound => on.change({ sound })), onOff('Vibration', now.vibration, vibration => on.change({ vibration })))),
+      says, el('div', 'row', button('Phone test', '', on.phoneTest), el('p', 'hint', 'Measures how fast this phone draws the game, and how warm it gets.'))),
     ball('Done', on.home),
   ];
 }

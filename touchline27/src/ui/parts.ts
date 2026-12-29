@@ -14,6 +14,8 @@ export function picks<T>(label: string, options: readonly T[], name: (value: T) 
 /** One line of a board: what it is about, and its choices. */
 export const choice = <T>(label: string, options: readonly T[], name: (value: T) => Child, chosen: T, change: (value: T) => void): HTMLElement => el('div', 'choice', el('span', 'label', label), picks(label, options, name, chosen, change));
 export const onOff = (label: string, now: boolean, change: (value: boolean) => void): HTMLElement => choice(label, [true, false], v => (v ? 'On' : 'Off'), now, change);
+/** Two short lines beside each other, as sound and vibration are. */
+export const beside = (...lines: HTMLElement[]): HTMLElement => el('div', 'beside', ...lines);
 /** The one thing to press, where the right thumb finds it in the match too. */
 export function ball(label: string, press: () => void): HTMLButtonElement {
   const [width, height, shape] = SHAPES.main, b = button('', 'ball', press);

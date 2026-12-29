@@ -145,9 +145,12 @@
   .menu { display: grid; gap: 2px; background: var(--glass); border-radius: 4px; overflow: hidden; }
   .choice { display: grid; grid-template-columns: 80px 1fr; align-items: center; } .label { padding-left: 12px; color: var(--quiet); }
   .options { display: flex; } .options button { flex: 1 1 auto; min-height: 48px; padding: 0 8px; border: 0; border-radius: 0; background: none; font-size: 17px; }
+  .row > .hint { flex: 1; min-width: 0; }
+  .beside { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; } .beside .options button { padding: 0; min-width: 44px; }
   @media (max-height: 380px) { .options button { min-height: 45px; } }
+  .ui > .warm { position: absolute; right: max(16px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); max-width: 230px; padding: 8px 12px; background: var(--glass); border-radius: 4px; font-size: 14px; }
   /* On the lowest screens what else there is to press goes beside the board. */
-  @media (max-height: 350px) { .ui:is([data-screen=paused], [data-screen=settings]) .side { width: auto; grid-template-columns: 340px auto; align-items: start; } .ui[data-screen=settings] .side { grid-template-columns: 464px auto; } .ui:is([data-screen=paused], [data-screen=settings]) .row { grid-area: 1 / 2; } }
+  @media (max-height: 350px) { .ui:is([data-screen=paused], [data-screen=settings]) .side { width: auto; grid-template-columns: 340px auto; align-items: start; } .ui[data-screen=settings] .side { grid-template-columns: 424px auto; } .ui:is([data-screen=paused], [data-screen=settings]) .row { grid-area: 1 / 2; } .row > .hint { display: none; } .ui > .warm { max-width: 200px; } }
   .options button:active { background: var(--line); } .options [aria-checked=true], .options [aria-checked=true]:active { background: var(--chalk); color: var(--turf); }
   .options button:focus-visible { outline-offset: -3px; }
   /* Lime under a country is you, orange is the other side. */

@@ -15,6 +15,10 @@ import { feel, tapFor } from '../haptics';
 import { bot } from '../dev/bot';
 import { createGround, type Ground } from '../game/ground';
 import { createPlay, type Play } from '../game/play';
+import { LOOKS } from '../config/heat';
+import { keepAwake, readHeat } from '../phone';
+import { Cooling } from '../render/cooling';
+import { effortOf, type Effort } from '../render/effort';
 import { createPacer } from '../render/pace';
 import { ResolutionScaler } from '../render/resolution';
 import { createStats } from '../render/stats';
@@ -23,8 +27,8 @@ import { matchOf, resultOf, type Tab } from '../cup/view';
 import { loadLineup, saveLineup } from '../save/lineups';
 import { usualLineup } from '../sim/squads';
 import { cupKey, dropCup, loadCup, saveCup } from '../save/cups';
-import { lengthOf, levelOf, loadFit, loadSettings, saveSettings, setupFrom, type Settings } from '../save/store';
-import type { Fit, Quality } from '../config/phones';
+import { forgetFit, lengthOf, levelOf, loadFit, loadSettings, saveFit, saveSettings, setupFrom, type Settings } from '../save/store';
+import { weaker, type Fit, type Quality } from '../config/phones';
 import { digest, IDLE } from '../sim/match';
 import type { Match, MatchSetup, SimEvent } from '../sim/types';
 import { cupScreen, cupsScreen, newCupScreen, type CupHandlers } from './cups';
@@ -35,6 +39,7 @@ import { creditsText, Screens } from './screens';
 import { settingsScreen, startScreen, type StartHandlers } from './start';
 import { teamsScreen } from './teams';
 import { applyTheme, button, el } from './theme';
+import { GRAPHICS } from './words';
 
 export type Screen = 'loading' | 'start' | 'settings' | 'credits' | 'teams' | 'cups' | 'cup' | 'lineup' | 'match' | 'paused' | 'reserves' | 'fullTime' | 'message' | 'problem';
 
@@ -42,7 +47,7 @@ export type Screen = 'loading' | 'start' | 'settings' | 'credits' | 'teams' | 'c
 const DRONE = '<svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="M10 10 22 22M22 10 10 22"/><circle cx="8" cy="8" r="5"/><circle cx="24" cy="8" r="5"/><circle cx="8" cy="24" r="5"/><circle cx="24" cy="24" r="5"/><rect x="12.5" y="12.5" width="7" height="7" rx="2"/></svg>';
 const FRAME_MS = 1000 / 60;
 /** Seconds of joy and sorrow before the numbers come, and between two pictures of a match that stands still. */
-const AFTER = 3.5, STILL = 0.1;
+const AFTER = 3.5, STILL = 0.5;
 /** Longest step for one picture, seconds. */
 const MOST = 0.25;
 const NOTE = 'Building the stadium…';
@@ -61,13 +66,13 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
   // They stay on the screen while Space kicks and tackles, so they must not keep the keys.
   for (const b of [pause, eye]) b.addEventListener('click', () => b.blur());
   let screen: Screen = 'loading', stopped = false, warning = CLOSED[query.get('closed') ?? ''] ?? '', settings!: Settings, /** What the phone can carry. */ fit!: Fit;
-  let renderer!: THREE.WebGLRenderer, assets!: Assets, falls!: Falls, ground!: Ground, play!: Play, scaler = new ResolutionScaler(FRAME_MS), over = 0, idle = 0;
-  /** Another stadium is wanted. `begins` when the match should start as soon as it stands. */
+  let renderer!: THREE.WebGLRenderer, assets!: Assets, falls!: Falls, ground!: Ground, play!: Play, scaler = new ResolutionScaler(FRAME_MS), effort: Effort = { fps: 30, most: 1 }, over = 0, idle = 0;
+  /** Another stadium is wanted. `begins` when the match should start, or go on, as soon as it stands. */
   let stale = false, begins = false, waits = 0;
 
   /** The match stands still under what is on the screen. */
   const still = (): boolean => screen === 'paused' || screen === 'reserves';
-  const go = (next: Screen): void => { screen = next; hooks.screen = next; root.dataset.screen = next; hush(); };
+  const go = (next: Screen): void => { screen = next; hooks.screen = next; root.dataset.screen = next; idle = STILL; keepAwake(next === 'match'); adjust(); hush(); };
   const fail = (error: unknown): void => {
     if (stopped) return;
     if (renderer?.getContext().isContextLost()) { lost(); return; }
@@ -96,12 +101,27 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
   };
   const recover = (): void => {
     const fresh = canvas.cloneNode() as HTMLCanvasElement; canvas.replaceWith(fresh); canvas = fresh;
-    try { ground.dispose(); renderer.dispose(); connect(); ground = build(); play.move(ground); } catch (error) { fail(error); return; }
+    try { ground.dispose(); renderer.dispose(); connect(); ground = build(); play.move(ground); if (play.begun) stale = false; } catch (error) { fail(error); return; }
     renew(); if (before === 'match') { screens.hide(); resume(); } else back(before);
   };
   const level = (): Quality => levelOf(settings, fit);
   const build = (): Ground => createGround(renderer, assets, { weather: settings.weather, quality: level(), players: bodiesIn('fifteens'), pixels: Number(query.get('pixels')) || undefined });
-  const renew = (): void => { scaler = new ResolutionScaler(FRAME_MS); };
+  const renew = (): void => { scaler = new ResolutionScaler(FRAME_MS); adjust(); };
+
+  // --- How hard the phone has to work
+  const cooling = new Cooling(), memory = (navigator as { deviceMemory?: number }).deviceMemory;
+  /** In a match, for the graphics that are on screen. */
+  const inMatch = (): Effort => effortOf(settings.fps, fit, ground.quality as Quality, cooling);
+  function adjust(): void { if (!ground) return; const wanted = inMatch(); effort = screen === 'match' ? wanted : { ...wanted, fps: 30 }; scaler.aim(1000 / effort.fps, effort.most); }
+  let looked = -Infinity;
+  const look = (now: number): void => { const reading = readHeat(); if (reading) { cooling.push(reading, (now - looked) / 1000); adjust(); } looked = now; };
+  /** Even the least sharp picture takes too long. Every phone is slow while it is hot, so that says nothing about this one. */
+  const strained = (): void => {
+    scaler.rest(); const less = cooling.warmth > 1 ? null : weaker(fit, settings, { quality: ground.quality as Quality, fps: effort.fps }); if (!less) return;
+    fit = less; if (settings.quality === 'auto') saveFit(phone.gpu, fit); adjust();
+  };
+  /** What the settings and the pause say about it. */
+  const about = (): string => (cooling.warmth ? 'The phone is warm, so the game draws less for now.' : `Auto is ${GRAPHICS[fit.quality]} at ${effortOf('auto', fit, fit.quality, cooling).fps} on this phone. Low and 30 keep it coolest.`);
 
   // --- Sound and touch
   let sounds: Record<SoundId, AudioBuffer> | null = null, mixer: Mixer | null = null, touched = false;
@@ -133,23 +153,26 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
   const again = (): void => { prepare(); begin(); };
   /** Pauses the match. One that is over cannot be paused, let alone played again: then its result is shown. */
   function hold(): void { if (screen !== 'match') return; if (over) { ended(); return; } play.session.pause(); play.controls.reset(); showPause(); }
-  function showPause(): void { go('paused'); screens.show('paused', ...pauseScreen(settings, { change, resume, reserves() { go('reserves'); screens.show('reserves', ...reservesScreen(play.session.match, { resume, back: showPause })); }, restart: again, exit: leave })); }
-  function resume(): void { screens.hide(); play.controls.reset(); play.session.resume(); go('match'); }
+  function showPause(): void { go('paused'); screens.show('paused', ...pauseScreen(settings, cooling.warmth ? about() : '', { change, resume, reserves() { go('reserves'); screens.show('reserves', ...reservesScreen(play.session.match, { resume, back: showPause })); }, restart: again, exit: leave })); }
+  function resume(): void { if (stale) { begins = true; return; } screens.hide(); play.controls.reset(); play.session.resume(); go('match'); }
 
   // --- The screens
+  /** Looks whether the stadium is still the right one. */
+  const wanted = (): void => { stale = settings.weather !== ground.weather || level() !== ground.quality; waits = 0; };
   const change = (to: Partial<Settings>): void => {
-    settings = { ...settings, ...to }; saveSettings(settings); if ('sound' in to) mixer?.setOn(settings.sound); if ('view' in to) watch(); if (screen === 'paused') return;
-    if (settings.weather !== ground.weather || level() !== ground.quality) { stale = true; waits = 0; note(NOTE); }
-    else { stale = false; note(''); if (Object.keys(to).some(key => MATCH.includes(key))) prepare(); }
+    settings = { ...settings, ...to }; saveSettings(settings); if ('sound' in to) mixer?.setOn(settings.sound); if ('view' in to) watch();
+    if (to.quality || to.fps) { if (to.quality === 'auto' || to.fps === 'auto') forgetFit(); fit = loadFit(phone.gpu, memory); adjust(); }
+    idle = STILL; wanted(); note(stale ? NOTE : ''); if (screen === 'paused') return;
+    if (!stale) { if (Object.keys(to).some(key => MATCH.includes(key))) prepare(); }
   };
   const on: StartHandlers = {
     change, play: showLineup, home: () => home(), cups: toCups,
     pick(side) { const other = side === 'nation' ? 'against' : 'nation'; pickTeam(side === 'nation' ? 'You play as' : 'They play as', COUNTRIES.map(c => c.code), settings[side], settings[other], code => { if (code !== settings[side]) change(code === settings[other] ? { [side]: code, [other]: settings[side] } : { [side]: code }); home(); }, home); },
-    settings() { go('settings'); screens.show('settings', ...settingsScreen(settings, on)); }, phoneTest() { location.replace(`${location.pathname}?test=1${query.has('closed') ? `&closed=${query.get('closed')}` : ''}`); },
+    settings() { go('settings'); screens.show('settings', ...settingsScreen(settings, about, on)); if (stale) note(NOTE); }, phoneTest() { location.replace(`${location.pathname}?test=1${query.has('closed') ? `&closed=${query.get('closed')}` : ''}`); },
     async credits() { go('credits'); screens.credits('', home); const text = await creditsText(); if (screen === 'credits') screens.credits(text, home); },
   };
   function home(): void { go('start'); screens.show('start', ...startScreen(settings, warning, on)); if (stale) note(NOTE); }
-  function toStart(): void { cup = null; renew(); prepare(); home(); }
+  function toStart(): void { cup = null; begins = false; renew(); prepare(); wanted(); home(); }
   let closeTeams = home;
   const pickTeam = (title: string, countries: readonly Nation[], chosen: Nation, taken: Nation | null, pick: (nation: Nation) => void, close: () => void): void => { closeTeams = close; go('teams'); screens.show('teams', ...teamsScreen(title, countries, chosen, taken, pick, close)); };
 
@@ -173,8 +196,8 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
   const fresh = (id: CupId, format: Format): Cup => { const teams = CUPS[id].groups.flat(); return createCup({ id, format, nation: teams.includes(settings.nation) ? settings.nation : teams[0], minutes: settings[lengthOf(format)], difficulty: settings.difficulty, seed: anySeed() }); };
   function toCups(): void { cupFormat ??= settings.format; const format = cupFormat; go('cups'); screens.show('cups', ...cupsScreen(format, id => cupOf(id, format), { format(f) { cupFormat = f; toCups(); }, open(id) { tab = null; enterCup(cupOf(id, format) ?? fresh(id, format)); }, back: toStart })); }
   /** Puts its next match in the stadium, and shows how it stands. */
-  function enterCup(now: Cup): void { cup = now; renew(); prepare(); showCup(); }
-  function showCup(): void { const now = cup!, { id, format } = now.setup, on = cupOf(id, format) === now; go('cup'); play.picture.beside = on; screens.show('cup', ...(on ? cupScreen(now, tab, onCup) : newCupScreen(now, onCup))); }
+  function enterCup(now: Cup): void { cup = now; begins = false; renew(); prepare(); wanted(); showCup(); }
+  function showCup(): void { const now = cup!, { id, format } = now.setup, on = cupOf(id, format) === now; go('cup'); play.picture.beside = on; screens.show('cup', ...(on ? cupScreen(now, tab, onCup) : newCupScreen(now, onCup))); if (stale) note(NOTE); }
   const onCup: CupHandlers = {
     change(to) { enterCup(createCup({ ...cup!.setup, ...to })); }, start() { keep(cup!); showCup(); }, tab(id) { tab = id; showCup(); }, play: showLineup, back: toCups,
     pick() { const { plan, setup: now } = cup!; pickTeam('You play as', plan.groups.flat(), now.nation, null, nation => enterCup(createCup({ ...now, nation })), showCup); },
@@ -194,7 +217,7 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
   };
   hooks.digest = () => digest(play.session.match.state);
   addEventListener('keydown', e => { if (e.code === 'Escape' && !e.repeat && hooks.back()) e.preventDefault(); else if (e.code === 'KeyV' && !e.repeat && !e.ctrlKey && !e.metaKey && screen === 'match') eye.click(); });
-  addEventListener('blur', hold); addEventListener('pagehide', hold); document.addEventListener('visibilitychange', () => { if (document.hidden) hold(); hush(); });
+  addEventListener('resize', () => { idle = STILL; }); addEventListener('blur', hold); addEventListener('pagehide', hold); document.addEventListener('visibilitychange', () => { if (document.hidden) hold(); hush(); });
 
   // --- What happens in every picture
   const frame = (dt: number): boolean => {
@@ -202,7 +225,8 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
     if (stale) {
       // Let the note appear before the phone gets busy.
       if (waits++ < 2) return false;
-      stale = false; play.dispose(); ground.dispose(); ground = build(); prepare(); renew(); play.frame(FRAME_MS / 1000); play.draw(); note(''); if (begins) { begins = false; begin(); } return true;
+      stale = false; if (play.begun) { ground.dispose(); ground = build(); play.move(ground); } else { play.dispose(); ground.dispose(); ground = build(); prepare(); }
+      renew(); play.frame(FRAME_MS / 1000); play.draw(); note(''); if (begins) { begins = false; if (play.begun) resume(); else begin(); } return true;
     }
     if (still()) { idle += dt; if (idle < STILL) return false; idle = 0; }
     play.frame(dt);
@@ -212,12 +236,12 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
   let last = NaN; const due = createPacer();
   const tick = (now: number): void => {
     if (stopped) return;
-    requestAnimationFrame(tick); if (document.hidden) { last = NaN; return; } if (!due(now)) return;
+    requestAnimationFrame(tick); if (document.hidden) { last = NaN; return; } if (!due(now, effort.fps)) return; if (now - looked >= LOOKS * 1000) look(now);
     const took = Number.isNaN(last) ? FRAME_MS : now - last; last = now;
     if (!frame(Math.min(took / 1000, MOST))) return;
-    if (!still()) ground.view.setScale(scaler.push(took)); play.draw();
+    if (!still()) { ground.view.setScale(scaler.push(took)); if (screen === 'match' && scaler.strained) strained(); } play.draw();
   };
-  Object.assign(hooks, { advance(steps: number) { for (let i = 0; i < steps; i++) frame(FRAME_MS / 1000); }, draw() { play.draw(); }, /** The stadium that is wanted stands. */ settled: () => !stale });
+  Object.assign(hooks, { advance(steps: number) { for (let i = 0; i < steps; i++) frame(FRAME_MS / 1000); }, draw() { play.draw(); }, /** The stadium that is wanted stands. */ settled: () => !stale, effort: () => ({ ...effort, match: inMatch().fps, scale: scaler.now, warmth: cooling.warmth, level: ground.quality, fit }) });
 
   const problem = checkSupport();
   if (problem) { stopped = true; go('message'); screens.message(problem); return; }
@@ -225,7 +249,7 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
   try {
     connect(); [assets] = await Promise.all([loadAssets(), document.fonts.load('700 100px Barlow'), document.fonts.load('500 40px Barlow')]); falls = await loadFalls(assets.players);
     if (stopped || renderer.getContext().isContextLost()) return;
-    phone.gpu = gpuName(renderer.getContext()); fit = loadFit(phone.gpu, (navigator as { deviceMemory?: number }).deviceMemory); settings = loadSettings(); ground = build(); prepare(); play.frame(FRAME_MS / 1000); play.draw(); phone.loadMs = performance.now();
+    phone.gpu = gpuName(renderer.getContext()); fit = loadFit(phone.gpu, memory); settings = loadSettings(); ground = build(); prepare(); play.frame(FRAME_MS / 1000); play.draw(); phone.loadMs = performance.now();
   } catch (error) { fail(error); return; }
   home(); if (!query.has('still')) requestAnimationFrame(tick);
   // Not before there is something to look at.

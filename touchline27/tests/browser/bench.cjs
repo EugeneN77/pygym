@@ -36,7 +36,7 @@ async function testFlow() {
   await page.click('text=Run test');
   await page.waitForFunction(() => window.__tl27.runner?.results.length === 1, null, { timeout: 30_000 });
   await wellPlaced(page, 'test');
-  await page.waitForFunction(() => /^2 of 8: Balanced, 14 players, night$/.test(document.querySelector('.status').textContent) && document.querySelector('.bar i').style.transform !== '', null, { timeout: 20_000 });
+  await page.waitForFunction(() => /^2 of 8: Medium, 14 players, night$/.test(document.querySelector('.status').textContent) && document.querySelector('.bar i').style.transform !== '', null, { timeout: 20_000 });
   check('the test says what it is doing', true);
   check('Back during a test returns to the menu', (await back(page)) === true && (await screenOf(page)) === 'menu');
 
@@ -82,7 +82,7 @@ async function lookFlow() {
   const { page, errors, close } = await start();
   await page.click('text=Look around');
   await wellPlaced(page, 'look around');
-  for (const [press, wanted] of [['Rain', 'Rain'], ['Balanced', 'Balanced'], ['Close-up', 'Close-up'], ['Slow motion', 'Slow motion']]) {
+  for (const [press, wanted] of [['Rain', 'Rain'], ['Medium', 'Medium'], ['Close-up', 'Close-up'], ['Slow motion', 'Slow motion']]) {
     await page.click(`button:text-is("${press}")`);
     check(`${press} can be chosen`, (await page.getAttribute(`button:text-is("${wanted}")`, 'aria-pressed')) === 'true');
   }

@@ -20,5 +20,9 @@ function byChip(gpu: string): Fit {
 }
 /** `gpu` is the name that the browser gives, `memory` the gigabytes that it owns up to, if any. */
 export const suits = (gpu: string, memory = Infinity): Fit => ({ ...(memory <= LITTLE ? ENTRY : byChip(gpu)) });
-/** What to try on a phone that was too slow for this: fewer pictures first, then the next lower level. Null when nothing is left. */
-export const weaker = ({ quality, fps }: Fit): Fit | null => (fps === 60 ? { quality, fps: 30 } : quality === 'high' ? { quality: 'balanced', fps } : quality === 'balanced' ? { quality: 'performance', fps } : null);
+/** What suits a phone that was too slow for `now`: 30 pictures a second first, then the next lower level. Null when that is not for Auto to decide, or nothing is left. */
+export function weaker(fit: Fit, asked: { quality: 'auto' | Quality; fps: 'auto' | Fps }, now: Fit): Fit | null {
+  if (asked.fps === 'auto' && now.fps === 60) return { ...fit, fps: 30 };
+  if (asked.quality === 'auto' && fit.quality === now.quality && fit.quality !== 'performance') return { ...fit, quality: fit.quality === 'high' ? 'balanced' : 'performance' };
+  return null;
+}

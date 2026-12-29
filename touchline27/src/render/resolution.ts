@@ -16,6 +16,9 @@ export class ResolutionScaler {
 
   constructor(private targetMs: number) {}
 
+  /** The share that is drawn now. */
+  get now(): number { return this.scale; }
+
   /** Another time for one picture, or another limit of sharpness. */
   aim(targetMs: number, most: number): void {
     if (targetMs === this.targetMs && most === this.most) return;
@@ -23,6 +26,8 @@ export class ResolutionScaler {
   }
   /** Whether even the least sharp picture takes too long, for a good while already. */
   get strained(): boolean { return this.slow >= STRAIN; }
+  /** Somebody has seen to that. Another good while has to pass before it is strained again. */
+  rest(): void { this.slow = 0; }
 
   /** Takes the time of the last frame and returns the share of full width and height to draw, 0.6 to 1. */
   push(frameMs: number): number {

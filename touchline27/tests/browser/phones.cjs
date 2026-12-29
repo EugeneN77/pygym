@@ -1,0 +1,82 @@
+// Which phone gets what: graphics by chip, pictures a second, heat, and changing the graphics in the middle of a match.
+// Usage: node tests/browser/phones.cjs [folder] [start|heat|pause|strain|screens]
+const { check, finish, looking, open, out, startMatch } = require('./helpers.cjs');
+const { join } = require('node:path');
+
+const part = process.argv.slice(2).find(a => !a.includes('/')), wants = name => !part || part === name;
+const WIDE = { width: 915, height: 412 }, A15 = 'Mali-G57', S21 = 'Mali-G78', S24 = 'Adreno (TM) 750', COOL = { status: 0, headroom: 0.5, battery: 30, saver: false };
+
+/** A phone with this graphics chip in this state. What it is told is written down. Where time counts nothing is drawn (`quick`), because the computer has no graphics chip and would be far slower than any phone. */
+const phone = (chip, { size = WIDE, heat = COOL, kept = {}, quick = true } = {}) => open({ ...size, before: page => page.addInitScript(([chip, heat, kept, quick]) => {
+  const P = WebGL2RenderingContext.prototype, ask = P.getParameter; P.getParameter = function (what) { return what === 0x9246 ? chip : ask.call(this, what); };
+  if (quick) for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'blitFramebuffer', 'clear']) P[name] = () => {};
+  window.heat = heat; window.awake = []; window.tl27Phone = { heat: () => JSON.stringify(window.heat), awake: on => { window.awake.push(on); } };
+  localStorage.tl27 ??= JSON.stringify({ minutes: 5, minutesXV: 5, since: 2, ...kept });
+}, [chip, heat, kept, quick]) });
+const effort = page => page.evaluate(() => window.__tl27.effort()), said = page => page.evaluate(() => document.querySelector('.ui')?.innerText ?? ''), settled = page => page.waitForFunction(() => window.__tl27.settled(), null, { timeout: 90_000 });
+const pick = (page, label, name) => page.locator('.choice', { hasText: label }).locator('button', { hasText: new RegExp(`^${name}$`) }).click();
+/** Pictures a second over so many seconds of real time. */
+const pace = (page, seconds) => page.evaluate(s => new Promise(done => { const { play } = window.__tl27, draw = play.draw; let n = 0; play.draw = function () { n++; draw.call(this); }; setTimeout(() => { play.draw = draw; done(n / s); }, s * 1000); }), seconds);
+const REAL = '?auto=1&seed=3&pixels=9000', STILL = '?still=1&auto=1&seed=3&pixels=20000';
+
+async function start() {
+  for (const [name, chip, quality, fps] of [['A15', A15, 'performance', 30], ['S21', S21, 'balanced', 60], ['S24 Ultra', S24, 'high', 60]]) {
+    const { page, errors, go, close } = await phone(chip); await go(REAL); const at = await effort(page); check(`${name}: Auto`, at.level === quality && at.fit.fps === fps, JSON.stringify(at));
+    const menu = await pace(page, 2); check(`${name}: menus are drawn at most 30 times a second`, menu > 5 && menu <= 31, menu); check(`${name}: the screen may sleep in the menus`, (await page.evaluate(() => window.awake.at(-1))) === false);
+    await startMatch(page); const drawn = await pace(page, 3); check(`${name}: at most ${fps} pictures a second in the match`, drawn > fps * 0.7 && drawn <= fps + 1, drawn); check(`${name}: the screen stays on in the match`, (await page.evaluate(() => window.awake.at(-1))) === true);
+    await page.keyboard.press('Escape'); await page.waitForFunction(() => window.__tl27.screen === 'paused'); await page.waitForTimeout(300); const still = await pace(page, 2); check(`${name}: a paused match hardly draws`, still >= 0.5 && still <= 3, still); check(`${name}: and lets the screen sleep`, (await page.evaluate(() => window.awake.at(-1))) === false);
+    check(`${name}: no errors`, errors.length === 0, errors.join('\n')); await close();
+  }
+  { // The choices, and what they say about this phone.
+    const { page, errors, go, close } = await phone(S21); await go(STILL); await page.click('text=Settings'); const text = await said(page); check('Settings say what Auto is on this phone', /Auto is Medium at 60 on this phone/.test(text), text.replace(/\n/g, ' | '));
+    const on = () => page.evaluate(() => [...document.querySelectorAll('[aria-checked=true]')].map(b => b.textContent).join()); check('Auto is the start', (await on()).startsWith('Auto,Auto,'), await on());
+    await pick(page, 'Graphics', 'Low'); await page.evaluate(() => window.__tl27.advance(3)); check('Low is built at once', (await page.evaluate(() => window.__tl27.play.ground.quality)) === 'performance'); check('Low means 30 pictures a second', (await effort(page)).match === 30);
+    await pick(page, 'Frames', '60'); check('unless 60 are asked for', (await effort(page)).match === 60); await go(STILL); await page.click('text=Settings'); check('both are kept', (await on()).startsWith('Low,60,'), await on()); check('no errors', errors.length === 0, errors.join('\n')); await close();
+  }
+}
+
+async function heat() {
+  { const { page, errors, go, close } = await phone(S24, { heat: { ...COOL, battery: 41.5 } }); await go(REAL); await startMatch(page); const hot = await effort(page); check('a hot phone gets 30 pictures a second and a softer one', hot.fps === 30 && hot.most === 0.8 && hot.scale <= 0.8, JSON.stringify(hot)); const drawn = await pace(page, 2); check('and really draws no more', drawn <= 31, drawn);
+    await page.keyboard.press('Escape'); await page.waitForFunction(() => window.__tl27.screen === 'paused'); check('the pause says why', /phone is warm/.test(await said(page))); check('no errors', errors.length === 0, errors.join('\n')); await close(); }
+  { const { page, errors, go, close } = await phone(S24); await go(REAL); await startMatch(page); const cool = await effort(page); check('a cool one is not held back', cool.fps === 60 && cool.most === 1, JSON.stringify(cool)); await page.evaluate(() => { window.heat = { ...window.heat, status: 2 }; }); await page.waitForFunction(() => window.__tl27.effort().fps === 30, null, { timeout: 12_000 }).then(() => check('Android says it gets hot: 30 within eleven seconds', true), () => check('Android says it gets hot: 30 within eleven seconds', false));
+    await page.keyboard.press('Escape'); await page.waitForFunction(() => window.__tl27.screen === 'paused'); check('no errors', errors.length === 0, errors.join('\n')); await close(); }
+  for (const [name, answer] of [['nothing', null], ['nonsense', '{'], ['an exception', undefined]]) { const { page, errors, go, close } = await phone(S24); await page.addInitScript(a => { window.tl27Phone = a === null ? undefined : { heat: () => { if (a === undefined) throw new Error('gone'); return a; }, awake: () => { throw new Error('gone'); } }; }, answer); await go(REAL); await startMatch(page); await page.waitForTimeout(500); const at = await effort(page); check(`an app that answers ${name}: the game plays on`, at.fps === 60 && at.most === 1 && errors.length === 0, errors.join('\n')); await close(); }
+}
+
+/** Everything that must not change when the graphics do. */
+const facts = page => page.evaluate(() => { const { play } = window.__tl27, m = play.session.match, { picture } = play; return { digest: window.__tl27.digest(), score: m.state.score.join(), mud: picture.wear.amounts.reduce((a, b) => a + b, 0).toFixed(4), torn: picture.view.pitch.wear.data.reduce((a, b) => a + b, 0), replaying: picture.replaying }; });
+/** Taking their places in another stadium is one moment, in which a little mud may come. */
+const alike = (a, b) => Math.abs(a.mud - b.mud) < 0.05 && JSON.stringify({ ...a, mud: 0 }) === JSON.stringify({ ...b, mud: 0 });
+async function pause() {
+  const { page, errors, go, close } = await phone(S21, { kept: { format: 'fifteens' }, quick: false }); await looking(page); await go(STILL); await startMatch(page); await page.evaluate(() => window.__tl27.advance(1500));
+  const before = await facts(page); check('there is mud to lose', Number(before.mud) > 0 && before.torn > 0, JSON.stringify(before)); await page.evaluate(() => window.__tl27.back()); await pick(page, 'Graphics', 'Low'); check('it says that this takes a moment', /Building the stadium/.test(await said(page)));
+  await page.evaluate(() => window.__tl27.advance(4)); const after = await facts(page); check('Low in the pause: another stadium, the same match', (await page.evaluate(() => window.__tl27.play.ground.quality)) === 'performance' && alike(after, before), JSON.stringify(after));
+  check('the note is gone and the pause still there', !/Building/.test(await said(page)) && (await page.evaluate(() => window.__tl27.screen)) === 'paused'); await page.locator('.ball').click(); await page.evaluate(() => window.__tl27.advance(120)); check('the match goes on', (await facts(page)).digest !== before.digest);
+  // Pressed at once: Resume, Exit, and twice in a row.
+  const paused = await page.evaluate(() => { window.__tl27.back(); return window.__tl27.screen; }); check('paused again', paused === 'paused'); await pick(page, 'Graphics', 'High'); await page.locator('.ball').click(); await page.evaluate(() => window.__tl27.advance(40)); check('Resume before it stands: the match goes on in it', (await page.evaluate(() => [window.__tl27.screen, window.__tl27.play.ground.quality, window.__tl27.play.begun].join())) === 'match,high,true');
+  await page.evaluate(() => window.__tl27.back()); await pick(page, 'Graphics', 'Medium'); await pick(page, 'Graphics', 'High'); await page.evaluate(() => window.__tl27.advance(4)); check('there and back: nothing is built', !/Building/.test(await said(page)) && (await page.evaluate(() => window.__tl27.play.ground.quality)) === 'high');
+  // The graphics are lost while another stadium is wanted.
+  await pick(page, 'Graphics', 'Low'); await page.evaluate(() => { const c = document.querySelector('#view').getContext('webgl2').getExtension('WEBGL_lose_context'); c.loseContext(); }); await page.waitForFunction(() => window.__tl27.screen === 'message'); await page.evaluate(() => window.__tl27.back()); await page.evaluate(() => window.__tl27.advance(4)); check('graphics lost meanwhile: back in the pause, in the right stadium', (await page.evaluate(() => [window.__tl27.screen, window.__tl27.play.ground.quality].join())) === 'paused,performance' && !/Building/.test(await said(page)), await page.evaluate(() => [window.__tl27.screen, window.__tl27.play.ground.quality].join()));
+  // During the replay of a try.
+  await page.evaluate(() => window.__tl27.back()); const seen = await page.evaluate(() => { const t = window.__tl27; for (let i = 0; i < 26_000 && !t.play.picture.replaying; i++) t.advance(1); for (let i = 0; i < 30; i++) t.advance(1); return t.play.picture.replaying; }); check('a replay is on', seen);
+  const film = await facts(page); await page.evaluate(() => window.__tl27.back()); await pick(page, 'Graphics', 'Medium'); await page.evaluate(() => window.__tl27.advance(4)); const same = await facts(page); check('graphics changed in a replay: it is still on, of the same moment', alike(same, film), JSON.stringify([film, same])); await page.evaluate(() => window.__tl27.draw()); await page.screenshot({ path: join(out, 'phones-pause.png') });
+  await page.locator('.ball').click(); const ended = await page.evaluate(() => { const t = window.__tl27; for (let i = 0; i < 3000 && t.play.picture.replaying; i++) t.advance(1); return !t.play.picture.replaying; }); check('and it ends as it should', ended);
+  // Exit while another stadium is wanted.
+  await page.evaluate(() => window.__tl27.back()); await pick(page, 'Graphics', 'Low'); await page.locator('button', { hasText: /^Exit$/ }).click(); await page.locator('button', { hasText: 'Lose this match?' }).click(); await page.evaluate(() => window.__tl27.advance(4)); check('Exit before it stands: the start screen, in the right stadium', (await page.evaluate(() => [window.__tl27.screen, window.__tl27.play.ground.quality, window.__tl27.play.begun].join())) === 'start,performance,false');
+  check('no errors', errors.length === 0, errors.join('\n')); await close();
+}
+
+/** Makes every picture of this match take so long. */
+const slow = (page, ms) => page.evaluate(ms => { const { play } = window.__tl27, { draw } = play; play.draw = function () { const from = performance.now(); while (performance.now() - from < ms); draw.call(this); }; }, ms);
+async function strain() {
+  const { page, errors, go, close } = await phone(S24); await go(REAL); await startMatch(page); await slow(page, 60); await page.waitForFunction(() => window.__tl27.effort().fps === 30, null, { timeout: 45_000 }).catch(() => {}); let at = await effort(page); check('a phone that cannot do 60 gets 30', at.fps === 30 && at.fit.quality === 'high', JSON.stringify(at));
+  await page.waitForFunction(() => window.__tl27.effort().fit.quality === 'balanced', null, { timeout: 45_000 }).catch(() => {}); at = await effort(page); check('nor 30: the next lower level is wanted, but not in the middle of a match', at.fit.quality === 'balanced' && at.level === 'high' && (await page.evaluate(() => window.__tl27.screen)) === 'match', JSON.stringify(at));
+  await page.keyboard.press('Escape'); await page.waitForFunction(() => window.__tl27.screen === 'paused'); await page.locator('button', { hasText: /^Exit$/ }).click(); await page.locator('button', { hasText: 'Lose this match?' }).click(); await page.waitForFunction(() => window.__tl27.screen === 'start' && window.__tl27.effort().level === 'balanced', null, { timeout: 60_000 }).then(() => check('back at the start it is built', true), () => check('back at the start it is built', false));
+  await go(STILL); at = await effort(page); check('the phone is remembered', at.level === 'balanced' && at.fit.fps === 30, JSON.stringify(at)); await page.click('text=Settings'); await pick(page, 'Graphics', 'Low'); await pick(page, 'Graphics', 'Auto'); await page.evaluate(() => window.__tl27.advance(4)); at = await effort(page); check('Auto chosen again tries it all once more', at.level === 'high' && at.fit.fps === 60, JSON.stringify(at));
+  check('no errors', errors.length === 0, errors.join('\n')); await close();
+}
+
+(async () => {
+  for (const [name, run] of Object.entries({ start, heat, pause, strain })) if (wants(name)) await run();
+  finish();
+})().catch(e => { console.error(e); process.exit(1); });

@@ -43,3 +43,4 @@ test('but not one that has a slow second, was away, or keeps up when less sharp'
   const fine = new ResolutionScaler(TARGET); for (let i = 0, k = 1; i < 6000; i++) k = fine.push(k > 0.65 ? 24 : TARGET); expect(fine.strained).toBe(false);
 });
 test('another aim is another try', () => { const s = new ResolutionScaler(TARGET); feed(s, 900, 40); expect(s.strained).toBe(true); s.aim(HALF, 1); expect(s.strained).toBe(false); feed(s, 900, HALF); expect(s.strained).toBe(false); });
+test('after a rest it takes another eight seconds', () => { const s = new ResolutionScaler(TARGET); feed(s, 900, 40); s.rest(); expect(s.strained).toBe(false); feed(s, 180, 40); expect(s.strained).toBe(false); feed(s, 30, 40); expect(s.strained).toBe(true); });

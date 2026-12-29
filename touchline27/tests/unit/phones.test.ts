@@ -16,7 +16,14 @@ test('a chip counts as itself however the browser wraps its name', () => {
 test('a phone with 3 GB of memory stays on Low, whatever it draws with. The browser calls that 2, and 4 for 4 and for 6 GB', () => {
   expect(words(suits('Mali-G68', 2))).toBe('performance 30'); expect(words(suits('Adreno (TM) 750', 1))).toBe('performance 30'); expect(words(suits('Adreno (TM) 650', 4))).toBe('balanced 60'); expect(words(suits('Adreno (TM) 750', undefined))).toBe('high 60');
 });
+
+const AUTO = { quality: 'auto', fps: 'auto' } as const;
 test('a phone that is slower than it should be goes down step by step, first in pictures and then in looks', () => {
-  const seen: string[] = []; for (let fit: Fit | null = suits('Adreno (TM) 750'); fit; fit = weaker(fit)) seen.push(words(fit));
+  const seen: string[] = []; for (let fit: Fit | null = suits('Adreno (TM) 750'); fit; fit = weaker(fit, AUTO, fit)) seen.push(words(fit));
   expect(seen).toEqual(['high 60', 'high 30', 'balanced 30', 'performance 30']);
 });
+test('only what was left to Auto changes', () => {
+  const fit = suits('Adreno (TM) 750'); expect(weaker(fit, { quality: 'high', fps: 60 }, fit)).toBeNull(); expect(weaker(fit, { quality: 'high', fps: 'auto' }, fit)).toEqual({ quality: 'high', fps: 30 }); expect(weaker(fit, { quality: 'high', fps: 'auto' }, { quality: 'high', fps: 30 })).toBeNull();
+  expect(weaker(fit, { quality: 'auto', fps: 60 }, fit)).toEqual({ quality: 'balanced', fps: 60 });
+});
+test('a lower level that waits to be built is not lowered once more', () => expect(weaker({ quality: 'balanced', fps: 30 }, AUTO, { quality: 'high', fps: 30 })).toBeNull());
