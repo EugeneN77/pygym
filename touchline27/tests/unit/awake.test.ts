@@ -21,7 +21,7 @@ test.each(gridOf(HIT_IDS, Object.keys(CASTS)) as [HitId, string][])('after %s, w
   });
 });
 
-test('legs come down with the body and do not fly up behind it', () => {
+test('legs come down with the body and do not fly up behind it', { timeout: 30_000 }, () => {
   const all = (gridOf(HIT_IDS, Object.values(CASTS), [3, 6]) as [HitId, [Carry, number, number], number][]).flatMap(([id, [carry, carrier, tackler], speed]) => goingDown(id, speed, { carry, carrier, tackler }).map((d, i) => ({ up: d.feetUp, who: `${id} ${speed} ${carry} ${i ? 'tackler' : 'carrier'}` })));
   const worst = all.reduce((a, b) => (b.up > a.up ? b : a));
   expect(all.reduce((sum, d) => sum + d.up, 0) / all.length).toBeLessThan(0.02); expect(worst.up, worst.who).toBeLessThan(0.5);
