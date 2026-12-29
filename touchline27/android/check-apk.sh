@@ -47,5 +47,10 @@ if [ -n "$flags" ] && [ $((flags & need)) = $need ]; then ok "turning the phone 
 # A swipe from the left edge must steer, not leave the match.
 if grep -q setSystemGestureExclusionRects "$here/app/src/main/java/game/touchline/rugby27/MainActivity.java"; then ok "a thumb at the left edge steers"; else bad "a thumb at the left edge goes back"; fi
 
+# What the page calls by name has to be there under that name after the build.
+dex="$(unzip -p "$apk" 'classes*.dex' | strings)"
+for name in tl27Touch tl27Phone feel heat awake; do grep -qxF -- "$name" <<<"$(sed 's/^[^a-zA-Z]*//' <<<"$dex")" || bad "the app does not offer $name to the page"; done
+[ $failed = 0 ] && ok "offers the page touch, heat and a screen that stays on"
+
 [ $failed = 0 ] && echo "all passed"
 exit $failed

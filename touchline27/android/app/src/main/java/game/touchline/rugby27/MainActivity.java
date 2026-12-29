@@ -2,10 +2,15 @@ package game.touchline.rugby27;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.graphics.Color;
 import android.graphics.Rect;
+import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
@@ -45,6 +50,9 @@ public final class MainActivity extends Activity {
     /** The thumb that steers often starts at the left edge, where a swipe would go back. So many dp of it belong to the game. Back still works from the right edge. */
     private static final int EDGE = 48;
 
+    /** Refreshes of the screen in a second. The game never draws more often, and a screen that rests keeps the phone cool. */
+    private static final float RATE = 60;
+
     /** Null only once the page has crashed for good. */
     private WebView web;
     private long lastClosed = -TOO_SOON;
@@ -53,11 +61,13 @@ public final class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         Window window = getWindow();
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        WindowManager.LayoutParams look = window.getAttributes();
+        look.preferredRefreshRate = RATE;
         if (Build.VERSION.SDK_INT >= 30) {
             window.setDecorFitsSystemWindows(false);
-            window.getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+            look.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
         }
+        window.setAttributes(look);
         showGame("");
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
@@ -82,6 +92,8 @@ public final class MainActivity extends Activity {
         settings.setTextZoom(100); // large system text would push buttons off the screen
         web.setWebViewClient(new GameClient());
         web.addJavascriptInterface(new Touch(), "tl27Touch");
+        web.addJavascriptInterface(new Phone(), "tl27Phone");
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); // the page before this one may have set it
         if (Build.VERSION.SDK_INT >= 29) {
             int strip = Math.round(EDGE * getResources().getDisplayMetrics().density);
             web.addOnLayoutChangeListener((view, left, top, right, bottom, l, t, r, b) ->
@@ -177,6 +189,34 @@ public final class MainActivity extends Activity {
             last = now;
             runOnUiThread(() -> {
                 if (web != null) web.performHapticFeedback(tap);
+            });
+        }
+    }
+
+    /** Tells the game how warm the phone is, so that it can draw less in time. None of this needs a permission. */
+    private final class Phone {
+        @JavascriptInterface
+        public String heat() {
+            PowerManager power = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            String status = "null", headroom = "null", battery = "null";
+            if (Build.VERSION.SDK_INT >= 29) status = String.valueOf(power.getCurrentThermalStatus());
+            if (Build.VERSION.SDK_INT >= 30) {
+                float share = power.getThermalHeadroom(10);
+                if (!Float.isNaN(share) && !Float.isInfinite(share)) headroom = String.valueOf(share);
+            }
+            // The last report about the battery stays with Android, so nobody has to be registered for the next.
+            Intent report = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            int tenths = report == null ? Integer.MIN_VALUE : report.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Integer.MIN_VALUE);
+            if (tenths != Integer.MIN_VALUE) battery = String.valueOf(tenths / 10f);
+            return "{\"status\":" + status + ",\"headroom\":" + headroom + ",\"battery\":" + battery + ",\"saver\":" + power.isPowerSaveMode() + "}";
+        }
+
+        /** Whether the screen has to stay on. In the menus it may sleep as usual. */
+        @JavascriptInterface
+        public void awake(boolean on) {
+            runOnUiThread(() -> {
+                if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             });
         }
     }
