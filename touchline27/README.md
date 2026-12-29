@@ -6,7 +6,7 @@ This is **stage 3** of four. A tutorial and commentary come later: the [design](
 
 ## Playing
 
-Tap a flag to change your country or theirs. Pick Sevens or Fifteens, the length, the level, who kicks off and the weather, then tap **Play**. You always attack up the screen. The player with the lime ring is yours, and control moves to whoever has the ball or can get to it best.
+Tap a flag to change your country or theirs. Pick Sevens or Fifteens, the length, the level, who kicks off and the weather, then tap **Play**. You see your team: change it if you like, and tap **Kick off**. You always attack up the screen. The player with the lime ring is yours, and control moves to whoever has the ball or can get to it best.
 
 The left thumb steers: put it down anywhere on the left side of the screen. The right thumb has up to six buttons, which change with the situation:
 
@@ -28,8 +28,9 @@ The left thumb steers: put it down anywhere on the left side of the screen. The 
 | A kick at goal | **Shoot** while the marker is in the green | Space |
 | You are within reach of the posts, in Fifteens | **Drop goal**, then **Shoot** in the green | G |
 | The clock shows 0:00, you have the ball and pull the stick back | **Kick out** ends the half | Space |
-| You have seen enough of a TMO review | **Skip** goes straight to the decision | Space |
+| You have seen enough of a TMO review or of a try | **Skip** goes straight to the decision, or to the conversion | Space |
 | Television or drone | The icon with four rotors, next to Pause | V |
+| Send a reserve on | Pause, then **Reserves** | |
 | Pause | The icon, or Android's Back | Esc |
 
 A try is 5 points, a conversion 2, and a penalty goal or a drop goal 3. When the clock shows 0:00 the half goes on until the ball is dead.
@@ -37,6 +38,16 @@ A try is 5 points, a conversion 2, and a penalty goal or a drop goal 3. When the
 ### Views
 
 **TV** follows play from behind your side. **Drone** hangs high above it, so that you see who is free and where the space is. Change it at any time with the icon next to Pause, or choose it under Settings. Kicks at goal, the referee and replays have cameras of their own.
+
+### Team and reserves
+
+Before every match you see who runs on and who sits on the bench. Tap two players to swap them. The three bars show pace, tackling and kicking. **Default team** brings the usual one back, and **They** shows the other side. Each country keeps the team that you picked, one for Sevens and one for Fifteens.
+
+During a match, **Pause** and **Reserves** show the same sheet. Tap a reserve and then whoever goes off, for as many as you like. They come on, fresh, when play next stops: at a scrum, a lineout, a penalty, a restart or half-time. Whoever has gone off cannot come back. The other side never changes anybody.
+
+### Replays
+
+Every try is shown again from close by, first alongside the scorer at three-quarter speed and then low down at the line at a third of it. A try that the TMO has just given is not shown a third time.
 
 ### Referee and TMO
 
@@ -278,6 +289,7 @@ The browser checks use Playwright, which has to be installed separately. Each re
 | `node tests/browser/match.cjs` | Plays a whole match of each format and checks draw calls, triangles, textures, memory and time |
 | `node tests/browser/cups.cjs` | Choosing any two countries, a tournament from the first match to the last, extra time, saves, and that nothing is cut off on a small screen |
 | `node tests/browser/game.cjs` | Start screen, settings, a match, pause, full time, and every sign on the display |
+| `node tests/browser/team.cjs` | The team sheet and reserves, on two sizes of phone, in a tournament and in a new stadium |
 | `node tests/browser/touch.cjs` | Thumbs on the stick and the buttons |
 | `node tests/browser/thumbs.cjs` | Two thumbs in the game, a call in the middle of a kick, a 120 Hz screen |
 | `node tests/browser/sound.cjs` | What is heard, and when it goes quiet |
@@ -336,7 +348,9 @@ npm run build
 
 `npm run sheets` looks up the newest team sheet for countries that your file leaves out, in World Rugby's match records, and `npm run names` then puts both together. Some of those are years old: `sheets.local.json` says where each comes from and from when.
 
-Both `names.local.json` and `sheets.local.json` stay out of the repository. Delete them to go back to the made-up names.
+`npm run sheets -- --benches path/to/sheets.md` looks up the reserves of every country, for `benches.local.json`: those of the match on the sheet, each in the place where they have started before. Where nobody fits, whoever played there last sits on the bench. Run `npm run names` again after it. A reserve whom nobody knows wears the name of the position.
+
+`names.local.json`, `sheets.local.json` and `benches.local.json` stay out of the repository. Delete them to go back to the made-up names.
 
 ## Numbers to change
 

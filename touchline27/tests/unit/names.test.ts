@@ -39,3 +39,4 @@ test('the names of a sheet go to the players with those shirts', () => {
   expect(squad.map(p => p.name)).toEqual(squad.map(p => names[p.shirt - 1])); expect(squad.map(p => p.shirt)).toEqual([9, 10, 11, 12, 13, 14, 15]);
 });
 test('without a sheet the names are made up', () => { expect(squadOf('NZL', 'sevens', { RSA: [] })[0].name).toBe('HARAWIRA'); expect(squadOf('NZL', 'sevens', null)[0].name).toBe('HARAWIRA'); });
+test('the reserves come after the fifteen', () => { const { EXA } = readSheets(SHEET, { EXA: ['Rob Reserve', null, 'Zed Eighth'] }); expect(EXA).toHaveLength(18); expect(EXA.slice(15)).toEqual(['RESERVE', null, 'Z. EIGHTH']); expect(EXA[7]).toBe('B. EIGHTH'); });

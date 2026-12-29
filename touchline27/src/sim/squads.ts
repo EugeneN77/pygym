@@ -5,8 +5,8 @@ import { strength } from '../config/skill';
 import { clamp } from '../core/math';
 import type { MatchSetup, Nation, SquadPlayer } from './types';
 
-/** Up to twenty-three names for each team, shirt 1 first. The build fills this in from `names.local.json`. */
-type Sheets = Partial<Record<string, readonly string[]>> | null;
+/** Up to twenty-three names for each team, shirt 1 first, and null for somebody whom nobody knows. The build fills this in from `names.local.json`. */
+type Sheets = Partial<Record<string, readonly (string | null)[]>> | null;
 declare const __NAMES__: Sheets;
 const SHEETS: Sheets = typeof __NAMES__ === 'undefined' ? null : __NAMES__;
 
