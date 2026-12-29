@@ -232,7 +232,9 @@ v4's behaviour stays: always behind the user's team, always attacking up the scr
 
 ### 6.6 Quality presets
 
-| | Performance | Balanced (default) | High (default on the S24 Ultra) |
+The app calls Performance **Low** and Balanced **Medium**. Which one a phone starts with, and at how many pictures a second, is in the [design of 0.7.0](2026-12-29-touchline-27-every-samsung-design.md).
+
+| | Performance | Balanced | High (default on the S24 Ultra) |
 | --- | --- | --- | --- |
 | Rendered pixels, at most | 0.65 M | 1.55 M | 3.0 M |
 | Shadow map | 1024, near players only | 2048 | 2048, softer |
@@ -401,6 +403,8 @@ Stage 1 has a referee whistle, boot on ball, contact, crowd bed and crowd swells
 **Reference phone:** Samsung Galaxy S24 Ultra. It is a high-end phone, so High is its default preset.
 
 **Other phones:** Android 8.0 or newer with an up-to-date System WebView and WebGL 2. Balanced and Performance exist for mid-range phones, but they are unproven until someone runs the test app on one.
+
+**Heat:** since 0.7.0 the game draws at most 60 pictures a second and eases off when Android says that the phone gets warm. The limits for that are a first guess. The Long test reports battery temperature, headroom and thermal status, and those reports correct them.
 
 | Measure | Limit |
 | --- | --- |

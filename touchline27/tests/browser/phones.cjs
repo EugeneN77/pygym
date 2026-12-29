@@ -83,7 +83,34 @@ async function stall() {
   check('the first tackle comes without a freeze', took.length >= 60 && Math.max(...took.slice(0, 10)) < 30, `first steps ${took.slice(0, 5).map(t => t.toFixed(1)).join(', ')} ms`); check('no errors', errors.length === 0, errors.join('\n')); await close();
 }
 
+// Galaxy A0x, a Fold closed and open, a tablet, an Ultra, and the smallest there is.
+const SIZES = [[740, 360], [882, 344], [829, 690], [1280, 800], [915, 412], [640, 296]];
+/** What cannot be pressed where it is seen: too small, outside, or under something else. What scrolls is scrolled to first. */
+const lost = page => page.evaluate(() => {
+  const seen = e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.disabled, all = [...document.querySelectorAll('button')].filter(seen), bad = [], name = b => b.textContent.trim().slice(0, 24) || b.className || b.getAttribute('aria-label');
+  for (const b of all) {
+    b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const r = b.getBoundingClientRect(); if (r.width < 43.5 || r.height < 43.5) bad.push(`${name(b)} is ${Math.round(r.width)} × ${Math.round(r.height)}`);
+    if (r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) { bad.push(`${name(b)} is outside`); continue; }
+    for (const [x, y] of [[0.5, 0.5], [0.2, 0.5], [0.8, 0.5], [0.5, 0.2], [0.5, 0.8]]) { const hit = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y); if (!hit || !b.contains(hit)) { bad.push(`${name(b)} is under ${hit ? hit.className || hit.tagName : 'nothing'}`); break; } }
+  }
+  for (const e of document.querySelectorAll('.ui *')) if (getComputedStyle(e).overflowX !== 'visible' && e.querySelector('button') && e.scrollWidth > e.clientWidth + 1) bad.push(`${e.className} is ${e.scrollWidth - e.clientWidth} px too wide`);
+  return { bad, count: all.length };
+});
+/** On a high screen the player with the ball can run behind a button for a skip pass. Their name then lies under it, which costs nobody a press. */
+async function screens() {
+  // Four at a time, because the computer has no more.
+  const wanted = SIZES.flatMap(size => ['sevens', 'fifteens'].map(format => [size, format])); await Promise.all([0, 1, 2, 3].map(async () => {
+    for (let job = wanted.shift(); job; job = wanted.shift()) {
+      const [[width, height], format] = job, { page, errors, go, close } = await phone(A15, { size: { width, height, phone: width }, kept: { format } }), found = [], name = `${width} × ${height}, ${format}`; await looking(page); await go(STILL);
+      const see = async screen => { const { bad, count } = await lost(page); if (count < 2) found.push(`${screen}: only ${count} buttons`); found.push(...bad.map(b => `${screen}: ${b}`)); };
+      await see('start'); await page.click('text=Settings'); await see('settings'); await page.click('.ball'); await page.click('.ball'); if ((await page.evaluate(() => window.__tl27.screen)) !== 'lineup') found.push('no team sheet'); await see('team sheet'); await page.click('.ball'); await page.evaluate(() => window.__tl27.advance(2));
+      const over = await page.evaluate(() => { const all = new Set(); let looks = 0; for (let i = 0; i < 400; i++) { window.__tl27.advance(12); if (window.__tl27.screen !== 'match') break; looks++; for (const o of window.look().overlaps) all.add(o); } return { all: [...all], looks }; }); const real = over.all.filter(o => !/^plate on skip/.test(o)); if (over.looks < 200) found.push(`only ${over.looks} looks at the match`); found.push(...real.map(o => `match: ${o}`));
+      await page.evaluate(() => window.__tl27.back()); await see('pause'); await page.click('text=Reserves'); await see('reserves'); check(`${name}: all of it can be seen and pressed`, found.length === 0, found.join('; ')); check(`${name}: no errors`, errors.length === 0, errors.join('\n')); await close();
+    }
+  }));
+}
+
 (async () => {
-  for (const [name, run] of Object.entries({ start, heat, stall, pause, strain })) if (wants(name)) await run();
+  for (const [name, run] of Object.entries({ start, heat, stall, pause, strain, screens })) if (wants(name)) await run();
   finish();
 })().catch(e => { console.error(e); process.exit(1); });

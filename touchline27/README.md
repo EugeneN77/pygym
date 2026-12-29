@@ -88,7 +88,7 @@ A win is worth 4 points, a draw 2, losing by 7 or fewer 1, and four tries 1. In 
 
 ### What is left out
 
-There are no cards, no advantage, no mauls and no substitutes.
+There are no cards, no advantage and no mauls.
 
 Swipe Back from the right edge. A strip along the left edge belongs to the stick.
 
@@ -97,12 +97,19 @@ Swipe Back from the right edge. A strip along the left edge belongs to the stick
 | Setting | Choices |
 | --- | --- |
 | View | TV or Drone |
-| Graphics | Performance, Balanced or High. The first start picks High on the fastest phones and Balanced on others |
+| Graphics | Auto, Low, Medium or High. Auto picks what suits the phone, and the line below says what that is. The pause has this choice as well |
+| Frames | Auto, 30 or 60 pictures a second, never more. 30 draws half as much |
 | Sound | Crowd, whistle, tackles and kicks |
 | Vibration | A tap on tackles and kicks |
-| Phone test | Measures how fast the phone draws the game |
+| Phone test | Measures how fast the phone draws the game, and how warm it gets |
 
 The game remembers all of this. A match is not kept when the app closes.
+
+### If a phone gets warm
+
+Graphics **Low** with **30** frames keeps a phone coolest. The game also looks after itself: every ten seconds it asks Android how warm the phone is. Then it draws a softer picture, and on a hot phone only 30 a second, until the phone has cooled down. The pause says so when that happens. A phone that is too slow for its graphics gets 30 pictures a second first, and the next lower graphics after the match. Choosing Auto again starts that afresh.
+
+Menus are drawn 30 times a second and a paused match twice, and the screen may go to sleep there.
 
 ## The phone test
 
@@ -111,7 +118,7 @@ It is under Settings.
 | Button | What it does |
 | --- | --- |
 | **Run test** | Eight scenes, about 4 minutes, two of them a minute of a real match, one with 14 players and one with 30. Unplug the phone, lay it down and leave it alone |
-| **Long test** | A whole match of 14 minutes between two computer teams, to see whether the phone slows down as it warms up |
+| **Long test** | A whole match of 14 minutes between two computer teams, with the graphics and frames from the settings. The report says how warm the battery was before and after |
 | **Look around** | Pick the camera, weather and quality, and slow the players down |
 | **Last results** | Opens the last report again, also after a restart |
 | **Copy results** | Copies the full report, to paste into a message |
@@ -128,10 +135,12 @@ On a Galaxy S24 Ultra, first pick **QHD+** under Settings → Display → Screen
 
 | Preset | Fps | Slowest | Meant for |
 | --- | --- | --- | --- |
-| Performance | 30 | 30 | Older phones |
-| Balanced | 60 | 45 | Mid-range phones |
+| Low | 30 | 30 | Entry phones |
+| Medium | 60 | 45 | Mid-range phones, and top phones of some years ago |
 | High | 60 | 50 | Galaxy S24 Ultra |
 | Max | no target | no target | High at full screen sharpness, to see what is left over |
+
+Where the Long test asked for only 30 pictures a second, 30 with the slowest at 25 is a pass.
 
 **Not valid** means that the phone could not draw part of the picture. The numbers then say nothing, and the report says what was refused.
 
@@ -139,7 +148,16 @@ The report leaves out script memory, because the browser gives a page only a sta
 
 ## Which phones
 
-Android 8 or newer, with an up-to-date Android System WebView. The reference phone is the Galaxy S24 Ultra.
+Android 8 or newer, with an up-to-date Android System WebView. The reference phone is the Galaxy S24 Ultra. On Auto, Samsung phones begin like this:
+
+| Phones | Graphics | Frames |
+| --- | --- | --- |
+| Galaxy S23, S24, S25, Z Fold5, Tab S9 | High | 60 |
+| Galaxy S10, S20, S21, S22, Note 20 | Medium | 60 |
+| Galaxy A33 to A36, A52s, A53 to A56, A73, and everything the game does not know | Medium | 30 |
+| Galaxy A0x, A1x, A2x, A50 to A52, S8, S9, and any phone with 3 GB of memory or less | Low | 30 |
+
+The graphics chip decides, not the name of the phone, so a neighbour of these may differ. Screens from the smallest phone to tablets, and a Fold open or closed, are checked.
 
 ## What only a phone can tell
 
@@ -147,7 +165,8 @@ Android 8 or newer, with an up-to-date Android System WebView. The reference pho
 - How the touch controls feel: the delay, the reach of the buttons, and the strip along the left edge.
 - Vibration, and how the sound mix comes across on small speakers.
 - Pausing for a call, the notification shade and the app switcher.
-- Balanced and Performance on a mid-range phone.
+- How warm it gets. What the game does about heat is tested with made-up temperatures. The **Long test** on a warm phone, with **Copy results**, shows whether that is enough.
+- Low and Medium on the phones they are meant for.
 - The Android part is checked by its build, by Android's lint, and by `check-apk.sh`.
 
 ## Building
