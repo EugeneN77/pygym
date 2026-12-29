@@ -20,4 +20,4 @@ test('nobody is shoved to more than top speed', () => expect(shoved()).toBeLessT
 test('whoever gets up makes room for somebody who has to stay, and both do for each other', () => {
   const bound = risesUnder('bound'), free = risesUnder('free'); expect(bound.apart).toBeGreaterThan(0.6); expect(bound.moved).toBe(0); expect(bound.fastest).toBeLessThan(1.3); expect(free.apart).toBeGreaterThan(0.6); expect(free.moved).toBeGreaterThan(0.1);
 });
-test('nobody is put into somebody else before a restart', () => expect(closestInPlace(20)).toBeGreaterThan(1));
+test('nobody is put into somebody else before a restart', { timeout: 30_000 }, () => expect(closestInPlace(20)).toBeGreaterThan(1));

@@ -56,8 +56,8 @@ This is several projects. Each stage ends with an installable APK and short vide
 | **0 · Phone test** | An APK with 30 animated players running under full lighting, an fps readout, and a button that copies the results. | The owner has run it and the budgets in section 8 are confirmed or lowered. |
 | **1 · Sevens match** | South Africa v New Zealand, complete from kick-off to full time. New players, animation, stadium, weather, touch controls, effects sounds. | Section 10 passes for Sevens. |
 | **2 · Fifteens** | 30 players, scrums, lineouts, penalties, drop goals, 50:22. | Section 10 passes for Fifteens. |
-| **3 · Full game** | 114 teams, ratings, four difficulty levels, tutorial, four tournaments, saves. | All v4 features are present. |
-| **4 · Broadcast** | Commentary, crowd that reacts, replays of tries, polish. | Final release. |
+| **3 · Full game** | 114 countries with ratings, twelve tournaments, saves. The tutorial and choosing the goal kicker moved to stage 4. | The checks of its plan pass. |
+| **4 · Broadcast** | Tutorial, choice of goal kicker, commentary, crowd that reacts, replays of tries, polish. | Final release. |
 
 **Stage 0 is kept, not thrown away.** It uses the real player mesh, renderer and CMU running loops that stage 1 builds on.
 
@@ -365,7 +365,7 @@ Changed on 29 December 2026 at the owner's request: every country with its playe
 - **Kits never clash:** the user's side wears its home kit. The other side changes when the two shirts are too alike.
 - **Strength** shifts the ratings that belong to a shirt number. South Africa and New Zealand keep the ratings of stage 2. The level of difficulty still counts.
 - **Names:** the app has 15 real names for every country. They come from the owner's 75 team sheets of 2026 and, for the other 39, from the newest sheet or squad that could be found. The names stay out of this repository. A build without them shows position names.
-- **Tournaments**, each with a save of its own for each format. The user plays their own fixtures, and the rest is worked out from the strengths.
+- **Tournaments**, each with a save of its own for each format. The user plays their own fixtures, and the rest is worked out from the strengths. Match length and level are chosen before the first match and stay the same to the end. A match that is left, or that was on when the app closed, is played again from its start.
 
 | Here | Stands for | Teams | Structure |
 | --- | --- | --- | --- |

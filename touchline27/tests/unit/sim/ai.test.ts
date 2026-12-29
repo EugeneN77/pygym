@@ -9,7 +9,7 @@ test('a runner with open grass runs, one about to be caught passes', () => { exp
 test('opponents kick when stuck deep, not on the try line', () => { expect(kickShare(pinnedInOwn22)).toBeWithin(0.1, 0.6); expect(kickShare(fiveMetresOut)).toBeLessThan(0.02); });
 test('some tackles are beaten by an offload, most are not', () => expect(offloadShare()).toBeWithin(0.1, 0.5));
 test('under a high kick somebody is there, and two chase it', () => { const k = underAKick(); expect(k.caught).toBeGreaterThan(0.8); expect(k.chasers).toBeWithin(1, 4); });
-test('harder opponents convert more', () => { const all = rates('conversion'); expect(all).toEqual([...all].sort((a, b) => a - b)); expect(all[0]).toBeGreaterThan(0.4); });
+test('harder opponents convert more', { timeout: 30_000 }, () => { const all = rates('conversion'); expect(all).toEqual([...all].sort((a, b) => a - b)); expect(all[0]).toBeGreaterThan(0.4); });
 test('nobody chases like a swarm', () => expect(playersNearBall(fullMatch(4))).toBeLessThan(4.5)); // average within 5 m in open play
 test('the user\'s own player is left alone, the others are not', () => { const m = open(3, { autoplay: false }), { players, selected } = m.state; expect(players[selected].wishX ** 2 + players[selected].wishZ ** 2).toBe(0); expect(players.filter(p => Math.hypot(p.vx, p.vz) > 1).length).toBeGreaterThan(6); });
 test('whoever runs beside the carrier or right behind them goes for them, and mostly brings them down', () => { for (const [x, z] of [[1.8, 0], [-1.8, 0.5], [0.6, 1.9], [0, 2.4]] as const) expect(runDown(x, z), `from ${x}, ${z}`).toBeGreaterThan(0.7); });

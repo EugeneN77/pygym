@@ -37,7 +37,7 @@ async function sounds() {
 async function inTheGame() {
   const taps = []; const { page, errors, go, close } = await open({ width: 891, height: 411, before: async p => {
     await p.exposeFunction('tapped', k => { taps.push(k); });
-    await p.addInitScript(() => { window.tl27Touch = { feel: k => window.tapped(k) }; window.hiddenNow = false; Object.defineProperty(document, 'hidden', { get: () => window.hiddenNow }); window.setHidden = v => { window.hiddenNow = v; document.dispatchEvent(new Event('visibilitychange')); }; localStorage.tl27 ??= JSON.stringify({ minutes: 1, quality: 'performance' }); });
+    await p.addInitScript(() => { window.tl27Touch = { feel: k => window.tapped(k) }; window.hiddenNow = false; Object.defineProperty(document, 'hidden', { get: () => window.hiddenNow }); window.setHidden = v => { window.hiddenNow = v; document.dispatchEvent(new Event('visibilitychange')); }; localStorage.tl27 ??= JSON.stringify({ minutes: 2, quality: 'performance' }); });
   } });
   const playing = () => page.evaluate(() => window.__tl27.mixer.playing);
   await go('?still=1&auto=1&seed=1&pixels=40000'); const silent = want => page.waitForFunction(w => window.__tl27.mixer?.silent === w, want, { timeout: 60_000 }).then(() => true, () => false), advance = k => page.evaluate(k => window.__tl27.advance(k), k);
