@@ -1,12 +1,11 @@
 /** The start screen and the settings, over the stadium in which the next match waits. */
 import { PRESET_NAMES } from '../bench/report';
 import { CHOICES, lengthOf, type Settings } from '../save/store';
-import { ball, choice, flag, onOff } from './parts';
+import { ball, choice, onOff, side } from './parts';
 import { button, el, type Child } from './theme';
-import { country } from '../config/nations';
 import { FORMATS, LEVELS, WEATHERS } from './words';
 
-export interface StartHandlers { change(to: Partial<Settings>): void; play(): void; settings(): void; credits(): void; phoneTest(): void; home(): void }
+export interface StartHandlers { change(to: Partial<Settings>): void; /** Another country for one of the sides. */ pick(side: 'nation' | 'against'): void; cups(): void; play(): void; settings(): void; credits(): void; phoneTest(): void; home(): void }
 
 export function startScreen(now: Settings, warning: string, on: StartHandlers): Child[] {
   const chosen = { ...now };
@@ -17,13 +16,13 @@ export function startScreen(now: Settings, warning: string, on: StartHandlers): 
     el('div', 'side',
       el('h1', 'name', 'Touchline Rugby 27'),
       el('div', 'menu',
+        el('div', 'versus', side('You', now.nation, () => on.pick('nation')), side('They', now.against, () => on.pick('against'))),
         choice('Match', CHOICES.format, f => FORMATS[f], now.format, format => { chosen.format = format; on.change({ format }); const fresh = length(); minutes.replaceWith(fresh); minutes = fresh; }),
-        choice('Play as', CHOICES.nation, code => el('span', 'nation', flag(code), country(code).name), now.nation, nation => on.change({ nation }), 'choice sides'),
         minutes,
         choice('Level', CHOICES.difficulty, d => LEVELS[d], now.difficulty, difficulty => on.change({ difficulty })),
         choice('Kick-off', CHOICES.userKicks, mine => (mine ? 'You' : 'They'), now.userKicks, userKicks => on.change({ userKicks })),
         choice('Weather', CHOICES.weather, w => WEATHERS[w], now.weather, weather => on.change({ weather })))),
-    el('div', 'corner', button('Settings', '', on.settings), button('Credits', '', on.credits)),
+    el('div', 'corner', button('Settings', '', on.settings), button('Credits', '', on.credits), button('Tournaments', '', on.cups)),
     ...(warning ? [el('p', 'warning', warning)] : []), ball('Play', on.play),
   ];
 }

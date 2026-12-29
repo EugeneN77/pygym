@@ -22,6 +22,8 @@ export interface MatchPicture extends Picture {
   readonly view: MatchView; readonly camera: MatchCamera; readonly director: Director; readonly animator: Animator; readonly markers: Markers; readonly wear: Wear;
   /** Before the match the camera goes round one of the user's players instead, and nothing is marked on the turf. */
   home: boolean;
+  /** They make room for something on their right. */
+  beside: boolean;
   /** Puts the last frame on screen. */
   draw(): void;
 }
@@ -36,13 +38,13 @@ export function createMatchPicture(view: MatchView, assets: Assets, falls: Falls
   const { wear: turf } = view.pitch, wear = createWear(looks.length, { wet: LIGHT[weather].wet, turf }); if (from) { wear.amounts.set(from.wear.amounts); if (from.view !== view) turf.copy(from.view.pitch.wear); } else turf.clear();
   view.players.setWear(wear.amounts); let worn = wear.version;
   return {
-    view, camera, director, animator, markers, wear, home: false,
+    view, camera, director, animator, markers, wear, home: false, beside: false,
     frame(match, was, blend, dt, events) {
       const { state } = match, { hold } = state; sharp.fill(0); sharp[state.selected] = 1; if (director.holder >= 0) sharp[director.holder] = 2;
       if (hold) { sharp[hold.carrier] = 2; sharp[hold.tackler] = 2; if (hold.second >= 0) sharp[hold.second] = 1; }
       for (let i = 0; i < sharp.length; i++) view.setPriority(i, sharp[i]);
       camera.update(state, events, dt); stands.update(state, events, dt);
-      if (this.home) { clock += dt; const { x, z } = state.players[state.selected]; homeShot(before, clock, x, z); view.follow(before); } else view.follow(camera);
+      if (this.home) { clock += dt; const { x, z } = state.players[state.selected]; homeShot(before, clock, x, z, this.beside); view.follow(before); } else view.follow(camera);
       director.drawn.set(view.choose(director.agents)); director.update(match, was, blend, dt, events);
       wear.update(match, animator, events, dt); if (worn !== wear.version) { worn = wear.version; view.players.setWear(wear.amounts); }
       ball.place(director.ball, director.ball.subarray(3)); tee.update(state, events); view.present(dt, animator); if (this.home) markers.hide(); else markers.update(match, director.agents);

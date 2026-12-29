@@ -35,7 +35,7 @@ export function createPlay(ground: Ground, assets: Assets, falls: Falls, root: H
   // The controls lie on top of the display.
   const hud = createHud(root), controls = createInput(root); let begun = false;
   const see = (g: Ground, from?: MatchPicture): Picture & { real: MatchPicture } => {
-    const real = createMatchPicture(g.view, assets, falls, setup, g.weather, from); real.home = !begun;
+    const real = createMatchPicture(g.view, assets, falls, setup, g.weather, from); real.home = !begun; real.beside = from?.beside ?? false;
     return {
       real, dispose() { real.dispose(); },
       frame(match, before, blend, dt, events) { real.frame(match, before, blend, dt, events); hud.update(match, real.view.camera, events, real.director.agents); controls.show(match.buttons()); hear?.(match, events, real.view.camera); },

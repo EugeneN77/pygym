@@ -8,6 +8,8 @@ export interface CupPlan {
   /** How it goes, in a few words. */
   readonly about: string;
   readonly formats: readonly Format[]; readonly groups: readonly (readonly Nation[])[];
+  /** What the groups are called, if they are not pools. */
+  readonly names?: readonly string[];
   /** Who meets whom at first: everybody in their own group once or twice, everybody in the other group, or nobody. */
   readonly play: 'group' | 'twice' | 'across' | 'none';
   /** What decides it: one table, finals between those in the same place of the two tables, or a knockout. */
@@ -30,7 +32,7 @@ export const CUPS: Readonly<Record<CupId, CupPlan>> = Object.freeze({
   }),
   crownvale: plan({ id: 'crownvale', name: 'Crownvale Shield', about: 'Six teams, all against all. Win every match for 3 extra points', groups: [NORTH], play: 'group', then: 'table', slam: 3 }),
   crosswind: plan({ id: 'crosswind', name: 'Crosswind Series', about: 'Four southern teams, home and away', groups: [['RSA', 'NZL', 'ARG', 'AUS']], play: 'twice', then: 'table', tryBonus: 'threeMore' }),
-  meridian: plan({ id: 'meridian', name: 'Meridian Twelve', about: 'North against south, then a final for every place', groups: [NORTH, ['RSA', 'NZL', 'ARG', 'AUS', 'FIJ', 'JPN']], play: 'across', then: 'places' }),
+  meridian: plan({ id: 'meridian', name: 'Meridian Twelve', about: 'North against south, then a final for every place', groups: [NORTH, ['RSA', 'NZL', 'ARG', 'AUS', 'FIJ', 'JPN']], names: ['North', 'South'], play: 'across', then: 'places' }),
   equator: plan({ id: 'equator', name: 'Equator Twelve', about: 'Two groups of six play each other, for one table', groups: [['CAN', 'CHI', 'SAM', 'TGA', 'URU', 'USA'], ['GEO', 'HKG', 'POR', 'ROU', 'ESP', 'ZIM']], play: 'across', then: 'table' }),
   coral: plan({ id: 'coral', name: 'Coral Seas Cup', about: 'Six teams of the Pacific in two pools, then semi-finals', groups: [['FIJ', 'SAM', 'TGA'], ['JPN', 'USA', 'CAN']], play: 'group', then: 'knockout', through: { each: 2, best: 0 } }),
   amber: plan({ id: 'amber', name: 'Amber Road Cup', about: 'Eight teams of Europe in two pools, then semi-finals', groups: [['GEO', 'ESP', 'NED', 'SUI'], ['POR', 'ROU', 'BEL', 'GER']], play: 'group', then: 'knockout', through: { each: 2, best: 0 } }),
@@ -43,7 +45,6 @@ export const CUPS: Readonly<Record<CupId, CupPlan>> = Object.freeze({
     legs: ['Sandgate', 'Table Cape', 'Kauri Bay', 'Palm Quay', 'Jade Harbour', 'Old Dock'],
   }),
 });
-export const isCup = (id: unknown): id is CupId => typeof id === 'string' && Object.hasOwn(CUPS, id);
 
 /** Points for first to eighth place in one city of a tour. */
 export const TOUR_POINTS = [20, 18, 16, 14, 12, 10, 8, 6] as const;

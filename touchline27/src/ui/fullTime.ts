@@ -13,7 +13,7 @@ const ROWS: readonly Row[] = [['tries', 'Tries'], ['conversions', 'Conversions']
 const GOALS: readonly Row[] = [['penalties', 'Penalty goals'], ['dropGoals', 'Drop goals']];
 export const statRows = ({ state }: Pick<Match, 'state'>): readonly Row[] => lawsOf(state).full ? [...ROWS.slice(0, 2), ...GOALS, ...ROWS.slice(2)] : ROWS;
 
-export function fullTimeScreen(match: Match, on: { again(): void; home(): void }): Child[] {
+export function fullTimeScreen(match: Match, on: { /** What comes next, by its name. */ next: string; onward(): void; home?(): void }): Child[] {
   const { setup, state: { score, stats } } = match, codes = [setup.nation, opponentOf(setup)], [mine, theirs] = score, won = mine === theirs ? 'A draw' : `${country(codes[mine > theirs ? 0 : 1]).name} won`;
   return [
     el('div', 'side',
@@ -25,6 +25,6 @@ export function fullTimeScreen(match: Match, on: { again(): void; home(): void }
           const [a, b] = stats[key], spot = el('i'); spot.style.left = `${a + b ? a / (a + b) * 100 : 50}%`;
           const row = el('div', 'stat', el('span', 'label', name), el('b', '', String(a)), el('div', 'way', spot), el('b', '', String(b))); row.dataset.stat = key; return row;
         }))),
-    el('div', 'corner', button('Home', '', on.home)), ball('Play again', on.again),
+    ...(on.home ? [el('div', 'corner', button('Home', '', on.home))] : []), ball(on.next, on.onward),
   ];
 }

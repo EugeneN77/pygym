@@ -24,9 +24,9 @@ export interface Cup {
   readonly results: Result[];
   champion: Nation | null;
 }
-const NAMES: Readonly<Record<number, string>> = { 8: 'Round of 16', 4: 'Quarter-finals', 2: 'Semi-finals', 1: 'Finals' }, PLACES = ['Final', 'Bronze match', '5th place', '7th place', '9th place', '11th place'];
+export const NAMES: Readonly<Record<number, string>> = { 8: 'Round of 16', 4: 'Quarter-finals', 2: 'Semi-finals', 1: 'Finals' }, PLACES = ['Final', 'Bronze match', '5th place', '7th place', '9th place', '11th place'];
 const turned = ({ points, tries, won }: Result): Result => ({ points: [points[1], points[0]], tries: [tries[1], tries[0]], won: won === null ? null : won ? 0 : 1 });
-const winner = ({ a, b, result }: Fixture): Nation => (result!.won ? b : a), loser = ({ a, b, result }: Fixture): Nation => (result!.won ? a : b);
+export const winner = ({ a, b, result }: Fixture): Nation => (result!.won ? b : a), loser = ({ a, b, result }: Fixture): Nation => (result!.won ? a : b);
 
 export function createCup(setup: CupSetup): Cup {
   const plan = CUPS[setup.id], cup: Cup = { plan, setup, groups: [], rounds: [], at: 0, leg: 0, results: [], champion: null };
@@ -92,7 +92,7 @@ export function record(cup: Cup, result: Result): void {
 /** Points on a tour, and how many cities a team has won. */
 export interface Overall { nation: Nation; points: number; wins: number }
 /** First to last in a city that is over, or null if it is not. */
-function order(cup: Cup, leg: number): Nation[] | null {
+export function order(cup: Cup, leg: number): Nation[] | null {
   const finals = cup.rounds.find(r => r.leg === leg && r.name === NAMES[1]); if (!finals || finals.fixtures.some(f => !f.result)) return null;
   const [bronze, final] = finals.fixtures, four = [winner(final), loser(final), winner(bronze), loser(bronze)], tables = cup.groups[leg].map((_, g) => tableOf(cup, g, leg));
   return [...four, ...[2, 3].flatMap(n => tables.map(t => t[n]).sort(byRow)).map(r => r.nation)];
