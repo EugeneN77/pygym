@@ -1,5 +1,5 @@
 // Records out/match.mp4 (match camera, 8 s) and out/stride.mp4 (jog to run from the side, at a quarter of the speed).
-// node tests/browser/clip.cjs game [seconds] [seed] [from second] [pictures a second] [weather] [format] films the app itself, with its display, while the computer plays both sides.
+// node tests/browser/clip.cjs game [seconds] [seed] [from second] [pictures a second] [weather] [format] [us them] films the app itself, with its display, while the computer plays both sides.
 // With --set movement: the four films of src/dev/films.ts, for judging how players move.
 // Several browsers share the work. Each steps through the whole scene but draws only its own part.
 // Usage: node tests/browser/clip.cjs [match|stride] [seconds], node tests/browser/clip.cjs play [seconds] [seed] [from second] for a real match, or node tests/browser/clip.cjs --set movement [film]
@@ -23,12 +23,12 @@ const names = movement ? [third].filter(Boolean).concat(third ? [] : Object.keys
 
 /** The app as it is on a phone, and one match in it, a minute of Sevens or five of Fifteens. Its steps are fixed, so every browser sees the same match. */
 const GAME = { width: 891, height: 411, phone: 1782 };
-async function game([seconds = 8, seed = 3, from = 0, fps = 60, weather = 'floodlit', format = 'sevens']) {
+async function game([seconds = 8, seed = 3, from = 0, fps = 60, weather = 'floodlit', format = 'sevens', us, them]) {
   const folder = join(out, 'frames-game'), total = Math.round(seconds * fps), each = 60 / fps, part = Math.ceil(total / WORKERS);
   rmSync(folder, { recursive: true, force: true }); mkdirSync(folder, { recursive: true });
   const problems = await Promise.all(Array.from({ length: WORKERS }, async (_, w) => {
     const { page, errors, go, close } = await open(GAME);
-    await page.addInitScript(keep => { localStorage.tl27 = keep; }, JSON.stringify({ format, minutes: 1, minutesXV: 5, weather, quality: 'high' }));
+    await page.addInitScript(keep => { localStorage.tl27 = keep; }, JSON.stringify({ format, minutes: 1, minutesXV: 5, weather, quality: 'high', ...(us ? { nation: us, against: them } : {}) }));
     await go(`?still=1&auto=1&seed=${seed}`); await page.waitForFunction(() => window.__tl27.settled(), null, { timeout: 60_000 }); await page.click('.ball');
     await page.evaluate(n => window.__tl27.advance(n), Math.round(from * 60) + w * part * each);
     for (let i = w * part; i < Math.min(total, (w + 1) * part); i++) {

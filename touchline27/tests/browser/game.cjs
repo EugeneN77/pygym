@@ -10,6 +10,8 @@ const settled = page => page.evaluate(() => { while (!window.__tl27.settled()) w
 const setupOf = page => page.evaluate(() => { const { setup } = window.__tl27.play.session.match, { weather, quality } = window.__tl27.play.ground, { nation, minutes, difficulty, userKicks } = setup; return { nation, minutes, difficulty, userKicks, weather, quality }; });
 /** Moves the match on until this is true. */
 const until = (page, wanted, most = 40000) => page.evaluate(({ wanted, most }) => { const { advance } = window.__tl27, is = new Function('m', 's', `return ${wanted}`); for (let i = 0; i < most; i++) { const m = window.__tl27.play.session.match; if (is(m, m.state)) return true; advance(1); } return false; }, { wanted, most });
+/** Picks a country for the user's side. */
+const playAs = async (page, name) => { await page.click('.versus .us'); await page.locator('.teams button', { hasText: name }).click(); };
 const canHide = page => page.addInitScript(() => {
   window.hiddenNow = false; Object.defineProperty(document, 'hidden', { get: () => window.hiddenNow });
   window.setHidden = v => { window.hiddenNow = v; document.dispatchEvent(new Event('visibilitychange')); };
@@ -28,11 +30,11 @@ async function screens() {
     check(`${format}: every button is big enough for a thumb, on the board and on the screen`, small.length === 0, small.join());
     const lengths = await page.locator('.choice', { hasText: 'Minutes' }).locator('button').allTextContents(); check(`${format} has its own lengths`, lengths.join() === (format === 'Sevens' ? '1,2,3,5,14' : '1,2,3,5,10,20,40,80'), lengths.join());
   }
-  const alone = await things(page); for (const label of ['3', 'Easy', 'New Zealand', 'South Africa']) await page.locator('.options button', { hasText: new RegExp(`^${label}$`) }).click(); check('choosing leaves nothing behind in the stadium', (await things(page)) === alone, `${alone}, then ${await things(page)}`);
-  for (const label of ['New Zealand', '5', 'Hard', 'They', 'Rain']) await page.locator('.options button', { hasText: new RegExp(`^${label}$`) }).click();
+  const alone = await things(page); for (const label of ['3', 'Easy']) await page.locator('.options button', { hasText: new RegExp(`^${label}$`) }).click(); for (const name of ['New Zealand', 'South Africa']) await playAs(page, name); check('choosing leaves nothing behind in the stadium', (await things(page)) === alone, `${alone}, then ${await things(page)}`);
+  await playAs(page, 'New Zealand'); for (const label of ['5', 'Hard', 'They', 'Rain']) await page.locator('.options button', { hasText: new RegExp(`^${label}$`) }).click();
   await page.click('text=Settings'); await page.click('text=Performance'); await page.locator('.choice', { hasText: 'Sound' }).getByText('Off').click(); await page.click('text=Done');
   const WANTED = { nation: 'NZL', minutes: 5, difficulty: 'hard', userKicks: false, weather: 'rain', quality: 'performance' }, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  await go('?still=1&auto=1&seed=3&pixels=60000'); const kept = await page.evaluate(() => [...document.querySelectorAll('[aria-checked=true]')].map(b => b.textContent).join()); check('choices survive a reload', kept === 'Sevens,New Zealand,5,Hard,They,Rain', kept);
+  await go('?still=1&auto=1&seed=3&pixels=60000'); const kept = await page.evaluate(() => [...document.querySelectorAll('.versus button, [aria-checked=true]')].map(b => b.textContent).join()); check('choices survive a reload', kept === 'YouNew Zealand,TheySouth Africa,Sevens,5,Hard,They,Rain', kept);
   await page.click('text=Settings'); check('settings too', (await page.evaluate(() => [...document.querySelectorAll('[aria-checked=true]')].map(b => b.textContent).join())) === 'Performance,Off,On'); check('Back leaves the settings', (await back(page)) && (await screenOf(page)) === 'start');
   await page.click('text=Credits'); await page.waitForFunction(() => /NSF EIA-0196217/.test(document.querySelector('.text')?.textContent), null, { timeout: 5000 }); const credits = await page.textContent('.text');
   check('credits carry the licences that must travel with the app', ['three.js authors', 'Permission is hereby granted', 'The Barlow Project Authors', 'SIL OPEN FONT LICENSE', 'Ian Mason, Sebastian Starke and Taku Komura', 'https://doi.org/10.1145/3522618', 'CC BY 4.0', 'cut into loops and retargeted', 'Dimforge', 'Apache License', 'TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION', 'flag-icons'].every(t => credits.toLowerCase().includes(t.toLowerCase()))); check('Credits open, and Back leaves them', (await back(page)) && (await screenOf(page)) === 'start');

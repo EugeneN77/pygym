@@ -1,4 +1,6 @@
 /** The match from above, drawn as plain dots, to play and judge the rules without players or stadium. */
+import { isNation } from '../config/nations';
+import { opponentOf } from '../sim/squads';
 import { LAWS, type Format } from '../config/laws';
 import type { Difficulty } from '../config/skill';
 import { PITCH, POSTS } from '../config/rules';
@@ -14,13 +16,13 @@ const LEVELS: readonly Difficulty[] = ['easy', 'medium', 'hard', 'expert'];
 const OURS = '#3fa66b', THEIRS = '#e9ecef';
 
 /**
- * `?scene=board`, with `&level=easy|medium|hard|expert`, `&format=fifteens`, `&minutes=`, `&seed=`, `&nation=RSA|NZL`, `&speed=` and `&auto=1` (the computer plays both sides) or `&auto=bot`.
+ * `?scene=board`, with `&level=easy|medium|hard|expert`, `&format=fifteens`, `&minutes=`, `&seed=`, `&nation=` and `&against=` (any country, such as FRA), `&speed=` and `&auto=1` (the computer plays both sides) or `&auto=bot`.
  * Arrow keys or WASD run, Space, Q, E and F are the buttons, P holds still, Enter starts another match.
  */
 export async function boardScene(canvas: HTMLCanvasElement, query: URLSearchParams): Promise<void> {
   await document.fonts.load('700 20px Barlow');
-  const level = query.get('level') as Difficulty, format: Format = query.get('format') === 'fifteens' ? 'fifteens' : 'sevens', minutes = Number(query.get('minutes')), speed = Number(query.get('speed')) || 1, auto = query.get('auto');
-  const setup = (seed: number): MatchSetup => ({ format, seed, minutes: LAWS[format].minutes.includes(minutes) ? minutes : 2, difficulty: LEVELS.includes(level) ? level : 'medium', nation: query.get('nation') === 'NZL' ? 'NZL' : 'RSA', userKicks: seed % 2 === 0, autoplay: auto === '1' });
+  const level = query.get('level') as Difficulty, format: Format = query.get('format') === 'fifteens' ? 'fifteens' : 'sevens', minutes = Number(query.get('minutes')), speed = Number(query.get('speed')) || 1, auto = query.get('auto'), us = query.get('nation'), them = query.get('against');
+  const setup = (seed: number): MatchSetup => ({ format, seed, minutes: LAWS[format].minutes.includes(minutes) ? minutes : 2, difficulty: LEVELS.includes(level) ? level : 'medium', nation: isNation(us) ? us : 'RSA', ...(isNation(them) && them !== us ? { against: them } : {}), userKicks: seed % 2 === 0, autoplay: auto === '1' });
   const g = canvas.getContext('2d')!, down = new Set<string>(), news: { text: string; at: number }[] = [];
   let match = createMatch(setup(Number(query.get('seed')) || 1)), paused = false, last = 0, owed = 0;
 
@@ -93,7 +95,7 @@ function draw(canvas: HTMLCanvasElement, g: CanvasRenderingContext2D, match: Mat
 
   const text = (words: string, x: number, y: number, size: number, colour = '#f3f6f1'): void => { g.font = `700 ${size}px Barlow`; g.fillStyle = colour; g.fillText(words, x, y); };
   g.setTransform(ratio, 0, 0, ratio, (2 * PITCH.halfWidth + 5) * scale, 0); g.textAlign = 'left';
-  const clock = `${Math.floor(state.clock / 60)}:${String(Math.floor(state.clock % 60)).padStart(2, '0')}`, [us, them] = match.setup.nation === 'RSA' ? ['RSA', 'NZL'] : ['NZL', 'RSA'];
+  const clock = `${Math.floor(state.clock / 60)}:${String(Math.floor(state.clock % 60)).padStart(2, '0')}`, us = match.setup.nation, them = opponentOf(match.setup);
   text(`${us} ${state.score[0]}`, 0, 36, 28, OURS); text(`${them} ${state.score[1]}`, 0, 68, 28, THEIRS);
   text(`${clock}  half ${state.half}${state.lastPlay ? ', last play' : ''}`, 0, 104, 18); text(`${state.phase}, phase ${state.phaseCount}`, 0, 128, 18); text(match.setup.difficulty, 0, 152, 18, '#b9c6bd');
   const buttons = match.buttons(); let y = 200;

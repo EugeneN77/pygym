@@ -14,7 +14,7 @@ const SIZE: Record<string, number> = {
  *
  * WebGL cannot report memory, so every allocation is added up as it is made.
  */
-export function createStats(renderer: WebGLRenderer): { begin(): void; read(): FrameStats } {
+export function createStats(renderer: WebGLRenderer): { begin(): void; read(): FrameStats; /** How much lies in the phone's graphics memory. */ kept(): { textures: number; geometries: number } } {
   const gl = renderer.getContext() as WebGL2RenderingContext & Record<string, any>;
   const size = new Map(Object.entries(SIZE).map(([name, bytes]) => [gl[name] as number, bytes]));
   const owned = new Map<object, number>();
@@ -45,6 +45,7 @@ export function createStats(renderer: WebGLRenderer): { begin(): void; read(): F
   renderer.info.autoReset = false;
   return {
     begin: () => renderer.info.reset(),
+    kept: () => ({ textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries }),
     read: () => ({
       calls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
