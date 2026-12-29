@@ -6,7 +6,7 @@ import { meterOf } from '../../../src/sim/scoring';
 import { play, playUntil } from './drive';
 import { AUTO_XV, chosenBy1, crammed, holdingOn, leftAlone, offTheTee, penaltyAt, penaltyButtons, pressBoth, shotAtGoal, tapped, tappedTwice, timeIsUpAt, toTouch } from './driveXV';
 
-test('a defender on the ball before any support wins a penalty 45% of the time, and never once support is there', () => { expect(Math.abs(holdingOn({ support: false }) - 0.45)).toBeLessThan(0.06); expect(holdingOn({ support: true })).toBe(0); });
+test('a defender on the ball before any support wins a penalty 38% of the time, and never once support is there', () => { expect(Math.abs(holdingOn({ support: false }) - 0.38)).toBeLessThan(0.06); expect(holdingOn({ support: true })).toBe(0); });
 test('three buttons, Posts only within 55 m, and none of them in the first 0.45 s', () => expect([penaltyButtons({ far: 40 }), penaltyButtons({ far: 60 }), penaltyButtons({ far: 40, after: 0.2 })]).toEqual([['penaltyTap', 'penaltyTouch', 'penaltyPosts'], ['penaltyTap', 'penaltyTouch'], []]));
 test('two at once is one choice', () => { expect(pressBoth('left', 'right')).toHaveLength(1); expect(pressBoth('main', 'left')).toHaveLength(1); });
 test('after 30 s the game chooses: Posts within 40 m, else Touch', () => expect([leftAlone(35), leftAlone(50)]).toEqual(['shot', 'penaltyTouch']));

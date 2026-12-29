@@ -186,7 +186,7 @@ export const errors = defineConfig('errors', {
 /** Penalties in Fifteens. Seconds, metres, shares. */
 export const penalties = defineConfig('penalties', {
   /** Share of balls lost in a ruck to somebody who had their hands on it before any support came, that are penalties for holding on. */
-  holdingOn: 0.45,
+  holdingOn: 0.38,
   /** From the whistle until everybody is in place, and from then until a button counts. Then so long to choose. */
   pause: 1.6, settles: 0.45, time: 30,
   /** Posts is on offer within this distance of them. When nobody chooses, the game does so up to this distance. */

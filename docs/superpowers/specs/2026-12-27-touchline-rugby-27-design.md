@@ -61,7 +61,7 @@ This is several projects. Each stage ends with an installable APK and short vide
 
 **Stage 0 is kept, not thrown away.** It uses the real player mesh, renderer and CMU running loops that stage 1 builds on.
 
-**Stage 1 start screen:** choose South Africa or New Zealand, match length, difficulty, kick or receive, weather, graphics quality and sound. Choices are remembered. Squad, tutorial and tournament menus wait for stage 3. No referee is shown on the pitch.
+**Stage 1 start screen:** choose South Africa or New Zealand, match length, difficulty, kick or receive, weather, graphics quality and sound. Choices are remembered. Squad, tutorial and tournament menus wait for stage 3. A referee on the pitch, a TMO with replays, a drone view and skip passes came with version 0.5.0: see `2026-12-29-touchline-27-drone-skip-referee-tmo-design.md`.
 
 **Approval of this document covers stages 0 and 1 in full.** Sections marked *(stage 2)* and later fix the target, and are checked with the owner again before that stage starts.
 

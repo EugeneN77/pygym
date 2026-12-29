@@ -8,13 +8,14 @@ This is **stage 3** of four. A tutorial and commentary come later: the [design](
 
 Tap a flag to change your country or theirs. Pick Sevens or Fifteens, the length, the level, who kicks off and the weather, then tap **Play**. You always attack up the screen. The player with the lime ring is yours, and control moves to whoever has the ball or can get to it best.
 
-The left thumb steers: put it down anywhere on the left side of the screen. The right thumb has up to four buttons, which change with the situation:
+The left thumb steers: put it down anywhere on the left side of the screen. The right thumb has up to six buttons, which change with the situation:
 
 | When | Touch | Keyboard |
 | --- | --- | --- |
 | Run | Stick, further is faster | W A S D |
 | Kick off | Aim with the stick, **Kick off**. Pull back for a short one | A, D and Space |
 | You have the ball | **Pass left**, **Pass right** | Q, E |
+| The nearest one is covered | **Skip left**, **Skip right**: a long pass past the nearest to the next one | Z, C |
 | You are being tackled | **Offload left**, **Offload right**, before you go down | Q, E |
 | You want to kick | Tap **Kick** for a chip, hold it for a long one | Space |
 | A kick is coming down | Get into the ring, **Catch** | F |
@@ -26,9 +27,21 @@ The left thumb steers: put it down anywhere on the left side of the screen. The 
 | A kick at goal | **Shoot** while the marker is in the green | Space |
 | You are within reach of the posts, in Fifteens | **Drop goal**, then **Shoot** in the green | G |
 | The clock shows 0:00, you have the ball and pull the stick back | **Kick out** ends the half | Space |
+| You have seen enough of a TMO review | **Skip** goes straight to the decision | Space |
+| Television or drone | The icon with four rotors, next to Pause | V |
 | Pause | The icon, or Android's Back | Esc |
 
 A try is 5 points, a conversion 2, and a penalty goal or a drop goal 3. When the clock shows 0:00 the half goes on until the ball is dead.
+
+### Views
+
+**TV** follows play from behind your side. **Drone** hangs high above it, so that you see who is free and where the space is. Change it at any time with the icon next to Pause, or choose it under Settings. Kicks at goal, the referee and replays have cameras of their own.
+
+### Referee and TMO
+
+The referee, in yellow, runs with play and shows what is given: an arm out for the side that gets the ball, an arm up for a try.
+
+Now and then a decision goes to the TMO: a tackle that may have been high, a try with somebody underneath, and in Fifteens some penalties for holding on. The referee draws the box in the air. Then you see what happened once at half speed, and again from close up at a fifth of it, up to the moment that matters. The decision follows, and it agrees with what you saw: a high tackle has its arm round the neck. The clock stands still meanwhile. Every second or third short match of Sevens has a review, and ten minutes of Fifteens have about two. There are no cards.
 
 ### Fifteens
 
@@ -71,6 +84,7 @@ Swipe Back from the right edge. A strip along the left edge belongs to the stick
 
 | Setting | Choices |
 | --- | --- |
+| View | TV or Drone |
 | Graphics | Performance, Balanced or High. The first start picks High on the fastest phones and Balanced on others |
 | Sound | Crowd, whistle, tackles and kicks |
 | Vibration | A tap on tackles and kicks |
@@ -178,50 +192,52 @@ plays 200 matches between two equal sides and 600 short games with each of two p
 
 | 14 minutes, computer against computer | Result | Limit |
 | --- | --- | --- |
-| Points in total | 43.66 | 25.00 to 55.00 |
-| Tries, first side | 3.56 | 1.80 to 4.50 |
-| Tries, second side | 3.36 | 1.80 to 4.50 |
-| Decided games won by the first side | 52.9% | 40.0% to 60.0% |
-| Draws | 5.5% | 0.0% to 15.0% |
-| Phases a possession | 2.73 | 1.20 to 4.00 |
-| Passes a team in 2 minutes | 9.53 | 4.00 to 20.00 |
-| Conversions good | 65.3% | 45.0% to 80.0% |
-| Kicks in play a match | 9.56 | 1.00 to 20.00 |
-| Real time against playing time, longest | 1.25 | 1.00 to 4.00 |
-| Rucks kept | 77.0% | – |
-| Tackles made | 85.9% | – |
-| Offloads a match | 23.50 | – |
-| Interceptions a match | 1.68 | – |
-
-| 2 minutes against | Average wins | Points for and against | Stick up wins | Points for and against |
+| Points in total | 45.00 | 25.00 to 55.00 |
+| Tries, first side | 3.32 | 1.80 to 4.50 |
+| Tries, second side | 3.68 | 1.80 to 4.50 |
+| Decided games won by the first side | 44.2% | 40.0% to 60.0% |
+| Draws | 5.0% | 0.0% to 15.0% |
+| Phases a possession | 2.66 | 1.20 to 4.00 |
+| Passes a team in 2 minutes | 9.31 | 4.00 to 20.00 |
+| Conversions good | 65.2% | 45.0% to 80.0% |
+| Kicks in play a match | 9.77 | 1.00 to 20.00 |
+| Reviews in 2 minutes | 0.33 | 0.25 to 0.90 |
+| Real time against playing time, longest | 1.30 | 1.00 to 4.00 |
+| Rucks kept | 76.8% | – |
+| Tackles made | 86.0% | – |
+| Offloads a match | 23.38 | – |
+| Interceptions a match | 1.57 | – |
+|  |  | Limit |
+|  |  | Limit || 2 minutes against | Average wins | Points for and against | Stick up wins | Points for and against |
 | --- | --- | --- | --- | --- |
-| Easy | 94.9% | 16.3 to 3.3 | 75.1% | 10.5 to 3.6 |
-| Medium | 53.9% | 8.8 to 8.1 | 24.0% | 2.7 to 8.1 |
-| Hard | 32.8% | 6.1 to 10.3 | 11.3% | 1.5 to 9.9 |
-| Expert | 17.3% | 4.4 to 12.1 | 7.2% | 0.7 to 11.3 |
+| Easy | 95.3% | 16.2 to 3.2 | 75.9% | 10.4 to 3.5 |
+| Medium | 51.0% | 8.5 to 8.3 | 25.6% | 2.9 to 7.7 |
+| Hard | 31.9% | 6.2 to 10.1 | 12.1% | 1.5 to 9.7 |
+| Expert | 18.1% | 4.6 to 12.0 | 6.9% | 0.8 to 11.4 |
 
 `npm run season -- --format fifteens --matches 200` does the same for Fifteens and takes about five minutes. Its matches last 14 minutes, and what is counted in them is given as it would be in 80:
 
 | 80 minutes, computer against computer | Result | Limit |
 | --- | --- | --- |
-| Points in total | 59.51 | 35.00 to 75.00 |
-| Tries, first side | 3.23 | 2.00 to 6.00 |
-| Tries, second side | 2.94 | 2.00 to 6.00 |
-| Decided games won by the first side | 48.8% | 40.0% to 60.0% |
-| Draws | 16.0% | 0.0% to 25.0% |
-| Lineouts | 33.57 | 12.00 to 35.00 |
-| Scrums | 8.51 | 5.00 to 20.00 |
-| Penalties | 23.80 | 5.00 to 25.00 |
-| Kicks in play | 39.89 | 25.00 to 90.00 |
-| Rucks kept | 94.0% | 85.0% to 98.0% |
-| Conversions good | 81.5% | 55.0% to 90.0% |
-
-| 5 minutes against | Average wins | Points for and against | Stick up wins | Points for and against |
+| Points in total | 57.11 | 35.00 to 75.00 |
+| Tries, first side | 2.63 | 2.00 to 6.00 |
+| Tries, second side | 2.83 | 2.00 to 6.00 |
+| Decided games won by the first side | 47.3% | 40.0% to 60.0% |
+| Draws | 17.5% | 0.0% to 25.0% |
+| Lineouts | 33.60 | 12.00 to 35.00 |
+| Scrums | 14.66 | 5.00 to 20.00 |
+| Penalties in rucks | 18.31 | 5.00 to 25.00 |
+| Reviews in 10 minutes | 2.25 | 1.00 to 3.50 |
+| Kicks in play | 39.20 | 25.00 to 90.00 |
+| Rucks kept | 94.2% | 85.0% to 98.0% |
+| Conversions good | 81.7% | 55.0% to 90.0% |
+|  |  | Limit |
+|  |  | Limit || 5 minutes against | Average wins | Points for and against | Stick up wins | Points for and against |
 | --- | --- | --- | --- | --- |
-| Easy | 94.8% | 17.7 to 2.6 | 87.0% | 14.5 to 3.1 |
-| Medium | 46.3% | 5.9 to 6.7 | 32.5% | 3.8 to 6.4 |
-| Hard | 30.8% | 3.9 to 7.5 | 24.3% | 3.6 to 7.1 |
-| Expert | 15.8% | 2.4 to 8.7 | 14.0% | 1.9 to 7.3 |
+| Easy | 93.5% | 18.2 to 2.9 | 86.0% | 13.8 to 3.4 |
+| Medium | 50.7% | 6.8 to 6.4 | 41.0% | 5.1 to 6.0 |
+| Hard | 34.0% | 4.5 to 7.0 | 27.0% | 3.2 to 6.3 |
+| Expert | 13.3% | 2.1 to 8.9 | 17.0% | 2.0 to 7.3 |
 
 With a person playing, long matches end higher than these: the average player and the computer scored 166 to 216 points between them in four matches of 80 minutes on Medium.
 
