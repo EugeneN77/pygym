@@ -107,7 +107,7 @@ The game remembers all of this. A match is not kept when the app closes.
 
 ### If a phone gets warm
 
-Graphics **Low** with **30** frames keeps a phone coolest. The game also looks after itself: every ten seconds it asks Android how warm the phone is. Then it draws a softer picture, and on a hot phone only 30 a second, until the phone has cooled down. The pause says so when that happens. A phone that is too slow for its graphics gets 30 pictures a second first, and the next lower graphics after the match. Choosing Auto again starts that afresh.
+Graphics **Low** with **30** frames keeps a phone coolest. The game also looks after itself: every ten seconds it asks Android how warm the phone is. Then it draws a softer picture, and on a hot phone only 30 a second, until the phone has cooled down. The pause says so when that happens. A phone that is too slow for its graphics gets 30 pictures a second first, and the next lower graphics after the match. To start that afresh, pick another choice and then Auto again.
 
 Menus are drawn 30 times a second and a paused match twice, and the screen may go to sleep there.
 

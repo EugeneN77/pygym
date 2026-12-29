@@ -24,3 +24,10 @@ test('an hour of wavering round a line does not switch to and fro', () => {
   const all = over(new Cooling(), Array.from({ length: 360 }, (_, i) => ({ battery: 41 + 0.5 * Math.sin(i / 3) }))); expect(all.filter((v, i) => i > 0 && v !== all[i - 1]).length).toBeLessThanOrEqual(2);
 });
 test('it knows whether Android saves the battery', () => { const c = new Cooling(); c.push({ ...COOL, saver: true }, 10); expect([c.saver, c.warmth]).toEqual([true, 0]); c.push(COOL, 10); expect(c.saver).toBe(false); });
+test('a phone that gets hot at 60 and cools at 30 does not change every other minute', () => {
+  const c = new Cooling(), all: boolean[] = []; let battery = 40; for (let i = 0; i < 540; i++) { battery += c.warmth > 1 ? -0.25 : 0.25; c.push({ ...COOL, battery }, 10); all.push(c.warmth > 1); }
+  const turns = all.flatMap((v, i) => (i && v !== all[i - 1] ? [i] : [])); expect(turns.length).toBeLessThanOrEqual(14); expect(Math.max(...turns.slice(1).map((t, i) => t - turns[i])) * 10).toBeGreaterThanOrEqual(400);
+});
+test('a phone that got hot once and again an hour later is let go after a minute as before', () => {
+  const c = new Cooling(); over(c, [{ battery: 41 }, ...Array(400).fill({})]); expect(over(c, [{ battery: 41 }, ...Array(6).fill({})])).toEqual([2, 2, 2, 2, 2, 2, 1]);
+});

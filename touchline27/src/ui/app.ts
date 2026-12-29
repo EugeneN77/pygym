@@ -106,18 +106,21 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
   };
   const level = (): Quality => levelOf(settings, fit);
   const build = (): Ground => createGround(renderer, assets, { weather: settings.weather, quality: level(), players: bodiesIn('fifteens'), pixels: Number(query.get('pixels')) || undefined });
-  const renew = (): void => { scaler = new ResolutionScaler(FRAME_MS); adjust(); };
+  const renew = (): void => { scaler = new ResolutionScaler(FRAME_MS); tired = false; adjust(); };
 
   // --- How hard the phone has to work
-  const cooling = new Cooling(), memory = (navigator as { deviceMemory?: number }).deviceMemory;
+  const cooling = new Cooling(), memory = (navigator as { deviceMemory?: number }).deviceMemory, pacer = createPacer();
+  /** Too slow for 60 in this match, but warm as well. */
+  let tired = false;
   /** In a match, for the graphics that are on screen. */
-  const inMatch = (): Effort => effortOf(settings.fps, fit, ground.quality as Quality, cooling);
-  function adjust(): void { if (!ground) return; const wanted = inMatch(); effort = screen === 'match' ? wanted : { ...wanted, fps: 30 }; scaler.aim(1000 / effort.fps, effort.most); }
+  const inMatch = (): Effort => effortOf(settings.fps, tired ? { ...fit, fps: 30 } : fit, ground.quality as Quality, cooling);
+  function adjust(): void { if (!ground) return; const wanted = inMatch(); effort = screen === 'match' ? wanted : { ...wanted, fps: 30 }; scaler.aim(pacer.gap(effort.fps), effort.most); }
   let looked = -Infinity;
   const look = (now: number): void => { const reading = readHeat(); if (reading) { cooling.push(reading, (now - looked) / 1000); adjust(); } looked = now; };
-  /** Even the least sharp picture takes too long. Every phone is slow while it is hot, so that says nothing about this one. */
+  /** Even the least sharp picture takes too long. Every phone is slow while it is warm or saves its battery, so that counts for this match only. */
   const strained = (): void => {
-    scaler.rest(); const less = cooling.warmth > 1 ? null : weaker(fit, settings, { quality: ground.quality as Quality, fps: effort.fps }); if (!less) return;
+    scaler.rest(); if (cooling.warmth || cooling.saver) { if (settings.fps === 'auto' && effort.fps === 60) { tired = true; adjust(); } return; }
+    const less = weaker(fit, settings, { quality: ground.quality as Quality, fps: effort.fps }); if (!less) return;
     fit = less; if (settings.quality === 'auto') saveFit(phone.gpu, fit); adjust();
   };
   /** What the settings and the pause say about it. */
@@ -150,10 +153,10 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
     if (stale) { begins = true; return; }
     warning = ''; over = 0; renew(); screens.hide(); delete root.dataset.over; play.begin(); go('match');
   };
-  const again = (): void => { prepare(); begin(); };
+  const again = (): void => { prepare(); wanted(); if (stale) note(NOTE); begin(); };
   /** Pauses the match. One that is over cannot be paused, let alone played again: then its result is shown. */
   function hold(): void { if (screen !== 'match') return; if (over) { ended(); return; } play.session.pause(); play.controls.reset(); showPause(); }
-  function showPause(): void { go('paused'); screens.show('paused', ...pauseScreen(settings, cooling.warmth ? about() : '', { change, resume, reserves() { go('reserves'); screens.show('reserves', ...reservesScreen(play.session.match, { resume, back: showPause })); }, restart: again, exit: leave })); }
+  function showPause(): void { begins = false; go('paused'); screens.show('paused', ...pauseScreen(settings, cooling.warmth ? about() : '', { change, resume, reserves() { go('reserves'); screens.show('reserves', ...reservesScreen(play.session.match, { resume, back: showPause })); }, restart: again, exit: leave })); }
   function resume(): void { if (stale) { begins = true; return; } screens.hide(); play.controls.reset(); play.session.resume(); go('match'); }
 
   // --- The screens
@@ -162,7 +165,7 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
   const change = (to: Partial<Settings>): void => {
     settings = { ...settings, ...to }; saveSettings(settings); if ('sound' in to) mixer?.setOn(settings.sound); if ('view' in to) watch();
     if (to.quality || to.fps) { if (to.quality === 'auto' || to.fps === 'auto') forgetFit(); fit = loadFit(phone.gpu, memory); adjust(); }
-    idle = STILL; wanted(); note(stale ? NOTE : ''); if (screen === 'paused') return;
+    idle = STILL; if (to.quality || to.weather || !play.begun) wanted(); note(stale ? NOTE : ''); if (screen === 'paused') return;
     if (!stale) { if (Object.keys(to).some(key => MATCH.includes(key))) prepare(); }
   };
   const on: StartHandlers = {
@@ -233,10 +236,10 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
     if (screen === 'match' && play.session.match.state.phase === 'fullTime') { if (!over) { root.dataset.over = ''; if (cup) { record(cup, resultOf(play.session.match.state)); keep(cup); } } if ((over += dt) > AFTER) ended(); }
     return true;
   };
-  let last = NaN; const due = createPacer();
+  let last = NaN;
   const tick = (now: number): void => {
     if (stopped) return;
-    requestAnimationFrame(tick); if (document.hidden) { last = NaN; return; } if (!due(now, effort.fps)) return; if (now - looked >= LOOKS * 1000) look(now);
+    requestAnimationFrame(tick); if (document.hidden) { last = NaN; return; } if (!pacer.due(now, effort.fps)) return; scaler.aim(pacer.gap(effort.fps), effort.most); if (now - looked >= LOOKS * 1000) look(now);
     const took = Number.isNaN(last) ? FRAME_MS : now - last; last = now;
     if (!frame(Math.min(took / 1000, MOST))) return;
     if (!still()) { ground.view.setScale(scaler.push(took)); if (screen === 'match' && scaler.strained) strained(); } play.draw();

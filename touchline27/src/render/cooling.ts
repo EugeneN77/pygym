@@ -1,4 +1,4 @@
-import { BELOW, FOR, LINES, type Warmth } from '../config/heat';
+import { AGAIN, BELOW, FOR, LINES, MOST_FOR, type Warmth } from '../config/heat';
 
 /** What Android tells about the phone. `NaN` is unknown. */
 export interface Reading { /** Thermal status, 0 to 6. */ status: number; /** 1 is where Android slows the phone down hard. */ headroom: number; /** °C of the battery. */ battery: number; /** Whether it saves the battery. */ saver: boolean }
@@ -16,12 +16,16 @@ export class Cooling {
   warmth: Warmth = 0;
   saver = false;
   private below = 0;
+  /** Seconds below the line that it takes to be let go, and seconds since that last happened. */
+  private wait = FOR;
+  private since = Infinity;
 
   /** `seconds` since the last reading. */
   push(reading: Reading, seconds: number): void {
-    this.saver = reading.saver; const now = worst(reading, 0);
+    this.saver = reading.saver; this.since += seconds; const now = worst(reading, 0);
+    if (now > this.warmth) this.wait = this.since > AGAIN + this.wait ? FOR : Math.min(MOST_FOR, this.wait * 2);
     if (now >= this.warmth) { this.warmth = now; this.below = 0; return; }
     if (worst(reading, 1) >= this.warmth) { this.below = 0; return; }
-    if ((this.below += seconds) >= FOR) { this.warmth--; this.below = 0; }
+    if ((this.below += seconds) >= this.wait) { this.warmth--; this.below = this.since = 0; }
   }
 }

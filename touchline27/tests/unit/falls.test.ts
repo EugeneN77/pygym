@@ -1,6 +1,8 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
+import { Falls, loadFalls } from '../../src/anim/falls';
 import { interrupted, falling, falls, fallingAt, fallingWithout, frameCost, Heap, kitGap, layingBack, poseGap, rising, standing, standsAgain } from './helpers/fall';
 import { gridOf, HIT_IDS } from './helpers/pair';
+import { players } from './helpers/run';
 import type { HitId } from '../../src/core/hits';
 
 /** Degrees per frame. Limbs that meet the turf are thrown about faster than anyone could move them. */
@@ -69,4 +71,8 @@ test('warming up leaves no trace: nobody has a place, and a fall ends exactly as
   falls.reset(); const cold = falling('hitFrontWaist', 5); falls.warm();
   expect(falls.busy).toBe(false); for (let agent = 0; agent < 30; agent++) expect(falls.state(agent)).toBeNull();
   expect(falling('hitFrontWaist', 5)).toEqual(cold);
+});
+test('physics that fails while it warms up does not keep the game from starting', async () => {
+  const begin = vi.spyOn(Falls.prototype, 'begin').mockImplementationOnce(() => { throw new Error('unreachable'); });
+  const fresh = await loadFalls(players); begin.mockRestore(); expect(fresh.busy).toBe(false); expect(fresh.state(0)).toBeNull(); expect(falling('hitFrontWaist', 5, { physics: fresh }).physics).toEqual([true, true]);
 });

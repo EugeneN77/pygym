@@ -203,7 +203,9 @@ const WARM = 90;
 export async function loadFalls(pack: PlayerPack): Promise<Falls> {
   const physics = await import('@dimforge/rapier3d-compat');
   await physics.init();
-  const falls = new Falls(physics, pack); falls.warm(); return falls;
+  const falls = new Falls(physics, pack);
+  try { falls.warm(); } catch { falls.reset(); /* the first fall then takes longer, and that is all */ }
+  return falls;
 }
 
 export class Falls {

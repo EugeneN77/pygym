@@ -3,7 +3,7 @@ import { loadFalls, type Falls } from '../anim/falls';
 import { loadAssets, type Assets } from '../assets';
 import { LOOKS } from '../config/heat';
 import { match } from '../config/match';
-import type { Quality } from '../config/phones';
+import type { Fps, Quality } from '../config/phones';
 import { SHOTS, type CameraShot } from '../config/shots';
 import { hooks } from '../debug';
 import { keepAwake, readHeat } from '../phone';
@@ -100,13 +100,15 @@ export async function startApp(canvas: HTMLCanvasElement, query: URLSearchParams
     show('menu'); ui.menu(warning, saved !== null);
   }
   // The long test plays as the game does on this phone, with everything that keeps it cool. The other one asks for all it has.
-  const settings = loadSettings(), fit = loadFit(device.gpu, (navigator as { deviceMemory?: number }).deviceMemory), level: Quality = levelOf(settings, fit), due = createPacer();
+  const settings = loadSettings(), fit = loadFit(device.gpu, (navigator as { deviceMemory?: number }).deviceMemory), level: Quality = levelOf(settings, fit), pacer = createPacer();
   let cooling = new Cooling(), effort: Effort = { fps: 60, most: 1 }, looked = -Infinity;
-  const hold = (): void => { effort = effortOf(settings.fps, fit, level, cooling); scaler?.aim(1000 / effort.fps, effort.most); };
-  /** Reads how warm the phone is and writes it down. */
+  const hold = (): void => { effort = effortOf(settings.fps, fit, level, cooling); };
+  const pace = (): Fps => (screen === 'menu' ? 30 : screen === 'test' && long ? effort.fps : 60);
+  /** Reads how warm the phone is and writes it down. Android gives the headroom only now and then, so the last one that it gave counts. */
   const takeHeat = (now: number): void => {
     const to = readHeat(), since = (now - looked) / 1000; looked = now; if (!to) return;
-    const { from, worst } = device.heat ?? { from: to, worst: to.status }; device.heat = { from, to, worst: Number.isFinite(to.status) ? Math.max(worst, to.status) : worst };
+    const { from, worst } = device.heat ?? { from: to, worst: to.status }; if (!Number.isFinite(from.headroom)) from.headroom = to.headroom; if (!Number.isFinite(to.headroom)) to.headroom = device.heat?.to.headroom ?? NaN;
+    device.heat = { from, to, worst: Number.isFinite(to.status) ? Math.max(worst, to.status) : worst };
     if (long) { cooling.push(to, since); hold(); }
   };
   function begin(isLong: boolean): void {
@@ -136,7 +138,8 @@ export async function startApp(canvas: HTMLCanvasElement, query: URLSearchParams
     requestAnimationFrame(frame);
     // Results are plain text. Let the phone cool down behind them.
     if (screen === 'results' || document.hidden) { previous = NaN; return; }
-    if (!(screen === 'test' && !long) && !due(now, screen === 'menu' ? 30 : screen === 'test' ? effort.fps : 60)) return;
+    if (!(screen === 'test' && !long) && !pacer.due(now, pace())) return;
+    scaler?.aim(pacer.gap(pace()), long && screen === 'test' ? effort.most : 1);
     if (screen === 'test' && now - looked >= LOOKS * 1000) takeHeat(now);
     const { scene, shot, speed } = wanted();
     if (!stage.ready(scene)) {

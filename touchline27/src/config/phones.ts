@@ -14,7 +14,7 @@ const LITTLE = 2;
 function byChip(gpu: string): Fit {
   const number = (name: RegExp): number => Number(name.exec(gpu)?.[1] ?? NaN), adreno = number(/Adreno \(TM\) (\d{3})/), xclipse = number(/Xclipse (\d{3})/), mali = number(/Mali-G(\d{2,3})/);
   if (adreno >= 820 || adreno >= 740 && adreno < 800 || xclipse >= 940 || gpu.includes('Immortalis')) return BEST;
-  if (adreno < 640 || /Mali-T|PowerVR Rogue/.test(gpu) || mali < 68 || mali > 69 && mali < 76 || mali === 310) return ENTRY;
+  if (adreno < 640 || /Mali-T|PowerVR/.test(gpu) || mali < 68 || mali > 69 && mali < 76 || mali === 310) return ENTRY;
   if (adreno >= 640 && adreno < 700 && !(adreno >= 642 && adreno <= 644) || adreno >= 725 && adreno < 740 || xclipse >= 900 || mali >= 76 && mali < 100 || mali >= 700) return STRONG;
   return MIDDLE;
 }

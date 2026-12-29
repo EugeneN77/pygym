@@ -12,6 +12,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.os.SystemClock;
+import android.view.Display;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
@@ -34,6 +35,7 @@ import java.io.IOException;
 import java.util.Collections;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Supplier;
 
 /** Shows the game, which is a web page kept inside the app. Nothing is ever loaded from the network. */
 public final class MainActivity extends Activity {
@@ -62,7 +64,7 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         Window window = getWindow();
         WindowManager.LayoutParams look = window.getAttributes();
-        look.preferredRefreshRate = RATE;
+        look.preferredRefreshRate = calmRate();
         if (Build.VERSION.SDK_INT >= 30) {
             window.setDecorFitsSystemWindows(false);
             look.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
@@ -72,6 +74,18 @@ public final class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
         }
+    }
+
+    /** The rate of this screen that comes closest to RATE, because older Androids take none that the screen does not have to the last digit. 0 leaves it to Android. */
+    @SuppressWarnings("deprecation")
+    private float calmRate() {
+        Display display = Build.VERSION.SDK_INT >= 30 ? getDisplay() : getWindowManager().getDefaultDisplay();
+        if (display == null) return 0;
+        float best = 0;
+        for (Display.Mode mode : display.getSupportedModes()) {
+            if (Math.abs(mode.getRefreshRate() - RATE) < Math.abs(best - RATE)) best = mode.getRefreshRate();
+        }
+        return Math.abs(best - RATE) < 2 ? best : 0;
     }
 
     /** Opens the game. The query tells it why the last page was closed, if it was. */
@@ -106,6 +120,7 @@ public final class MainActivity extends Activity {
     /** The page crashes again and again. Says so instead of trying forever. */
     private void showStopped() {
         web = null;
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         TextView text = new TextView(this);
         text.setText(R.string.stopped);
         text.setTextSize(20);
@@ -198,17 +213,26 @@ public final class MainActivity extends Activity {
         @JavascriptInterface
         public String heat() {
             PowerManager power = (PowerManager) getSystemService(Context.POWER_SERVICE);
-            String status = "null", headroom = "null", battery = "null";
-            if (Build.VERSION.SDK_INT >= 29) status = String.valueOf(power.getCurrentThermalStatus());
-            if (Build.VERSION.SDK_INT >= 30) {
-                float share = power.getThermalHeadroom(10);
-                if (!Float.isNaN(share) && !Float.isInfinite(share)) headroom = String.valueOf(share);
-            }
-            // The last report about the battery stays with Android, so nobody has to be registered for the next.
+            return "{\"status\":" + ask(() -> Build.VERSION.SDK_INT >= 29 ? (float) power.getCurrentThermalStatus() : Float.NaN)
+                    + ",\"headroom\":" + ask(() -> Build.VERSION.SDK_INT >= 30 ? power.getThermalHeadroom(10) : Float.NaN)
+                    + ",\"battery\":" + ask(this::battery) + ",\"saver\":" + power.isPowerSaveMode() + "}";
+        }
+
+        /** The last report about the battery stays with Android, so nobody has to be registered for the next. */
+        private float battery() {
             Intent report = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
             int tenths = report == null ? Integer.MIN_VALUE : report.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Integer.MIN_VALUE);
-            if (tenths != Integer.MIN_VALUE) battery = String.valueOf(tenths / 10f);
-            return "{\"status\":" + status + ",\"headroom\":" + headroom + ",\"battery\":" + battery + ",\"saver\":" + power.isPowerSaveMode() + "}";
+            return tenths == Integer.MIN_VALUE ? Float.NaN : tenths / 10f;
+        }
+
+        /** One number for the page. One that this phone cannot give takes none of the others with it. */
+        private String ask(Supplier<Float> number) {
+            try {
+                float value = number.get();
+                return Float.isNaN(value) || Float.isInfinite(value) ? "null" : String.valueOf(value);
+            } catch (RuntimeException unknown) {
+                return "null";
+            }
         }
 
         /** Whether the screen has to stay on. In the menus it may sleep as usual. */
