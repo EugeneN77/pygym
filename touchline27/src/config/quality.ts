@@ -38,7 +38,7 @@ const high: QualityPreset = {
 
 export const QUALITY: Record<QualityName, QualityPreset> = {
   performance: preset('performance', {
-    maxPixels: 650_000, shadowMap: 1024, softShadows: false, allShadows: false, msaa: 0,
+    maxPixels: 900_000, shadowMap: 1024, softShadows: false, allShadows: false, msaa: 0,
     nearPlayers: 2, grassRadius: 0, crowd: 6000, bloom: false, lightShafts: false,
   }),
   balanced: preset('balanced', {

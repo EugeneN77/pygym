@@ -236,7 +236,7 @@ The app calls Performance **Low** and Balanced **Medium**. Which one a phone sta
 
 | | Performance | Balanced | High (default on the S24 Ultra) |
 | --- | --- | --- | --- |
-| Rendered pixels, at most | 0.65 M | 1.55 M | 3.0 M |
+| Rendered pixels, at most | 0.9 M | 1.55 M | 3.0 M |
 | Shadow map | 1024, near players only | 2048 | 2048, softer |
 | Edge smoothing | Fast filter | 4× multisample | 4× multisample |
 | Near-detail players | 2 | 4 | 6 |
@@ -244,7 +244,7 @@ The app calls Performance **Low** and Balanced **Medium**. Which one a phone sta
 | Crowd | 6,000 | 12,000 | 20,000 |
 | Glow, light shafts | Off | Shafts | Both |
 
-Resolution drops automatically, to 60% at the lowest, before the frame rate does.
+Resolution drops automatically, to 70% at the lowest, before the frame rate does. A picture that is stretched to fill the screen is sharpened, the more the further it is stretched.
 
 ## 7. Game rules and features
 

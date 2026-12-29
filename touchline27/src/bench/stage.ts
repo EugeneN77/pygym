@@ -21,7 +21,7 @@ export function createStage(renderer: THREE.WebGLRenderer, assets: Assets, falls
   const fit = (preset: Scene['preset']) => {
     cssW = innerWidth; cssH = innerHeight;
     const size = fitPixels(cssW, cssH, devicePixelRatio, fast ? 40_000 : QUALITY[preset].maxPixels);
-    width = size.width; height = size.height; view!.setSize(width, height);
+    width = size.width; height = size.height; view!.setSize(width, height, cssW * devicePixelRatio / width);
   };
   /** Players who run up and down. */
   const crowded = (view: MatchView, s: Scene): void => {

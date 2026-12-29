@@ -38,7 +38,7 @@ test('pack round-trips typed arrays', () => {
 });
 
 test('presets match the spec', () => {
-  expect(QUALITY.performance).toMatchObject({ maxPixels: 650_000, shadowMap: 1024, msaa: 0, nearPlayers: 2, crowd: 6000, grassRadius: 0, bloom: false, lightShafts: false });
+  expect(QUALITY.performance).toMatchObject({ maxPixels: 900_000, shadowMap: 1024, msaa: 0, nearPlayers: 2, crowd: 6000, grassRadius: 0, bloom: false, lightShafts: false });
   expect(QUALITY.balanced).toMatchObject({ maxPixels: 1_550_000, shadowMap: 2048, msaa: 4, nearPlayers: 4, crowd: 12000, grassRadius: 12, bloom: false, lightShafts: true });
   expect(QUALITY.high).toMatchObject({ maxPixels: 3_000_000, shadowMap: 2048, msaa: 4, nearPlayers: 6, crowd: 20000, grassRadius: 20, softShadows: true, bloom: true, lightShafts: true });
   expect(QUALITY.max.maxPixels).toBe(4_500_000);

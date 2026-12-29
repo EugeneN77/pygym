@@ -70,7 +70,8 @@ export function createMatchView(renderer: THREE.WebGLRenderer, assets: Assets, {
     },
     /** Players who must stay sharp, such as the ball carrier. */
     setPriority(player: number, value: number) { priority[player] = value; },
-    setSize(width: number, height: number) { camera.aspect = width / height; camera.updateProjectionMatrix(); post.setSize(width, height); },
+    /** `stretch` says how many times wider the screen is than the picture. */
+    setSize(width: number, height: number, stretch = 1) { camera.aspect = width / height; camera.updateProjectionMatrix(); post.setSize(width, height, stretch); },
     setScale(scale: number) { post.setScale(scale); },
     setMood(mood: number) { crowd.setMood(mood); },
     /** Frames the play. `x` and `z` are the ball carrier's place. */

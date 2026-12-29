@@ -75,7 +75,7 @@ Every ten seconds the game asks Android for three things, none of which needs a 
 | Cool | 0 | under 0.80 | under 38 °C | as chosen | 100% |
 | Warm | 1 | 0.80 | 38 °C | as chosen | 80% |
 | Hot | 2 | 0.92 | 41 °C | 30, unless 60 was chosen | 80% |
-| Very hot | 3 or more | 1.00 | 44 °C | 30 | 60% |
+| Very hot | 3 or more | 1.00 | 44 °C | 30 | 70% |
 
 - Up at once. Down one step at a time, after a minute in which everything was clearly below the line: 1.5 °C, 0.08 of headroom.
 - With Android's battery saver on, Auto gives 30.

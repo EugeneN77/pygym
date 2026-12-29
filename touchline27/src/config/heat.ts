@@ -11,4 +11,4 @@ export const AGAIN = 300, MOST_FOR = 480;
 export const LOOKS = 10;
 
 /** The most pictures a second, on Auto and if somebody asked for 60, and the sharpest picture. */
-export const HOLDS_BACK = [{ auto: 60, asked: 60, most: 1 }, { auto: 60, asked: 60, most: 0.8 }, { auto: 30, asked: 60, most: 0.8 }, { auto: 30, asked: 30, most: 0.6 }] as const;
+export const HOLDS_BACK = [{ auto: 60, asked: 60, most: 1 }, { auto: 60, asked: 60, most: 0.8 }, { auto: 30, asked: 60, most: 0.8 }, { auto: 30, asked: 30, most: 0.7 }] as const;

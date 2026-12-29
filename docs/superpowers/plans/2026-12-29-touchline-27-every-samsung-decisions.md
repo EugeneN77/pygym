@@ -51,3 +51,13 @@ Left as they are:
 - Somebody with an S24 Ultra who had picked Performance gets Low at 30 now. 60 is one press away.
 - The app asks for 60 Hz on the S24 Ultra as well, so the screen rests. A picture that comes late then waits 33 ms instead of 25.
 - Menus run at 30 pictures a second on every phone.
+
+## Blurry pictures
+
+Players said that the pictures are blurry. Version 0.6.0 let a slow or warm phone go down to 60% of the width and height to keep 60 pictures a second, and Low had few pixels to begin with. Low showed half the fine detail of High.
+
+- The lowest is now 70%. A phone that is still too slow gets 30 pictures a second instead.
+- Low draws 0.9 million pixels instead of 0.65. At 30 pictures a second that is still less than a third of what 0.6.0 asked of the same phones.
+- A picture that is stretched to fill the screen is sharpened, in the pass that sets the colours anyway. One that fits the screen is left exactly as it was.
+
+On a screen of 2340 x 1080 Low now shows 78% of the detail of High, and Medium all of it. `phones.cjs sharp` holds that.

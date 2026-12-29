@@ -2,13 +2,14 @@ import * as THREE from 'three';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import type { QualityPreset } from '../config/quality';
 import { dropSpareDepth } from './lean';
+import { sharpen } from './resolution';
 
 export interface Post {
   /** Draws the scene, then tone mapping, grading and glow. */
   render(): void;
-  /** Size of the picture in pixels at full sharpness. */
-  setSize(w: number, h: number): void;
-  /** Share of full width and height to draw, 0.6 to 1. The picture still fills the screen. */
+  /** Size of the picture in pixels at full sharpness, and how many times it is stretched to fill the screen. */
+  setSize(w: number, h: number, stretch?: number): void;
+  /** Share of full width and height to draw, 0.7 to 1. The picture still fills the screen. */
   setScale(s: number): void;
   dispose(): void;
 }
@@ -55,15 +56,23 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
     }`);
   grow.blending = THREE.AdditiveBlending; grow.transparent = true;
   const finish = screen({
-    uFrom: { value: picture.texture }, uGlow: { value: glow[0]?.texture ?? null }, uUsed: { value: 1 }, uEdge: { value: new THREE.Vector2() },
+    uFrom: { value: picture.texture }, uGlow: { value: glow[0]?.texture ?? null }, uUsed: { value: 1 }, uEdge: { value: new THREE.Vector2() }, uSharp: { value: 0 },
     uBloom: { value: q.bloom ? look.bloom : 0 }, toneMappingExposure: { value: look.exposure },
   }, /* glsl */`
     #include <tonemapping_pars_fragment>
     uniform sampler2D uGlow;
-    uniform float uUsed, uBloom;
+    uniform float uUsed, uBloom, uSharp;
     uniform vec2 uEdge;
+    // The square root is close to how bright the eye sees it.
+    vec3 near(float x, float y) { return sqrt(max(texture2D(uFrom, clamp(vUv * uUsed + vec2(x, y) * 2.0 * uEdge, uEdge, uUsed - uEdge)).rgb, 0.0)); }
     void main() {
       vec3 c = texture2D(uFrom, min(vUv * uUsed, uUsed - uEdge)).rgb;
+      if (uSharp > 0.0) {
+        vec3 m = sqrt(max(c, 0.0)), a = near(-1.0, 0.0), b = near(1.0, 0.0), d = near(0.0, -1.0), e = near(0.0, 1.0);
+        vec3 low = min(m, min(min(a, b), min(d, e))), high = max(m, max(max(a, b), max(d, e))), room = 0.25 * (high - low);
+        // Only a little beyond what is around it, or edges get bright rims.
+        m = clamp(m + (4.0 * m - a - b - d - e) * uSharp, max(low - room, 0.0), high + room); c = m * m;
+      }
       ${q.bloom ? 'c = mix(c, texture2D(uGlow, vUv).rgb / float(' + LEVELS + '), uBloom);' : ''}
       vec2 middle = vUv - 0.5;
       c *= 1.0 - 0.42 * dot(middle, middle);
@@ -80,14 +89,14 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
     }`);
   const edges = smooth ? new THREE.ShaderMaterial({ ...FXAAShader, uniforms: { tDiffuse: { value: smooth.texture }, resolution: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false, toneMapped: false }) : null;
 
-  let width = 4, height = 4, scale = 1;
+  let width = 4, height = 4, scale = 1, stretched = 1;
   const fit = () => {
     const w = Math.max(1, Math.round(width * scale)), h = Math.max(1, Math.round(height * scale));
-    picture.viewport.set(0, 0, w, h); picture.scissor.set(0, 0, w, h); picture.scissorTest = scale < 1;
+    picture.viewport.set(0, 0, w, h); picture.scissor.set(0, 0, w, h); picture.scissorTest = scale < 1; finish.uniforms.uSharp.value = sharpen(stretched / scale);
   };
   return {
-    setSize(w, h) {
-      width = w; height = h;
+    setSize(w, h, stretch = 1) {
+      width = w; height = h; stretched = stretch;
       renderer.setPixelRatio(1); renderer.setSize(w, h, false);
       picture.setSize(w, h); dropSpareDepth(renderer, picture); smooth?.setSize(w, h); edges?.uniforms.resolution.value.set(1 / w, 1 / h);
       glow.forEach((t, i) => t.setSize(Math.max(1, w >> (i + 2)), Math.max(1, h >> (i + 2))));

@@ -1,4 +1,5 @@
-const LOWEST = 0.6, STEP = 0.05, WINDOW = 30;
+/** Below this share of full width and height the picture is a blur. A phone that is still too slow then gets fewer pictures instead. */
+const LOWEST = 0.7, STEP = 0.05, WINDOW = 30;
 /** Frames of comfort needed before trying a sharper picture, and the most that a failed try can stretch it to. */
 const PATIENCE = 180, MOST_PATIENCE = 3600;
 /** Milliseconds of play, too slow and the least sharp, after which the phone cannot do it. */
@@ -29,7 +30,7 @@ export class ResolutionScaler {
   /** Somebody has seen to that. Another good while has to pass before it is strained again. */
   rest(): void { this.slow = 0; }
 
-  /** Takes the time of the last frame and returns the share of full width and height to draw, 0.6 to 1. */
+  /** Takes the time of the last frame and returns the share of full width and height to draw, 0.7 to 1. */
   push(frameMs: number): number {
     if (frameMs > 1000) { this.recent.length = this.slow = 0; return this.scale; } // the app was paused
     this.recent.push(frameMs);
@@ -59,3 +60,6 @@ export function fitPixels(cssWidth: number, cssHeight: number, ratio: number, mo
   const w = Math.max(1, cssWidth * ratio), h = Math.max(1, cssHeight * ratio), k = Math.min(1, Math.sqrt(most / (w * h)));
   return { width: Math.max(1, Math.floor(w * k)), height: Math.max(1, Math.floor(h * k)) };
 }
+
+/** How much to sharpen a picture that is stretched this many times to fill the screen. One that fits is left as it is. */
+export function sharpen(stretch: number): number { return Math.min(0.5, Math.max(0, 0.7 * (stretch - 1.1))); }

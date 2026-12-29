@@ -20,7 +20,7 @@ export function createGround(renderer: THREE.WebGLRenderer, assets: Assets, { we
   const view = createMatchView(renderer, assets, { weather, quality: QUALITY[quality], players, seed: match.seed }), size = { width: 0, height: 0 }; let wide = 0, high = 0;
   const fit = (): void => {
     if (innerWidth === wide && innerHeight === high) return;
-    wide = innerWidth; high = innerHeight; Object.assign(size, fitPixels(wide, high, devicePixelRatio, Math.min(pixels, QUALITY[quality].maxPixels))); view.setSize(size.width, size.height);
+    wide = innerWidth; high = innerHeight; Object.assign(size, fitPixels(wide, high, devicePixelRatio, Math.min(pixels, QUALITY[quality].maxPixels))); view.setSize(size.width, size.height, wide * devicePixelRatio / size.width);
   };
   fit();
   return { view, weather, quality, size, fit, dispose() { view.dispose(); } };

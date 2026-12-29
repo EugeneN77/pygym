@@ -1,5 +1,5 @@
 // Which phone gets what: graphics by chip, pictures a second, heat, and changing the graphics in the middle of a match.
-// Usage: node tests/browser/phones.cjs [folder] [start|heat|stall|pause|warmth|strain|screens]
+// Usage: node tests/browser/phones.cjs [folder] [start|heat|stall|pause|warmth|strain|screens|sharp]
 const { check, finish, looking, open, out, startMatch } = require('./helpers.cjs');
 const { join } = require('node:path');
 
@@ -127,7 +127,24 @@ async function screens() {
   }));
 }
 
+/** How much fine detail there is in the middle of a picture. */
+async function detail(png) {
+  const { data, info: { width: w, height: h } } = await require('sharp')(png).extract({ left: 700, top: 380, width: 1000, height: 500 }).greyscale().raw().toBuffer({ resolveWithObject: true }); let sum = 0;
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; sum += Math.abs(4 * data[i] - data[i - 1] - data[i + 1] - data[i - w] - data[i + w]); }
+  return sum / (w * h);
+}
+/** The same moment as a phone of 2340 x 1080 shows it. Low has fewer pixels, but must not be a blur. */
+async function sharp() {
+  const [high, medium, low, slow] = await Promise.all([['high', 1], ['balanced', 1], ['performance', 1], ['balanced', 0]].map(async ([quality, scale]) => {
+    const { page, errors, go, close } = await open({ width: 892, height: 412, phone: 2340 }); page.setDefaultTimeout(110_000);
+    await page.addInitScript(q => { localStorage.tl27 = JSON.stringify({ format: 'fifteens', minutes: 5, minutesXV: 5, since: 2, quality: q, weather: 'clear' }); }, quality);
+    await go('?still=1&auto=1&seed=3'); await startMatch(page); await page.evaluate(least => { const t = window.__tl27; if (least) t.play.ground.view.setScale(0.7); t.advance(700); t.draw(); }, !scale);
+    const png = await page.screenshot({ path: join(out, `sharp-${quality}${scale ? '' : '-slow'}.png`) }); check(`no errors on ${quality}`, errors.length === 0, errors.join('\n')); await close(); return detail(png);
+  }));
+  check('Low shows three quarters of the detail of High', low > high * 0.75, `${low.toFixed(2)} of ${high.toFixed(2)}`); check('Medium nearly all of it', medium > high * 0.9, medium.toFixed(2)); check('a slow phone on Medium no less than Low', slow > high * 0.7, slow.toFixed(2)); check('none is sharpened until it looks harsh', Math.max(low, medium, slow) < high * 1.1);
+}
+
 (async () => {
-  for (const [name, run] of Object.entries({ start, heat, stall, pause, warmth, strain, screens })) if (wants(name)) await run();
+  for (const [name, run] of Object.entries({ start, heat, stall, pause, warmth, strain, screens, sharp })) if (wants(name)) await run();
   finish();
 })().catch(e => { console.error(e); process.exit(1); });
