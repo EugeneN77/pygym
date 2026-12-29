@@ -1,10 +1,10 @@
 /** What everybody looks like: faces, hair, headgear and tape, made up anew for every match. */
 import { createRng, type Rng } from '../core/rng';
 import { BOOTS, STRAP, type PlayerLook } from '../render/players';
-import { opponentOf, squadOf } from '../sim/squads';
+import { opponentOf, rosterOf, squadOf, usualLineup } from '../sim/squads';
 import { LAWS, type Format } from '../config/laws';
 import { country, MIXED, type Faces } from '../config/nations';
-import type { MatchSetup } from '../sim/types';
+import type { MatchSetup, SquadPlayer } from '../sim/types';
 
 /** The eight faces, each with the skins that go with it. */
 const FACES: readonly (readonly PlayerLook['skin'][])[] = [[0, 1], [0, 1], [0, 1], [2], [2], [2, 3], [3, 1], [3]];
@@ -35,9 +35,8 @@ function skinsFor(rng: Rng, faces: Faces, count: number): PlayerLook['skin'][] {
   return skins;
 }
 
-/** Two teams, one after the other, in which no two players look alike. `forward` tells who goes into scrums, and `faces` which skins a country has. */
-export function facesFor(rng: Rng, teams: readonly (readonly boolean[])[], faces: readonly Faces[] = []): Face[][] {
-  const taken = new Set<string>();
+/** Two teams, one after the other, in which no two players look alike. `forward` tells who goes into scrums, and `faces` which skins a country has. Nobody looks like those in `taken` either. */
+export function facesFor(rng: Rng, teams: readonly (readonly boolean[])[], faces: readonly Faces[] = [], taken = new Set<string>()): Face[][] {
   return teams.map((team, t) => {
     const own = faces[t] && faces[t] !== MIXED ? faces[t] : null, skins = own && skinsFor(rng, own, team.length), dark = own !== null && own[2] < FAIR_FROM;
     // Everybody in a small team has a face of their own.
@@ -52,20 +51,33 @@ export function facesFor(rng: Rng, teams: readonly (readonly boolean[])[], faces
   });
 }
 
-/** What everybody in a match looks like, the user's side first. */
-export function looksOf(setup: Pick<MatchSetup, 'seed' | 'nation' | 'against' | 'format'>): PlayerLook[] {
+type Teams = Pick<MatchSetup, 'seed' | 'nation' | 'against' | 'format' | 'lineup'>;
+/** Everybody who may play, by the numbers on their backs, the user's side first. */
+function wornBy(setup: Teams): Map<number, Face>[] {
   // The two sides are drawn in the same order every time, so that a player does not depend on which side the user picked.
-  const sides = [setup.nation, opponentOf(setup)], drawn = [...sides].sort().reverse(), squads = drawn.map(n => squadOf(n, setup.format));
-  const faces = facesFor(createRng(setup.seed).fork('looks'), squads.map(s => s.map(p => p.build < 3 || p.shirt === 8)), drawn.map(n => country(n).faces));
-  return sides.flatMap((n, team) => { const at = drawn.indexOf(n); return squads[at].map(({ build, shirt }, i) => ({ build, team: team as 0 | 1, number: shirt, ...faces[at][i] })); });
+  const { format } = setup, sides = [setup.nation, opponentOf(setup)], drawn = [...sides].sort().reverse(), rng = createRng(setup.seed), taken = new Set<string>(), faces = drawn.map(n => country(n).faces), worn = drawn.map(() => new Map<number, Face>()), places = usualLineup(format).length;
+  // Those who usually run on come first, so that nobody looks any different because of who is on the bench.
+  for (const [name, from, to] of [['looks', 0, places], ['bench', places, Infinity]] as const) {
+    const teams = drawn.map(n => rosterOf(n, format).slice(from, to)); facesFor(rng.fork(name), teams.map(t => t.map(p => p.build < 3 || p.shirt === 8)), faces, taken).forEach((all, t) => all.forEach((f, i) => worn[t].set(teams[t][i].shirt, f)));
+  }
+  return sides.map(n => worn[drawn.indexOf(n)]);
 }
+
+/** What everybody in a match looks like, the user's side first, and how that changes when somebody comes on. */
+export interface Wardrobe { readonly looks: PlayerLook[]; change(player: number, on: SquadPlayer): void }
+export function createWardrobe(setup: Teams): Wardrobe {
+  const worn = wornBy(setup), dress = (team: 0 | 1, { build, shirt }: SquadPlayer): PlayerLook => ({ build, team, number: shirt, ...worn[team].get(shirt)! });
+  const looks = [squadOf(setup.nation, setup.format, undefined, setup.lineup), squadOf(opponentOf(setup), setup.format)].flatMap((squad, team) => squad.map(p => dress(team as 0 | 1, p)));
+  return { looks, change(player, on) { looks[player] = dress(player < looks.length / 2 ? 0 : 1, on); } };
+}
+export const looksOf = (setup: Teams): PlayerLook[] => createWardrobe(setup).looks;
 
 /** How many bodies a match has room for: both sides and the referee. */
 export const bodiesIn = (format: Format = 'sevens'): number => LAWS[format].perSide * 2 + 1;
 
 /** The referee: nobody in the match looks like them. */
-export function refereeLook(setup: Pick<MatchSetup, 'seed' | 'nation' | 'against' | 'format'>): PlayerLook {
-  const taken = new Set(looksOf(setup).map(plainly)), rng = createRng(setup.seed).fork('referee'), draw = (): Face => ({ ...face(rng, rng.int(0, FACES.length - 1), false, null), cap: false, strap: 0, socks: 0, boots: 1 });
+export function refereeLook(setup: Teams): PlayerLook {
+  const taken = new Set(wornBy(setup).flatMap(side => [...side.values()].map(plainly))), rng = createRng(setup.seed).fork('referee'), draw = (): Face => ({ ...face(rng, rng.int(0, FACES.length - 1), false, null), cap: false, strap: 0, socks: 0, boots: 1 });
   let f = draw(); while (taken.has(plainly(f))) f = draw();
   return { build: 4, team: 2, number: 0, ...f };
 }

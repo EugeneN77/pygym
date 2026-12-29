@@ -74,6 +74,7 @@ function callOf(e: SimEvent, match: Match, codes: readonly string[]): Call | nul
     case 'knockOn': return { title: 'Knock-on', more: nameOf(e.player), for: 1.8 };
     case 'heldUp': return match.state.review ? null : { title: 'Held up', more: nameOf(e.player), for: 1.8 };
     case 'fiftyTwentyTwo': return { title: '50:22', more: codes[e.team], for: 1.8 };
+    case 'substitute': return { title: 'Reserve on', more: `${plateOf(e.on)} for ${plateOf(e.off)}`, for: 2.6 };
     case 'turnover': return { title: 'Turnover', more: codes[e.team], for: 1.4 };
     case 'setPiece': return e.kind === 'conversion' || e.kind === 'kickOff' ? null : { title: PIECES[e.kind], more: codes[e.team], for: 1.8 };
     case 'whistle': return e.why === 'halfTime' ? { title: 'Half-time', more: '', for: 2.5 } : e.why === 'extraTime' ? { title: 'Extra time', more: match.state.half >= 2 + lawsOf(match.state).extra.before ? 'The next score wins' : match.state.half === 2 ? 'First period' : 'Second period', for: 2.5 } : null;
@@ -139,7 +140,9 @@ export function createHud(root: HTMLElement): Hud {
       const aims = pointerFor(state); set.prompt(promptFor(state)); set.meter(aims !== null);
       if (aims) { set.green(`${(aims.green * 100).toFixed(1)}%`); set.pointer(`translateX(${fine(aims.x * 150)}px)`); set.left(aims.left); set.tapped(aims.tapped); }
 
-      for (const e of events) { const c = callOf(e, match, teams); if (c) { said = c; until = state.time + c.for; call.toggleAttribute('data-big', c.title === 'Try'); } }
+      let fresh = 0;
+      for (const e of events) { if (e.type === 'substitute') fresh++; const c = callOf(e, match, teams); if (c) { said = c; until = state.time + c.for; call.toggleAttribute('data-big', c.title === 'Try'); } }
+      if (fresh > 1) said = { title: `${fresh} reserves on`, more: '', for: 2.6 };
       if (said && (state.time >= until || state.review)) said = null;
       saidAs = said ? `${said.title}|${said.more}` : ''; set.call(said !== null); if (said) { set.title(said.title); set.more(said.more); }
     },

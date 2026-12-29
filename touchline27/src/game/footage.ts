@@ -16,8 +16,8 @@ export interface Footage {
   readonly bytes: number;
 }
 
-/** Pictures a second at most, and for how many seconds. The longest replay needs 2.4 from its first picture until the whistle. */
-const RATE = 60, SECONDS = 2.8, KEPT = Math.ceil(RATE * SECONDS);
+/** Pictures a second at most, and for how many seconds. A try needs the most: 2.9 before the ball is down, and what is filmed after it. */
+const RATE = 60, SECONDS = 3.6, KEPT = Math.ceil(RATE * SECONDS);
 /** Two pictures further apart than this have nothing to do with each other, seconds. */
 const HOLE = 0.5;
 /** Joints that shadows and cameras ask for. */

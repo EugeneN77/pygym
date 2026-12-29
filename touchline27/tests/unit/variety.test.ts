@@ -1,7 +1,8 @@
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { BUILDS } from '../../pipeline/makehuman';
 import { COUNTRIES, MIXED } from '../../src/config/nations';
-import { looksOf } from '../../src/game/looks';
+import { createWardrobe, looksOf } from '../../src/game/looks';
+import { rosterOf, squadOf, usualLineup } from '../../src/sim/squads';
 import { CAP, collar, eyesInSockets, HAIR, hairDraws, HEADS, looksOfMatch, lowest, minHeadDifference, overFace, scalpCovered, signature, triangles } from './helpers/variety';
 
 const SEEDS = Array.from({ length: 200 }, (_, i) => i + 1);
@@ -47,4 +48,18 @@ test('a country has its own faces, and nobody in a match looks like anybody else
     for (let seed = 1; seed <= 20; seed++) { const looks = looksOf({ seed, nation: code, against: code === 'WAL' ? 'JPN' : 'WAL', format: 'fifteens' }), ours = looks.slice(0, 15); if (seed < 4) expect(new Set(looks.map(signature)).size, name).toBe(30); for (const l of ours) { skins[l.skin]++; if (l.hairColor > 0x300000) fair++; } }
     skins.forEach((n, s) => expect(Math.abs(n / 3 - faces[s]), `${name}, skin ${s}`).toBeLessThan(code === 'NZL' || faces === MIXED ? 15 : 8)); if (faces[2] < 30) expect(fair, name).toBe(0);
   }
+});
+
+describe('reserves', () => {
+  test('have looks of their own, on bodies that suit them, and nobody else looks any different because of them', () => {
+    for (const format of ['sevens', 'fifteens'] as const) for (const seed of SEEDS.slice(0, 60)) {
+      const setup = { seed, nation: 'RSA', format } as const, wardrobe = createWardrobe(setup), roster = rosterOf('RSA', format), n = usualLineup(format).length; expect(wardrobe.looks).toEqual(looksOf(setup));
+      const bench = roster.slice(n).map((on, i) => { wardrobe.change(i, on); expect(wardrobe.looks[i]).toMatchObject({ build: on.build, number: on.shirt, team: 0 }); return wardrobe.looks[i]; });
+      expect(new Set([...looksOf(setup), ...bench].map(signature)).size).toBe(n * 2 + bench.length);
+    }
+  });
+  test('look the same wherever they play, from the start or later on', () => {
+    const usual = usualLineup('fifteens'), lineup = usual.map(s => (s === 10 ? 22 : s === 15 ? 10 : s)), setup = { seed: 5, nation: 'NZL', against: 'RSA', format: 'fifteens' } as const, from = looksOf({ ...setup, lineup }), later = createWardrobe(setup), of = (shirt: number) => squadOf('NZL', 'fifteens', undefined, lineup).find(p => p.shirt === shirt)!;
+    later.change(9, of(22)); expect(from[9]).toEqual(later.looks[9]); expect(from[14]).toEqual(looksOf(setup)[9]); expect(from.slice(15)).toEqual(looksOf(setup).slice(15)); expect(from[0]).toEqual(looksOf(setup)[0]);
+  });
 });

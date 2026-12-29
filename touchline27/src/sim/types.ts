@@ -24,6 +24,8 @@ export interface MatchSetup {
   nation: Nation;
   /** Whom they play. South Africa and New Zealand play each other if nobody is named. */
   against?: Nation;
+  /** Who of the user's side runs on: the shirt in each place. The usual ones if there is none, or if it cannot be. */
+  lineup?: readonly number[];
   userKicks: boolean;
   /** The computer plays for the user as well. */
   autoplay?: boolean;
@@ -41,6 +43,7 @@ export type Buttons = Record<Press, Slot | null>;
 
 export type Phase = 'restart' | 'open' | 'tackle' | 'ruck' | 'lineout' | 'scrum' | 'tap' | 'penalty' | 'try' | 'conversion' | 'shot' | 'review' | 'halfTime' | 'fullTime';
 
+/** Somebody of a squad, with the number on their back. */
 export interface SquadPlayer { shirt: number; name: string; build: number; pace: number; tackle: number; punt: number; goal: number }
 
 /** What a busy player is doing. */
@@ -49,6 +52,7 @@ export interface PlayerState {
   /** Their place in `MatchState.players`: the user's team first, in the order of the shirts. */
   id: number;
   team: Team;
+  /** The place they play in, 9 for the scrum-half and so on, whatever the number on their back is. */
   shirt: number;
   build: number;
   /** Ratings, 30 to 99. */
@@ -292,6 +296,8 @@ export interface MatchState {
   /** Whether that one skips a player. */
   queuedSkip: boolean;
   scored: Scored | null;
+  /** Who is to come on for whom of the user's side when play stands. */
+  changes: { player: number; on: SquadPlayer }[];
   shot: Shot | null;
   penalty: Penalty | null;
   /** A tackle for which the whistle is about to go. */
@@ -352,6 +358,7 @@ export type SimEvent =
   | { type: 'review'; what: Question; player: number; other: number }
   | { type: 'verdict'; what: Question; upheld: boolean; team: Team; player: number }
   /** Everybody has been moved to their places in this step. */
+  | { type: 'substitute'; player: number; on: SquadPlayer; off: SquadPlayer }
   | { type: 'setPiece'; kind: PieceKind | 'conversion'; team: Team; x: number; z: number }
   | { type: 'try'; player: number; x: number; z: number; how: 'dive' | 'touchDown' | 'tackled' | 'given'; in: number }
   | { type: 'conversion'; player: number; good: boolean }
@@ -360,10 +367,17 @@ export type SimEvent =
 
 export interface Match {
   readonly setup: MatchSetup;
+  /** Who plays in each place now. */
   readonly squads: [SquadPlayer[], SquadPlayer[]];
+  /** Those of the user's side who can still come on, and those who have gone off for good. */
+  readonly bench: readonly SquadPlayer[]; readonly gone: readonly SquadPlayer[];
   readonly state: MatchState;
   /** What the last step brought. */
   readonly events: readonly SimEvent[];
   step(input: Input): void;
   buttons(): Buttons;
+  /** Somebody from the bench is to take that place of the user's side, as soon as play stands. False if that cannot be. */
+  swap(player: number, shirt: number): boolean;
+  /** Whoever plays there stays on after all. */
+  keep(player: number): void;
 }

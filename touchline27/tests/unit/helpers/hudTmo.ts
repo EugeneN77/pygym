@@ -2,19 +2,19 @@
 import { PerspectiveCamera } from 'three';
 import { playbackOf } from '../../../src/config/tmo';
 import { IDLE, STEP } from '../../../src/sim/match';
-import { replayTime, stageOf } from '../../../src/sim/review';
-import type { Match, SimEvent } from '../../../src/sim/types';
+import { showing } from '../../../src/sim/review';
+import type { Input, Match, SimEvent } from '../../../src/sim/types';
 import { createHud } from '../../../src/ui/hud';
 import { createTmo, type Part } from '../../../src/ui/tmo';
 import { onFakePage } from './hud';
 
 export interface Said { part: Part; framed: boolean; seconds: number }
 /** From just before the whistle until play has gone on for a second. `filmed` says whether there are pictures. */
-export const tmoShows = (m: Match, filmed = true): Said[] => onFakePage(root => {
-  const tmo = createTmo(root), all: Said[] = []; let after = 0, seen = false;
+export const tmoShows = (m: Match, filmed = true, press: Partial<Input> = {}, from = Infinity): Said[] => onFakePage(root => {
+  const tmo = createTmo(root), all: Said[] = []; let after = 0, seen = false, shown = 0;
   tmo.update(m, null, []); all.push({ part: tmo.part, framed: tmo.framed, seconds: 0 });
   for (let t = 0; t < 40 && after < 1; t += STEP) {
-    m.step(IDLE); const { review } = m.state; tmo.update(m, filmed && review && stageOf(review) === 'replay' ? playbackOf(review.what, replayTime(review)) : null, m.events); if (review) seen = true; else if (seen && !tmo.part) after += STEP;
+    const on = showing(m.state); shown = on ? shown + STEP : 0; m.step(shown > from ? { ...IDLE, ...press } : IDLE); const { review, scored } = m.state, now = showing(m.state); tmo.update(m, filmed && now ? playbackOf(now.what, now.time) : null, m.events); if (review || scored) seen = true; else if (seen && !tmo.part) after += STEP;
     const last = all.at(-1)!; if (tmo.part === last.part && tmo.framed === last.framed) last.seconds += STEP; else all.push({ part: tmo.part, framed: tmo.framed, seconds: 0 });
   }
   return all;

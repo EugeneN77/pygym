@@ -35,6 +35,8 @@ export function createWear(count: number, { wet, turf }: { /** 0 dry, 1 soaked. 
   const tear = (x: number, z: number, share: number, radius?: number): void => turf.scuff(x, z, share * more, radius);
   const mark = (e: SimEvent, { players, setPiece }: MatchState): void => {
     switch (e.type) {
+      // Whoever comes on is clean.
+      case 'substitute': amounts.fill(0, e.player * 4, e.player * 4 + 4); shown.fill(0, e.player * 4, e.player * 4 + 4); down.fill(0, e.player * 3, e.player * 3 + 3); version++; return;
       case 'join': tear(players[e.player].x, players[e.player].z, TORN.join); return;
       case 'grounded': tear(e.x, e.z, TORN.land); return;
       case 'try': if (e.how !== 'given') tear(e.x, e.z, e.how === 'dive' ? TORN.dive : TORN.land, e.how === 'dive' ? 0.9 : 0.6); return;

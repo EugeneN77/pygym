@@ -19,7 +19,7 @@ test.each([30, 60, 90, 120])('at %i pictures a second, a moment looks as it did'
 });
 test('what was too long ago or has not been yet cannot be shown', () => { const f = film(2, 5, 60); expect(f.covers(1)).toBe(false); expect(f.covers(7)).toBe(false); expect(createFootage(2).covers(0)).toBe(false); });
 test('it holds as much as the longest replay needs, until the whistle and until its last moment', () => {
-  for (const [what, [first]] of Object.entries(SHOTS)) { const f = film(2, 9, 60), ends = 9, happened = ends - Math.max(what === 'highTackle' ? tmo.whistle : 0, first.to) - 0.05; expect(f.covers(happened + first.from), what).toBe(true); expect(f.covers(happened + first.to)).toBe(true); }
+  for (const [what, looks] of Object.entries(SHOTS)) { const f = film(2, 9, 60), ends = 9, to = Math.max(...looks.map(l => l.to)), happened = ends - Math.max(what === 'highTackle' ? tmo.whistle : 0, to) - 0.1; expect(f.covers(happened + looks[0].from - 0.05), what).toBe(true); expect(f.covers(happened + to)).toBe(true); }
 });
 test('nobody flies across the pitch: a cut is never crossed, from either side of it', () => {
   const f = film(2, 5, 60, { cutAt: 3.5 });
@@ -34,4 +34,4 @@ test('a ball that turns over in between keeps turning', () => {
   expect(Math.hypot(...f.ball.slice(3))).toBeCloseTo(1, 4); expect(f.ball[5]).toBeCloseTo(0.11, 2);
 });
 test('a match that begins again forgets the last one', () => { const f = film(1, 5, 60); f.keep(0.1, at(1, 0.1), [0], ball(0.1), true); expect(f.covers(0.1)).toBe(true); f.show(3, 0.1); expect(f.ball[0]).toBeCloseTo(0.1, 3); });
-test('one block of memory, less than 20 MB for thirty players and the referee', () => { expect(createFootage(31).bytes).toBeLessThan(20e6); });
+test('one block of memory, at most 26 MB for thirty players and the referee', () => { expect(createFootage(31).bytes).toBeLessThan(26e6); });

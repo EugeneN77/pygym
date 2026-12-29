@@ -2,7 +2,7 @@
 import type { Camera } from 'three';
 import { clamp, hypot } from '../core/math';
 import { threat } from '../game/stands';
-import { stageOf } from '../sim/review';
+import { showing } from '../sim/review';
 import type { Match, MatchState, SimEvent } from '../sim/types';
 import type { SoundId } from './sounds';
 
@@ -90,7 +90,7 @@ export function createMixer(sounds: Record<SoundId, AudioBuffer>, { context = ne
     hear({ state }, events, camera) {
       for (let i = 0; i < events.length; i++) answer(events[i], events, state, camera);
       const now = context.currentTime, was = near; near = threat(state); if (near > 0.5 && was <= 0.5) rise(LOUD.swell);
-      level = state.phase === 'conversion' || state.phase === 'shot' || state.review && stageOf(state.review) === 'replay' ? MURMUR.calm * MURMUR.hush : MURMUR.calm + MURMUR.tense * near;
+      level = state.phase === 'conversion' || state.phase === 'shot' || showing(state) !== null ? MURMUR.calm * MURMUR.hush : MURMUR.calm + MURMUR.tense * near;
       if (Math.abs(level - told) > 0.015 && now - toldAt > 0.12) { told = level; toldAt = now; crowd.gain.setTargetAtTime(level, now, 0.6); }
     },
     setOn(value) { on = value; if (!on) clear(); settle(); }, stop() { stopped = true; settle(); }, resume() { stopped = false; settle(); }, clear,

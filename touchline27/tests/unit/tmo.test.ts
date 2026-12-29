@@ -6,10 +6,13 @@ import { captionOf, shareOfKey, wordsFor } from '../../src/ui/tmo';
 import { tapFor } from '../../src/haptics';
 import { callIn, tmoShows } from './helpers/hudTmo';
 import { clinging, inDoubt, suspect } from './sim/driveTmo';
+import { match, play, runOver } from './sim/drive';
+import { scoreTry } from '../../src/sim/scoring';
 import { IDLE } from '../../src/sim/match';
 import type { Match } from '../../src/sim/types';
 
 const reviewed = (m: Match): Match => { while (!m.state.review) m.step(IDLE); return m; };
+const triedBy = (team: 0 | 1): Match => { const m = match({ team, carrier: [0, team ? 50.5 : -50.5] }), { state } = m; scoreTry(state, state.players[state.ball.holder]); play(m, 0.1); return m; };
 const named = (m: Match, id: number): string => { const n = m.squads[0].length; return plateOf(m.squads[id < n ? 0 : 1][id % n]); };
 
 describe.each([
@@ -27,6 +30,18 @@ test('the caption tells the angle and how fast it runs', () => {
   expect(at(0.5)).toEqual({ angle: 'Wide angle', speed: 'Half speed' }); expect(at(end + first.back / 2)).toEqual({ angle: 'Wide angle', speed: 'Back' });
   expect(at(end + first.back + 0.2)).toEqual({ angle: 'Close-up', speed: 'One-fifth speed' }); expect(at(lengthOf('highTackle') - second.stands / 2)).toEqual({ angle: 'Close-up', speed: 'Stopped' });
 });
+test('and at a try, that it goes along with them', () => {
+  const at = (t: number) => captionOf(playbackOf('try', t), 'try'), [first] = SHOTS.try, end = (first.to - first.from) / first.speed;
+  expect(at(0.5)).toEqual({ angle: 'Alongside', speed: 'Three-quarter speed' }); expect(at(end + first.back / 2)).toEqual({ angle: 'Alongside', speed: 'Back' }); expect(at(end + first.back + 0.5)).toEqual({ angle: 'Close-up', speed: 'One-third speed' });
+});
+test('the strip names the scorer and their side while a try is shown again, with the frame, and is gone with the conversion', () => {
+  for (const make of [() => runOver(), () => triedBy(1)]) {
+    const m = make(), { player, by } = m.state.scored!; m.state.placed = -99; expect(wordsFor({ what: 'try', player, other: by, upheld: true }, m)).toMatchObject({ asks: 'Try', about: named(m, player) }); const said = tmoShows(m); expect(said.map(s => [s.part, s.framed])).toEqual([['', false], ['replay', true], ['', false]]);
+    expect(said[1].seconds).toBeWithin(lengthOf('try') - 0.4, lengthOf('try') + 0.1);
+  }
+});
+test('Skip takes it away at once', () => { const m = runOver(); expect(tmoShows(m, true, { main: true }, 1)[1].seconds).toBeLessThan(1.3); });
+test('a try that nobody filmed has no strip', () => expect(tmoShows(runOver(), false).map(s => s.part)).toEqual(['']));
 test('the tick on the line is at the moment that matters', () => { for (const [what, [first]] of Object.entries(SHOTS)) expect(shareOfKey(what as keyof typeof SHOTS)).toBeCloseTo(-first.from / (first.to - first.from), 6); });
 
 test('the strip shows the question, then the pictures, then the decision, and is gone when play goes on', () => {

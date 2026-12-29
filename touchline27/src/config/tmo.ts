@@ -40,7 +40,7 @@ export const SHOTS: Readonly<Record<Subject, readonly [Look, Look]>> = Object.fr
   grounding: [look(-1.6, 0.12, 0.45, 0, 0.6), look(-0.55, 0, 0.2, 1.4)],
   holdingOn: [look(-1.7, 0.2, 0.45, 0, 0.6), look(-0.5, 0, 0.2, 1.4)],
   // Here nobody has to decide anything: the run to the line, and then the ball going down.
-  try: [look(-2.9, 0.2, 0.75, 0, 0.4), look(-0.8, 0.35, 0.33, 0.5)],
+  try: [look(-2.9, 0.35, 0.75, 0, 0.4), look(-0.8, 0.35, 0.33, 0.5)],
 });
 const runs = ({ from, to, speed }: Look): number => (to - from) / speed;
 /** How far into a replay the moment `time` is shown for the first time, seconds. */

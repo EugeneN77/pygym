@@ -48,7 +48,7 @@ describe.each(named)('the referee during %s', (_, f) => {
       expect(inSeats(s.eye)).toBe(false); for (const [px, pz] of s.people) { expect(Math.hypot(px - s.eye.x, pz - s.eye.z)).toBeGreaterThan(0.5); expect(fromLine(s.eye.x, 0, s.eye.z, s.referee[0], 0, s.referee[1], px, 0, pz), `${(at - asked).toFixed(1)} s`).toBeGreaterThan(0.4); }
     }
   });
-  test('stands still from the call to the decision', () => { const a = after(asked + 1), b = after(decided + 1.5); expect(Math.hypot(a.referee[0] - b.referee[0], a.referee[1] - b.referee[1])).toBeLessThan(0.6); });
+  test('comes to a stop after the call, and stands still until the decision', () => { const a = after(asked + 1.5), b = after(decided + 1.5); expect(Math.hypot(a.referee[0] - b.referee[0], a.referee[1] - b.referee[1])).toBeLessThan(0.6); });
   test('is watched until play goes on, or the scorer is', () => { const given = review.what === 'grounding' && review.upheld; expect(after(decided + (given ? replays.refTry - 0.1 : 2.4)).mode).toBe('referee'); expect((given ? after(decided + replays.refTry + 0.1) : told.at(-2)!).mode).toBe(given ? 'try' : 'referee'); });
 });
 
