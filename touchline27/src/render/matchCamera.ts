@@ -46,7 +46,7 @@ class Following implements MatchCamera {
   /** Where it is and goes without sway and shaking, how fast, and where it wants to be. */
   private readonly at = new Vector3(); private readonly speed = new Vector3(); private readonly want = new Vector3();
   /** Which way it looks: radians to the right and up, how fast that changes, and what it wants. */
-  private yaw = 0; private pitch = 0; private yawing = 0; private pitching = 0; private toYaw = 0; private toPitch = 0; private toFov: number = c.fov; /** How far down the drone looks. */ private tilt = 0;
+  private yaw = 0; private pitch = 0; private yawing = 0; private pitching = 0; private toYaw = 0; private toPitch = 0; private toFov: number = c.fov; /** How far down the drone looks, and how near to it the user's own player is. */ private tilt = 0; private near = 0;
   private jump = true; private waits = false; private time = 0; private hitAt = -9; private hits = 0;
   /** The place of a kick at goal or a restart, and seconds since a try. */
   private markX = 0; private markZ = 0; private tryFor = 0; private side = 1; private restX = 0; private restZ = 0;
@@ -175,8 +175,8 @@ class Following implements MatchCamera {
     if (state.phase === 'restart' && restart?.team === 1) for (const p of players) if (p.team === 0) far = Math.max(far, p.z);
     toZ = clamp(toZ, -last, last); const z = clamp((ball.z + toZ) / 2, -last, last);
     // The ball, that player and that place may be far apart: it goes up until all of them fit.
-    const long = Math.max(ball.z, far, toZ) - Math.min(ball.z, far, toZ) + ball.y * flat / steep;
-    want.set(clamp(ball.x, -PITCH.halfWidth - 2, PITCH.halfWidth + 2) * c.droneAcross, c.droneUp + clamp((long / c.droneShows - 1) * c.droneUp, 0, c.droneMore), z + c.droneBack); this.toFov = c.droneFov;
+    const you = players[selected].x, long = Math.max(ball.z, far, toZ) - Math.min(ball.z, far, toZ) + ball.y * flat / steep, broad = Math.max(ball.x, you, toX) - Math.min(ball.x, you, toX);
+    want.set(clamp(ball.x, -PITCH.halfWidth - 2, PITCH.halfWidth + 2) * c.droneAcross, c.droneUp + clamp((Math.max(long / c.droneShows, broad / c.droneSpans) - 1) * c.droneUp, 0, c.droneMore), z + c.droneBack); this.toFov = c.droneFov;
     const see = (px: number, py: number, pz: number, edge: number, right = edge): void => {
       const away = (want.z - pz) * flat + (want.y - py) * steep, across = away * high * WIDE * edge, up = away * high * edge, over = (want.z - pz) * steep - (want.y - py) * flat;
       want.x = clamp(want.x, px - Math.min(across, away * high * WIDE * right), px + across); if (Math.abs(over) > up) want.z -= Math.sign(over) * (Math.abs(over) - up) / steep;
@@ -185,7 +185,7 @@ class Following implements MatchCamera {
     see(toX, 0, toZ, EDGE.other); if (pass) see(pass.toX, 1, pass.toZ, EDGE.other); see(players[selected].x, 0, far, EDGE.other);
     if (ball.holder >= 0) { const p = players[ball.holder]; see(p.x + p.vx * c.trails, 1, p.z + p.vz * c.trails, kick || restart ? EDGE.ball : EDGE.carrier, EDGE.thumb); } else see(ball.x + ball.vx * c.trails, ball.y, ball.z + ball.vz * c.trails, EDGE.ball);
     const aim = want.z - want.y * flat / steep; want.z = Math.min(want.z, this.plan.inner.z - FROM_SEATS);
-    this.tilt = -Math.min(STEEPEST, Math.atan2(want.y, want.z - aim), Math.atan2(want.y - ball.y, Math.max(0.5, want.z - ball.z)) + EDGE.ball * c.droneFov / 2 * RAD);
+    this.tilt = Math.atan2(want.y, want.z - aim); this.near = far;
   }
 
   /** Stays out of the seats, and out of people when it is low. */
@@ -199,7 +199,11 @@ class Following implements MatchCamera {
   }
 
   private look(state: MatchState): void {
-    if (this.mode === 'drone') { this.toYaw = 0; this.toPitch = this.tilt; return; }
+    if (this.mode === 'drone') {
+      // Far enough down for the user's own player, but never so far that a high ball leaves the picture at the top.
+      const { at, near } = this, { ball } = state, half = c.droneFov / 2 * RAD, own = Math.atan2(at.y, Math.max(0.5, at.z - near)) - EDGE.other * half, top = Math.atan2(at.y - ball.y, Math.max(0.5, at.z - ball.z)) + EDGE.ball * half;
+      this.toYaw = 0; this.toPitch = -Math.min(STEEPEST, Math.max(this.tilt, own), top); return;
+    }
     if (this.mode === 'referee') { const { at, official } = this, dx = official!.x - at.x, dz = official!.z - at.z; this.toYaw = this.jump ? Math.atan2(dx, -dz) : this.yaw + wrapAngle(Math.atan2(dx, -dz) - this.yaw); this.toPitch = Math.atan2(r.refLooks - at.y, hypot(dx, dz)); return; }
     const { at, mode } = this, { ball, players, scored, selected, landing, pass } = state;
     const yawTo = (x: number, z: number): number => Math.atan2(x - at.x, Math.max(0.5, at.z - z)), pitchTo = (x: number, y: number, z: number): number => Math.atan2(y - at.y, Math.max(0.5, hypot(x - at.x, at.z - z)));

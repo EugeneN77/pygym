@@ -113,6 +113,8 @@ export function turfShown(f: Frame): { across: number; long: number } {
   const onTurf = (x: number, y: number): Vector3 => { const ray = new Vector3(x, y, 0.5).unproject(wide).sub(f.eye); return f.eye.clone().addScaledVector(ray, ray.y < 0 ? -f.eye.y / ray.y : Infinity); };
   const at = new Vector3(...f.ball).project(wide).y; return { across: onTurf(1, at).x - onTurf(-1, at).x, long: onTurf(0, -1).z - onTurf(0, 1).z };
 }
+/** How tall somebody who stands at the ball is in the picture, as a share of its height. */
+export function tall(f: Frame): number { const [x, , z] = f.ball; return (seen(f, [x, 1.85, z])[1] - seen(f, [x, 0, z])[1]) / 2; }
 /** The camera changes its view in the middle of play: how far it is from where it was a step later, and from where it wants to be. */
 export function changedView(): { moved: number; after: number; mode: CameraMode } {
   const camera = createMatchCamera(plan); let n = 0;
