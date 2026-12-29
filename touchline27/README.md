@@ -166,10 +166,35 @@ plays 200 matches between two equal sides and 600 short games with each of two p
 
 | 2 minutes against | Average wins | Points for and against | Stick up wins | Points for and against |
 | --- | --- | --- | --- | --- |
-| Easy | 95.4% | 16.1 to 3.3 | 75.1% | 10.5 to 3.6 |
-| Medium | 74.8% | 11.7 to 6.2 | 42.1% | 5.3 to 6.4 |
-| Hard | 54.0% | 8.8 to 8.1 | 24.0% | 2.7 to 8.1 |
-| Expert | 33.2% | 6.1 to 10.2 | 11.3% | 1.5 to 9.9 |
+| Easy | 94.9% | 16.3 to 3.3 | 75.1% | 10.5 to 3.6 |
+| Medium | 74.2% | 11.6 to 6.3 | 42.1% | 5.3 to 6.4 |
+| Hard | 53.9% | 8.8 to 8.1 | 24.0% | 2.7 to 8.1 |
+| Expert | 32.8% | 6.1 to 10.3 | 11.3% | 1.5 to 9.9 |
+
+`npm run season -- --format fifteens --matches 200` does the same for Fifteens and takes about five minutes. Its matches last 14 minutes, and what is counted in them is given as it would be in 80:
+
+| 80 minutes, both sides Medium | Result | Limit |
+| --- | --- | --- |
+| Points in total | 59.51 | 35.00 to 75.00 |
+| Tries, first side | 3.23 | 2.00 to 6.00 |
+| Tries, second side | 2.94 | 2.00 to 6.00 |
+| Decided games won by the first side | 48.8% | 40.0% to 60.0% |
+| Draws | 16.0% | 0.0% to 25.0% |
+| Lineouts | 33.57 | 12.00 to 35.00 |
+| Scrums | 8.51 | 5.00 to 20.00 |
+| Penalties | 23.80 | 5.00 to 25.00 |
+| Kicks in play | 39.89 | 25.00 to 90.00 |
+| Rucks kept | 94.0% | 85.0% to 98.0% |
+| Conversions good | 81.5% | 55.0% to 90.0% |
+
+| 5 minutes against | Average wins | Points for and against | Stick up wins | Points for and against |
+| --- | --- | --- | --- | --- |
+| Easy | 94.8% | 17.7 to 2.6 | 87.0% | 14.5 to 3.1 |
+| Medium | 73.5% | 9.9 to 5.2 | 52.8% | 7.1 to 5.8 |
+| Hard | 44.0% | 5.8 to 6.7 | 32.5% | 4.1 to 6.6 |
+| Expert | 29.8% | 3.8 to 7.5 | 26.5% | 3.5 to 7.0 |
+
+With a person playing, long matches end higher than these: the average player and the computer scored 200 to 251 points between them in five matches of 80 minutes on Medium.
 
 The limits for these are `FAIR` in `src/dev/season.ts`.
 
@@ -277,4 +302,4 @@ All but `laws.ts`, `skill.ts`, `shots.ts` and `match.ts` check their numbers at 
 | `src/config/stadium.ts` | Pitch and stands |
 | `src/config/match.ts` | Seed of the stadium, and weather of the phone test |
 
-[Credits and licences](CREDITS.md). Decisions made while building: [phone test](../docs/superpowers/plans/2026-12-27-touchline-27-stage-0-decisions.md), [movement](../docs/superpowers/plans/2026-12-27-touchline-27-stage-1a-decisions.md), [rules](../docs/superpowers/plans/2026-12-27-touchline-27-stage-1b-decisions.md), [match](../docs/superpowers/plans/2026-12-27-touchline-27-stage-1c-decisions.md).
+[Credits and licences](CREDITS.md). Decisions made while building: [phone test](../docs/superpowers/plans/2026-12-27-touchline-27-stage-0-decisions.md), [movement](../docs/superpowers/plans/2026-12-27-touchline-27-stage-1a-decisions.md), [rules](../docs/superpowers/plans/2026-12-27-touchline-27-stage-1b-decisions.md), [match](../docs/superpowers/plans/2026-12-27-touchline-27-stage-1c-decisions.md), [Fifteens](../docs/superpowers/plans/2026-12-28-touchline-27-stage-2-decisions.md).
