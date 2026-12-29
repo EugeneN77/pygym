@@ -56,7 +56,7 @@ How a review goes:
 - About 14 s. **Skip** goes straight to the decision at any time.
 - The clock of the match stands still. If time is up, a penalty is still taken, as before, and a review that would end with "no offence" does not begin.
 - If the side that was fouled scores before the whistle, nothing is reviewed.
-- At least 60 s of play lie between two reviews. A match of the usual length has one about every second time in Sevens, and one to three in Fifteens.
+- At least 75 s lie between two reviews, and more in a long match. A match of the usual length has one about every second time in Sevens, and one to three in Fifteens.
 - If there is no footage, because the graphics were lost a moment ago, the match is shown as it stands and the decision comes all the same.
 - Cards are not part of this. A sent-off player would change formations everywhere.
 

@@ -2,6 +2,7 @@
 import { handling, kicks, penalties, scoring } from '../config/play';
 import { PITCH, rules } from '../config/rules';
 import { timing } from '../config/timing';
+import { tmo } from '../config/tmo';
 import { kickerAt, kickTimes, launchPoint, type KickKind } from '../core/kickPath';
 import { clamp, hypot } from '../core/math';
 import { chance, decide, dir, emit, enter, lawsOf, onward, other, STEP, skillOf, sudden } from './flow';
@@ -28,9 +29,13 @@ export function scoreTry(state: MatchState, p: PlayerState): void {
   state.scored = { player: p.id, team: p.team, x: p.x, z: p.z, in: wait };
   enter(state, 'try'); emit(state, { type: 'whistle', why: 'try' }); emit(state, { type: 'try', player: p.id, x: p.x + p.vx * wait * 0.75, z: p.z + p.vz * wait * 0.75, how, in: wait });
 }
+/** The ball is on the turf in front of them. */
+export function putDown(state: MatchState, p: PlayerState): void {
+  Object.assign(state.ball, { holder: -1, last: p.id, state: 'dead', x: p.x + Math.sin(p.facing) * 0.45, y: handling.lies, z: p.z - Math.cos(p.facing) * 0.45, vx: 0, vy: 0, vz: 0 });
+}
 /** The TMO has seen it grounded there. Everybody is on their feet again by now. */
 export function giveTry(state: MatchState, p: PlayerState, x: number, z: number): void {
-  count(state, p); state.scored = { player: p.id, team: p.team, x, z, in: 0 };
+  count(state, p); state.scored = { player: p.id, team: p.team, x, z, in: 0, given: true };
   enter(state, 'try'); emit(state, { type: 'whistle', why: 'try' }); emit(state, { type: 'try', player: p.id, x: p.x, z: p.z, how: 'given', in: 0 });
 }
 function count(state: MatchState, { team }: PlayerState): void { state.score[team] += rules.tryPoints; state.stats.tries[team]++; state.attacking = team; state.foul = null; }
@@ -107,9 +112,9 @@ export function stepScoring(state: MatchState): void {
     const scorer = state.players[scored.player]; slow(scorer);
     if (scored.in > 0 && (scored.in -= STEP) <= STEP / 2) {
       scored.in = 0; scored.x = scorer.x; scored.z = scorer.z;
-      Object.assign(ball, { holder: -1, last: scorer.id, state: 'dead', x: scorer.x + Math.sin(scorer.facing) * 0.45, y: handling.lies, z: scorer.z - Math.cos(scorer.facing) * 0.45, vx: 0, vy: 0, vz: 0 });
+      putDown(state, scorer);
     }
-    if (state.phaseTime >= rules.tryPause) { if (sudden(state)) decide(state); else lineUpShot(state, scored.team, scored.x, 0, 2); }
+    if (state.phaseTime >= rules.tryPause + (scored.given ? tmo.joy : 0)) { if (sudden(state)) decide(state); else lineUpShot(state, scored.team, scored.x, 0, 2); }
     return;
   }
   if (phase !== 'conversion' && phase !== 'shot' || !shot) return;

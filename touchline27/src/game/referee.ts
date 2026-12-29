@@ -8,6 +8,7 @@ import { referee as cfg } from '../config/referee';
 import { PITCH } from '../config/rules';
 import { clamp, hypot, wrapAngle } from '../core/math';
 import { dir } from '../sim/flow';
+import { stageOf } from '../sim/review';
 import type { MatchState, SimEvent, Team } from '../sim/types';
 
 export interface Referee {
@@ -15,6 +16,8 @@ export interface Referee {
   readonly agent: AgentState;
   /** The signal that begins in this picture. */
   readonly signal: MoveId | null;
+  /** The way they turn to, radians. */
+  readonly faces: number;
   /** On by `dt` seconds. `agents` are the players as they are drawn. After `moved`, everybody is somewhere else, and so is the referee. */
   update(state: MatchState, events: readonly SimEvent[], dt: number, agents: readonly AgentState[], moved: boolean): void;
 }
@@ -52,9 +55,11 @@ class Refereeing implements Referee {
   readonly agent = newAgent({ build: 4 }); signal: MoveId | null = null;
   private x = 0; private z = 0; private vx = 0; private vz = 0; private heading = 0; private going = false; private side = 1; private placed = false;
   /** Signals to come: what, for which side, and in how many seconds. */
-  private readonly due: { id: 'whistle' | 'award' | 'signalTry' | 'noOffence'; team: Team; in: number }[] = [];
+  private readonly due: { id: 'whistle' | 'award' | 'signalTry' | 'signalTmo' | 'noOffence'; team: Team; in: number }[] = [];
   /** They stand across the pitch while they show who gets the ball, for so many seconds more. */
-  private across = 0; private readonly want = new Float64Array(2);
+  private across = 0; faces = 0; private readonly want = new Float64Array(2);
+  /** Seconds that they go on standing where they are after a decision, and whether that has shown already who gets the ball. */
+  private stands = 0; private shown = false;
 
   update(state: MatchState, events: readonly SimEvent[], dt: number, agents: readonly AgentState[], moved: boolean): void {
     if (dt <= 0) return;
@@ -62,7 +67,10 @@ class Refereeing implements Referee {
     // On whichever side of the ball they are already, and so behind it once it has gone past them, as long as there is room on that side.
     const { ball } = state, x = state.pass ? state.pass.toX : ball.x, there = this.x - x;
     if (moved || !this.placed) { if (Math.abs(x) > 1) this.side = x > 0 ? -1 : 1; } else if (x * Math.sign(there) > PITCH.halfWidth - cfg.squeezed) this.side = x > 0 ? -1 : 1; else if (Math.abs(there) > 1) this.side = there > 0 ? 1 : -1;
-    spotFor(state, this.side, this.want);
+    this.stands = Math.max(0, this.stands - dt); const { review } = state;
+    if (review || this.stands > 0) { this.want[0] = this.x; this.want[1] = this.z; } else spotFor(state, this.side, this.want);
+    // While the pictures run they turn to where they are going to point.
+    if (review && review.upheld && review.what !== 'grounding' && stageOf(review) === 'replay') this.across = Math.max(this.across, 0.1);
     if (moved || !this.placed) this.put(state, agents); else this.run(state, agents, dt);
     this.signals(dt); this.face(state, dt, moved); this.show(dt, moved);
   }
@@ -73,15 +81,21 @@ class Refereeing implements Referee {
       const e = events[k];
       switch (e.type) {
         case 'whistle':
-          if (e.why === 'try') break;
+          // Arms that go up or out at this very moment say more.
+          if (e.why === 'try' || due.some(d => d.in <= 0)) break;
           due.push({ id: 'whistle', team: 0, in: 0 }); began = e.why === 'start';
           break;
-        case 'try': due.push({ id: 'signalTry', team: 0, in: cfg.tryAfter }); break;
+        case 'try': if (e.how !== 'given') due.push({ id: 'signalTry', team: 0, in: cfg.tryAfter }); break;
+        case 'review': due.push({ id: 'signalTmo', team: 0, in: cfg.calls }); break;
+        case 'verdict':
+          due.length = 0; this.stands = cfg.stands; this.shown = e.upheld && e.what !== 'grounding';
+          due.push({ id: !e.upheld ? 'noOffence' : e.what === 'grounding' ? 'signalTry' : 'award', team: e.team, in: cfg.tells }); if (this.shown) this.across = cfg.tells + 0.1;
+          break;
         case 'conversion': case 'shot': case 'dropGoal': due.push({ id: e.good ? 'signalTry' : 'noOffence', team: 0, in: 0 }); break;
         case 'setPiece':
           // What was going on is over. Only the whistle that starts it all goes with this, or the arm that shows whose ball it is.
-          due.length = 0; this.across = 0;
-          if (began) due.push({ id: 'whistle', team: 0, in: 0 }); else if (GIVEN.has(e.kind)) { due.push({ id: 'award', team: e.team, in: cfg.award }); this.across = cfg.award + 0.1; }
+          due.length = 0; this.across = this.stands = 0;
+          if (began) due.push({ id: 'whistle', team: 0, in: 0 }); else if (this.shown && e.kind === 'penalty') this.shown = false; else if (GIVEN.has(e.kind)) { due.push({ id: 'award', team: e.team, in: cfg.award }); this.across = cfg.award + 0.1; }
           break;
       }
     }
@@ -140,11 +154,11 @@ class Refereeing implements Referee {
   }
 
   private faster = false;
-  private face({ ball }: MatchState, dt: number, moved: boolean): void {
-    const speed = hypot(this.vx, this.vz); this.faster = speed > (this.faster ? cfg.sidles : cfg.runs);
+  private face({ ball, review }: MatchState, dt: number, moved: boolean): void {
+    const speed = hypot(this.vx, this.vz); this.faster = !review && speed > (this.faster ? cfg.sidles : cfg.runs);
     let to = this.faster ? Math.atan2(this.vx, -this.vz) : Math.atan2(ball.x - this.x, this.z - ball.z);
     if (this.across > 0) to = Math.sin(to) >= 0 ? Math.PI / 2 : -Math.PI / 2;
-    const turn = wrapAngle(to - this.heading); this.heading = wrapAngle(this.heading + (moved ? turn : clamp(turn * Math.min(1, dt * 9), -cfg.turning * dt, cfg.turning * dt)));
+    this.faces = to; const turn = wrapAngle(to - this.heading); this.heading = wrapAngle(this.heading + (moved ? turn : clamp(turn * Math.min(1, dt * 9), -cfg.turning * dt, cfg.turning * dt)));
   }
   private show(dt: number, moved: boolean): void {
     const a = this.agent, speed = hypot(this.vx, this.vz), k = 1 - Math.exp(-dt / STEADY), rate = moved ? 0 : wrapAngle(this.heading - a.heading) / dt;

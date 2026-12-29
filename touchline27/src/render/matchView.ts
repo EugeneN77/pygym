@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import type { AgentState } from '../anim/animator';
-import { Animator } from '../anim/animator';
+import { Animator, type AgentState } from '../anim/animator';
 import type { Assets } from '../assets';
 import { LIGHT, type Weather } from '../config/light';
 import type { QualityPreset } from '../config/quality';
@@ -8,6 +7,7 @@ import type { CameraShot } from '../config/shots';
 import type { Kit, Nation } from '../config/nations';
 import { stadium as stadiumConfig } from '../config/stadium';
 import { hypot } from '../core/math';
+import type { Posed } from '../game/footage';
 import { createCrowd } from '../world/crowd';
 import { createPitch } from '../world/pitch';
 import { buildStadium } from '../world/stadium';
@@ -48,13 +48,13 @@ export function createMatchView(renderer: THREE.WebGLRenderer, assets: Assets, {
   const distance = new Float32Array(count), priority = new Uint8Array(count), levels = new Uint8Array(count).fill(1), next = new Uint8Array(count);
   const focus = new THREE.Vector3(), target = new THREE.Vector3();
   let time = 0, used = count, theirs = levels, sides = '';
-  const pick = (agents: readonly AgentState[]): Uint8Array => {
+  const pick = (agents: readonly { x: number; z: number }[]): Uint8Array => {
     for (let i = used; i < count; i++) distance[i] = Infinity;
     for (let i = 0; i < used; i++) distance[i] = hypot(agents[i].x - camera.position.x, camera.position.y - 1, agents[i].z - camera.position.z);
     pickLevels(distance, priority, quality.nearPlayers, levels, next); levels.set(next); return theirs;
   };
-  const present = (dt: number, from: Animator): void => {
-    time += dt;
+  const present = (dt: number, from: Posed, coarse?: Uint8Array): void => {
+    time += dt; if (coarse) for (let i = 0; i < used; i++) levels[i] = Math.max(levels[i], coarse[i]);
     players.update(from.pose, levels, dt, camera); marks.update(from);
     crowd.update(time); pitch.update(time); effects.update(dt, camera); lighting.update(focus);
   };
@@ -91,8 +91,9 @@ export function createMatchView(renderer: THREE.WebGLRenderer, assets: Assets, {
     /** Moves players, crowd and rain on by `dt` seconds. Aim the camera first. */
     update(dt: number, agents: readonly AgentState[]) { pick(agents); for (let i = 0; i < count; i++) agents[i].level = levels[i] as 0 | 1 | 2; animator.update(dt, agents); present(dt, animator); },
     /** The same in two parts, for whoever moves the players in between: the level at which each of them is drawn, none of whom may be worked out more coarsely, and then the picture. */
-    choose(agents: readonly AgentState[]): Uint8Array { return pick(agents); },
-    present(dt: number, from: Animator) { present(dt, from); },
+    choose(agents: readonly { x: number; z: number }[]): Uint8Array { return pick(agents); },
+    /** `coarse` says how coarsely each of them was worked out, if that was at another time. Nobody is drawn more finely. */
+    present(dt: number, from: Posed, coarse?: Uint8Array) { present(dt, from, coarse); },
     render() { post.render(); },
     dispose() { for (const part of [post, marks, players, effects, lighting, pitch, crowd, stadium]) part.dispose(); },
   };

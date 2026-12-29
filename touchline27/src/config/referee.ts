@@ -24,7 +24,9 @@ export const referee = defineConfig('referee', {
   outside: 1.5,
   /** From when everybody is in place until the arm goes up for the side whose ball it is. */
   award: 0.2,
+  /** From the whistle until they draw the box for the TMO, from the decision until they show it, and for how long they stand still after it. */
+  calls: 0.45, tells: 0.15, stands: 2.7,
 }, {
   openBeside: [4, 14], openAhead: [-6, 10], tackleBeside: [3, 12], ruckBeside: [3, 12], ruckAhead: [-4, 6], scrum: [2.5, 10], lineout: [1, 10], tap: [2, 10], kickOff: [2, 15], behind: [-3, 8], shotBeside: [3, 12], shotBehind: [0, 8], tryBeside: [2, 8], tryBeyond: [-5, 5], tryAfter: [0, 0.9],
-  squeezed: [0, 20], fastest: [5, 8], speedUp: [2, 12], brake: [3, 15], gives: [4, 30], turning: [2, 20], hurry: [0.2, 3], stops: [0.1, 2], goes: [0.5, 6], sidles: [0, 5], runs: [0.5, 6], room: [0.8, 4], roomBall: [1, 8], sees: [0.3, 3], least: [0.5, 1.5], yields: [0, 1], foresees: [0, 2], outside: [0, 2], award: [0, 1.5],
+  squeezed: [0, 20], fastest: [5, 8], speedUp: [2, 12], brake: [3, 15], gives: [4, 30], turning: [2, 20], hurry: [0.2, 3], stops: [0.1, 2], goes: [0.5, 6], sidles: [0, 5], runs: [0.5, 6], room: [0.8, 4], roomBall: [1, 8], sees: [0.3, 3], least: [0.5, 1.5], yields: [0, 1], foresees: [0, 2], outside: [0, 2], award: [0, 1.5], calls: [0, 1], tells: [0, 1], stands: [0, 4],
 });

@@ -191,7 +191,8 @@ export type Stoppage = 'touch' | 'dead' | 'madeDead' | 'groundedInGoal' | 'badRe
 export interface Next { kind: PieceKind; team: Team; x: number; z: number; in: number }
 
 /** A try on its way to the turf. */
-export interface Scored { player: number; team: Team; x: number; z: number; in: number }
+/** `given` by the TMO. */
+export interface Scored { player: number; team: Team; x: number; z: number; in: number; given?: true }
 
 export interface Restart { kind: Exclude<PieceKind, 'lineout' | 'scrum'>; team: Team; x: number; z: number }
 

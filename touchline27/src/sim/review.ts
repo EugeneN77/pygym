@@ -6,7 +6,7 @@ import { SLIDE } from '../core/hits';
 import { chance, emit, enter, lawsOf, STEP } from './flow';
 import { award } from './penalty';
 import { goOnWith, halt, nextAfter, scrumAt } from './restarts';
-import { giveTry } from './scoring';
+import { giveTry, putDown } from './scoring';
 import type { Foul, Hold, MatchState, Next, Review, Ruck, Team } from './types';
 
 /** Seconds from one review to the next. */
@@ -30,10 +30,10 @@ function ask(state: MatchState, review: Omit<Review, 'time' | 'told'>, stopped =
 }
 
 /** Somebody has the carrier around the chest. Whether that was high, and whether the referee saw something in it. */
-export function wasHigh(state: MatchState, { carrier, tackler }: Hold): boolean {
-  if (!rested(state) || chance(state, 'review') >= tmo.suspects) return false;
+export function wasHigh(state: MatchState, { carrier, tackler }: Hold, speed: number): boolean {
+  if (speed < tmo.moving || !rested(state) || chance(state, 'review') >= tmo.suspects) return false;
   const high = chance(state, 'review') < tmo.high, { x, z } = state.players[carrier];
-  state.foul = { tackler, carrier, high, at: state.time, x, z, in: tmo.whistle }; return high;
+  state.foul = { tackler, carrier, high, at: state.time + tmo.meets, x, z, in: tmo.whistle }; return high;
 }
 /** The whistle for a tackle that may have been high. If play has stopped for something else, `next` is what it would go on with. */
 export function callFoul(state: MatchState, foul: Foul, next: Next | null): boolean {
@@ -45,7 +45,7 @@ export function callFoul(state: MatchState, foul: Foul, next: Next | null): bool
 export function inDoubt(state: MatchState, { carrier, tackler, time }: Hold): boolean {
   if (!rested(state) || chance(state, 'review') >= tmo.doubts) return false;
   const { x, z, team } = state.players[carrier], upheld = lawsOf(state).full ? chance(state, 'tackle') >= errors.heldUp : chance(state, 'review') >= tmo.heldUpSevens;
-  return ask(state, { what: 'grounding', player: carrier, other: tackler, team, x, z, at: state.time + Math.max(0, timing.fallAfter + SLIDE / 2 - time), upheld, after: nextAfter(state, 'heldUp') });
+  return ask(state, { what: 'grounding', player: carrier, other: tackler, team, x, z, at: state.time + Math.max(0, timing.fallAfter + SLIDE / 2 - time) + (upheld ? tmo.down : -tmo.up), upheld, after: nextAfter(state, 'heldUp') });
 }
 
 /** Somebody on the ground has not let go, and `by` has their hands on the ball. True if the TMO is to look at it, and false if the penalty stands as it is. */
@@ -64,6 +64,8 @@ export function stepReview(state: MatchState): void {
   if (foul && (foul.in -= STEP) <= STEP / 2) callFoul(state, foul, null);
   if (!review) return;
   review.time += STEP;
+  // It really is down: that is what the pictures are going to show.
+  if (review.what === 'grounding' && review.upheld && state.ball.holder === review.player && state.time >= review.at - tmo.down) putDown(state, state.players[review.player]);
   if (!review.told) { if (review.time >= decides(review) - STEP / 2) tell(state, review); return; }
   if (review.time < decides(review) + tmo.verdict - STEP / 2) return;
   const { upheld, what, team, x, z, player, after } = review; over(state);

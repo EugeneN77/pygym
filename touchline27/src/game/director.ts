@@ -24,8 +24,12 @@ import type { Snapshot } from './session';
 export interface Director {
   /** Where everybody is drawn and how they move, for the animator. The referee comes after the players. */
   readonly agents: AgentState[];
+  /** Where the referee is and which way they turn, for the camera. Null if there is none. */
+  readonly official: { readonly x: number; readonly z: number; readonly faces: number } | null;
   /** The level at which the picture draws each player. Nobody is worked out more coarsely than that. */
   readonly drawn: Uint8Array;
+  /** How coarsely each of them was worked out in this picture: 0, 1 or 2. */
+  readonly levels: Uint8Array;
   /** The ball as drawn: its place, then its rotation. */
   readonly ball: Float64Array;
   /** Whose hands it is in, −1 for nobody's. */
@@ -36,6 +40,8 @@ export interface Director {
   update(match: Match, before: Snapshot, blend: number, dt: number, events: readonly SimEvent[]): void;
 }
 
+/** The turf stops a ball even if arms and all go through it, metres. */
+const LIES = 0.09;
 /** Seconds in which what hand and rules disagree about fades out, and in which it comes in before a catch. */
 const FADE = 0.15, COMES = 0.35;
 /** Seconds that speed, its changes and turning are smoothed over. */
@@ -74,7 +80,7 @@ const LAYS = 0.1;
 const enum Bound { None, Ruck, Steal, Scrum, Lineout }
 
 class Directing implements Director {
-  readonly agents: AgentState[]; readonly drawn: Uint8Array; readonly ball = new Float64Array(7);
+  readonly agents: AgentState[]; readonly drawn: Uint8Array; readonly levels: Uint8Array; readonly ball = new Float64Array(7);
   holder = -1; time = 0;
   /** How far the picture is behind the rules, and since the last picture, seconds. */
   private lag = 0; private dt = STEP;
@@ -107,11 +113,11 @@ class Directing implements Director {
   private lastPass = { by: -1, to: -1, at: -9 };
 
   private readonly room: Room; private readonly yields: Uint8Array;
-  private readonly referee: Referee | null;
+  private readonly referee: Referee | null; private readonly where = { x: 0, z: 0, faces: 0 };
 
   constructor(private readonly animator: Animator, players: number) {
     const n = this.n = players, all = animator.count; this.room = new Room(animator); this.yields = new Uint8Array(all); this.referee = all > n ? createReferee() : null;
-    this.agents = Array.from({ length: n }, () => newAgent()); if (this.referee) { this.agents.push(this.referee.agent); this.yields[n] = GIVES_WAY; } this.drawn = new Uint8Array(all).fill(2);
+    this.agents = Array.from({ length: n }, () => newAgent()); if (this.referee) { this.agents.push(this.referee.agent); this.yields[n] = GIVES_WAY; } this.drawn = new Uint8Array(all).fill(2); this.levels = new Uint8Array(all);
     this.speeds = new Float64Array(n * 3); this.shift = new Float64Array(n * 3); this.aims = new Float64Array(n * 4).fill(NaN);
     this.bound = new Uint8Array(n); this.slot = new Uint8Array(n); this.frames = new Uint16Array(n); this.cutAt = new Float64Array(n).fill(-9);
     this.spinning = new Float64Array(n).fill(-1); this.mood = new Float64Array(n).fill(Infinity); this.glad = new Uint8Array(n);
@@ -128,8 +134,8 @@ class Directing implements Director {
     this.place(state, before, blend, moved);
     for (let k = first; k < events.length; k++) this.answer(state, events[k]);
     this.release(state); this.pieces(state); this.ruck(state); this.hands(state); this.moods(state); this.carries(state); this.looks(state); this.shifts();
-    this.official(state, events, moved);
-    this.room.apply(this.agents, dt); this.animator.update(dt, this.agents); this.room.look(this.agents, this.yielding(state), dt);
+    this.whistler(state, events, moved);
+    this.room.apply(this.agents, dt); this.animator.update(dt, this.agents); for (let i = 0; i < this.levels.length; i++) this.levels[i] = this.agents[i].level ?? 0; this.room.look(this.agents, this.yielding(state), dt);
     this.show(state, before, blend, moved);
     for (let i = 0; i < this.n; i++) if (this.frames[i] < 9999) this.frames[i]++;
   }
@@ -167,7 +173,8 @@ class Directing implements Director {
   private detail(i: number, ball: MatchState['ball']): void { const a = this.agents[i], far = hypot(a.x - ball.x, a.z - ball.z); a.level = Math.min(far < DETAIL.within ? 0 : far > DETAIL.beyond ? 1 : a.level, this.drawn[i]) as 0 | 1 | 2; }
 
   /** The referee follows what the players do in the picture, and watches the ball. */
-  private official(state: MatchState, events: readonly SimEvent[], moved: boolean): void {
+  get official(): Director['official'] { const { referee } = this; if (!referee) return null; const { where } = this; where.x = referee.agent.x; where.z = referee.agent.z; where.faces = referee.faces; return where; }
+  private whistler(state: MatchState, events: readonly SimEvent[], moved: boolean): void {
     const { referee, n, ball, dt } = this; if (!referee) return;
     referee.update(state, events, dt, this.agents, moved); this.detail(n, state.ball);
     if (referee.signal) this.animator.play(n, referee.signal);
@@ -499,7 +506,7 @@ class Directing implements Director {
     const sent = this.struck && !path; this.struck = path;
     if (sent) { real[0] = b.x - b.vx * this.lag; real[1] = b.y - b.vy * this.lag; real[2] = b.z - b.vz * this.lag; }
     else if (!path) { real[0] = before.ball[0] + (b.x - before.ball[0]) * blend; real[1] = before.ball[1] + (b.y - before.ball[1]) * blend; real[2] = before.ball[2] + (b.z - before.ball[2]) * blend; if (moved || b.state === 'dead' && !b.vx && !b.vy && !b.vz) { real[0] = b.x; real[1] = b.y; real[2] = b.z; } }
-    if (holder >= 0) { this.animator.ball(holder, ball); for (let c = 0; c < 3; c++) away[c] = ball[c] - real[c]; this.fades = 9; this.tumbles = 0; return; }
+    if (holder >= 0) { this.animator.ball(holder, ball); ball[1] = Math.max(ball[1], LIES); for (let c = 0; c < 3; c++) away[c] = ball[c] - real[c]; this.fades = 9; this.tumbles = 0; return; }
     if (moved) { away.fill(0); off.fill(0); this.fades = 9; }
     if (sent) { off[0] = ball[0] + b.vx * dt - real[0]; off[1] = ball[1] + b.vy * dt - real[1]; off[2] = ball[2] + b.vz * dt - real[2]; this.fades = 0; }
     if (this.dropped) {
@@ -511,10 +518,10 @@ class Directing implements Director {
     else if (this.comes === 0 && this.came > 0) { off.set(away); this.fades = 0; }
     this.came = this.comes; this.fades += dt;
     // A ball that is dead stays where it was put down.
-    const keep = phase === 'try' ? 1 : 1 - smooth(this.fades / FADE), w = this.comes;
+    const lies = phase === 'try' || state.review?.what === 'grounding', keep = lies ? 1 : 1 - smooth(this.fades / FADE), w = this.comes;
     for (let c = 0; c < 3; c++) { away[c] = off[c] * keep * (1 - w) + to[c] * w; ball[c] = real[c] + away[c]; }
     // One that was held above the turf still comes down.
-    if (keep === 1 && phase === 'try' && this.fades > 0) { away[1] = off[1] * (1 - smooth(this.fades / LANDS)); ball[1] = real[1] + away[1]; }
+    if (lies && this.fades > 0) { away[1] = off[1] * (1 - smooth(this.fades / LANDS)); ball[1] = real[1] + away[1]; }
     this.turnBall(state, path, dt);
   }
   private came = 0; private struck = false;

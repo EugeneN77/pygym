@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Animator } from '../anim/animator';
+import type { Posed } from '../game/footage';
 import { BONE } from '../anim/skeleton';
 import { LIGHT, type Weather } from '../config/light';
 import { hypot } from '../core/math';
@@ -70,7 +70,7 @@ export class GroundShadows {
     this.mesh.name = 'ground shadows'; this.mesh.frustumCulled = false; this.mesh.matrixAutoUpdate = false; this.mesh.renderOrder = 20;
   }
 
-  update(animator: Animator): void {
+  update(animator: Posed): void {
     const { joint } = this;
     this.used = 0;
     for (let i = 0, n = Math.min(this.count, animator.count); i < n; i++) {

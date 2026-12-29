@@ -1,7 +1,8 @@
 /** The TMO: what is looked at, how long it takes, and what comes of it. */
 import { expect, test } from 'vitest';
 import { lengthOf, playbackOf, SHOTS, tmo } from '../../../src/config/tmo';
-import { digest, IDLE } from '../../../src/sim/match';
+import { rules } from '../../../src/config/rules';
+import { digest, IDLE, STEP } from '../../../src/sim/match';
 import { choose } from '../../../src/sim/penalty';
 import { scoreTry } from '../../../src/sim/scoring';
 import { apartIn } from '../../../src/sim/review';
@@ -39,6 +40,12 @@ for (const format of FORMATS) for (const team of [0, 1] as const) {
     expect(thenComes(m)).toMatchObject({ kind: 'scrum', team, phase: 'scrum' }); expect(m.state.stats.conceded).toEqual([0, 0]);
   });
 }
+test('the ball of a try is on the turf at the moment that the pictures stop at, and that of one that was held up never is', () => {
+  for (const upheld of [true, false]) { const m = inDoubt({ upheld }), { state } = m, { at, player } = state.review!; expect(state.ball.holder).toBe(player); while (state.time < Math.max(at, state.reviewed) - 0.2) m.step(IDLE); while (state.review && !state.review.told && state.time < at + 1) m.step(IDLE); expect([state.ball.holder, state.ball.state]).toEqual(upheld ? [-1, 'dead'] : [player, 'held']); }
+});
+test('whoever is given a try has time to be glad before the conversion', () => {
+  const m = inDoubt({ upheld: true }); follow(m); let t = 0; while (m.state.phase === 'try') { m.step(IDLE); t += STEP; } expect(m.state.phase).toBe('conversion'); expect(t).toBeCloseTo(rules.tryPause + tmo.joy, 1);
+});
 test.each(FORMATS)('%s: a try in doubt counts five points when it is one, at the moment of the decision', format => {
   const m = inDoubt({ upheld: true, format }), { state } = m, { player } = state.review!; expect(state.score).toEqual([0, 0]); expect(of(state.events, 'try')).toEqual([]);
   const all = follow(m); expect(state.score).toEqual([5, 0]); expect(state.phase).toBe('try'); expect(state.stats.tries).toEqual([1, 0]); expect(of(all.events, 'verdict')).toMatchObject([{ what: 'grounding', upheld: true, team: 0, player }]); expect(of(all.events, 'try')).toMatchObject([{ player, how: 'given' }]);
@@ -102,7 +109,7 @@ test('whole matches have reviews, well apart, and they go either way', { timeout
   }
   expect([...seen]).toEqual(expect.arrayContaining(['highTackle false', 'highTackle true']));
 });
-test('the longer the match, the further they are apart', () => expect([2, 10, 80].map(minutes => apartIn({ setup: { minutes } } as never))).toEqual([60, 60, 384]));
+test('the longer the match, the further they are apart', () => expect([2, 10, 80].map(minutes => apartIn({ setup: { minutes } } as never))).toEqual([75, 75, 384]));
 test.each([[33, 15], [-33, 20], [30, -45], [0, 46], [-33, -46]])('Sevens have penalties as well, and there is room for everybody at %i, %i', (x, z) => {
   for (const team of [0, 1] as const) for (const what of [null, 'tap', 'touch', 'posts'] as const) { const m = penaltyAt(x, z, team, { format: 'sevens' }); if (what && !choose(m.state, what)) continue; expect(crammed(m, 1), `${team} ${what}`).toEqual([]); }
 });

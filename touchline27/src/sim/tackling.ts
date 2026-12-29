@@ -90,7 +90,7 @@ function begin(state: MatchState, p: PlayerState, c: PlayerState): void {
     offloaded: state.pass !== null, quality: clamp(0.4 + 0.01 * (p.tackle - 70) + (HITS[hit].side === 'front' ? 0.15 : 0), 0, 1),
   };
   seize(c); seize(p); state.power = 0; state.kick = null; state.aiming = null; state.meter = null; state.stats.tackles[p.team]++;
-  emit(state, { type: 'hit', carrier: c.id, tackler: p.id, hit, speed, high: HITS[hit].height === 'chest' && wasHigh(state, state.hold) }); enter(state, 'tackle');
+  emit(state, { type: 'hit', carrier: c.id, tackler: p.id, hit, speed, high: HITS[hit].height === 'chest' && wasHigh(state, state.hold, speed) }); enter(state, 'tackle');
 }
 function join(state: MatchState, hold: Hold, p: PlayerState, c: PlayerState): boolean {
   const hit = hitOf(state, p, c, hold.hit); if (!hit) return false;
