@@ -4,13 +4,13 @@ import { empty, store, withFullStorage, withoutStorage } from './helpers/store';
 
 beforeEach(empty);
 
-test('first start: South Africa, 2 minutes, Medium, you kick off, floodlit, sound and vibration on', () => expect(loadSettings('Mali-G57')).toEqual({ format: 'sevens', nation: 'RSA', against: 'NZL', minutes: 2, minutesXV: 10, difficulty: 'medium', userKicks: true, weather: 'floodlit', quality: 'balanced', sound: true, vibration: true }));
+test('first start: South Africa, 2 minutes, Medium, you kick off, floodlit, sound and vibration on', () => expect(loadSettings('Mali-G57')).toEqual({ format: 'sevens', nation: 'RSA', against: 'NZL', minutes: 2, minutesXV: 10, difficulty: 'medium', userKicks: true, weather: 'floodlit', quality: 'balanced', view: 'tv', sound: true, vibration: true }));
 test.each([['Adreno (TM) 750', 'high'], ['Adreno (TM) 830', 'high'], ['Adreno (TM) 619', 'balanced'], ['', 'balanced']])('%s starts on %s', (gpu, quality) => expect(loadSettings(gpu).quality).toBe(quality));
 test.each(['', '{', 'null', '[]', '{"minutes":7}', '{"minutes":"2","difficulty":"god"}', '{"format":15,"minutesXV":"80"}', '{"format":null}'])('stored %j is repaired, not trusted', raw => { store(raw); expect(isValid(loadSettings(''))).toBe(true); });
 test('a good value survives a bad neighbour', () => { store('{"nation":"NZL","minutes":7}'); expect(loadSettings('')).toMatchObject({ nation: 'NZL', minutes: 2 }); });
 test('what version 0.2.1 kept loads as Sevens, with its 14 minutes', () => {
   store('{"nation":"NZL","minutes":14,"difficulty":"hard","userKicks":false,"weather":"rain","quality":"high","sound":false,"vibration":true}');
-  expect(loadSettings('')).toEqual({ format: 'sevens', nation: 'NZL', against: 'RSA', minutes: 14, minutesXV: 10, difficulty: 'hard', userKicks: false, weather: 'rain', quality: 'high', sound: false, vibration: true });
+  expect(loadSettings('')).toEqual({ format: 'sevens', nation: 'NZL', against: 'RSA', minutes: 14, minutesXV: 10, difficulty: 'hard', userKicks: false, weather: 'rain', quality: 'high', view: 'tv', sound: false, vibration: true });
 });
 test('each format has a length of its own, and lengths that it does not offer are not taken', () => {
   store('{"format":"fifteens","minutes":80,"minutesXV":40}'); expect(loadSettings('')).toMatchObject({ format: 'fifteens', minutes: 2, minutesXV: 40 }); expect(setupFrom(loadSettings(''), 9)).toEqual({ seed: 9, format: 'fifteens', minutes: 40, nation: 'RSA', against: 'NZL', difficulty: 'medium', userKicks: true, autoplay: false });

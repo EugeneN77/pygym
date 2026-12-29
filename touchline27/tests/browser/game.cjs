@@ -1,7 +1,7 @@
 // The game as somebody plays it: start screen, match, pause, full time, and what may come between. Usage: node tests/browser/game.cjs
 const { existsSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
-const { open, check, finish, out } = require('./helpers.cjs');
+const { open, check, finish, looking, out } = require('./helpers.cjs');
 
 const PHASES = ['restart', 'open', 'tackle', 'ruck', 'lineout', 'scrum', 'try', 'conversion', 'halfTime', 'fullTime'];
 
@@ -35,7 +35,7 @@ async function screens() {
   await page.click('text=Settings'); await page.click('text=Performance'); await page.locator('.choice', { hasText: 'Sound' }).getByText('Off').click(); await page.click('text=Done');
   const WANTED = { nation: 'NZL', minutes: 5, difficulty: 'hard', userKicks: false, weather: 'rain', quality: 'performance' }, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   await go('?still=1&auto=1&seed=3&pixels=60000'); const kept = await page.evaluate(() => [...document.querySelectorAll('.versus button, [aria-checked=true]')].map(b => b.textContent).join()); check('choices survive a reload', kept === 'YouNew Zealand,TheySouth Africa,Sevens,5,Hard,They,Rain', kept);
-  await page.click('text=Settings'); check('settings too', (await page.evaluate(() => [...document.querySelectorAll('[aria-checked=true]')].map(b => b.textContent).join())) === 'Performance,Off,On'); check('Back leaves the settings', (await back(page)) && (await screenOf(page)) === 'start');
+  await page.click('text=Settings'); check('settings too', (await page.evaluate(() => [...document.querySelectorAll('[aria-checked=true]')].map(b => b.textContent).join())) === 'Performance,TV,Off,On'); check('Back leaves the settings', (await back(page)) && (await screenOf(page)) === 'start');
   await page.click('text=Credits'); await page.waitForFunction(() => /NSF EIA-0196217/.test(document.querySelector('.text')?.textContent), null, { timeout: 5000 }); const credits = await page.textContent('.text');
   check('credits carry the licences that must travel with the app', ['three.js authors', 'Permission is hereby granted', 'The Barlow Project Authors', 'SIL OPEN FONT LICENSE', 'Ian Mason, Sebastian Starke and Taku Komura', 'https://doi.org/10.1145/3522618', 'CC BY 4.0', 'cut into loops and retargeted', 'Dimforge', 'Apache License', 'TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION', 'flag-icons'].every(t => credits.toLowerCase().includes(t.toLowerCase()))); check('Credits open, and Back leaves them', (await back(page)) && (await screenOf(page)) === 'start');
   // Pressed while the stadium for another weather is still to be built, it begins as soon as that stands.
@@ -94,25 +94,6 @@ async function bothFormats() {
   await page.click('.ball'); check('and a match of Sevens is played to the end', await until(page, "window.__tl27.screen === 'fullTime'")); check('in the same stadium', await stands()); await page.click('text=Home'); check('with nothing left behind', (await things(page)) === alone, `${alone}, then ${await things(page)}`);
   check('no errors in the page', errors.length === 0, errors.join('\n')); await close();
 }
-
-/** What the display says, next to what the rules say. `look` runs in the page. */
-const looking = page => page.addInitScript(() => {
-  window.look = () => {
-    const { play } = window.__tl27, m = play.session.match, s = m.state, { picture } = play, { camera } = picture.view, $ = q => document.querySelector(`.hud ${q}`), all = q => [...document.querySelectorAll(q)];
-    const seen = e => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none', box = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
-    const over = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 0.5 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 0.5;
-    const parts = all('.hud > *:not(.thumb)').flatMap(e => (e.classList.contains('plate') ? [...e.children] : [e])).filter(seen), buttons = all('.buttons > *').filter(seen);
-    const overlaps = []; for (const p of parts) { for (const b of buttons) if (over(box(p), box(b))) overlaps.push(`${p.className || p.parentElement.className} on ${b.className}`); const [l, t, r, d] = box(p); if (!p.closest('.plate') && (l < 0 || t < 0 || r > innerWidth || d > innerHeight)) overlaps.push(`${p.className} off the screen`); }
-    for (const p of parts) for (const q of parts) if (p !== q && !p.closest('.plate') && !q.closest('.plate') && over(box(p), box(q))) overlaps.push(`${p.className} on ${q.className}`);
-    const { x, z } = picture.director.agents[s.selected], at = camera.position.clone().set(x, 2.05, z).project(camera), plate = $('.plate span'), pb = seen(plate) ? box(plate) : null, { shirt, name } = m.squads[0][s.selected];
-    const { players } = picture.view, { animator } = picture, coarse = [...animator.detail].some((d, i) => d > players.shown[i] || (players.fade[i] < 0.25 && d > players.from[i]));
-    return {
-      phase: s.phase, flags: all('.flag').map(f => f.complete && f.naturalWidth > 0), codes: all('.score b').map(e => e.textContent).join(), score: all('.score strong').map(e => e.textContent).join(), real: s.score.join(), clock: $('time').textContent, status: $('.now').textContent,
-      marks: picture.markers.shown.slice(), holder: s.ball.holder, landing: !!s.landing, power: s.power, bar: seen($('.power')), meter: s.meter && { ...s.meter }, aims: !!s.meter && s.shot?.team === 0 && !s.kick, meterShown: seen($('.meter')), green: seen($('.meter')) ? $('.green').getBoundingClientRect().width / $('.track').clientWidth : 0,
-      plate: pb && { text: plate.textContent, want: `${shirt} ${name}`, dx: (pb[0] + pb[2]) / 2 - (at.x + 1) / 2 * innerWidth, dy: pb[3] - (1 - at.y) / 2 * innerHeight }, overlaps, coarse,
-    };
-  };
-});
 
 async function display() {
   const { page, errors, go, close } = await open(SIZE); await looking(page);

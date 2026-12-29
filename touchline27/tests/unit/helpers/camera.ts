@@ -3,6 +3,7 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { stadium } from '../../../src/config/stadium';
 import { PITCH, POSTS } from '../../../src/config/rules';
 import { bot } from '../../../src/dev/bot';
+import type { View } from '../../../src/config/camera';
 import { createMatchCamera, type CameraMode } from '../../../src/render/matchCamera';
 import { createMatch, IDLE, STEP } from '../../../src/sim/match';
 import type { Match, MatchSetup, SimEvent } from '../../../src/sim/types';
@@ -29,14 +30,14 @@ export function* fullMatch(seed: number, more: Partial<MatchSetup> = {}): Genera
 /** The kicks of six matches, from the boot until somebody has the ball or it bounces. */
 export function* highBalls(): Generator<Match> { for (let seed = 1; seed <= 6; seed++) yield* fullMatch(seed); }
 
-export function cameraOver(match: Iterable<Match>): Film {
+export function cameraOver(match: Iterable<Match>, view: View = 'tv'): Film {
   let camera = createMatchCamera(plan), last: Match | null = null; const film = Object.assign([] as Frame[], { fastest: 0, sharpest: 0, lowest: 99, insideStand: 0 }), was = [new Vector3(), new Vector3()]; let since = 0, converted = false, yours = -1, had = 0;
   for (const m of match) {
-    const { state, events } = m, { ball } = state; if (m !== last) { camera = createMatchCamera(plan); last = m; since = 0; }
+    const { state, events } = m, { ball } = state; if (m !== last) { camera = createMatchCamera(plan); camera.view = view; last = m; since = 0; }
     camera.update(state, events, STEP);
     had = state.selected === yours ? had + STEP : 0; yours = state.selected;
     // It cuts when everybody has been moved, and to the wide picture at the end of a half.
-    const cut = since === 0 || events.some((e: SimEvent) => e.type === 'setPiece') || camera.mode === 'end' && film[film.length - 1]?.mode !== 'end', eye = camera.eye.clone(); if (cut) since = 0;
+    const cut = since === 0 || events.some((e: SimEvent) => e.type === 'setPiece') || camera.mode === 'end' && film[film.length - 1]?.mode !== 'end' || film.length > 0 && (camera.mode === 'drone') !== (film[film.length - 1].mode === 'drone'), eye = camera.eye.clone(); if (cut) since = 0;
     if (since > 0) film.fastest = Math.max(film.fastest, eye.distanceTo(was[0]) / STEP);
     if (since > 1) film.sharpest = Math.max(film.sharpest, eye.clone().sub(was[0]).sub(was[0].clone().sub(was[1])).length() / STEP ** 2);
     since++; was[1].copy(was[0]); was[0].copy(eye); film.lowest = Math.min(film.lowest, eye.y); film.insideStand += Number(inStand(plan, eye));
@@ -103,4 +104,21 @@ export function strays(film: Film, what: Frame['what']): { most: number; times: 
 /** How close the camera is to the nearer of the posts at which that side kicks, seen from above, metres. */
 export function fromPosts(film: Film): number {
   const { eye, ball } = film[film.length - 1], z = Math.sign(ball[2]) * PITCH.halfLength; return Math.min(...[-1, 1].map(s => Math.hypot(eye.x - s * POSTS.gap / 2, eye.z - z)));
+}
+
+/** Metres of turf that a phone of 915 × 412 shows at the ball's place from side to side, and from the lower to the upper edge in the middle. */
+export function turfShown(f: Frame): { across: number; long: number } {
+  const wide = new PerspectiveCamera(f.fov, 915 / 412, 0.1, 500); wide.position.copy(f.eye); wide.lookAt(f.target); wide.updateMatrixWorld();
+  const onTurf = (x: number, y: number): Vector3 => { const ray = new Vector3(x, y, 0.5).unproject(wide).sub(f.eye); return f.eye.clone().addScaledVector(ray, ray.y < 0 ? -f.eye.y / ray.y : Infinity); };
+  const at = new Vector3(...f.ball).project(wide).y; return { across: onTurf(1, at).x - onTurf(-1, at).x, long: onTurf(0, -1).z - onTurf(0, 1).z };
+}
+/** The camera changes its view in the middle of play: how far it is from where it was a step later, and from where it wants to be. */
+export function changedView(): { moved: number; after: number; mode: CameraMode } {
+  const camera = createMatchCamera(plan); let n = 0;
+  for (const m of fullMatch(1)) {
+    camera.update(m.state, m.events, STEP); if (++n < 600 || m.state.phase !== 'open' || camera.mode !== 'play') continue;
+    const was = camera.eye.clone(); camera.view = 'drone'; camera.update(m.state, [], STEP); const then = camera.eye.clone(); for (let i = 0; i < 5; i++) camera.update(m.state, [], STEP);
+    return { moved: then.distanceTo(was), after: camera.eye.distanceTo(then), mode: camera.mode };
+  }
+  throw new Error('no open play');
 }

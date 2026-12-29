@@ -21,7 +21,7 @@ Asked for by the owner on 29 December 2026, for version 0.5.0. An addition to `2
 ## Drone view
 
 - A setting, **View: TV or Drone**, under Settings and in the pause menu, and a button next to Pause that changes it during play. **V** on a keyboard. Kept on the phone.
-- The drone hangs behind and high above the ball and looks down at about 50°, and one still attacks up the screen. It shows at least 45 m from side to side and 35 m of length around the ball on the phone.
+- The drone hangs behind and high above the ball and looks down at about 50°, and one still attacks up the screen. It shows at least 45 m from side to side and 35 m of length around the ball on the phone, except in front of one's own goal line, where the stand is in its way and it looks down more steeply.
 - Kicks at goal keep their own cameras, because one aims there. So do the referee and the replays.
 - Rings on the turf are drawn wider, and whoever has the ball has one, whichever side they are on.
 

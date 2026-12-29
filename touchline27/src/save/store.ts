@@ -1,6 +1,7 @@
 /** What the player chose, kept on the phone. Nothing that comes from there is trusted. */
 import { LAWS, type Format } from '../config/laws';
 import { LIGHT } from '../config/light';
+import type { View } from '../config/camera';
 import type { Weather } from '../config/match';
 import type { QualityName } from '../config/quality';
 import { SKILL, type Difficulty } from '../config/skill';
@@ -10,7 +11,7 @@ import type { MatchSetup } from '../sim/types';
 export type Quality = Exclude<QualityName, 'max'>;
 export interface Settings {
   format: Format; nation: Nation; /** The other side. */ against: Nation; /** How long a match of Sevens takes, and one of Fifteens. */ minutes: number; minutesXV: number; difficulty: Difficulty; userKicks: boolean; weather: Weather;
-  quality: Quality; sound: boolean; vibration: boolean;
+  quality: Quality; view: View; sound: boolean; vibration: boolean;
 }
 
 const KEY = 'tl27';
@@ -20,9 +21,9 @@ const NATIONS = COUNTRIES.map(c => c.code);
 /** Everything that can be chosen, in the order in which it is offered. */
 export const CHOICES: { readonly [K in keyof Settings]: readonly Settings[K][] } = {
   format: ['sevens', 'fifteens'], nation: NATIONS, against: NATIONS, minutes: LAWS.sevens.minutes, minutesXV: LAWS.fifteens.minutes, difficulty: Object.keys(SKILL) as Difficulty[], userKicks: [true, false], weather: Object.keys(LIGHT) as Weather[],
-  quality: ['performance', 'balanced', 'high'], sound: [true, false], vibration: [true, false],
+  quality: ['performance', 'balanced', 'high'], view: ['tv', 'drone'], sound: [true, false], vibration: [true, false],
 };
-export const DEFAULTS: Readonly<Settings> = Object.freeze({ format: 'sevens', nation: 'RSA', against: 'NZL', minutes: LAWS.sevens.usual, minutesXV: LAWS.fifteens.usual, difficulty: 'medium', userKicks: true, weather: 'floodlit', quality: 'balanced', sound: true, vibration: true });
+export const DEFAULTS: Readonly<Settings> = Object.freeze({ format: 'sevens', nation: 'RSA', against: 'NZL', minutes: LAWS.sevens.usual, minutesXV: LAWS.fifteens.usual, difficulty: 'medium', userKicks: true, weather: 'floodlit', quality: 'balanced', view: 'tv', sound: true, vibration: true });
 
 const allows = (key: keyof Settings, value: unknown): boolean => (CHOICES[key] as readonly unknown[]).includes(value);
 export const isValid = (s: Settings): boolean => (Object.keys(CHOICES) as (keyof Settings)[]).every(key => allows(key, s[key])) && s.nation !== s.against;

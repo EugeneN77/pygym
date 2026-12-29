@@ -32,6 +32,7 @@ export interface MatchPicture extends Picture {
 export function createMatchPicture(view: MatchView, assets: Assets, falls: Falls, setup: MatchSetup, weather: Weather, from?: MatchPicture): MatchPicture {
   const looks = looksOf(setup);
   const animator = new Animator(assets.clips, assets.moves, assets.players, looks.length, setup.seed), director = createDirector(animator), camera = createMatchCamera(view.plan), ball = createBall(), tee = createTee(), markers = createMarkers(view.scene);
+  if (from) camera.view = from.camera.view;
   animator.setFalls(falls); view.setLooks(looks); view.setSides(setup.nation, opponentOf(setup)); const stands = createStands(view.crowd); view.scene.add(ball.mesh, tee.mesh); ball.setWet(LIGHT[weather].wet);
   // Whoever has the ball, whoever goes for them, and the player under the thumb stay sharp.
   const sharp = new Uint8Array(looks.length), before = { eye: new Vector3(), target: new Vector3(), focus: new Vector3(), fov: 30 }; let clock = 0;
@@ -47,7 +48,7 @@ export function createMatchPicture(view: MatchView, assets: Assets, falls: Falls
       if (this.home) { clock += dt; const { x, z } = state.players[state.selected]; homeShot(before, clock, x, z, this.beside); view.follow(before); } else view.follow(camera);
       director.drawn.set(view.choose(director.agents)); director.update(match, was, blend, dt, events);
       wear.update(match, animator, events, dt); if (worn !== wear.version) { worn = wear.version; view.players.setWear(wear.amounts); }
-      ball.place(director.ball, director.ball.subarray(3)); tee.update(state, events); view.present(dt, animator); if (this.home) markers.hide(); else markers.update(match, director.agents);
+      ball.place(director.ball, director.ball.subarray(3)); tee.update(state, events); view.present(dt, animator); markers.wide = camera.mode === 'drone'; if (this.home) markers.hide(); else markers.update(match, director.agents);
     },
     draw() { view.render(); },
     dispose() { animator.setFalls(null); markers.dispose(); ball.dispose(); tee.dispose(); },

@@ -1,6 +1,7 @@
 /** A match that somebody plays: the rules, the picture, the display and the controls, put together for one screen. */
 import type { Camera } from 'three';
 import type { Falls } from '../anim/falls';
+import type { View } from '../config/camera';
 import type { Assets } from '../assets';
 import type { Input, Match, MatchSetup, SimEvent } from '../sim/types';
 import { createHud, type Hud } from '../ui/hud';
@@ -15,6 +16,8 @@ export interface Play {
   /** False as long as everybody waits for the match to begin. */
   readonly begun: boolean;
   begin(): void;
+  /** From where it is watched. */
+  watchFrom(view: View): void;
   /** Moves on by so many seconds of real time. */
   frame(dt: number): void;
   draw(): void;
@@ -46,6 +49,7 @@ export function createPlay(ground: Ground, assets: Assets, falls: Falls, root: H
   return {
     session, controls, hud, get picture() { return shown.real; }, get ground() { return ground; }, get begun() { return begun; },
     begin() { begun = true; shown.real.home = false; controls.reset(); },
+    watchFrom(view) { shown.real.camera.view = view; },
     frame(dt) { ground.fit(); if (begun) session.frame(dt); else session.wait(dt); },
     draw() { shown.real.draw(); },
     // One moment for everybody to take their place in it.

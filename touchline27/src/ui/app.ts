@@ -33,6 +33,8 @@ import { applyTheme, button, el } from './theme';
 
 export type Screen = 'loading' | 'start' | 'settings' | 'credits' | 'teams' | 'cups' | 'cup' | 'match' | 'paused' | 'fullTime' | 'message' | 'problem';
 
+/** Four rotors round a body, as one sees it from above. */
+const DRONE = '<svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="M10 10 22 22M22 10 10 22"/><circle cx="8" cy="8" r="5"/><circle cx="24" cy="8" r="5"/><circle cx="8" cy="24" r="5"/><circle cx="24" cy="24" r="5"/><rect x="12.5" y="12.5" width="7" height="7" rx="2"/></svg>';
 const FRAME_MS = 1000 / 60;
 /** Seconds of joy and sorrow before the numbers come, and between two pictures of a match that stands still. */
 const AFTER = 3.5, STILL = 0.1;
@@ -48,8 +50,9 @@ const MATCH: readonly string[] = ['format', 'minutes', 'minutesXV', 'nation', 'a
  */
 export async function startGame(first: HTMLCanvasElement, query: URLSearchParams): Promise<void> {
   applyTheme();
-  const root = el('div', 'game'), screens = new Screens(), phone = describePhone(), pause = button('', 'pause', hold); let canvas = first;
+  const root = el('div', 'game'), screens = new Screens(), phone = describePhone(), pause = button('', 'pause', hold), eye = button('', 'eye', () => change({ view: settings.view === 'tv' ? 'drone' : 'tv' })); let canvas = first;
   pause.setAttribute('aria-label', 'Pause'); pause.append(el('i'), el('i')); pause.addEventListener('pointerdown', hold); first.after(root);
+  eye.innerHTML = DRONE; eye.setAttribute('aria-label', 'Drone view');
   let screen: Screen = 'loading', stopped = false, warning = CLOSED[query.get('closed') ?? ''] ?? '', settings!: Settings;
   let renderer!: THREE.WebGLRenderer, assets!: Assets, falls!: Falls, ground!: Ground, play!: Play, scaler = new ResolutionScaler(FRAME_MS), over = 0, idle = 0;
   /** Another stadium is wanted. `begins` when the match should start as soon as it stands. */
@@ -108,7 +111,8 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
   let cup: Cup | null = null;
   const setup = (): MatchSetup => (cup ? matchOf(cup, anySeed()) : setupFrom(settings, anySeed()));
   /** Puts the next match in the stadium. It waits there until it begins. */
-  const prepare = (): void => { play?.dispose(); mixer?.clear(); play = createPlay(ground, assets, falls, root, setup(), { input: query.has('auto') ? m => ({ ...IDLE, ...bot(m) }) : undefined, hear }); root.append(pause); hooks.play = play; };
+  const prepare = (): void => { play?.dispose(); mixer?.clear(); play = createPlay(ground, assets, falls, root, setup(), { input: query.has('auto') ? m => ({ ...IDLE, ...bot(m) }) : undefined, hear }); root.append(eye, pause); watch(); hooks.play = play; };
+  const watch = (): void => { play.watchFrom(settings.view); eye.setAttribute('aria-pressed', String(settings.view === 'drone')); };
   const begin = (): void => {
     if (stale) { begins = true; return; }
     warning = ''; over = 0; renew(); screens.hide(); delete root.dataset.over; play.begin(); go('match');
@@ -120,7 +124,7 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
 
   // --- The screens
   const change = (to: Partial<Settings>): void => {
-    settings = { ...settings, ...to }; saveSettings(settings); if ('sound' in to) mixer?.setOn(settings.sound); if (screen === 'paused') return;
+    settings = { ...settings, ...to }; saveSettings(settings); if ('sound' in to) mixer?.setOn(settings.sound); if ('view' in to) watch(); if (screen === 'paused') return;
     if (settings.weather !== ground.weather || settings.quality !== ground.quality) { stale = true; waits = 0; note(NOTE); }
     else { stale = false; note(''); if (Object.keys(to).some(key => MATCH.includes(key))) prepare(); }
   };
@@ -165,7 +169,7 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
     return true;
   };
   hooks.digest = () => digest(play.session.match.state);
-  addEventListener('keydown', e => { if (e.code === 'Escape' && !e.repeat && hooks.back()) e.preventDefault(); });
+  addEventListener('keydown', e => { if (e.code === 'Escape' && !e.repeat && hooks.back()) e.preventDefault(); else if (e.code === 'KeyV' && !e.repeat && !e.ctrlKey && !e.metaKey && screen === 'match') eye.click(); });
   addEventListener('blur', hold); addEventListener('pagehide', hold); document.addEventListener('visibilitychange', () => { if (document.hidden) hold(); hush(); });
 
   // --- What happens in every picture

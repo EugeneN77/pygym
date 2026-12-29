@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 import { POSTS_FADE } from '../../src/world/stadium';
-import { averageVisible, cameraOver, conversionCamera, fromPosts, fullMatch, highBalls, inPicture, shareInside, shareWithYou, strays, cameraAt } from './helpers/camera';
+import { averageVisible, cameraOver, conversionCamera, fromPosts, fullMatch, highBalls, inPicture, shareInside, shareWithYou, strays, cameraAt, changedView, turfShown } from './helpers/camera';
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -28,3 +28,20 @@ test('it looks up the pitch from every place in it, the corners of the own in-go
   for (const x of [-36, -30, -15, 0, 15, 30, 36]) for (const z of [-56, -20, 30, 45, 52, 56]) { const c = cameraAt(x, z); expect(Math.abs(c.yaw), `${x} ${z}`).toBeLessThan(55); expect(c.inPicture, `${x} ${z}`).toBe(true); }
 });
 test('at the end of a half it shows the pitch, wherever the ball has gone', () => { for (const [x, z] of [[-34, 60], [34, -60], [30, 66], [0, 0]]) expect(Math.abs(cameraAt(x, z, 'fullTime').yaw)).toBeLessThan(35); });
+
+describe('the drone', () => {
+  const film = cameraOver(fullMatch(1), 'drone'), kicks = cameraOver(highBalls(), 'drone'), xv = cameraOver(fullMatch(3, { format: 'fifteens', minutes: 5 }), 'drone'), above = [film, kicks, xv].flatMap(f => f.filter(x => x.mode === 'drone'));
+  test('watches everything but kicks at goal and the end of a half', () => { expect(new Set([...kicks, ...xv].map(x => x.mode))).toEqual(new Set(['drone', 'kick', 'goal', 'end'])); expect(above.length / (film.length + kicks.length + xv.length)).toBeGreaterThan(0.8); });
+  test('shows 45 by 35 metres of the pitch and more, from high above and behind the play', () => {
+    for (const f of above) { expect(f.eye.y).toBeGreaterThan(20); expect(f.eye.z).toBeGreaterThan(f.target.z); }
+    // With the stand behind it, it looks down more steeply.
+    for (const f of above.filter(x => x.eye.z < 50)) { const { across, long } = turfShown(f); expect(across).toBeGreaterThan(45); expect(long).toBeGreaterThan(35); }
+  });
+  test('stays level with the pitch', () => { for (const f of above) expect(Math.abs(f.target.x - f.eye.x) / f.eye.distanceTo(f.target)).toBeLessThan(0.02); });
+  test('keeps the ball, whoever has it and the user\'s own player in the picture', () => {
+    expect(shareInside(above.filter(f => f.open) as typeof film, 'carrier', 0.6)).toBeGreaterThan(0.99); expect(shareInside(above as typeof film, 'ball', 0.95)).toBeGreaterThan(0.999); expect(shareWithYou(above as typeof film, 'kick')).toBeGreaterThan(0.97); expect(shareWithYou(above as typeof film, 'theirRestart')).toBeGreaterThan(0.97);
+  });
+  test('shows more of the play than television does', () => expect(averageVisible(film)).toBeGreaterThan(12));
+  test('never jerks or enters a stand', () => { for (const c of [film, kicks, xv]) { expect(c.fastest).toBeLessThan(30); expect(c.sharpest).toBeLessThan(75); expect(c.insideStand).toBe(0); } });
+  test('comes by a cut, and stays', () => { const { moved, after, mode } = changedView(); expect(mode).toBe('drone'); expect(moved).toBeGreaterThan(15); expect(after).toBeLessThan(0.5); });
+});
