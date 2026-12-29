@@ -32,7 +32,7 @@ test('a sheet that is not whole is left out', () => expect(Object.keys(readSheet
 test('two of one name get their first letter, and nobody else does', () => {
   const { EXA } = readSheets(SHEET.replace('Player Backd |', 'Jo van Same |').replace('Player Backe |', 'Ann van Same |')); expect(EXA.slice(11, 13)).toEqual(['J. VAN SAME', 'A. VAN SAME']); expect(EXA[10]).toBe('BACKC');
 });
-test('two of one name and one first letter get their shirts', () => { const { EXA } = readSheets(SHEET.replace('Player Backd |', 'Jo Same |').replace('Player Backe |', 'Jan Same |')); expect(EXA.slice(11, 13)).toEqual(['J. SAME 12', 'J. SAME 13']); });
+test('the shirt is on the plate already, so two of one name and one first letter get no other mark', () => { const { EXA } = readSheets(SHEET.replace('Player Backd |', 'Jo Same |').replace('Player Backe |', 'Jan Same |')); expect(EXA.slice(11, 13)).toEqual(['J. SAME', 'J. SAME']); });
 test('fifteen made-up names a side, all different', () => { for (const nation of ['RSA', 'NZL'] as const) expect(new Set(squadOf(nation, 'fifteens', null).map(p => p.name)).size).toBe(15); });
 test('the names of a sheet go to the players with those shirts', () => {
   const names = readSheets(SHEET).EXA, squad = squadOf('RSA', 'sevens', { RSA: names });

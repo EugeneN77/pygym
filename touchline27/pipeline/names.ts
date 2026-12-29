@@ -18,10 +18,10 @@ export function plateName(full: string): string {
 }
 interface Starter { plate: string; first: string }
 const starter = (full: string): Starter => ({ plate: plateName(full), first: full.trim()[0].toUpperCase() });
-/** Two of one name in a team get their first letter, and their shirt as well if that is the same. */
+/** Two of one name in a team get their first letter. Their shirt is on the plate anyway. */
 function apart(names: Starter[]): Starter[] {
   const same = (a: Starter): Starter[] => names.filter(b => b.plate === a.plate);
-  return names.map((n, i) => ({ ...n, plate: same(n).length < 2 ? n.plate : `${n.first}. ${n.plate}${same(n).filter(b => b.first === n.first).length < 2 ? '' : ` ${i + 1}`}` }));
+  return names.map(n => ({ ...n, plate: same(n).length < 2 ? n.plate : `${n.first}. ${n.plate}` }));
 }
 /** What fifteen full names have on their plates. */
 export const apartOf = (names: readonly string[]): string[] => apart(names.map(starter)).map(n => n.plate);

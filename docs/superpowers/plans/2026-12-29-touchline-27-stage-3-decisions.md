@@ -30,3 +30,21 @@ Each line says what was decided, why, and what it costs if it was wrong.
 
 - The switch between Fifteens and Sevens is on the list of tournaments, not in each one.
 - Restart and Exit both leave a tournament match to be played again. Cost: a defeat can be avoided by leaving in time.
+
+## After the final review
+
+Fixed, each with a test that failed first:
+
+- The Coral Seas Cup crashed at its end unless the user won it, because its pools have three teams.
+- Back, a call or a locked phone in the seconds after the whistle led to a pause menu whose Restart played the wrong match. It now leads to the result.
+- A second tap on Continue deleted a finished tournament. It is now kept until the next one starts.
+- Twelve pairs of countries wore the same striped shirts, such as Peru and Indonesia. The second side now changes.
+- Namesakes had their shirt number twice on the name plate.
+
+Left for later:
+
+- Simulated scores stay near 25 points a side in Sevens of 14 minutes and Fifteens of 40 and 80 minutes, where played matches reach 40 to 98.
+- No test ties the outcome of a kept tournament to the version of the save.
+- In sudden death of an 80-minute match the computer may pass up a kick that would win it.
+- `keptCups` is only used by its test.
+- One picture in twelve matches between other countries has the ball 35 cm from the hand, where the limit is 30.
