@@ -19,13 +19,13 @@ export async function buildTextures(out: string): Promise<void> {
   await Promise.all(SKINS.map(async (path, i) =>
     sharp(await readFromZip('mhAssets', path)).removeAlpha().resize(1024, 1024).webp({ quality: 86 }).toFile(`${out}skin${i}.webp`)));
 
-  // Cloth: fold direction in red and green, soft shadow in blue.
+  // Cloth: fold direction in red and green, soft shadow in blue. Folds are so soft that half the size of the skins shows them just as well.
   const raw = async (path: string) =>
     sharp(await readFromZip('mhAssets', path)).removeAlpha().resize(1024, 1024).raw().toBuffer();
   const [normal, shade] = await Promise.all([raw(`${SUIT}_normal.png`), raw(`${SUIT}_ao.png`)]);
   const cloth = Buffer.alloc(1024 * 1024 * 3);
   for (let i = 0; i < cloth.length; i += 3) { cloth[i] = normal[i]; cloth[i + 1] = normal[i + 1]; cloth[i + 2] = shade[i]; }
-  await sharp(cloth, { raw: { width: 1024, height: 1024, channels: 3 } }).webp({ quality: 92 }).toFile(`${out}cloth.webp`);
+  await sharp(cloth, { raw: { width: 1024, height: 1024, channels: 3 } }).resize(512, 512).webp({ quality: 92 }).toFile(`${out}cloth.webp`);
 
   // Boots go grey so the game can tint them. Plain panels cover the stripes, which looked like a maker's mark.
   const panels = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><filter id="f"><feGaussianBlur stdDeviation="2"/></filter>

@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import { lengthOf, playbackOf, SHOTS, tmo } from '../../../src/config/tmo';
 import { rules } from '../../../src/config/rules';
 import { digest, IDLE, STEP } from '../../../src/sim/match';
+import { enter, shirt } from '../../../src/sim/flow';
 import { choose } from '../../../src/sim/penalty';
 import { scoreTry } from '../../../src/sim/scoring';
 import { apartIn } from '../../../src/sim/review';
@@ -91,6 +92,12 @@ test.each([true, false])('a tackle that takes the carrier into touch is looked a
 });
 test('into touch after time the match waits for the TMO', () => { const m = suspect({ x: 33.2, late: true }), { state } = m; play(m, 0.2); for (const p of state.players) if (p.mode === 'held') p.x += 1; follow(m); expect(thenComes(m)).toMatchObject({ kind: 'penalty', team: 0 }); });
 test('an offload in between is called back', () => { const m = suspect(), { state } = m, c = state.players[state.foul!.carrier], mate = state.players.find(p => p.team === 0 && p !== c)!; Object.assign(mate, { x: c.x + 3, z: c.z + 1 }); play(m, 0.3); m.step({ ...IDLE, right: true }); play(m, 0.3); expect(state.ball.holder).not.toBe(c.id); follow(m); expect(thenComes(m)).toMatchObject({ kind: 'penalty', team: 0 }); });
+test.each([[true, 'penalty', 0], [false, 'scrum', 1]] as const)('and so is one that is knocked on, high %s: a %s for side %i', (high, kind, team) => {
+  // The whistle for the tackle goes before the one for the hands.
+  const m = suspect({ high, format: 'fifteens' }), { state } = m, mate = shirt(state, 0, 13); play(m, 0.4);
+  Object.assign(state.ball, { holder: -1, last: mate.id, state: 'loose', x: 6, y: 0.8, z: -2, vx: 0, vy: 0, vz: -2 }); state.hold = null; enter(state, 'open'); state.dropped = { player: mate.id, left: 0.7, x: 6, z: 0 };
+  follow(m); expect(thenComes(m)).toMatchObject(high ? { kind, team } : { kind, team, x: 6, z: 0 });
+});
 
 test.each(FORMATS)('%s: what comes of the penalty is up to them: tap, touch or posts', format => {
   for (const [what, phase] of [['tap', 'open'], ['touch', 'lineout'], ['posts', 'restart']] as const) {

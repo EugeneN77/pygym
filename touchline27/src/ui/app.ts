@@ -54,6 +54,8 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
   const root = el('div', 'game'), screens = new Screens(), phone = describePhone(), pause = button('', 'pause', hold), eye = button('', 'eye', () => change({ view: settings.view === 'tv' ? 'drone' : 'tv' })); let canvas = first;
   pause.setAttribute('aria-label', 'Pause'); pause.append(el('i'), el('i')); pause.addEventListener('pointerdown', hold); first.after(root);
   eye.innerHTML = DRONE; eye.setAttribute('aria-label', 'Drone view');
+  // They stay on the screen while Space kicks and tackles, so they must not keep the keys.
+  for (const b of [pause, eye]) b.addEventListener('click', () => b.blur());
   let screen: Screen = 'loading', stopped = false, warning = CLOSED[query.get('closed') ?? ''] ?? '', settings!: Settings;
   let renderer!: THREE.WebGLRenderer, assets!: Assets, falls!: Falls, ground!: Ground, play!: Play, scaler = new ResolutionScaler(FRAME_MS), over = 0, idle = 0;
   /** Another stadium is wanted. `begins` when the match should start as soon as it stands. */

@@ -16,6 +16,8 @@ async function change() {
   // Another finger steers meanwhile.
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, x: 150, y: 250 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, x: 150, y: 250 }, { id: 2, x: box.x + 25, y: box.y + 25 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [{ id: 2, x: box.x + 25, y: box.y + 25 }] }); await page.waitForTimeout(150);
   const flown = await mode(page); check('the button changes to the drone while the other thumb steers', same(flown, DRONE) && flown.up > 20, JSON.stringify(flown)); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  // With a mouse, and then on with the keys: Space is for the ball.
+  await page.click('.eye'); await page.keyboard.press('Space'); const tapped = await mode(page); await page.click('.eye'); check('after a click on it Space still belongs to the ball', same(tapped, TV), JSON.stringify(tapped));
   await page.keyboard.press('KeyV'); check('V changes back', same(await mode(page), TV), JSON.stringify(await mode(page)));
   await page.click('.pause'); await page.locator('.choice', { hasText: 'View' }).getByText('Drone').click(); await page.keyboard.press('KeyV'); await page.click('.ball'); check('so does the pause menu, where V does nothing', same(await mode(page), DRONE), JSON.stringify(await mode(page)));
   await go('?still=1&auto=1&seed=7&pixels=20000'); await page.click('text=Settings'); check('it is kept, and in the settings too', (await page.locator('.choice', { hasText: 'View' }).locator('[aria-checked=true]').textContent()) === 'Drone'); await page.click('text=Done');

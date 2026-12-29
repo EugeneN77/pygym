@@ -15,7 +15,7 @@ export interface MatchCamera {
   readonly eye: Vector3; readonly target: Vector3; readonly fov: number; readonly mode: CameraMode;
   /** Point on the turf that gets sharp shadows. */
   readonly focus: Vector3;
-  /** What everything but kicks at goal, reviews and the end of a half is watched from. A change is a cut. */
+  /** What everything but kicks at goal, reviews and the end of a half is watched from. A change is a cut, as soon as it shows. */
   view: View;
   /** Where the referee is, and which way they face. Without them, nothing is shown of them. */
   official: { readonly x: number; readonly z: number; readonly faces: number } | null;
@@ -57,7 +57,7 @@ class Following implements MatchCamera {
 
   constructor(private readonly plan: StadiumPlan) {}
   get view(): View { return this.from; }
-  set view(to: View) { if (to !== this.from) { this.from = to; this.jump = true; } }
+  set view(to: View) { this.from = to; }
   cut(): void { this.jump = true; }
 
   update(state: MatchState, events: readonly SimEvent[], dt: number): void {

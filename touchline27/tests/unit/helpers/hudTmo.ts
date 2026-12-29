@@ -3,7 +3,7 @@ import { PerspectiveCamera } from 'three';
 import { playbackOf } from '../../../src/config/tmo';
 import { IDLE, STEP } from '../../../src/sim/match';
 import { replayTime, stageOf } from '../../../src/sim/review';
-import type { Match } from '../../../src/sim/types';
+import type { Match, SimEvent } from '../../../src/sim/types';
 import { createHud } from '../../../src/ui/hud';
 import { createTmo, type Part } from '../../../src/ui/tmo';
 import { onFakePage } from './hud';
@@ -19,5 +19,5 @@ export const tmoShows = (m: Match, filmed = true): Said[] => onFakePage(root => 
   }
   return all;
 });
-/** Everything that is called out above the pitch in so many seconds. */
-export const callIn = (m: Match, seconds: number): string[] => onFakePage(root => { const hud = createHud(root), camera = new PerspectiveCamera(), calls: string[] = []; for (let t = 0; t < seconds; t += STEP) { m.step(IDLE); hud.update(m, camera); if (hud.call && hud.call !== calls.at(-1)) calls.push(hud.call); } return calls; });
+/** Everything that is called out above the pitch in so many seconds, on a phone that draws once for so many steps of the rules. */
+export const callIn = (m: Match, seconds: number, steps = 1): string[] => onFakePage(root => { const hud = createHud(root), camera = new PerspectiveCamera(), calls: string[] = []; for (let t = 0; t < seconds; t += STEP * steps) { const events: SimEvent[] = []; for (let i = 0; i < steps; i++) { m.step(IDLE); events.push(...m.events); } hud.update(m, camera, events); if (hud.call && hud.call !== calls.at(-1)) calls.push(hud.call); } return calls; });

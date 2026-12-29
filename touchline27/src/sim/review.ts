@@ -38,7 +38,9 @@ export function wasHigh(state: MatchState, { carrier, tackler }: Hold, speed: nu
 /** The whistle for a tackle that may have been high. If play has stopped for something else, `next` is what it would go on with. */
 export function callFoul(state: MatchState, foul: Foul, next: Next | null): boolean {
   const { tackler, carrier, high, at, x, z } = foul, { ball } = state; state.foul = null;
-  return ask(state, { what: 'highTackle', player: tackler, other: carrier, team: state.players[carrier].team, x, z, at, upheld: high, after: next ?? scrumAt(state.attacking, ball.x, ball.z) }, next !== null);
+  // Somebody has let it slip meanwhile, and the whistle for that was still to come.
+  const after = next ?? (state.dropped ? nextAfter(state, 'knockOn') : scrumAt(state.attacking, ball.x, ball.z));
+  return ask(state, { what: 'highTackle', player: tackler, other: carrier, team: state.players[carrier].team, x, z, at, upheld: high, after }, next !== null);
 }
 
 /** Somebody is brought down over the line. True if the referee wants to know whether the ball was, and then the TMO tells what comes of it. */

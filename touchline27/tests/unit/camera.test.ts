@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 import { POSTS_FADE } from '../../src/world/stadium';
-import { averageVisible, cameraOver, conversionCamera, fromPosts, fullMatch, highBalls, inPicture, shareInside, shareWithYou, strays, cameraAt, changedView, turfShown } from './helpers/camera';
+import { averageVisible, cameraOver, conversionCamera, fromPosts, fullMatch, highBalls, inPicture, shareInside, shareWithYou, strays, cameraAt, changedView, restless, turfShown } from './helpers/camera';
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -44,4 +44,5 @@ describe('the drone', () => {
   test('shows more of the play than television does', () => expect(averageVisible(film)).toBeGreaterThan(12));
   test('never jerks or enters a stand', () => { for (const c of [film, kicks, xv]) { expect(c.fastest).toBeLessThan(30); expect(c.sharpest).toBeLessThan(75); expect(c.insideStand).toBe(0); } });
   test('comes by a cut, and stays', () => { const { moved, after, mode } = changedView(); expect(mode).toBe('drone'); expect(moved).toBeGreaterThan(15); expect(after).toBeLessThan(0.5); });
+  test('may be asked for at any time, and where it does not show yet nothing jumps', () => { const far = restless(); expect(Object.keys(far)).toEqual(expect.arrayContaining(['referee', 'kick', 'goal', 'end'])); for (const mode of ['referee', 'kick', 'goal', 'end'] as const) expect.soft(far[mode], mode).toBeLessThan(0.4); });
 });

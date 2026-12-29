@@ -9,6 +9,7 @@ import { createMatch, IDLE, STEP } from '../../../src/sim/match';
 import type { Match, MatchSetup, SimEvent } from '../../../src/sim/types';
 import { planStadium, type StadiumPlan } from '../../../src/world/stadiumPlan';
 import { breakaway, opponentsAtGoal, untilConversion } from '../sim/drive';
+import { suspect } from '../sim/driveTmo';
 
 type P = readonly [number, number, number];
 export interface Frame { mode: CameraMode; at: number; open: boolean; eye: Vector3; target: Vector3; fov: number; carrier: P | null; ball: P; flying: boolean; landing: P | null; players: P[]; cut: boolean;
@@ -121,4 +122,18 @@ export function changedView(): { moved: number; after: number; mode: CameraMode 
     return { moved: then.distanceTo(was), after: camera.eye.distanceTo(then), mode: camera.mode };
   }
   throw new Error('no open play');
+}
+/** Somebody keeps changing the view while the camera is on the referee, on a kick at goal, or on the end of a half. The furthest that the picture moves within one step of each, metres. */
+export function restless(): Partial<Record<CameraMode, number>> {
+  const far: Partial<Record<CameraMode, number>> = {}, was = new Vector3(), official = { x: 0, z: 0, faces: 0 };
+  for (const [m, seconds] of [[suspect(), 20], [suspect({ high: false, x: -12, z: 20 }), 20], [untilConversion(breakaway({ x: 20 })), 12], [untilConversion(breakaway({ x: -9 })), 12], ...[3, 5].map(seed => [createMatch({ seed, minutes: 1, difficulty: 'medium', nation: 'RSA', userKicks: true, autoplay: true }), 160] as const)] as const) {
+    const camera = createMatchCamera(plan), { state } = m; camera.official = official; let mode: CameraMode | null = null, n = 0;
+    for (let t = 0; t < seconds; t += STEP) {
+      m.step(IDLE); const steady = !!state.review && camera.mode === 'referee'; if (!steady) { official.x = state.ball.x + 6; official.z = state.ball.z - 3; } else official.faces += 0.006;
+      if (++n % 23 === 0 && (steady || ['kick', 'goal', 'end'].includes(camera.mode))) camera.view = camera.view === 'tv' ? 'drone' : 'tv';
+      camera.update(state, m.events, STEP); const cut = mode !== camera.mode || m.events.some((e: SimEvent) => e.type === 'setPiece' || e.type === 'verdict');
+      if (!cut) far[camera.mode] = Math.max(far[camera.mode] ?? 0, camera.eye.distanceTo(was)); mode = camera.mode; was.copy(camera.eye);
+    }
+  }
+  return far;
 }

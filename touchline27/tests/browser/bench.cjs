@@ -108,10 +108,10 @@ async function longFlow() {
   const played = await page.evaluate(() => { const { show } = window.__tl27.stage, { state } = show.session.match; return { minutes: state.time / 60, tries: state.stats }; });
   // Each minute lasts about a second here. A match that began anew every minute would be no older than that, 0.02 minutes, and a busy computer plays fewer of them.
   check('all of it is one match', played.minutes > 0.05, JSON.stringify(played));
-  // The short test above may be over before anybody falls. Twelve seconds always hold a fall of six, which comes every ten.
+  // The short test above may be over before anybody falls, and nobody does during a kick at goal or a review. A minute has always room for it.
   const costs = await page.evaluate(() => {
     const { show } = window.__tl27.stage, all = { simMs: 0, physicsMs: 0, animMs: 0 }, cost = {};
-    for (let i = 0; i < 720; i++) { show.update(1 / 60, cost); for (const k in all) all[k] += cost[k]; }
+    for (let i = 0; i < 720 || i < 3600 && !all.physicsMs; i++) { show.update(1 / 60, cost); for (const k in all) all[k] += cost[k]; }
     return all;
   });
   check('rules, players and falls each take time that is counted', costs.simMs > 0 && costs.physicsMs > 0 && costs.animMs > 0, JSON.stringify(costs));

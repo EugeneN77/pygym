@@ -69,7 +69,8 @@ function callOf(e: SimEvent, match: Match, codes: readonly string[]): Call | nul
     case 'conversion': return { title: e.good ? 'Conversion good' : 'Conversion missed', more: '', for: 1.8 };
     case 'shot': return { title: e.good ? 'Penalty goal' : 'Penalty missed', more: e.good ? nameOf(e.player) : '', for: 1.8 };
     case 'dropGoal': return { title: e.good ? 'Drop goal' : 'Drop goal missed', more: e.good ? nameOf(e.player) : '', for: 1.8 };
-    case 'penalty': return match.state.reviewed === match.state.time ? null : { title: 'Penalty', more: OFFENCES[e.why], for: 1.8 };
+    // Several steps of the rules may lie between that and this picture.
+    case 'penalty': return match.state.time - match.state.reviewed < 0.5 ? null : { title: 'Penalty', more: OFFENCES[e.why], for: 1.8 };
     case 'knockOn': return { title: 'Knock-on', more: nameOf(e.player), for: 1.8 };
     case 'heldUp': return match.state.review ? null : { title: 'Held up', more: nameOf(e.player), for: 1.8 };
     case 'fiftyTwentyTwo': return { title: '50:22', more: codes[e.team], for: 1.8 };
