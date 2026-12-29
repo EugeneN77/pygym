@@ -65,4 +65,7 @@ const looking = page => page.addInitScript(() => {
   };
 });
 
-module.exports = { looking, open, check, finish, out };
+/** Presses the ball. When that brings the team sheet, presses it again, so that the match begins with the team as it is. */
+async function startMatch(page) { await page.click('.ball'); if (await page.evaluate(() => window.__tl27.screen) === 'lineup') await page.click('.ball'); }
+
+module.exports = { looking, startMatch, open, check, finish, out };

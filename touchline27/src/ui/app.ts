@@ -20,19 +20,22 @@ import { ResolutionScaler } from '../render/resolution';
 import { createStats } from '../render/stats';
 import { createCup, record, type Cup } from '../cup/cup';
 import { matchOf, resultOf, type Tab } from '../cup/view';
+import { loadLineup, saveLineup } from '../save/lineups';
+import { usualLineup } from '../sim/squads';
 import { cupKey, dropCup, loadCup, saveCup } from '../save/cups';
 import { lengthOf, loadSettings, saveSettings, setupFrom, type Settings } from '../save/store';
 import { digest, IDLE } from '../sim/match';
 import type { Match, MatchSetup, SimEvent } from '../sim/types';
 import { cupScreen, cupsScreen, newCupScreen, type CupHandlers } from './cups';
 import { fullTimeScreen } from './fullTime';
+import { lineupScreen, reservesScreen } from './lineup';
 import { pauseScreen } from './pause';
 import { creditsText, Screens } from './screens';
 import { settingsScreen, startScreen, type StartHandlers } from './start';
 import { teamsScreen } from './teams';
 import { applyTheme, button, el } from './theme';
 
-export type Screen = 'loading' | 'start' | 'settings' | 'credits' | 'teams' | 'cups' | 'cup' | 'match' | 'paused' | 'fullTime' | 'message' | 'problem';
+export type Screen = 'loading' | 'start' | 'settings' | 'credits' | 'teams' | 'cups' | 'cup' | 'lineup' | 'match' | 'paused' | 'reserves' | 'fullTime' | 'message' | 'problem';
 
 /** Four rotors round a body, as one sees it from above. */
 const DRONE = '<svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="M10 10 22 22M22 10 10 22"/><circle cx="8" cy="8" r="5"/><circle cx="24" cy="8" r="5"/><circle cx="8" cy="24" r="5"/><circle cx="24" cy="24" r="5"/><rect x="12.5" y="12.5" width="7" height="7" rx="2"/></svg>';
@@ -61,6 +64,8 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
   /** Another stadium is wanted. `begins` when the match should start as soon as it stands. */
   let stale = false, begins = false, waits = 0;
 
+  /** The match stands still under what is on the screen. */
+  const still = (): boolean => screen === 'paused' || screen === 'reserves';
   const go = (next: Screen): void => { screen = next; hooks.screen = next; root.dataset.screen = next; hush(); };
   const fail = (error: unknown): void => {
     if (stopped) return;
@@ -100,7 +105,7 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
   let sounds: Record<SoundId, AudioBuffer> | null = null, mixer: Mixer | null = null, touched = false;
   /** There is no sound before the first tap: browsers forbid it. */
   const speak = (): void => { if (mixer || !sounds || !touched) return; mixer = createMixer(sounds); mixer.setOn(settings.sound); hooks.mixer = mixer; hush(); };
-  function hush(): void { if (document.hidden || screen === 'paused' || screen === 'message' || screen === 'problem') mixer?.stop(); else mixer?.resume(); }
+  function hush(): void { if (document.hidden || still() || screen === 'message' || screen === 'problem') mixer?.stop(); else mixer?.resume(); }
   const tapped = (): void => { touched = true; speak(); };
   for (const type of ['pointerup', 'keydown']) addEventListener(type, tapped, { capture: true });
   const hear = (match: Match, events: readonly SimEvent[], camera: THREE.Camera): void => {
@@ -112,7 +117,10 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
   const anySeed = (): number => Number(query.get('seed')) || 1 + Math.floor(Math.random() * 0x7ffffffe);
   /** The tournament that the match in the stadium belongs to. */
   let cup: Cup | null = null;
-  const setup = (): MatchSetup => (cup ? matchOf(cup, anySeed()) : setupFrom(settings, anySeed()));
+  /** The teams that the user has picked, so that they count even when the phone will not keep them. Null is the default one. */
+  const picked = new Map<string, number[] | null>(), nameOf = (format: Format, nation: Nation): string => `${format}.${nation}`;
+  const lineupOf = (format: Format, nation: Nation): number[] | null => { const key = nameOf(format, nation); if (!picked.has(key)) picked.set(key, loadLineup(format, nation)); return picked.get(key)!; };
+  const setup = (): MatchSetup => { const next = cup ? matchOf(cup, anySeed()) : setupFrom(settings, anySeed()), lineup = lineupOf(next.format!, next.nation); return lineup ? { ...next, lineup } : next; };
   /** Puts the next match in the stadium. It waits there until it begins. */
   const prepare = (): void => { play?.dispose(); mixer?.clear(); play = createPlay(ground, assets, falls, root, setup(), { input: query.has('auto') ? m => ({ ...IDLE, ...bot(m) }) : undefined, hear }); root.append(eye, pause); watch(); hooks.play = play; };
   const watch = (): void => { play.watchFrom(settings.view); eye.setAttribute('aria-pressed', String(settings.view === 'drone')); };
@@ -122,7 +130,8 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
   };
   const again = (): void => { prepare(); begin(); };
   /** Pauses the match. One that is over cannot be paused, let alone played again: then its result is shown. */
-  function hold(): void { if (screen !== 'match') return; if (over) { ended(); return; } play.session.pause(); play.controls.reset(); go('paused'); screens.show('paused', ...pauseScreen(settings, { change, resume, restart: again, exit: leave })); }
+  function hold(): void { if (screen !== 'match') return; if (over) { ended(); return; } play.session.pause(); play.controls.reset(); showPause(); }
+  function showPause(): void { go('paused'); screens.show('paused', ...pauseScreen(settings, { change, resume, reserves() { go('reserves'); screens.show('reserves', ...reservesScreen(play.session.match, { resume, back: showPause })); }, restart: again, exit: leave })); }
   function resume(): void { screens.hide(); play.controls.reset(); play.session.resume(); go('match'); }
 
   // --- The screens
@@ -132,7 +141,7 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
     else { stale = false; note(''); if (Object.keys(to).some(key => MATCH.includes(key))) prepare(); }
   };
   const on: StartHandlers = {
-    change, play: begin, home: () => home(), cups: toCups,
+    change, play: showLineup, home: () => home(), cups: toCups,
     pick(side) { const other = side === 'nation' ? 'against' : 'nation'; pickTeam(side === 'nation' ? 'You play as' : 'They play as', COUNTRIES.map(c => c.code), settings[side], settings[other], code => { if (code !== settings[side]) change(code === settings[other] ? { [side]: code, [other]: settings[side] } : { [side]: code }); home(); }, home); },
     settings() { go('settings'); screens.show('settings', ...settingsScreen(settings, on)); }, phoneTest() { location.replace(`${location.pathname}?test=1${query.has('closed') ? `&closed=${query.get('closed')}` : ''}`); },
     async credits() { go('credits'); screens.credits('', home); const text = await creditsText(); if (screen === 'credits') screens.credits(text, home); },
@@ -141,6 +150,16 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
   function toStart(): void { cup = null; renew(); prepare(); home(); }
   let closeTeams = home;
   const pickTeam = (title: string, countries: readonly Nation[], chosen: Nation, taken: Nation | null, pick: (nation: Nation) => void, close: () => void): void => { closeTeams = close; go('teams'); screens.show('teams', ...teamsScreen(title, countries, chosen, taken, pick, close)); };
+
+  /** The team sheets of the match in the stadium. Whoever the user picks comes into it at the kick-off. */
+  function showLineup(): void {
+    const { setup: now } = play.session.match, next = stale ? setup() : now, { nation } = next, format = next.format!; go('lineup');
+    screens.show('lineup', ...lineupScreen({ ...next, lineup: lineupOf(format, nation) ?? undefined }, {
+      back: leaveLineup, change(lineup) { picked.set(nameOf(format, nation), lineup); saveLineup(format, nation, lineup); },
+      play() { if (!stale && String(lineupOf(format, nation) ?? usualLineup(format)) !== String(play.session.match.squads[0].map(p => p.shirt))) prepare(); begin(); },
+    })); if (stale) note(NOTE);
+  }
+  function leaveLineup(): void { if (cup) showCup(); else home(); }
 
   // --- The tournaments
   let cupFormat: Format | null = null, tab: Tab['id'] | null = null;
@@ -155,7 +174,7 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
   function enterCup(now: Cup): void { cup = now; renew(); prepare(); showCup(); }
   function showCup(): void { const now = cup!, { id, format } = now.setup, on = cupOf(id, format) === now; go('cup'); play.picture.beside = on; screens.show('cup', ...(on ? cupScreen(now, tab, onCup) : newCupScreen(now, onCup))); }
   const onCup: CupHandlers = {
-    change(to) { enterCup(createCup({ ...cup!.setup, ...to })); }, start() { keep(cup!); showCup(); }, tab(id) { tab = id; showCup(); }, play: begin, back: toCups,
+    change(to) { enterCup(createCup({ ...cup!.setup, ...to })); }, start() { keep(cup!); showCup(); }, tab(id) { tab = id; showCup(); }, play: showLineup, back: toCups,
     pick() { const { plan, setup: now } = cup!; pickTeam('You play as', plan.groups.flat(), now.nation, null, nation => enterCup(createCup({ ...now, nation })), showCup); },
     // One that is over is kept until the new one starts.
     anew() { const { champion, setup: { id, format } } = cup!; if (!champion) { begun.delete(cupKey(id, format)); dropCup(id, format); } tab = null; enterCup(fresh(id, format)); },
@@ -164,11 +183,11 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
   function leave(): void { if (cup) { tab = null; enterCup(cup); } else toStart(); }
   const note = (text: string): void => { document.querySelector('.ui .note')?.remove(); if (text) document.querySelector('.ui')!.append(el('p', 'note', text)); };
   const ended = (): void => { go('fullTime'); screens.show('fullTime', ...fullTimeScreen(play.session.match, cup ? { next: 'Continue', onward: leave } : { next: 'Play again', onward: again, home: toStart })); };
-  const back = (to: Screen): void => { if (to === 'paused') { screen = 'match'; hold(); } else if (to === 'fullTime') { play.session.resume(); ended(); } else { play.session.resume(); if (to === 'cup' && cup) showCup(); else if (cup) toStart(); else home(); } };
+  const back = (to: Screen): void => { if (to === 'paused' || to === 'reserves') { screen = 'match'; hold(); } else if (to === 'fullTime') { play.session.resume(); ended(); } else { play.session.resume(); if (to === 'lineup') showLineup(); else if (to === 'cup' && cup) showCup(); else if (cup) toStart(); else home(); } };
 
   // False means that there is nowhere to go back to, so the app may close.
   hooks.back = (): boolean => {
-    if (screen === 'match') hold(); else if (screen === 'paused') resume(); else if (screen === 'fullTime') leave(); else if (screen === 'settings' || screen === 'credits') home(); else if (screen === 'teams') closeTeams(); else if (screen === 'cup') toCups(); else if (screen === 'cups') toStart(); else if (screen === 'message' && onward) onward(); else return false;
+    if (screen === 'match') hold(); else if (screen === 'paused') resume(); else if (screen === 'reserves') showPause(); else if (screen === 'lineup') leaveLineup(); else if (screen === 'fullTime') leave(); else if (screen === 'settings' || screen === 'credits') home(); else if (screen === 'teams') closeTeams(); else if (screen === 'cup') toCups(); else if (screen === 'cups') toStart(); else if (screen === 'message' && onward) onward(); else return false;
     return true;
   };
   hooks.digest = () => digest(play.session.match.state);
@@ -183,7 +202,7 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
       if (waits++ < 2) return false;
       stale = false; play.dispose(); ground.dispose(); ground = build(); prepare(); renew(); play.frame(FRAME_MS / 1000); play.draw(); note(''); if (begins) { begins = false; begin(); } return true;
     }
-    if (screen === 'paused') { idle += dt; if (idle < STILL) return false; idle = 0; }
+    if (still()) { idle += dt; if (idle < STILL) return false; idle = 0; }
     play.frame(dt);
     if (screen === 'match' && play.session.match.state.phase === 'fullTime') { if (!over) { root.dataset.over = ''; if (cup) { record(cup, resultOf(play.session.match.state)); keep(cup); } } if ((over += dt) > AFTER) ended(); }
     return true;
@@ -194,7 +213,7 @@ export async function startGame(first: HTMLCanvasElement, query: URLSearchParams
     requestAnimationFrame(tick); if (document.hidden) { last = NaN; return; } if (!due(now)) return;
     const took = Number.isNaN(last) ? FRAME_MS : now - last; last = now;
     if (!frame(Math.min(took / 1000, MOST))) return;
-    if (screen !== 'paused') ground.view.setScale(scaler.push(took)); play.draw();
+    if (!still()) ground.view.setScale(scaler.push(took)); play.draw();
   };
   Object.assign(hooks, { advance(steps: number) { for (let i = 0; i < steps; i++) frame(FRAME_MS / 1000); }, draw() { play.draw(); }, /** The stadium that is wanted stands. */ settled: () => !stale });
 

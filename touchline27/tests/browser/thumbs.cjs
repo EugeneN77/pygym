@@ -1,5 +1,5 @@
 // Two thumbs in the real game, a call in the middle of a kick, and a screen that is faster than the game. Usage: node tests/browser/thumbs.cjs
-const { open, check, finish, out } = require('./helpers.cjs');
+const { open, check, finish, out, startMatch } = require('./helpers.cjs');
 
 const SIZE = { width: 891, height: 411, phone: 1782 }, saved = settings => ({ ...SIZE, before: p => p.addInitScript(s => { localStorage.tl27 ??= JSON.stringify(s); }, { minutes: 2, quality: 'performance', ...settings }) });
 /** What is on the glass now, by finger. Each call says what every finger does, as a real screen would. */
@@ -15,7 +15,7 @@ const screenOf = page => page.evaluate(() => window.__tl27.screen), kept = page 
 
 async function twoThumbs() {
   const { page, errors, go, close } = await open(saved({})); await go('?seed=7&pixels=20000'); const { put, slide, lift, tap } = await glass(page);
-  await tap(1, '.ball'); check('one finger on Play plays', (await screenOf(page)) === 'match'); const was = await kept(page);
+  await tap(1, '.ball'); check('one finger on Play brings the team sheet', (await screenOf(page)) === 'lineup'); await tap(1, '.ball'); check('and on Kick off plays', (await screenOf(page)) === 'match'); const was = await kept(page);
   await tap(1, '.pause'); check('one finger pauses', (await screenOf(page)) === 'paused'); check('and presses nothing behind the icon', (await kept(page)) === was);
   await tap(1, '.ball'); check('and resumes', (await screenOf(page)) === 'match');
   await put(1, 150, 250); await slide(1, 150, 200); await tap(2, '.pause'); check('the pause icon works while the left thumb steers', (await screenOf(page)) === 'paused', await screenOf(page)); check('and presses nothing behind it', (await kept(page)) === was);
@@ -25,7 +25,7 @@ async function twoThumbs() {
 }
 
 async function callWhileKicking() {
-  const { page, errors, go, close } = await open(saved({ userKicks: false })); await go('?still=1&seed=2&pixels=20000'); const { put, tap, at, cancel } = await glass(page); await tap(1, '.ball');
+  const { page, errors, go, close } = await open(saved({ userKicks: false })); await go('?still=1&seed=2&pixels=20000'); const { put, tap, at, cancel } = await glass(page); await startMatch(page);
   const ready = await page.evaluate(() => { const { play, advance } = window.__tl27, m = play.session.match; for (let n = 0; n < 7200; n++) { if (m.state.phase === 'open' && m.state.ball.holder >= 0 && m.buttons().main?.id === 'kick' && m.buttons().main.enabled) return true; advance(1); } return false; });
   const now = () => page.evaluate(() => { const s = window.__tl27.play.session.match.state; return { power: s.power, kick: s.kick?.kind ?? null, holder: s.ball.holder, time: s.time }; }), ahead = n => page.evaluate(n => window.__tl27.advance(n), n);
   await put(1, ...await at('.buttons .main')); await ahead(24); const held = await now(); check('a kick is being held', ready && held.power > 0.1 && held.kick === null, JSON.stringify(held));
@@ -45,7 +45,7 @@ const FIFTEENS = { format: 'fifteens', minutesXV: 5 };
 async function oneChoice() {
   const { page, errors, go, close } = await open(saved(FIFTEENS)); await moments(page);
   for (const [first, second] of [['left', 'main'], ['main', 'left'], ['right', 'main']]) {
-    await go('?still=1&seed=2&pixels=20000'); const { at } = await glass(page), cdp = await page.context().newCDPSession(page); await page.click('.ball');
+    await go('?still=1&seed=2&pixels=20000'); const { at } = await glass(page), cdp = await page.context().newCDPSession(page); await startMatch(page);
     const state = await page.evaluate(() => { const s = window.moment.penalty(); window.__tl27.advance(40); window.chosen = []; const was = window.__tl27.play.session.match.step; window.__tl27.play.session.match.step = i => { was(i); for (const e of s.events) if (e.type === 'setPiece') window.chosen.push(e.kind); }; return { phase: s.phase, labels: [...document.querySelectorAll('.buttons > *')].filter(e => !e.hidden).map(e => e.textContent).join() }; });
     check('a penalty offers its three choices', state.phase === 'penalty' && state.labels.split(',').sort().join() === 'Posts,Tap,Touch', JSON.stringify(state));
     const a = await at(`.buttons .${first}`), b = await at(`.buttons .${second}`), point = (id, [x, y]) => ({ id, x, y });
@@ -65,10 +65,10 @@ async function hiddenPointers() {
     ['a kick at goal', async () => { await page.evaluate(() => { window.moment.penalty(); window.__tl27.advance(40); }); await page.keyboard.press('Space'); await page.evaluate(() => window.__tl27.advance(60)); }, '.main', s => s.phase === 'shot' && s.kick === null && s.left > 50],
     ['a drop goal', async () => { await page.evaluate(() => { window.moment.drop(); window.__tl27.advance(1); }); await page.keyboard.press('KeyG'); await page.evaluate(() => window.__tl27.advance(20)); }, '.read', s => s.aims && s.kick === null && s.left > 2],
   ]) {
-    await go('?still=1&seed=2&pixels=20000'); const { put, cancel, at } = await glass(page); await page.click('.ball'); await get(); const was = await now(); check(`the pointer of ${name} runs`, was.shown && on(was), JSON.stringify(was));
+    await go('?still=1&seed=2&pixels=20000'); const { put, cancel, at } = await glass(page); await startMatch(page); await get(); const was = await now(); check(`the pointer of ${name} runs`, was.shown && on(was), JSON.stringify(was));
     // The thumb lands, but the page is gone before the game has looked at it.
     await put(1, ...await at(`.buttons ${button}`)); const away = await page.evaluate(() => { window.setHidden(true); window.__tl27.advance(600); window.setHidden(false); window.__tl27.advance(600); return window.__tl27.screen; }); const then = await now();
-    check('it stops while the page is hidden', away === 'paused' && then.time === was.time && then.left === was.left && then.at === was.at, JSON.stringify({ was, then })); await cancel(); await page.click('.ball'); await page.evaluate(() => window.__tl27.advance(6));
+    check('it stops while the page is hidden', away === 'paused' && then.time === was.time && then.left === was.left && then.at === was.at, JSON.stringify({ was, then })); await cancel(); await startMatch(page); await page.evaluate(() => window.__tl27.advance(6));
     const after = await now(); check('and goes on after Resume without a tap that nobody made', after.time > was.time && on(after) && after.at !== was.at, JSON.stringify(after));
   }
   check('no errors in the page', errors.length === 0, errors.join('\n')); await close();
@@ -78,14 +78,14 @@ async function fastScreen() {
   const { page, errors, go, close } = await open(saved({}));
   // A screen of 120 pictures a second, however fast this computer is.
   await page.addInitScript(() => { let now = 0; window.shown = 0; window.requestAnimationFrame = f => setTimeout(() => { window.shown++; f(now += 1000 / 120); }, 0); });
-  await go('?seed=7&pixels=20000'); await page.click('.ball');
+  await go('?seed=7&pixels=20000'); await startMatch(page);
   const { drawn, shown, passed } = await page.evaluate(async () => { const { play } = window.__tl27, { draw } = play, s = play.session.match.state; let drawn = 0; play.draw = () => { drawn++; draw(); }; const from = window.shown, time = s.time; while (window.shown < from + 120) await new Promise(r => setTimeout(r, 5)); return { drawn, shown: window.shown - from, passed: s.time - time }; });
   check('a screen of 120 Hz gets 60 pictures a second', Math.abs(drawn / shown - 0.5) < 0.03, `${drawn} of ${shown}`); check('and the match keeps its speed', Math.abs(passed - shown / 120) < 0.06, `${passed.toFixed(2)} s in ${(shown / 120).toFixed(2)} s`);
   check('no errors in the page', errors.length === 0, errors.join('\n')); await close();
 }
 /** An opponent runs. The user steers with the left thumb, somebody far off, and picks another with the right one. */
 async function picksChaser() {
-  const { page, errors, go, close } = await open(saved({ userKicks: false })); await go('?still=1&seed=2&pixels=20000'); const { put, tap } = await glass(page); await page.click('.ball');
+  const { page, errors, go, close } = await open(saved({ userKicks: false })); await go('?still=1&seed=2&pixels=20000'); const { put, tap } = await glass(page); await startMatch(page);
   await put(1, 150, 250);
   const now = () => page.evaluate(() => { const { state } = window.__tl27.play.session.match, c = state.players[state.ball.holder], far = p => Math.hypot(p.x - c.x, p.z - c.z), up = state.players.filter(p => p.team === 0 && p.mode === 'free' && p.onside).sort((a, b) => far(a) - far(b)); return { selected: state.selected, order: up.map(p => p.id), plate: document.querySelector('.plate span').textContent, shirt: state.players[state.selected].shirt }; });
   const found = await page.evaluate(() => { const { play, advance } = window.__tl27, m = play.session.match; for (let n = 0; n < 9000; n++) { const { state: s } = m; if (m.buttons().right?.id === 'switch' && m.buttons().right.enabled && s.ball.holder >= 7) { const c = s.players[s.ball.holder], far = p => Math.hypot(p.x - c.x, p.z - c.z), up = s.players.filter(p => p.team === 0 && p.mode === 'free' && p.onside).sort((a, b) => far(a) - far(b)); if (up.length > 3 && far(up[0]) > 6) { s.selected = up[3].id; s.chosenFor = 9; advance(1); if (s.selected === up[3].id) return true; } } advance(1); } return false; });

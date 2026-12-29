@@ -1,6 +1,6 @@
 // A whole match of either format on High in the rain, every step of it worked out and a picture drawn every five seconds and at every cut of the camera: what it draws, what it keeps, how long a frame takes to work out, and what goes wrong.
 // Usage: node tests/browser/match.cjs [folder to serve] [sevens|fifteens]
-const { open, check, finish } = require('./helpers.cjs');
+const { open, check, finish, startMatch } = require('./helpers.cjs');
 
 const MB = 1048576, LIMIT = { calls: 120, triangles: 600_000, textures: 200 * MB, grows: 20 * MB, ms: 5 };
 /** The longest match of Sevens, and of Fifteens the length that comes closest above it. */
@@ -14,7 +14,7 @@ async function whole(format) {
   /** Script memory that is still in use once the rubbish is out. */
   const memory = async () => { await cdp.send('HeapProfiler.collectGarbage'); return (await cdp.send('Runtime.getHeapUsage')).usedSize; };
   // How much is drawn does not depend on the size of the picture. What textures take does, and shots.cjs looks at that.
-  await go('?still=1&auto=1&seed=11&stats=1&pixels=40000'); await page.click('.ball');
+  await go('?still=1&auto=1&seed=11&stats=1&pixels=40000'); await startMatch(page);
   await page.evaluate(() => {
     const { play, advance, draw, stats } = window.__tl27, { state } = play.session.match, { view } = play.picture, most = window.most = { calls: 0, triangles: 0, textures: [], pictures: 0, tackles: 0, coarse: [], costs: [] };
     let clock = 0, tackle = -1, phase = state.phase; const CUTS = ['scrum', 'lineout', 'penalty', 'shot', 'conversion', 'restart', 'halfTime', 'fullTime'];

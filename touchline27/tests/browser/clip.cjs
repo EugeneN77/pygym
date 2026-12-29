@@ -6,7 +6,7 @@
 const { mkdirSync, rmSync, writeFileSync } = require('node:fs');
 const { execFileSync } = require('node:child_process');
 const { join } = require('node:path');
-const { open, check, finish, out } = require('./helpers.cjs');
+const { open, check, finish, out, startMatch } = require('./helpers.cjs');
 
 /** `rate` is how fast time passes. These know for themselves how long they are. */
 const film = (name, fps, rate) => ({ fps, dt: rate / fps, before: 0, own: true, set: `window.__tl27.movement('${name}', ${rate / fps})` });
@@ -29,7 +29,7 @@ async function game([seconds = 8, seed = 3, from = 0, fps = 60, weather = 'flood
   const problems = await Promise.all(Array.from({ length: WORKERS }, async (_, w) => {
     const { page, errors, go, close } = await open(GAME);
     await page.addInitScript(keep => { localStorage.tl27 = keep; }, JSON.stringify({ format, minutes: 1, minutesXV: 5, weather, quality: 'high', ...(us ? { nation: us, against: them } : {}) }));
-    await go(`?still=1&auto=1&seed=${seed}`); await page.waitForFunction(() => window.__tl27.settled(), null, { timeout: 60_000 }); await page.click('.ball');
+    await go(`?still=1&auto=1&seed=${seed}`); await page.waitForFunction(() => window.__tl27.settled(), null, { timeout: 60_000 }); await startMatch(page);
     await page.evaluate(n => window.__tl27.advance(n), Math.round(from * 60) + w * part * each);
     for (let i = w * part; i < Math.min(total, (w + 1) * part); i++) {
       await page.evaluate(n => { window.__tl27.advance(n); window.__tl27.draw(); }, each);

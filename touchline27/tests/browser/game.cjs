@@ -1,7 +1,7 @@
 // The game as somebody plays it: start screen, match, pause, full time, and what may come between. Usage: node tests/browser/game.cjs
 const { existsSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
-const { open, check, finish, looking, out } = require('./helpers.cjs');
+const { open, check, finish, looking, out, startMatch } = require('./helpers.cjs');
 
 const PHASES = ['restart', 'open', 'tackle', 'ruck', 'lineout', 'scrum', 'try', 'conversion', 'halfTime', 'fullTime'];
 
@@ -39,14 +39,14 @@ async function screens() {
   await page.click('text=Credits'); await page.waitForFunction(() => /NSF EIA-0196217/.test(document.querySelector('.text')?.textContent), null, { timeout: 5000 }); const credits = await page.textContent('.text');
   check('credits carry the licences that must travel with the app', ['three.js authors', 'Permission is hereby granted', 'The Barlow Project Authors', 'SIL OPEN FONT LICENSE', 'Ian Mason, Sebastian Starke and Taku Komura', 'https://doi.org/10.1145/3522618', 'CC BY 4.0', 'cut into loops and retargeted', 'Dimforge', 'Apache License', 'TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION', 'flag-icons'].every(t => credits.toLowerCase().includes(t.toLowerCase()))); check('Credits open, and Back leaves them', (await back(page)) && (await screenOf(page)) === 'start');
   // Pressed while the stadium for another weather is still to be built, it begins as soon as that stands.
-  await page.locator('.options button', { hasText: /^Clear$/ }).click(); await page.click('.ball'); await settled(page);
+  await page.locator('.options button', { hasText: /^Clear$/ }).click(); await startMatch(page); await settled(page);
   const played = await setupOf(page); check('the match starts with exactly those choices', (await screenOf(page)) === 'match' && same(played, { ...WANTED, weather: 'clear' }), JSON.stringify(played));
 
   // --- Pause
   await until(page, 's.time > 4');
   for (const [name, press] of [['the pause icon', () => page.click('.pause')], ['Esc', () => page.keyboard.press('Escape')], ['Back', () => back(page)]]) { await press(); check(`${name} pauses`, (await screenOf(page)) === 'paused'); const was = await digest(page); await page.evaluate(() => window.__tl27.advance(60)); check('and nothing moves', (await digest(page)) === was); await back(page); check('Back again resumes', (await screenOf(page)) === 'match'); }
   const away = await page.evaluate(() => { const t = window.__tl27, was = t.digest(); window.setHidden(true); const now = t.screen; t.advance(120); window.setHidden(false); t.advance(120); return { was, now, later: t.digest(), screen: t.screen }; });
-  check('hiding the page pauses on the spot, and showing it waits for Resume', away.now === 'paused' && away.screen === 'paused' && away.later === away.was, JSON.stringify(away)); await page.click('.ball'); check('Resume goes on', (await screenOf(page)) === 'match'); await page.evaluate(() => window.__tl27.advance(5)); check('with the same match', (await digest(page)) !== away.was);
+  check('hiding the page pauses on the spot, and showing it waits for Resume', away.now === 'paused' && away.screen === 'paused' && away.later === away.was, JSON.stringify(away)); await startMatch(page); check('Resume goes on', (await screenOf(page)) === 'match'); await page.evaluate(() => window.__tl27.advance(5)); check('with the same match', (await digest(page)) !== away.was);
   await page.evaluate(() => dispatchEvent(new Event('blur'))); check('so does a call that covers the game', (await screenOf(page)) === 'paused'); await back(page);
   await page.click('.pause'); await page.locator('.choice', { hasText: 'Vibration' }).getByText('Off').click(); check('sound and vibration change in the pause too', (await page.evaluate(() => JSON.parse(localStorage.tl27).vibration)) === false && (await screenOf(page)) === 'paused');
   const before = await things(page); await page.click('text=Restart'); check('Restart asks first', (await screenOf(page)) === 'paused' && (await page.locator('[data-asks]').textContent()) === 'Lose this match?'); await page.click('[data-asks]');
@@ -56,8 +56,8 @@ async function screens() {
 
   // --- A conversion in the background, and full time
   await page.evaluate(() => { localStorage.tl27 = JSON.stringify({ minutes: 1, quality: 'performance' }); }); let found = false;
-  for (let seed = 1; seed < 9 && !found; seed++) { await go(`?still=1&auto=1&seed=${seed}&pixels=60000`); await page.click('.ball'); await until(page, "(s.meter && s.shot?.team === 0 && s.phaseTime > 1) || s.phase === 'fullTime'"); found = await page.evaluate(() => !!window.__tl27.play.session.match.state.meter); }
-  if (found) { const kick = await page.evaluate(() => { const t = window.__tl27, m = () => t.play.session.match.state.meter.secondsLeft, was = m(); window.setHidden(true); t.advance(600); window.setHidden(false); t.advance(600); return { was, now: m() }; }); check('a kick at goal keeps its seconds while the page is hidden', kick.was === kick.now, JSON.stringify(kick)); await page.click('.ball'); }
+  for (let seed = 1; seed < 9 && !found; seed++) { await go(`?still=1&auto=1&seed=${seed}&pixels=60000`); await startMatch(page); await until(page, "(s.meter && s.shot?.team === 0 && s.phaseTime > 1) || s.phase === 'fullTime'"); found = await page.evaluate(() => !!window.__tl27.play.session.match.state.meter); }
+  if (found) { const kick = await page.evaluate(() => { const t = window.__tl27, m = () => t.play.session.match.state.meter.secondsLeft, was = m(); window.setHidden(true); t.advance(600); window.setHidden(false); t.advance(600); return { was, now: m() }; }); check('a kick at goal keeps its seconds while the page is hidden', kick.was === kick.now, JSON.stringify(kick)); await startMatch(page); }
   else check('there was a kick at goal to hide', false);
   await until(page, "window.__tl27.screen === 'fullTime'"); const end = await page.evaluate(() => { const { state } = window.__tl27.play.session.match; return { stats: state.stats, score: state.score.join(), shown: Object.fromEntries([...document.querySelectorAll('.stat')].map(r => [r.dataset.stat, [...r.querySelectorAll('b')].map(b => Number(b.textContent))])), says: [...document.querySelectorAll('.result strong')].map(e => e.textContent).join(), title: document.querySelector('.name').textContent }; });
   check('full time shows the score and what both sides did', end.score === end.says && Object.keys(end.shown).length === 7 && Object.entries(end.shown).every(([k, v]) => v.join() === end.stats[k].join()) && /won$|draw$/.test(end.title), JSON.stringify(end)); await page.evaluate(() => window.__tl27.draw()); await page.screenshot({ path: join(out, 'game-fulltime.png') });
@@ -65,7 +65,7 @@ async function screens() {
 
   // --- The graphics are lost
   for (const at of ['start', 'match', 'paused']) {
-    if (at === 'match') { await page.click('.ball'); await until(page, 's.time > 6'); } if (at === 'paused') { await until(page, 's.time > 9'); await back(page); } const was = await digest(page);
+    if (at === 'match') { await startMatch(page); await until(page, 's.time > 6'); } if (at === 'paused') { await until(page, 's.time > 9'); await back(page); } const was = await digest(page);
     await page.evaluate(() => { document.querySelector('#view').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext(); }); await page.waitForFunction(() => window.__tl27.screen === 'message');
     check(`graphics lost (${at}): it says so`, (await page.textContent('.ui')) === 'The graphics were reset. Tap to continue.'); const how = at === 'match' ? 'Back' : 'a tap'; if (at === 'match') check('Back does not close the app then', await back(page)); if ((await screenOf(page)) === 'message') await page.click('.big'); check(`and ${how} goes on with the same match`, (await screenOf(page)) === at && (await digest(page)) === was, await screenOf(page));
     const drawn = await page.evaluate(async () => { const t = window.__tl27; t.advance(30); t.draw(); const c = document.querySelector('#view'), k = document.createElement('canvas'); k.width = 64; k.height = 32; const g = k.getContext('2d'); g.drawImage(c, 0, 0, 64, 32); const d = g.getImageData(0, 0, 64, 32).data, seen = new Set(); for (let i = 0; i < d.length; i += 4) seen.add(`${d[i] >> 4},${d[i + 1] >> 4},${d[i + 2] >> 4}`); return { colours: seen.size, error: c.getContext('webgl2').getError() }; });
@@ -77,7 +77,7 @@ async function screens() {
 /** Real time, with nobody helping. */
 async function byItself() {
   const { page, errors, go, close } = await open({ width: 640, height: 296 }); await page.addInitScript(() => { localStorage.tl27 = JSON.stringify({ minutes: 1, quality: 'performance' }); }); await go('?auto=1&pixels=20000&closed=crash');
-  check('the start screen says that Android closed the page', /crashed/.test(await page.textContent('.warning'))); await page.click('.ball'); await page.waitForFunction(() => window.__tl27.play.session.match.state.time > 1.5, null, { timeout: 60_000 }); check('the match runs by itself', true);
+  check('the start screen says that Android closed the page', /crashed/.test(await page.textContent('.warning'))); await startMatch(page); await page.waitForFunction(() => window.__tl27.play.session.match.state.time > 1.5, null, { timeout: 60_000 }); check('the match runs by itself', true);
   await page.keyboard.press('Escape'); await page.click('text=Exit'); await page.click('[data-asks]'); await page.click('text=Settings'); await page.click('text=Phone test'); await page.waitForFunction(() => /Run test/.test(document.querySelector('.panel .main')?.textContent ?? '') && window.__tl27.ready, null, { timeout: 60_000 });
   check('the phone test opens from the settings', true); await page.click('text=Back to the game'); await page.waitForFunction(() => window.__tl27?.screen === 'start', null, { timeout: 60_000 }); check('and leads back to the game', true); check('no errors in the page', errors.length === 0, errors.join('\n')); await close();
 }
@@ -89,10 +89,10 @@ async function bothFormats() {
   // The players in the rules, and everybody in the picture: they and the referee.
   const format = () => page.evaluate(() => { const m = window.__tl27.play.session.match; window.__tl27.draw(); return `${m.setup.format} ${m.setup.minutes} ${m.state.players.length} ${window.__tl27.play.picture.director.agents.length}`; }), alone = await things(page); await stands();
   await pick('Fifteens'); check('10 minutes are the usual length of Fifteens', (await format()) === 'fifteens 10 30 31', await format()); await pick('1'); check('the match behind the menu is one of Fifteens', (await format()) === 'fifteens 1 30 31', await format());
-  await page.click('.ball'); check('a match of Fifteens is played to the end', await until(page, "window.__tl27.screen === 'fullTime'")); const rows = await page.evaluate(() => [...document.querySelectorAll('.stat')].map(r => [r.dataset.stat, r.getBoundingClientRect().bottom <= innerHeight]));
+  await startMatch(page); check('a match of Fifteens is played to the end', await until(page, "window.__tl27.screen === 'fullTime'")); const rows = await page.evaluate(() => [...document.querySelectorAll('.stat')].map(r => [r.dataset.stat, r.getBoundingClientRect().bottom <= innerHeight]));
   check('and its table has all nine lines, on the screen', rows.length === 9 && rows.every(([, on]) => on), JSON.stringify(rows)); await page.screenshot({ path: join(out, 'game-fulltime-fifteens.png') });
   await page.click('text=Home'); check('the choice is still there', (await page.evaluate(() => [...document.querySelectorAll('[aria-checked=true]')].map(b => b.textContent).join())) === 'Fifteens,1,Medium,You,Night'); await pick('Sevens'); check('back to Sevens, with its own length', (await format()) === 'sevens 1 14 15', await format());
-  await page.click('.ball'); check('and a match of Sevens is played to the end', await until(page, "window.__tl27.screen === 'fullTime'")); check('in the same stadium', await stands()); await page.click('text=Home'); check('with nothing left behind', (await things(page)) === alone, `${alone}, then ${await things(page)}`);
+  await startMatch(page); check('and a match of Sevens is played to the end', await until(page, "window.__tl27.screen === 'fullTime'")); check('in the same stadium', await stands()); await page.click('text=Home'); check('with nothing left behind', (await things(page)) === alone, `${alone}, then ${await things(page)}`);
   check('no errors in the page', errors.length === 0, errors.join('\n')); await close();
 }
 
@@ -100,7 +100,7 @@ async function display() {
   const { page, errors, go, close } = await open(SIZE); await looking(page);
   await page.addInitScript(() => { localStorage.tl27 = JSON.stringify({ minutes: 2, quality: 'high', userKicks: !location.search.includes('receive') }); });
   // A match with line-outs, and with tries and conversions by the user's side. Scrums are too rare to wait for.
-  await go('?still=1&auto=1&seed=7'); await page.click('.ball');
+  await go('?still=1&auto=1&seed=7'); await startMatch(page);
   await page.waitForFunction(() => [...document.querySelectorAll('.flag')].every(f => f.complete));
   const sheets = existsSync(join(__dirname, '../../names.local.json')) ? JSON.parse(readFileSync(join(__dirname, '../../names.local.json'), 'utf8')) : null;
   if (sheets) { const squads = await page.evaluate(() => window.__tl27.play.session.match.squads.map(s => s.map(({ shirt, name }) => [shirt, name]))); check('the names are those of the team sheets', ['RSA', 'NZL'].every((code, i) => squads[i].length === 7 && squads[i].every(([shirt, name]) => sheets[code][shirt - 1] === name)), JSON.stringify(squads)); }
@@ -122,7 +122,7 @@ async function display() {
 
   // No match is sure to have a scrum. So somebody takes the ball back over their own dead-ball line, once on each side.
   for (const team of [0, 1]) {
-    await go('?still=1&auto=1&seed=7'); await page.click('.ball');
+    await go('?still=1&auto=1&seed=7'); await startMatch(page);
     const seen = await page.evaluate(team => {
       const seenSign = () => { const e = document.querySelector('.hud .call'); return e && !e.hidden ? e.textContent : ''; }, { play, advance } = window.__tl27, s = play.session.match.state, list = [], theirs = () => s.phase === 'open' && s.ball.state === 'held' && s.players[s.ball.holder].team !== team;
       for (let n = 0; n < 7200 && !theirs(); n++) advance(1); if (!theirs()) return list;
@@ -133,7 +133,7 @@ async function display() {
     all('nothing on the buttons, on each other or off the screen', l => l.overlaps.length === 0, seen); all('nobody is drawn with bones that were not moved', l => !l.coarse, seen); check('a sign says whose scrum it is', seen.some(l => l.sign === `Scrum${['RSA', 'NZL'][team]}`), seen.map(l => l.sign).join('|'));
   }
   // A real key makes a real kick.
-  await go('?still=1&seed=2&receive=1'); await page.click('.ball');
+  await go('?still=1&seed=2&receive=1'); await startMatch(page);
   const ready = await page.evaluate(() => { const { play, advance } = window.__tl27, m = play.session.match; for (let n = 0; n < 7200; n++) { if (m.state.phase === 'open' && m.state.ball.holder >= 0 && m.buttons().main?.id === 'kick' && m.buttons().main.enabled) return true; advance(1); } return false; });
   check('the user gets the ball', ready); await page.keyboard.down('Space'); const kick = await page.evaluate(() => { window.__tl27.advance(24); window.__tl27.draw(); return window.look(); });
   check('held, the kick shows its power and its way', kick.bar && kick.power > 0.1 && kick.marks.includes('guide'), JSON.stringify({ power: kick.power, bar: kick.bar, marks: kick.marks, phase: kick.phase }));
@@ -144,7 +144,7 @@ async function display() {
 /** The same for the full game: every phase of it, and the pointers of its set pieces and drop goals. */
 async function displayFifteens() {
   const { page, errors, go, close } = await open(SIZE); await looking(page); await page.addInitScript(() => { localStorage.tl27 = JSON.stringify({ format: 'fifteens', minutesXV: 5, quality: 'performance' }); });
-  const looks = []; for (const seed of [13, 17]) { await go(`?still=1&auto=1&seed=${seed}&pixels=60000`); await page.click('.ball'); await page.waitForFunction(() => [...document.querySelectorAll('.flag')].every(f => f.complete));
+  const looks = []; for (const seed of [13, 17]) { await go(`?still=1&auto=1&seed=${seed}&pixels=60000`); await startMatch(page); await page.waitForFunction(() => [...document.querySelectorAll('.flag')].every(f => f.complete));
     looks.push(...await page.evaluate(() => { const list = [], { play, advance } = window.__tl27, s = play.session.match.state; let after = 0; while (after < 2 && list.length < 4000) { advance(15); list.push({ ...window.look(), contest: !!s.setPiece?.contest && !s.setPiece.contest.decided && !s.next, aiming: !!s.aiming && s.players[s.aiming.player].team === 0, call: play.hud.call }); if (s.phase === 'fullTime') after += 0.25; } return list; })); }
   const all = (name, pass, from = looks) => { const bad = from.filter(l => !pass(l)); check(`${name} (${from.length} looks)`, from.length > 0 && bad.length === 0, bad.length ? `${bad.length} wrong, first ${JSON.stringify(bad[0])}` : ''); };
   const missing = [...PHASES, 'penalty', 'shot', 'review'].filter(p => p !== 'try' && p !== 'conversion' && !looks.some(l => l.phase === p)); check('the full game goes through its phases', missing.length === 0, missing.join());
