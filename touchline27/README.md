@@ -369,7 +369,9 @@ npm run build
 
 `npm run sheets -- --benches path/to/sheets.md` looks up the reserves of every country, for `benches.local.json`: those of the match on the sheet, each in the place where they have started before. Where nobody fits, whoever played there last sits on the bench. Run `npm run names` again after it. A reserve whom nobody knows wears the name of the position.
 
-`names.local.json`, `sheets.local.json` and `benches.local.json` stay out of the repository. Delete them to go back to the made-up names.
+`tones.local.json` says which skin tone a player has, by country and by the name on the plate, from 0, the darkest, to 5, the lightest: `{ "RSA": { "SURNAME": 5 } }`. The build stops if nobody has that name. Whoever is not in it gets a tone that fits their country, the same one in every match. Faces, hair and beards are made up for everybody.
+
+`names.local.json`, `sheets.local.json`, `benches.local.json` and `tones.local.json` stay out of the repository. Delete them to go back to made-up players.
 
 ## Numbers to change
 
@@ -387,6 +389,7 @@ All but `laws.ts`, `skill.ts`, `shots.ts` and `match.ts` check their numbers at 
 | `src/config/light.ts` | Sun, floodlights, fog and exposure per weather |
 | `src/config/shots.ts` | Cameras |
 | `src/config/laws.ts` | What differs between Sevens and Fifteens: players, lengths, time for a kick at goal |
+| `src/config/tones.ts` | The six skin tones. How many of each a country has is in `src/config/nations.ts` |
 | `src/config/stadium.ts` | Pitch and stands |
 | `src/config/match.ts` | Seed of the stadium, and weather of the phone test |
 

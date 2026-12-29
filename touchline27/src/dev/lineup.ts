@@ -2,10 +2,11 @@ import { Animator, newAgent, type AgentState } from '../anim/animator';
 import { loadAssets } from '../assets';
 import { createRng } from '../core/rng';
 import { hooks } from '../debug';
-import { looksFor, looksOf } from '../game/looks';
+import { createWardrobe, looksFor, looksOf } from '../game/looks';
 import type { Nation } from '../config/nations';
 import { kitsFor } from '../render/kits';
 import { PlayerRenderer, type PlayerLook } from '../render/players';
+import { rosterOf } from '../sim/squads';
 import { stage } from './stage';
 
 const APART = 1.05;
@@ -36,6 +37,13 @@ export async function lineupScene(canvas: HTMLCanvasElement): Promise<void> {
       players.setWet(0); players.setKits(kitsFor(nation, against));
       const looks = looksOf({ seed, nation, against }); show(change ? looks.map((l, i) => ({ ...l, ...change(l, i) })) : looks, heading, level);
       return looks;
+    },
+    /** Those of a country's twenty-three whose shirts are given, as they look in every match. */
+    squad(nation: Nation, shirts: readonly number[], heading: number) {
+      const against = nation === 'WAL' ? 'JPN' : 'WAL', setup = { seed: 1, nation, against, format: 'fifteens' } as const, wardrobe = createWardrobe(setup), roster = rosterOf(nation, 'fifteens');
+      players.setWet(0); players.setKits(kitsFor(nation, against));
+      show(shirts.map(shirt => { wardrobe.change(0, roster.find(p => p.shirt === shirt)!); return wardrobe.looks[0]; }), heading, 0);
+      return shirts.map(shirt => roster.find(p => p.shirt === shirt)!.name);
     },
     /** Changes something about everybody while they hold still. */
     dress(change: Partial<PlayerLook>) { players.setLooks(last.map(l => ({ ...l, ...change }))); players.update(animator.pose, levels, 0); draw(); },

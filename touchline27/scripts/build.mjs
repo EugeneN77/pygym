@@ -10,10 +10,16 @@ await rm(`${root}dist`, { recursive: true, force: true });
 await mkdir(`${root}dist`, { recursive: true });
 // Real starters, if `npm run names` was given team sheets.
 const names = existsSync(`${root}names.local.json`) ? await readFile(`${root}names.local.json`, 'utf8') : 'null';
+// Which skin tone each of them has.
+const tones = existsSync(`${root}tones.local.json`) ? await readFile(`${root}tones.local.json`, 'utf8') : 'null';
+for (const [code, of] of Object.entries(JSON.parse(tones) ?? {})) for (const [name, tone] of Object.entries(of)) {
+  if (![0, 1, 2, 3, 4, 5].includes(tone)) throw new Error(`tones.local.json: ${code} ${name} has skin tone ${tone}, and there are 0 to 5`);
+  if (!JSON.parse(names)?.[code]?.includes(name)) throw new Error(`tones.local.json: nobody in ${code} is called ${name}`);
+}
 await build({
   entryPoints: [`${root}src/main.ts`],
   // Whatever is imported later, such as the physics, becomes a file of its own.
-  define: { __NAMES__: names },
+  define: { __NAMES__: names, __TONES__: tones },
   outdir: `${root}dist`, chunkNames: '[name]', splitting: true,
   bundle: true, format: 'esm', target: 'chrome100', minify: true, legalComments: 'none', logLevel: 'warning',
 });

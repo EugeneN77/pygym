@@ -21,7 +21,7 @@ has "$("$tools/apksigner" verify --print-certs --min-sdk-version 26 "$apk" 2>/de
 
 badging="$("$tools/aapt2" dump badging "$apk")"
 has "$badging" "package: name='game.touchline.rugby27'" "app ID is game.touchline.rugby27"
-has "$badging" "versionCode='9' versionName='0.7.0'" "version is 0.7.0 (9)"
+has "$badging" "versionCode='10' versionName='0.7.1'" "version is 0.7.1 (10)"
 if grep -qE "^(sdkVersion|minSdkVersion):'26'" <<<"$badging"; then ok "runs on Android 8 and newer"; else bad "lowest Android version is not 26"; fi
 has "$badging" "targetSdkVersion:'36'" "targets Android 16"
 if grep -q "uses-permission" <<<"$badging"; then bad "asks for permissions: $(grep uses-permission <<<"$badging")"; else ok "asks for no permissions"; fi

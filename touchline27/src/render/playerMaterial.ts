@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { HAIR_PICTURES } from '../anim/playerPack';
 import { BONES } from '../anim/skeleton';
+import { TONES, tintOf } from '../config/tones';
 import { NUMBERS, SHIRT } from './kits';
 import { put } from './shader';
 import type { PlayerTextures } from './textures';
@@ -124,6 +125,9 @@ const FADE = /* glsl */`
 
 const SURFACE_PARS = /* glsl */`
   uniform highp sampler2DArray uSkin, uKit, uHair;
+  // For each skin tone what to multiply the painted skin by, and which of them it is.
+  const vec4 tlTones[${TONES.length}] = vec4[](${TONES.map((t, i) => `vec4(${[...tintOf(i), t.layer].map(v => v.toFixed(4)).join()})`).join()});
+  vec3 tlSkin(vec2 at, float level) { vec4 tone = tlTones[int(vLook.w + 0.5)]; return min((level < 0.0 ? texture(uSkin, vec3(at, tone.w)) : textureLod(uSkin, vec3(at, tone.w), level)).rgb * tone.rgb, 1.0); }
   uniform sampler2D uCloth, uBoots, uFace, uNumbers, uDirt;
   uniform vec3 uNumberColour[3], uCaps[4], uTape[6];
   uniform float uSweat, uWet, uPicture;
@@ -167,7 +171,7 @@ const SURFACE = /* glsl */`
   // Seen from the front or the back, as mud lands there. Both sides have a pattern of their own.
   vec4 tlGrime = texture2D(uDirt, vBody.xy * vec2(1.1, 0.9) + (vBody.w > 0.0 ? 0.0 : 0.43) + vLook.z * 0.17);
   if (tlPart == 0) {
-    vec3 skin = texture(uSkin, vec3(tlUv, vLook.w)).rgb, grows = texture2D(uFace, tlUv).rgb;
+    vec3 skin = tlSkin(tlUv, -1.0), grows = texture2D(uFace, tlUv).rgb;
     skin = mix(skin, vHair.rgb * 0.7, grows.r * 0.82);
     float beard = vExtra.x > 1.5 ? (vExtra.x - 2.0) * mix(0.3, 1.0, smoothstep(0.037, 0.028, abs(vBody.x))) : vExtra.x;
     skin = mix(skin, skin * 0.35 + vHair.rgb * 0.25, grows.g * beard);
@@ -201,7 +205,7 @@ const SURFACE = /* glsl */`
   else if (tlPart == 6) {
     // Iris and pupil, with the white shaded by the lids.
     float r = length(tlUv - 0.5) * 2.0;
-    vec3 iris = mix(vec3(0.09, 0.045, 0.02), vec3(0.12, 0.16, 0.17), step(0.5, fract(vLook.z * 0.37)) * step(1.5, vLook.w));
+    vec3 iris = mix(vec3(0.09, 0.045, 0.02), vec3(0.12, 0.16, 0.17), step(0.5, fract(vLook.z * 0.37)) * step(4.5, vLook.w));
     vec3 eye = mix(iris * (0.7 + r), vec3(0.42, 0.40, 0.38), smoothstep(0.40, 0.46, r));
     diffuseColor.rgb = mix(vec3(0.004), eye, smoothstep(0.15, 0.2, r));
     tlRough = 0.12; tlShade = 0.55;
@@ -216,7 +220,7 @@ const SURFACE = /* glsl */`
     if (tlPart == 3 && vGear.z > 0.5) {
       // Pushed down: bare leg above a thick fold.
       float top = vGear.z > 1.5 ? ${SOCKS.ankle} : ${SOCKS.half}, w = max(fwidth(vBody.y), 0.002), above = smoothstep(top - w, top + w, vBody.y);
-      vec3 leg = textureLod(uSkin, vec3(0.5, 0.5, vLook.w), 9.0).rgb;
+      vec3 leg = tlSkin(vec2(0.5), 9.0);
       cloth *= 1.0 - 0.45 * exp(-pow((vBody.y - top + 0.035) / 0.006, 2.0)) - 0.35 * exp(-pow((vBody.y - top + 0.062) / 0.008, 2.0));
       cloth = mix(cloth, leg * (1.0 - 0.4 * exp((top - vBody.y) / 0.012)), above); tlFlesh = above;
     }

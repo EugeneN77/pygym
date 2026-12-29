@@ -1,3 +1,4 @@
+import type { Tone } from '../config/tones';
 import * as THREE from 'three';
 import { CAP_STYLE, type PlayerLevel, type PlayerPack } from '../anim/playerPack';
 import { BONE, BONES } from '../anim/skeleton';
@@ -15,7 +16,8 @@ export interface PlayerLook {
   team: 0 | 1 | 2;
   /** Shirt number, 1–23, or 0 for none. */
   number: number;
-  skin: 0 | 1 | 2 | 3;
+  /** One of `TONES`, darkest first. */
+  skin: Tone;
   hairColor: number;
   bald: boolean;
   /** Which face, 0–7. */

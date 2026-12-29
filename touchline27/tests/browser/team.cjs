@@ -1,4 +1,4 @@
-// The team sheet before a match, and reserves in the middle of one. Usage: node tests/browser/team.cjs [folder] [phone|small|sevens|low|names|fifteens|elsewhere]
+// The team sheet before a match, and reserves in the middle of one. Usage: node tests/browser/team.cjs [folder] [phone|small|sevens|low|names|fifteens|elsewhere|tones]
 const { existsSync, readFileSync } = require('node:fs'); const { join } = require('node:path');
 const { open, check, finish, out, startMatch } = require('./helpers.cjs');
 
@@ -81,6 +81,16 @@ async function names() {
     check(`${size.width} wide, ${format}: every name of ${all.length} countries fits`, cut === 0, `${cut} are cut`); await close();
   }
 }
+/** Everybody has the same skin in every match, and whoever is in `tones.local.json` the one that it says. */
+async function tones() {
+  const file = join(__dirname, '../../tones.local.json'), known = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}, was = {}, wrong = []; let said = 0, again = 0;
+  for (const [nation, against, format] of [['RSA', 'NZL', 'fifteens'], ['FRA', 'RSA', 'sevens'], ['ENG', 'FRA', 'fifteens'], ['NZL', 'ENG', 'sevens']]) {
+    const { page, go, close } = await open(saved(PHONE, { format, nation, against })); await go(Q); await startMatch(page);
+    const drawn = await page.evaluate(() => { const { play } = window.__tl27, { squads } = play.session.match, { data, width } = play.picture.view.players.looks.image; return squads.map((squad, t) => squad.map(({ name }, i) => ({ name, skin: data[(t * squad.length + i) * width * 4 + 3] }))); });
+    drawn.forEach((team, t) => { const code = [nation, against][t]; for (const { name, skin } of team) { const id = `${code} ${name}`, tone = known[code]?.[name]; if (tone !== undefined) { said++; if (tone !== skin) wrong.push(`${id} has ${skin}, not ${tone}`); } if (id in was) { again++; if (was[id] !== skin) wrong.push(`${id} had ${was[id]}, now ${skin}`); } was[id] = skin; } }); await close();
+  }
+  check('everybody has their own skin, the same in every match', again > 20 && wrong.length === 0 && (said > 80 || !existsSync(file)), `${said} in the file, ${again} seen again; ${wrong.slice(0, 5).join('; ')}`);
+}
 /** The lowest screen there is. */
 async function low() { const { page, errors, go, close } = await open(saved(LOW, {})); await go(Q); await startMatch(page); await until(page, 's.time > 1'); await paused(page, 'a very low screen'); await asked(page, 'a very low screen'); check('no errors in the page', errors.length === 0, errors.join('\n')); await close(); }
 /** The same in a tournament, and in a stadium that still has to be built. */
@@ -94,6 +104,6 @@ async function elsewhere() {
 
 (async () => {
   // Parts by name, so that they can run next to each other.
-  const only = process.argv[3], parts = { phone: () => before(PHONE, 'phone'), small: () => before(SMALL, 'small'), sevens: () => during(PHONE, 'Sevens', 'sevens'), low, names, fifteens: () => during(SMALL, 'Fifteens on a small phone', 'fifteens'), elsewhere };
+  const only = process.argv[3], parts = { phone: () => before(PHONE, 'phone'), small: () => before(SMALL, 'small'), sevens: () => during(PHONE, 'Sevens', 'sevens'), low, names, fifteens: () => during(SMALL, 'Fifteens on a small phone', 'fifteens'), elsewhere, tones };
   for (const [name, part] of Object.entries(parts)) if (!only || only === name) await part(); finish();
 })();

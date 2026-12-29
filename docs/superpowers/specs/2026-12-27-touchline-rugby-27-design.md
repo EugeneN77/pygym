@@ -91,7 +91,7 @@ The prompt's rigour carries over. Its fantasy content does not.
 
 - **Source:** the MakeHuman base mesh and its body-shape targets, released under CC0.
 - **Six builds:** prop, hooker/flanker, lock, number 8/centre, half-back, wing/full-back. Height, limb length, mass and muscle differ, so a prop is recognisable by outline alone.
-- **Variety:** 8 head shapes, a range of skin tones, 10 hairstyles, beards, headgear, strapping, boot and sock styles. All are fictional and picked by seed.
+- **Variety:** 8 head shapes, a range of skin tones, 10 hairstyles, beards, headgear, strapping, boot and sock styles. All are fictional and picked by seed. Since 0.7.1 there are six skin tones, everybody looks the same in every match, and a git-ignored file can say which tone a named player has.
 - **Kit:** shirt, shorts and socks are fitted around the body rather than painted on. Colours, stripes, numbers and collars are drawn at runtime from team data.
 - **Wear:** mud, grass stains and sweat build up from the player's own contact with the ground.
 
