@@ -1,6 +1,6 @@
 /** Brings two bodies together: the tackler to the carrier, a shoulder onto the skin, hands round it, and nobody inside anybody. */
 import { timing } from '../config/timing';
-import { HITS, type Hit } from '../core/hits';
+import { HITS, type Hit, type HitId } from '../core/hits';
 import type { Grips } from '../core/holds';
 import { clamp, hypot, qApply, qAxis, qBetween, qBlend, qMul, qMulInv, smooth, wrapAngle, type Floats } from '../core/math';
 import { closest, COUNT, PART, PART_BONE, placeShape, type BodyShape, type BodyShapes } from './bodyShape';
@@ -65,6 +65,9 @@ const ARMS_GIVE = 3;
 export const LEG_GIVES = [4, 8] as const;
 /** Trunk bone in whose axes a hold on each part is given. */
 const FRAME: readonly number[] = PART_BONE.map((_, k) => (k === PART.pelvis || k >= PART.thighL ? BONE.pelvis : BONE.spine4));
+
+/** Where the left hand goes in a high tackle, as `HOLD_SIZE` has it: to the neck, from ahead and from behind. The right one holds as in any other. */
+const HIGH: Partial<Record<HitId, readonly number[]>> = { hitFrontChest: [PART.head, 0, 1, -1, -1, 0.5], hitBehindChest: [PART.head, 0, -1, -0.4, 1, 0.5] };
 
 export class Pairs {
   /** Whom each player is attached to, −1 for nobody. */
@@ -143,14 +146,15 @@ export class Pairs {
     this.whose = new Int16Array(count * 2).fill(-1); this.grips = new Float64Array(count * 12); this.asMoved = new Uint8Array(count * 2); this.empty = new Uint8Array(count * 2); this.from = new Float64Array(count); this.taken = new Float64Array(count * 2); this.pull = new Float64Array(count * 2); this.short = new Float64Array(count * 4); this.bound = new Uint8Array(count); this.late = new Float64Array(count);
   }
 
-  /** `late` is how much of the hit was over by the time this player came in. They are brought to their place from then on. */
-  join(i: number, partner: number, move: Move, place: Hit | null, late: number): void {
+  /** `late` is how much of the hit was over by the time this player came in. They are brought to their place from then on. `high` has one arm go round the neck. */
+  join(i: number, partner: number, move: Move, place: Hit | null, late: number, high: boolean): void {
     this.late[i] = late;
     this.fresh.fill(1, i * 2, i * 2 + 2); this.aside.fill(0, i * 6, i * 6 + 6);
     if (this.holder[partner] < 0 || this.partner[this.holder[partner]] !== partner) this.holder[partner] = i;
     this.partner[i] = partner; this.move[i] = move; this.place[i] = place; this.line[i] = PAIRED.indexOf(move.id as (typeof PAIRED)[number]);
     this.whose.fill(partner, i * 2, i * 2 + 2); this.empty.fill(0, i * 2, i * 2 + 2); this.bound[i] = 0;
-    for (let c = 0; c < 12; c++) this.grips[i * 12 + c] = this.moves.holds[this.line[i] * HOLD_SIZE + 2 + c];
+    const neck = high ? HIGH[move.id as HitId] : undefined;
+    for (let c = 0; c < 12; c++) this.grips[i * 12 + c] = neck && c < 6 ? neck[c] : this.moves.holds[this.line[i] * HOLD_SIZE + 2 + c];
   }
 
   /**

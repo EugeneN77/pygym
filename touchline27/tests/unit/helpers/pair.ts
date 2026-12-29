@@ -1,6 +1,6 @@
 /** Lets one player tackle another the way the game does, and watches both bodies. */
 import { Animator, newAgent, type Carry } from '../../../src/anim/animator';
-import { closest, COUNT, createShapes, handGap, overlap, PARTS, shapeOf } from '../../../src/anim/bodyShape';
+import { closest, COUNT, createShapes, handGap, overlap, PART, PARTS, shapeOf } from '../../../src/anim/bodyShape';
 import { BONE, BONES, LEVEL_BONES } from '../../../src/anim/skeleton';
 import { timing } from '../../../src/config/timing';
 import { HITS, paceAfterHit, type HitId } from '../../../src/core/hits';
@@ -13,7 +13,7 @@ export const BUILD_INDEXES = players.builds.map((_, b) => b);
 /** Every combination of the values. */
 export const gridOf = (...lists: readonly (readonly unknown[])[]): never => lists.reduce<unknown[][]>((all, list) => all.flatMap(row => list.map(x => [...row, x])), [[]]) as never;
 
-export interface PairSetup { carry?: Carry; seed?: number; /** Where the tackler is when it starts, away from the right place. */ off?: [number, number, number]; hz?: number; /** Seconds of running before the hit. */ before?: number }
+export interface PairSetup { carry?: Carry; seed?: number; /** Where the tackler is when it starts, away from the right place. */ off?: [number, number, number]; hz?: number; /** Seconds of running before the hit. */ before?: number; /** Whether an arm goes round the neck. */ high?: boolean }
 /** A carrier and a tackler, the hit starting at time 0. */
 export class PairRun {
   readonly a; readonly b; readonly animator: Animator;
@@ -22,7 +22,7 @@ export class PairRun {
   private last: Float32Array | null = null;
   /** Most that a bone turned in one frame, degrees. */
   jump = 0; jumpAt = '';
-  constructor(readonly id: HitId, carrier: number, tackler: number, readonly speed: number, { carry = 'both', seed = 1, off = [0.12, 0.2, 0.3], hz = 60, before = 0.7 }: PairSetup = {}) {
+  constructor(readonly id: HitId, carrier: number, tackler: number, readonly speed: number, { carry = 'both', seed = 1, off = [0.12, 0.2, 0.3], hz = 60, before = 0.7, high = false }: PairSetup = {}) {
     const h = HITS[id];
     this.a = newAgent({ speed, build: carrier }); this.b = newAgent({ build: tackler, crouch: 0.6 });
     this.animator = new Animator(clips, moves, players, 2, seed);
@@ -38,7 +38,7 @@ export class PairRun {
     }
     this.a.z = 0;
     this.from = [this.b.x, this.b.z, this.b.heading];
-    this.animator.hit(0, 1, id);
+    this.animator.hit(0, 1, id, 0, high);
   }
   private readonly from: number[];
   /** Moves the pair as the rules do: the carrier slows down, the tackler goes to their place. */
@@ -77,6 +77,23 @@ export class PairRun {
   joint(agent: number, name: string): [number, number, number] { const p = new Float32Array(3); this.animator.jointWorld(agent, BONE[name], p); return [p[0], p[1], p[2]]; }
 }
 
+/** How near a tackler's hands and forearms come to the head and neck of the carrier, and how far above the shoulders a hand is then, metres, while the tackle is judged. */
+export function neckOf(id: HitId, carrier: number, tackler: number, speed: number, high: boolean): { near: number; up: number } {
+  const r = new PairRun(id, carrier, tackler, speed, { high }), near = new Float64Array(6), palm = new Float64Array(6), out = { near: 9, up: -9 }, head = PART.head * 6;
+  while (r.time < 0.3 - 1e-6) {
+    r.step(1 / 60); if (r.time < 0.15 - 1e-6) continue;
+    const a = shapeOf(shapes, r.animator, 0), b = shapeOf(shapes, r.animator, 1), { radius } = shapes[carrier], neck = r.joint(0, 'neck1'), shoulders = (r.joint(0, 'upperArmL')[1] + r.joint(0, 'upperArmR')[1]) / 2;
+    // The neck has no capsule of its own.
+    const both = Float64Array.from([...a.slice(head, head + 3), ...neck]);
+    for (const [hand, fore] of [['handL', PART.foreArmL], ['handR', PART.foreArmR]] as const) {
+      const p = r.joint(1, hand); palm.set([...p, ...p]); let gap = Infinity;
+      for (const [line, own] of [[palm, 0.03], [b.slice(fore * 6, fore * 6 + 6), shapes[tackler].radius[fore]]] as const) { closest(both, 0, line, 0, near); gap = Math.min(gap, near[3] - own - radius[PART.head] * (1 - 0.35 * near[4])); }
+      if (gap < 0.12) out.up = Math.max(out.up, p[1] - shoulders); out.near = Math.min(out.near, gap);
+    }
+  }
+  return out;
+}
+
 /** Plays one hit to its end. */
 export function tackling(id: HitId, carrier: number, tackler: number, speed: number, setup: PairSetup = {}) {
   const r = new PairRun(id, carrier, tackler, speed, setup), hz = setup.hz ?? 60;
@@ -85,7 +102,8 @@ export function tackling(id: HitId, carrier: number, tackler: number, speed: num
   while (r.time < moves.get(id).seconds - 1e-6) {
     r.step(1 / hz);
     const t = r.time;
-    if (t >= timing.align - 1e-6 && t <= timing.fallAfter + 1e-6) for (const h of [0, 1] as const) {
+    // Arms that go up to the neck have further to go.
+    if (t >= (setup.high ? 0.21 : timing.align) - 1e-6 && t <= timing.fallAfter + 1e-6) for (const h of [0, 1] as const) {
       const gap = handGap(shapes, r.animator, 1, h, 0);
       if (gap > out.worstHandGap) { out.worstHandGap = gap; out.handAt = `${h ? 'right' : 'left'} at ${t.toFixed(2)}`; }
     }

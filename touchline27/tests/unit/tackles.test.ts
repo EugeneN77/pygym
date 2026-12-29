@@ -4,7 +4,7 @@ import { closest, COUNT, createShapes, placeShape } from '../../src/anim/bodySha
 import { BONES } from '../../src/anim/skeleton';
 import { chooseHit, chooseSecond, paceAfterHit, type HitId } from '../../src/core/hits';
 import { timing } from '../../src/config/timing';
-import { BUILD_INDEXES, gridOf, HIT_IDS, shapes, tackling } from './helpers/pair';
+import { BUILD_INDEXES, gridOf, HIT_IDS, neckOf, shapes, tackling } from './helpers/pair';
 import { expectHuman, get, players } from './helpers/human';
 
 /** Degrees per frame. Limbs that meet at a sprint are thrown about faster than anyone could move them. */
@@ -64,4 +64,13 @@ describe.each(HIT_IDS)('%s', id => {
   });
   test('the carrier is slowed, not stopped dead', () => expect(tackling(id, 3, 3, 7).speedAfterHit).toBeGreaterThan(1.5));
   test('both halves are humanly possible', () => { expectHuman(get(id as HitId)); expectHuman(get(id as HitId, 'partner'), `${id}, tackler`); });
+});
+describe.each(['hitFrontChest', 'hitBehindChest'] as const)('a high %s', id => {
+  test.each<[number, number, number]>(gridOf(BUILD_INDEXES, BUILD_INDEXES, [2, 6, 9]))('carrier %i, tackler %i, %s m/s: an arm goes round the neck, bodies do not merge', (c, t, speed) => {
+    const neck = neckOf(id, c, t, speed, true), r = tackling(id, c, t, speed, { high: true }), told = JSON.stringify([neck, r]);
+    expect(neck.near, told).toBeLessThan(0.12); expect(neck.up, told).toBeGreaterThan(-0.1);
+    // At a sprint the arm cuts past the carrier's own for two or three pictures on its way up.
+    expect(r.worstHandGap, told).toBeLessThan(0.09); expect(r.worstOverlap, told).toBeLessThan(speed > 6 ? 0.11 : 0.08); expect(r.largestJump, told).toBeLessThan(JUMP_LIMIT);
+  });
+  test.each(BUILD_INDEXES)('one that is not high stays off the neck of build %i', c => { for (const t of BUILD_INDEXES) expect(neckOf(id, c, t, 5, false).up, String(t)).toBeLessThan(0); });
 });

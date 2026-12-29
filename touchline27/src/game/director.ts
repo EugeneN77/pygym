@@ -248,7 +248,7 @@ class Directing implements Director {
 
   private hit(state: MatchState, e: Extract<SimEvent, { type: 'hit' }>): void {
     const { hold, pass } = state, age = hold ? hold.time - (e.tackler === hold.second ? hold.joined : 0) - this.lag : -this.lag;
-    this.animator.hit(e.carrier, e.tackler, e.hit, age - this.dt); this.unspin(e.carrier);
+    this.animator.hit(e.carrier, e.tackler, e.hit, age - this.dt, e.high); this.unspin(e.carrier);
     // Arms that have begun to pass go on with it over the fall.
     if (pass && pass.by === e.carrier && pass.wait > 0) { const id = this.rightOf(e.carrier, state.players[pass.to].x, state.players[pass.to].z) ? 'offloadR' : 'offloadL'; this.play(e.carrier, id, this.mark(id, 'release') - pass.wait - this.lag); }
   }

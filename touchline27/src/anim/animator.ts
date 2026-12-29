@@ -348,9 +348,9 @@ export class Animator {
   /**
    * One player tackles another. `at` is how many seconds of it are already over. Someone who is already being tackled goes on
    * with that, and the new tackler joins in where they are. False means that the carrier is already on the way down: nobody
-   * tackles them any more, and both go on with what they do.
+   * tackles them any more, and both go on with what they do. `high` has one arm go round the neck.
    */
-  hit(carrier: number, tackler: number, id: HitId | 'heldUp', at = 0): boolean {
+  hit(carrier: number, tackler: number, id: HitId | 'heldUp', at = 0, high = false): boolean {
     const { actions, moves } = this, now = actions.move[carrier], tackled = now !== null && placeOf(now.id) !== null && this.pairs.partner[carrier] < 0;
     if (actions.down[carrier] || tackled && actions.time[carrier] >= timing.fallAfter) return false;
     const late = tackled ? actions.time[carrier] : 0;
@@ -358,7 +358,7 @@ export class Animator {
     this.overlays.drop(tackler);
     const move = moves.get(id, 'partner');
     actions.play(tackler, move, at, 1);
-    this.pairs.join(tackler, carrier, move, placeOf(id) ?? placeOf('hitFrontChest'), late);
+    this.pairs.join(tackler, carrier, move, placeOf(id) ?? placeOf('hitFrontChest'), late, high);
     return true;
   }
 
