@@ -190,9 +190,16 @@ export type Stoppage = 'touch' | 'dead' | 'madeDead' | 'groundedInGoal' | 'badRe
 /** What play goes on with, and in how many seconds everybody is in place for it. */
 export interface Next { kind: PieceKind; team: Team; x: number; z: number; in: number }
 
-/** A try on its way to the turf. */
-/** `given` by the TMO. */
-export interface Scored { player: number; team: Team; x: number; z: number; in: number; given?: true }
+/** A try: on its way to the turf for `in` seconds, and then until everybody lines up for the conversion. */
+export interface Scored {
+  player: number; team: Team; x: number; z: number; in: number;
+  /** When the ball is down, in the time of the match, and which opponent was closest. */
+  at: number; by: number;
+  /** How far the pictures of it have run, seconds. Below nought before they begin. */
+  shown: number;
+  /** The TMO gave it. Everybody has just seen it. */
+  given?: true;
+}
 
 export interface Restart { kind: Exclude<PieceKind, 'lineout' | 'scrum'>; team: Team; x: number; z: number }
 
@@ -229,6 +236,8 @@ export interface MatchState {
   readonly setup: MatchSetup;
   /** Seconds since the match began. */
   time: number;
+  /** When everybody was last put in place, in the same time. */
+  placed: number;
   /** From 3 on it is a period of extra time. */
   half: number;
   /** Seconds left in the half. */

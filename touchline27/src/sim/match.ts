@@ -42,7 +42,7 @@ const playerOf = ({ shirt, build, pace, tackle, punt, goal }: SquadPlayer, id: n
 function newState(setup: MatchSetup, squads: [SquadPlayer[], SquadPlayer[]]): MatchState {
   const first: Team = setup.userKicks ? 0 : 1, { perSide } = lawsOf({ setup });
   return {
-    setup, time: 0, half: 1, clock: setup.minutes * 30, phase: 'restart', phaseTime: 0, phaseCount: 1, lastPlay: false, late: 0, attacking: first, score: [0, 0],
+    setup, time: 0, placed: 0, half: 1, clock: setup.minutes * 30, phase: 'restart', phaseTime: 0, phaseCount: 1, lastPlay: false, late: 0, attacking: first, score: [0, 0],
     players: squads.flatMap((squad, team) => squad.map((p, i) => playerOf(p, team * perSide + i, team as Team, team === 0 && !setup.autoplay ? 1 : skillOf({ setup }, team as Team).pace))),
     ball: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, holder: -1, state: 'dead', last: -1, bounces: 0, odd: stream(setup.seed, 'bounce') },
     selected: perSide - 6, chosenFor: 9, kept: 0, power: 0, landing: null, pass: null, kick: null, take: null, called: 9, brought: false, broughtHalf: false, dropped: null, onsideIn: 0, hold: null, lunge: null, ruck: null, heldFor: 0, caught: false, turnedFor: 9, queued: null, queuedSkip: false, scored: null, shot: null, penalty: null, foul: null, review: null, reviewed: -1, aiming: null, meter: null, kicksAt: 0, pressed: { main: false, left: false, right: false, read: false, skipL: false, skipR: false }, stickX: 0, stickY: 0, restart: null, next: { kind: 'kickOff', team: first, x: 0, z: 0, in: 0 }, setPiece: null,

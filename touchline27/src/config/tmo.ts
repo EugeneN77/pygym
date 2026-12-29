@@ -2,6 +2,8 @@ import { defineConfig } from './define';
 
 /** What the TMO can be asked: whether a tackle was high, whether a try was one, and whether somebody held on to the ball. */
 export type Question = 'highTackle' | 'grounding' | 'holdingOn';
+/** What is shown again: that, and every try. */
+export type Subject = Question | 'try';
 
 /** Reviews. Seconds, shares. */
 export const tmo = defineConfig('tmo', {
@@ -33,14 +35,18 @@ export const tmo = defineConfig('tmo', {
 export interface Look { readonly from: number; readonly to: number; readonly speed: number; readonly stands: number; readonly back: number }
 const look = (from: number, to: number, speed: number, stands: number, back = 0): Look => Object.freeze({ from, to, speed, stands, back });
 /** The whole of it first, and then closer and slower. */
-export const SHOTS: Readonly<Record<Question, readonly [Look, Look]>> = Object.freeze({
+export const SHOTS: Readonly<Record<Subject, readonly [Look, Look]>> = Object.freeze({
   highTackle: [look(-1.4, 0.7, 0.45, 0, 0.6), look(-0.5, 0, 0.2, 1.4)],
   grounding: [look(-1.6, 0.12, 0.45, 0, 0.6), look(-0.55, 0, 0.2, 1.4)],
   holdingOn: [look(-1.7, 0.2, 0.45, 0, 0.6), look(-0.5, 0, 0.2, 1.4)],
+  // Here nobody has to decide anything: the run to the line, and then the ball going down.
+  try: [look(-2.9, 0.2, 0.75, 0, 0.4), look(-0.8, 0.35, 0.33, 0.5)],
 });
 const runs = ({ from, to, speed }: Look): number => (to - from) / speed;
+/** How far into a replay the moment `time` is shown for the first time, seconds. */
+export const reaches = (what: Subject, time: number): number => { const [{ from, to, speed }] = SHOTS[what]; return (Math.min(to, Math.max(from, time)) - from) / speed; };
 /** Seconds that the whole replay takes. */
-export const lengthOf = (what: Question): number => SHOTS[what].reduce((s, l) => s + runs(l) + l.stands + l.back, 0);
+export const lengthOf = (what: Subject): number => SHOTS[what].reduce((s, l) => s + runs(l) + l.stands + l.back, 0);
 export interface Playback {
   /** Which look it is, and which moment it shows, in seconds from the one that matters. */
   shot: 0 | 1; time: number;
@@ -50,7 +56,7 @@ export interface Playback {
   share: number;
 }
 /** What a replay shows `t` seconds after it began. */
-export function playbackOf(what: Question, t: number, out: Playback = { shot: 0, time: 0, frozen: false, speed: 0, share: 0 }): Playback {
+export function playbackOf(what: Subject, t: number, out: Playback = { shot: 0, time: 0, frozen: false, speed: 0, share: 0 }): Playback {
   const [first, second] = SHOTS[what], ends = runs(first), again = ends + first.stands + first.back, back = (second.from - first.to) / first.back; t = Math.max(0, t);
   if (t < ends) { out.shot = 0; out.time = first.from + t * first.speed; out.speed = first.speed; }
   else if (t < again) { out.shot = 0; out.time = first.to + Math.max(0, t - ends - first.stands) * back; out.speed = back; }

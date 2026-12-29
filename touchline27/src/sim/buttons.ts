@@ -23,6 +23,7 @@ const slot = (id: ButtonId, enabled = true): Slot => ({ id, enabled });
 /** The buttons as they are now. Null where there is none. */
 export function buttonsOf(state: MatchState): Buttons {
   const none: Buttons = { main: null, left: null, right: null, read: null, skipL: null, skipR: null }, ours = state.attacking === 0, { ball } = state, rested = state.turnedFor >= control.rests;
+  if (state.scored) return state.scored.shown < 0 ? none : { ...none, main: slot('skipReview', canSkip(state)) };
   if (state.review) return { ...none, main: state.review.told ? null : slot('skipReview', canSkip(state)) };
   if (state.phase === 'tackle' && ours && state.hold) {
     const can = !state.hold.offloaded && !state.pass;

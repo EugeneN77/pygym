@@ -1,8 +1,12 @@
 import { expect, test } from 'vitest';
 import { timing } from '../../../src/config/timing';
-import { isGood, meterOf } from '../../../src/sim/scoring';
+import { rules } from '../../../src/config/rules';
+import { lengthOf, SHOTS, tmo } from '../../../src/config/tmo';
+import { createMatch, IDLE, STEP } from '../../../src/sim/match';
+import { showing } from '../../../src/sim/review';
+import { isGood, meterOf, scoreTry } from '../../../src/sim/scoring';
 import { moves } from '../helpers/run';
-import { afterTry, carrierRunsBackOverOwnLine, carryIntoTouch, conversion, converted, crossesInside, goodKick, grounding, heightAtPosts, interceptedOnLine, kickedOver, nearTheEnd, opponentsConvert, phasesAfterLateTry, play, runOver, SEEDS, tackledShort, waiting } from './drive';
+import { aftermath, afterTry, breakaway, carrierRunsBackOverOwnLine, carryIntoTouch, conversion, converted, crossesInside, goodKick, grounding, heightAtPosts, interceptedOnLine, kickedOver, match, nearTheEnd, opponentsConvert, phasesAfterLateTry, play, playUntil, runOver, SEEDS, SETUP, tackledShort, waiting } from './drive';
 
 test('the meter is the spec\'s', () => {
   const m = meterOf(20, 90, 0.5);
@@ -30,3 +34,31 @@ test('a try after time still earns its conversion, then the half ends', () => ex
 test('grounded 0.5 m short while driving forwards scores, 0.7 m short does not', () => { expect(tackledShort(0.5)).toBe(5); expect(tackledShort(0.7)).toBe(0); });
 test('a try in the defence\'s own in-goal is impossible', () => expect(carrierRunsBackOverOwnLine().state.score).toEqual([0, 0]));
 test('an interception on the line counts for the side that made it', () => expect(interceptedOnLine().state.attacking).toBe(1));
+
+const WHOLE = rules.tryPause + lengthOf('try');
+test('a try is shown again once they have been glad, from three seconds before the ball is down, and then comes the conversion', () => {
+  const m = runOver(), { state } = m; state.placed = -99; const { at } = state.scored!, a = aftermath(m); expect(at - state.time + a.lasts).toBeWithin(0, 1.2);
+  expect(a.from).toBeCloseTo(rules.tryPause, 1); expect(a.first).toBeCloseTo(SHOTS.try[0].from, 1); expect(a.last).toBeCloseTo(SHOTS.try[1].to, 1); expect(a.lasts).toBeCloseTo(WHOLE, 1); expect(a.clock).toBe(0); expect(a.conversions).toBe(1); expect(state).toMatchObject({ phase: 'conversion', score: [5, 0] }); expect(showing(state)).toBeNull();
+  expect(SHOTS.try[0].from).toBeWithin(-3.5, -2.5); expect(lengthOf('try')).toBeWithin(7, 10);
+});
+test('the moment it is about is that at which the ball is down', () => { for (const short of [1, 2.5]) { const m = breakaway({ short }), { state } = m; playUntil(m, s => s.phase === 'try', 3); const { at } = state.scored!; playUntil(m, s => s.ball.state === 'dead', 2); expect(state.time).toBeCloseTo(at, 1); } });
+test('whoever is closest of the others is in it too', () => { const m = match({ carrier: [0, -49.5], foes: [[6, -50], [-3, -51], [9, -40]] }), { state } = m; scoreTry(state, state.players[0]); expect(state.scored!.by).toBe(8); expect(state.players[8].team).toBe(1); });
+test.each([[2.4, -2.4], [1.2, -1.2], [9, SHOTS.try[0].from]])('what was before everybody was put in place %f s earlier is not shown', (before, first) => {
+  const m = runOver(), { state } = m; state.placed = state.scored!.at - before; const a = aftermath(m); expect(a.first).toBeGreaterThanOrEqual(-before - 1e-6); expect(a.first).toBeCloseTo(first, 1); expect(a.last).toBeCloseTo(SHOTS.try[1].to, 1);
+});
+test('Skip ends it, but not for a thumb that is still at work, and twice is once', () => {
+  const m = runOver(); m.state.placed = -99; const seen = new Set<string>(), a = aftermath(m, (_, shown) => { const { main, ...others } = m.buttons(); expect(Object.values(others).every(b => b === null)).toBe(true); seen.add(`${shown < 0 ? 'glad' : shown < tmo.settles - 0.02 ? 'early' : 'later'} ${main ? `${main.id} ${main.enabled}` : 'none'}`); return { main: Math.floor(shown / STEP) % 2 === 1 }; });
+  expect([...seen]).toEqual(expect.arrayContaining(['glad none', 'early skipReview false', 'later skipReview true'])); expect(a.to - a.from).toBeCloseTo(tmo.settles, 1); expect(a.conversions).toBe(1); play(m, 0.4, { main: true }); expect(m.state).toMatchObject({ phase: 'conversion', kick: null });
+});
+test('every try of whole matches is shown again, but for those that the TMO has just looked at, and never from before everybody was put in place', { timeout: 60_000 }, () => {
+  let shown = 0, late = 0;
+  for (const format of ['sevens', 'fifteens'] as const) for (let seed = 1; seed <= 4; seed++) {
+    const m = createMatch({ ...SETUP, seed, format, minutes: 4, autoplay: true }), { state } = m;
+    while (state.phase !== 'fullTime') {
+      if (state.phase !== 'try') { m.step(IDLE); continue; }
+      const wasGiven = !!state.scored!.given, first = SHOTS.try[0].from, early = state.scored!.at + first < state.placed, a = aftermath(m); if (wasGiven) { expect(a.from).toBe(-1); expect(a.lasts).toBeCloseTo(rules.tryPause + tmo.joy, 1); continue; }
+      shown++; if (early) late++; expect(a.from, `${format} ${seed}`).toBeCloseTo(rules.tryPause, 1); if (!early) expect(a.first).toBeCloseTo(first, 1); else expect(a.first).toBeGreaterThan(first); expect(a.conversions).toBe(1);
+    }
+  }
+  expect(shown).toBeGreaterThan(8); expect(late).toBeLessThan(shown / 4);
+});

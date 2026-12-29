@@ -4,6 +4,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { expect } from 'vitest';
 import type { Difficulty } from '../../../src/config/skill';
 import { timing } from '../../../src/config/timing';
+import { lengthOf, playbackOf } from '../../../src/config/tmo';
 import { HITS } from '../../../src/core/hits';
 import { HOLDS, type Slot } from '../../../src/core/holds';
 import { hypot, wrapAngle } from '../../../src/core/math';
@@ -16,6 +17,7 @@ import { createMatch, endPlay, enter, IDLE, STEP } from '../../../src/sim/match'
 import { canRun, move, runTo, separate, steer, topSpeed } from '../../../src/sim/movement';
 import { pass, tryIntercept } from '../../../src/sim/passing';
 import { goOnWith } from '../../../src/sim/restarts';
+import { showing } from '../../../src/sim/review';
 import { bot, masher } from '../../../src/dev/bot';
 import { attemptTackle } from '../../../src/sim/tackling';
 import type { BallState, ButtonId, Buttons, Input, Match, MatchSetup, MatchState, Phase, PlayerState, Press, Side, SimEvent, StreamName, Team } from '../../../src/sim/types';
@@ -729,8 +731,18 @@ export function cornerFlagDive() { const m = match({ carrier: [33.95, -49.95] })
 export function breakaway({ x = 0, short = 1, speed = 8 } = {}): Match { const m = match({ carrier: [x, -50 + short] }), [p] = m.state.players; Object.assign(p, { vz: -speed, facing: 0 }); return runs(m, 0, -speed); }
 const untilTry = (m: Match): Match => playUntil(m, s => s.phase === 'try', 3);
 /** To the moment from which a tap on Convert counts. */
-export const untilConversion = (m: Match): Match => playUntil(m, s => s.phase === 'conversion' && s.phaseTime >= 0.46, 6);
+export const untilConversion = (m: Match): Match => playUntil(m, s => s.phase === 'conversion' && s.phaseTime >= 0.46, 16);
 export const runOver = (): Match => untilTry(breakaway());
+/** Follows a try to what comes after it. */
+export interface Aftermath { m: Match; /** Seconds of the whole phase, and from which to which of them the pictures are shown. */ lasts: number; from: number; to: number; /** The moments shown first and last, in seconds from the one at which the ball is down. */ first: number; last: number; clock: number; conversions: number }
+export function aftermath(m: Match, press: (seconds: number, shown: number) => Partial<Input> = () => ({})): Aftermath {
+  const { state } = m, out: Aftermath = { m, lasts: 0, from: -1, to: -1, first: NaN, last: NaN, clock: state.clock, conversions: 0 };
+  while (state.phase === 'try') {
+    const now = showing(state); if (now) { const { time } = playbackOf(now.what, now.time); if (out.from < 0) { out.from = out.lasts; out.first = time; } out.to = out.lasts; out.last = time; }
+    m.step({ ...IDLE, ...press(out.lasts, now ? out.lasts - out.from : -1) }); out.lasts += STEP; out.conversions += m.events.filter(e => e.type === 'setPiece' && e.kind === 'conversion').length;
+  }
+  out.clock -= state.clock; return out;
+}
 /** Taps Convert as soon as the pointer is where it should be. */
 function shoot(m: Match, when: (error: number) => boolean): Match { playUntil(m, s => when(s.meter!.error), 30); m.step({ ...IDLE, main: true }); expect(m.state.kick).not.toBeNull(); return m; }
 interface Shot { good: boolean; x: number; y: number }
@@ -753,14 +765,14 @@ export function grounding(speed: number) {
 /** The moment at which the boot meets the ball for the conversion of a try at x. */
 export function afterTry({ x }: { x: number }): Match { const m = shoot(untilConversion(breakaway({ x })), () => true); return launched(m); }
 export function waiting(seconds: number): Match { return play(untilConversion(breakaway()), seconds); }
-export function opponentsConvert(): Match { const m = match({ team: 1, carrier: [5, 49] }), p = m.state.players[7]; Object.assign(p, { vz: 7, wishZ: 7 }); untilTry(m); return playUntil(m, s => s.phase === 'restart', 12); }
+export function opponentsConvert(): Match { const m = match({ team: 1, carrier: [5, 49] }), p = m.state.players[7]; Object.assign(p, { vz: 7, wishZ: 7 }); untilTry(m); return playUntil(m, s => s.phase === 'restart', 22); }
 /** The opponents are about to kick at goal after a try at x. */
-export function opponentsAtGoal(x: number): Match { const m = match({ team: 1, carrier: [x, 49] }), p = m.state.players[7]; Object.assign(p, { vz: 7, wishZ: 7 }); return playUntil(untilTry(m), s => s.phase === 'conversion', 5); }
+export function opponentsAtGoal(x: number): Match { const m = match({ team: 1, carrier: [x, 49] }), p = m.state.players[7]; Object.assign(p, { vz: 7, wishZ: 7 }); return playUntil(untilTry(m), s => s.phase === 'conversion', 15); }
 export function kickedOver(): Match { const m = breakaway({ speed: 5 }), { state } = m, p = state.players[0]; loose(m, p.x, -52); return untilTry(m); }
 const LATE = { pass: (m: Match) => { pass(m.state, 'L', false); }, kick: (m: Match) => { startKick(m.state, 'punt', 0, 0.8); }, tackle: (m: Match) => { fate(m.state, 'tackle', true); attemptTackle(m.state, m.state.players[7], true); }, ruck: (m: Match) => { LATE.tackle(m); playUntil(m, s => s.phase === 'ruck', 2); } };
 export function nearTheEnd(what: keyof typeof LATE): Match { const m = match({ carrier: [0, 0], mates: [[-9, 1]], foes: [[0, -1]] }); m.state.players[7].facing = Math.PI; if (what !== 'tackle' && what !== 'ruck') m.state.players[7].z = -30; LATE[what](m); m.state.clock = 0.05; return m; }
 export function carryIntoTouch({ state }: Match): void { state.pass = null; state.kick = null; state.hold = null; state.ruck = null; enter(state, 'open'); Object.assign(state.players[1], { x: 34.5, z: 0, mode: 'free', act: null }); Object.assign(state.ball, { holder: 1, last: 1, state: 'held' }); }
-export function phasesAfterLateTry(): Phase[] { const m = breakaway({ short: 6 }); Object.assign(m.state, { clock: 0.1 }); const seen: Phase[] = []; for (let t = 0; t < 40 && m.state.phase !== 'halfTime'; t += STEP) { m.step({ ...IDLE, main: m.state.phaseTime > 1 && m.state.phase === 'conversion' }); if (m.state.phase !== 'open' && m.state.phase !== seen.at(-1)) seen.push(m.state.phase); } return seen; }
+export function phasesAfterLateTry(): Phase[] { const m = breakaway({ short: 6 }); Object.assign(m.state, { clock: 0.1 }); const seen: Phase[] = []; for (let t = 0; t < 50 && m.state.phase !== 'halfTime'; t += STEP) { m.step({ ...IDLE, main: m.state.phaseTime > 1 && m.state.phase === 'conversion' }); if (m.state.phase !== 'open' && m.state.phase !== seen.at(-1)) seen.push(m.state.phase); } return seen; }
 /** Points for a carrier who is brought down on the way to the line and comes to rest so far in front of it. */
 export function tackledShort(short: number): number {
   const m = match({ carrier: [0, 0], foes: [[0, -1]] }), { state } = m, [c] = state.players; Object.assign(c, { vz: -5, facing: 0 }); state.players[7].facing = Math.PI; fate(state, 'tackle', true); attemptTackle(state, state.players[7], true);
@@ -793,7 +805,7 @@ export const SITUATIONS: { name: string; make: () => Match; buttons: Buttons }[]
   { name: 'your conversion', make: () => { const m = untilConversion(breakaway()); m.step(IDLE); return m; }, buttons: only({ main: on('convert') }) },
   { name: 'a lineout', make: () => setPiece('lineout', 0, 1), buttons: only({}) },
 ];
-export function heldKickThroughTry(): Match { const m = breakaway({ short: 3 }); return playUntil(m, s => s.phase === 'conversion', 6, { main: true, y: 1 }); }
+export function heldKickThroughTry(): Match { const m = breakaway({ short: 3 }); return playUntil(m, s => s.phase === 'conversion', 16, { main: true, y: 1 }); }
 export function passAtTackleEnd(): Match { const m = held(); playUntil(m, s => s.phase === 'ruck', 2); tap(m, 'left'); return m; }
 /** The user's defender is out of it. Who they control a fifth of a second later. */
 export function selectionAfterFall(how: 'down' | 'offside' | 'missed'): PlayerState {
@@ -928,7 +940,7 @@ export function rates(_: 'conversion'): number[] {
   return (['easy', 'medium', 'hard', 'expert'] as const).map(difficulty => {
     let good = 0; const n = 250;
     for (let seed = 1; seed <= n; seed++) {
-      const m = awake({ autoplay: false, difficulty, seed }), { state } = m, p = Object.assign(state.players[7], { x: seed * 17 % 60 - 30, z: 51 }); give(m, 7); m.step(IDLE); expect(state.phase).toBe('try'); void p; state.phaseTime = 2.5;
+      const m = awake({ autoplay: false, difficulty, seed }), { state } = m, p = Object.assign(state.players[7], { x: seed * 17 % 60 - 30, z: 51 }); give(m, 7); m.step(IDLE); expect(state.phase).toBe('try'); void p; state.phaseTime = 2.5; state.scored!.shown = lengthOf('try');
       let done = false; for (let t = 0; t < 10 && !done; t += STEP) { m.step(IDLE); for (const e of events(m, 'conversion')) { done = true; if (e.good) good++; } } expect(done).toBe(true);
     }
     return good / n;

@@ -1,5 +1,5 @@
 /** The TMO on the display: a frame that says that these are pictures of a moment ago, and a strip with the question, where in the replay one is, and the decision. It writes to the page only what has changed. */
-import { SHOTS, tmo, type Playback, type Question } from '../config/tmo';
+import { SHOTS, tmo, type Playback, type Subject } from '../config/tmo';
 import { opponentOf } from '../sim/squads';
 import type { Match, Review, SimEvent, Team } from '../sim/types';
 import { plateOf } from './hud';
@@ -19,7 +19,7 @@ export function wordsFor({ what, player, other, upheld }: Pick<Review, 'what' | 
 }
 export function captionOf({ shot, speed }: Playback): { angle: string; speed: string } { return { angle: shot ? 'Close-up' : 'Wide angle', speed: speed === 0 ? 'Stopped' : speed < 0 ? 'Back' : speed > 0.3 ? 'Half speed' : 'One-fifth speed' }; }
 /** Where on the line the moment is that matters, 0 to 1. */
-export const shareOfKey = (what: Question): number => { const { from, to } = SHOTS[what][0]; return -from / (to - from); };
+export const shareOfKey = (what: Subject): number => { const { from, to } = SHOTS[what][0]; return -from / (to - from); };
 
 export interface Tmo {
   readonly part: Part;

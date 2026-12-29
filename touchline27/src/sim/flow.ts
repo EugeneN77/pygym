@@ -29,7 +29,7 @@ export const skillOf = ({ setup }: { readonly setup: MatchSetup }, team: Team): 
 /** Whoever wears a shirt: 9 to 15 in Sevens, 1 to 15 in Fifteens. */
 export function shirt(state: MatchState, team: Team, n: number): PlayerState { const { perSide } = lawsOf(state); return state.players[team * perSide + n - 16 + perSide]; }
 
-export const emit = (state: MatchState, event: SimEvent): void => { state.events.push(event); };
+export const emit = (state: MatchState, event: SimEvent): void => { state.events.push(event); if (event.type === 'setPiece') state.placed = state.time; };
 /** A seeded number from 0 to 1. */
 export const chance = (state: MatchState, of: StreamName): number => roll(state.dice[of]);
 export const between = (state: MatchState, of: StreamName, min: number, max: number): number => min + (max - min) * chance(state, of);

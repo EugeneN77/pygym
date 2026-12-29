@@ -43,7 +43,7 @@ export function carrier(m: Match, team: 0 | 1, n: number, x: number, z: number):
 /** Who kicks off after a try by the user's side whose conversion has gone wrong. */
 export function afterTry(format: Format): number {
   const m = carrier(openIn(format), 0, 11, 20, -51); scoreTry(m.state, shirt(m.state, 0, 11));
-  playUntil(m, s => s.phase === 'conversion', 10); playUntil(m, s => s.phase === 'restart' && !s.next, 90); return m.state.restart!.team;
+  playUntil(m, s => s.phase === 'conversion', 20); playUntil(m, s => s.phase === 'restart' && !s.next, 90); return m.state.restart!.team;
 }
 /** Seconds from the start of a ruck until somebody has won it. */
 export function firstRuckWon(format: Format): number {
@@ -53,11 +53,11 @@ export function firstRuckWon(format: Format): number {
 }
 /** Seconds that a user has for a conversion they never take. */
 export function conversionRunsOut(format: Format): number {
-  const m = carrier(openIn(format), 0, 11, 20, -51); scoreTry(m.state, shirt(m.state, 0, 11)); playUntil(m, s => s.phase === 'conversion', 10); const from = m.state.time;
+  const m = carrier(openIn(format), 0, 11, 20, -51); scoreTry(m.state, shirt(m.state, 0, 11)); playUntil(m, s => s.phase === 'conversion', 20); const from = m.state.time;
   playUntil(m, s => s.phase !== 'conversion', 90); return m.state.time - from;
 }
 /** The conversion of a try in this place, with everybody in place. */
-export function conversionIn(format: Format, x = 0, team: 0 | 1 = 0): Match { const m = carrier(openIn(format), team, 11, x, team ? 51 : -51); scoreTry(m.state, shirt(m.state, team, 11)); return playUntil(m, s => s.phase === 'conversion', 10); }
+export function conversionIn(format: Format, x = 0, team: 0 | 1 = 0): Match { const m = carrier(openIn(format), team, 11, x, team ? 51 : -51); scoreTry(m.state, shirt(m.state, team, 11)); return playUntil(m, s => s.phase === 'conversion', 20); }
 export const conversionFrom = (x: number, team: 0 | 1 = 0): Match => conversionIn('fifteens', x, team);
 /** A set piece or restart with everybody in place. */
 export function pieceAt(kind: Parameters<typeof goOnWith>[1]['kind'], x: number, z: number, team: 0 | 1 = 0, format: Format = 'fifteens'): Match { const m = openIn(format); goOnWith(m.state, { kind, team, x, z, in: 0 }); m.step(IDLE); return m; }

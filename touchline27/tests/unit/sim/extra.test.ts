@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import type { Format } from '../../../src/config/laws';
 import { rules } from '../../../src/config/rules';
+import { lengthOf } from '../../../src/config/tmo';
 import { bot } from '../../../src/dev/bot';
 import { playSeason } from '../../../src/dev/season';
 import { ends, endPlay, extraMinutes, sudden } from '../../../src/sim/flow';
@@ -30,7 +31,7 @@ test('extra time is as long in proportion as the match, and a minute at least', 
 });
 test('in Sevens the first try of extra time ends the match, without a conversion', () => {
   const m = next(level('sevens')), { state } = m; expect(sudden(state)).toBe(true); Object.assign(state, { phase: 'open', restart: null }); scoreTry(state, state.players[3]);
-  play(m, rules.tryPause + 0.2); expect(state).toMatchObject({ phase: 'fullTime', score: [12, 7] });
+  play(m, rules.tryPause + 0.2); expect(state.phase).toBe('try'); play(m, lengthOf('try')); expect(state).toMatchObject({ phase: 'fullTime', score: [12, 7] });
 });
 test('in Fifteens both periods are played out, and after them the first points of any kind end it', () => {
   const m = next(level('fifteens')), { state } = m; expect(sudden(state)).toBe(false); expect(ends(state)).toBe(false); state.score = [14, 7]; next(m); expect(state).toMatchObject({ half: 4, phase: 'restart' }); expect(ends(state)).toBe(true);

@@ -1,7 +1,8 @@
 /** The TMO. What really happened is decided when it happens. A review only shows it, and play goes on with what follows from it. */
 import { errors } from '../config/play';
 import { timing } from '../config/timing';
-import { lengthOf, tmo } from '../config/tmo';
+import { rules } from '../config/rules';
+import { lengthOf, tmo, type Subject } from '../config/tmo';
 import { SLIDE } from '../core/hits';
 import { chance, emit, enter, lawsOf, STEP } from './flow';
 import { award } from './penalty';
@@ -20,6 +21,16 @@ const decides = ({ what }: Review): number => tmo.call + lengthOf(what);
 export const stageOf = (review: Review): 'call' | 'replay' | 'verdict' => (review.told ? 'verdict' : review.time < tmo.call ? 'call' : 'replay');
 /** Seconds since the replay began, below nought before it. */
 export const replayTime = (review: Review): number => review.time - tmo.call;
+
+/** What the pictures show now: what and whom it is about, when it happened in the time of the match, and how many seconds they have run. */
+export interface Showing { what: Subject; player: number; other: number; at: number; time: number }
+const now: Showing = { what: 'try', player: 0, other: 0, at: 0, time: 0 };
+/** Null while there are none. The next call writes over it. */
+export function showing({ review, scored }: Pick<MatchState, 'review' | 'scored'>): Showing | null {
+  if (review && stageOf(review) === 'replay') { now.what = review.what; now.player = review.player; now.other = review.other; now.at = review.at; now.time = replayTime(review); return now; }
+  if (scored && scored.shown >= 0) { now.what = 'try'; now.player = scored.player; now.other = scored.by; now.at = scored.at; now.time = scored.shown; return now; }
+  return null;
+}
 
 /** Play stops for a review, unless time is up and it would only take the ball from those who have it. `stopped` says that the whistle has gone already. */
 function ask(state: MatchState, review: Omit<Review, 'time' | 'told'>, stopped = false): boolean {
@@ -57,8 +68,8 @@ export function checked(state: MatchState, r: Ruck, by: number, team: Team): boo
 }
 
 /** The user has seen enough. */
-export function skipReview({ review }: MatchState): void { if (review && !review.told) review.time = decides(review); }
-export const canSkip = ({ review }: MatchState): boolean => review !== null && !review.told && review.time >= tmo.settles;
+export function skipReview({ review, scored }: MatchState): void { if (review && !review.told) review.time = decides(review); else if (scored && scored.shown >= 0) scored.shown = lengthOf('try'); }
+export const canSkip = ({ review, scored, phaseTime }: MatchState): boolean => (review ? !review.told && review.time >= tmo.settles : scored !== null && scored.shown >= 0 && phaseTime >= rules.tryPause + tmo.settles);
 
 /** One step of a review, or of the moment between a tackle and the whistle for it. */
 export function stepReview(state: MatchState): void {

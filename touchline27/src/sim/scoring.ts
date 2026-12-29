@@ -2,7 +2,7 @@
 import { handling, kicks, penalties, scoring } from '../config/play';
 import { PITCH, rules } from '../config/rules';
 import { timing } from '../config/timing';
-import { tmo } from '../config/tmo';
+import { lengthOf, reaches, tmo } from '../config/tmo';
 import { kickerAt, kickTimes, launchPoint, type KickKind } from '../core/kickPath';
 import { clamp, hypot } from '../core/math';
 import { chance, decide, dir, emit, enter, lawsOf, onward, other, STEP, skillOf, sudden } from './flow';
@@ -26,7 +26,7 @@ export function scoreTry(state: MatchState, p: PlayerState): void {
   const wait = how === 'dive' ? timing.dive : how === 'touchDown' ? timing.touchDown : timing.fallAfter; count(state, p);
   state.pass = null; state.kick = null; state.take = null; state.landing = null; state.queued = null; state.power = 0;
   if (!tackled) { p.mode = 'busy'; p.act = 'ground'; p.busy = rules.tryPause; p.dodge = p.plant = 0; }
-  state.scored = { player: p.id, team: p.team, x: p.x, z: p.z, in: wait };
+  state.scored = { player: p.id, team: p.team, x: p.x, z: p.z, in: wait, at: state.time + wait, by: nearest(state, p).id, shown: -1 };
   enter(state, 'try'); emit(state, { type: 'whistle', why: 'try' }); emit(state, { type: 'try', player: p.id, x: p.x + p.vx * wait * 0.75, z: p.z + p.vz * wait * 0.75, how, in: wait });
 }
 /** The ball is on the turf in front of them. */
@@ -35,14 +35,15 @@ export function putDown(state: MatchState, p: PlayerState): void {
 }
 /** The TMO has seen it grounded there. Everybody is on their feet again by now. */
 export function giveTry(state: MatchState, p: PlayerState, x: number, z: number): void {
-  count(state, p); state.scored = { player: p.id, team: p.team, x, z, in: 0, given: true };
+  count(state, p); state.scored = { player: p.id, team: p.team, x, z, in: 0, at: state.time, by: nearest(state, p).id, shown: -1, given: true };
   enter(state, 'try'); emit(state, { type: 'whistle', why: 'try' }); emit(state, { type: 'try', player: p.id, x: p.x, z: p.z, how: 'given', in: 0 });
 }
 function count(state: MatchState, { team }: PlayerState): void { state.score[team] += rules.tryPoints; state.stats.tries[team]++; state.attacking = team; state.foul = null; }
-function chased(state: MatchState, p: PlayerState): boolean {
-  for (const q of state.players) if (q.team !== p.team && hypot(q.x - p.x, q.z - p.z) < scoring.near) return true;
-  return false;
+/** The opponent who is closest to them. */
+function nearest({ players }: MatchState, p: PlayerState): PlayerState {
+  let best = p, least = Infinity; for (const q of players) if (q.team !== p.team) { const far = hypot(q.x - p.x, q.z - p.z); if (far < least) { least = far; best = q; } } return best;
 }
+const chased = (state: MatchState, p: PlayerState): boolean => { const q = nearest(state, p); return hypot(q.x - p.x, q.z - p.z) < scoring.near; };
 
 /** The scorer slows down before the end of the in-goal. */
 function slow(p: PlayerState): void {
@@ -114,7 +115,10 @@ export function stepScoring(state: MatchState): void {
       scored.in = 0; scored.x = scorer.x; scored.z = scorer.z;
       putDown(state, scorer);
     }
-    if (state.phaseTime >= rules.tryPause + (scored.given ? tmo.joy : 0)) { if (sudden(state)) decide(state); else lineUpShot(state, scored.team, scored.x, 0, 2); }
+    if (state.phaseTime < rules.tryPause + (scored.given ? tmo.joy : 0)) return;
+    // It is shown again, from when everybody had been put in place at the earliest. The TMO has shown it already.
+    if (!scored.given && (scored.shown = scored.shown < 0 ? reaches('try', state.placed - scored.at) : scored.shown + STEP) < lengthOf('try') - STEP / 2) return;
+    state.scored = null; if (sudden(state)) decide(state); else lineUpShot(state, scored.team, scored.x, 0, 2);
     return;
   }
   if (phase !== 'conversion' && phase !== 'shot' || !shot) return;
