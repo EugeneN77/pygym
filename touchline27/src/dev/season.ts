@@ -1,4 +1,5 @@
 /** Whole matches without a screen: what must hold in every one of them, and what they add up to. */
+import { extraMinutes } from '../sim/flow';
 import { LAWS, type Format } from '../config/laws';
 import { PITCH } from '../config/rules';
 import { hypot } from '../core/math';
@@ -38,7 +39,8 @@ export function watch(match: Match): () => void {
     const waits = !setup.autoplay && (match.buttons().main?.id === 'kickOff' || match.buttons().main?.id === 'convert' || match.buttons().main?.id === 'shoot' || state.phase === 'penalty');
     if (state.phase !== phase || ball.holder !== holder || waits) { phase = state.phase; holder = ball.holder; since = state.time; }
     if (state.time - since > LIMITS.still && state.phase !== 'fullTime') wrong('nothing happens any more');
-    if (state.time > setup.minutes * 60 * 4) wrong('it never ends');
+    // The last play of every period takes as long as it takes, which counts for more in a short match.
+    if (state.time > (setup.minutes + Math.max(0, state.half - 2) * extraMinutes(setup)) * 60 * 4 + (setup.minutes < 2 ? 120 : 0)) wrong('it never ends');
   };
 }
 export function checkInvariants(match: Match, thumbs?: (m: Match) => Partial<Input>): Match { const check = watch(match); while (match.state.phase !== 'fullTime') { match.step({ ...IDLE, ...thumbs?.(match) }); check(); } return match; }

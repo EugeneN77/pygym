@@ -1,6 +1,7 @@
 /** Tells the crowd what there is to get excited about. */
 import { PITCH } from '../config/rules';
 import { clamp } from '../core/math';
+import { ends } from '../sim/flow';
 import type { MatchState, SimEvent } from '../sim/types';
 import type { Crowd } from '../world/crowd';
 
@@ -36,7 +37,7 @@ export function createStands(crowd: Pick<Crowd, 'react' | 'setMood'>): Stands {
     update(state, events, dt) {
       now += dt; for (let i = 0; i < events.length; i++) answer(events[i], state);
       const was = near; near = threat(state); if (near > 0.5 && was <= 0.5 && now - brokeAt > BREAK_REST) { brokeAt = now; crowd.react('break', state.ball.x, state.ball.z, state.attacking); }
-      const { half, clock, score, phase } = state, late = half === 2 && phase !== 'fullTime' && clock < LATE.seconds && Math.abs(score[0] - score[1]) <= LATE.points;
+      const { clock, score, phase } = state, late = ends(state) && phase !== 'fullTime' && clock < LATE.seconds && Math.abs(score[0] - score[1]) <= LATE.points;
       const to = phase === 'conversion' || phase === 'shot' ? MOOD.hush : MOOD.calm + MOOD.close * near + (late ? MOOD.late : 0); mood += (to - mood) * (1 - Math.exp(-dt / 1.2)); crowd.setMood(mood);
     },
   };

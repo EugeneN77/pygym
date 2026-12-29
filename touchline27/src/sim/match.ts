@@ -4,7 +4,7 @@ import { stream } from '../core/rng';
 import { think } from './ai/think';
 import { moveBall } from './ball';
 import { buttonsOf, useButtons, useStick } from './buttons';
-import { enter, lawsOf, onward, STEP, skillOf } from './flow';
+import { enter, extraMinutes, lawsOf, onward, STEP, skillOf } from './flow';
 import { stepKick } from './kicking';
 import { stepAim } from './dropGoal';
 import { stepDropped } from './knockOn';
@@ -50,10 +50,10 @@ function newState(setup: MatchSetup, squads: [SquadPlayer[], SquadPlayer[]]): Ma
   };
 }
 
-/** Whoever received first kicks off now. */
-function startSecondHalf(state: MatchState): void {
-  const team: Team = state.setup.userKicks ? 1 : 0;
-  Object.assign(state, { half: 2, clock: state.setup.minutes * 30, lastPlay: false, late: 0, phaseCount: 1, attacking: team, next: { kind: 'kickOff', team, x: 0, z: 0, in: 0 } });
+/** The second half, or a period of extra time. They take turns at kicking off. */
+function startPeriod(state: MatchState): void {
+  const half = state.half + 1, team: Team = state.setup.userKicks === (half % 2 === 1) ? 0 : 1;
+  Object.assign(state, { half, clock: half === 2 ? state.setup.minutes * 30 : extraMinutes(state.setup) * 60, lastPlay: false, late: 0, phaseCount: 1, attacking: team, next: { kind: 'kickOff', team, x: 0, z: 0, in: 0 } });
   enter(state, 'restart');
 }
 
@@ -75,7 +75,7 @@ export function createMatch(setup: MatchSetup): Match {
     step(input) {
       state.events.length = 0;
       state.time += STEP; state.phaseTime += STEP;
-      if (state.phase === 'halfTime' && state.phaseTime >= rules.halfTimePause) startSecondHalf(state);
+      if (state.phase === 'halfTime' && state.phaseTime >= rules.halfTimePause) startPeriod(state);
       state.heldFor += STEP; state.turnedFor += STEP;
       think(state, 0, skillOf(state, 0), state.dice.attack); think(state, 1, skillOf(state, 1), state.dice.defence);
       if (!setup.autoplay) { useStick(state, input); useButtons(state, input); stepLunge(state); }

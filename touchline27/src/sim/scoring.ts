@@ -4,7 +4,7 @@ import { PITCH, rules } from '../config/rules';
 import { timing } from '../config/timing';
 import { kickerAt, kickTimes, launchPoint, type KickKind } from '../core/kickPath';
 import { clamp, hypot } from '../core/math';
-import { chance, dir, emit, enter, lawsOf, onward, other, STEP, skillOf } from './flow';
+import { chance, decide, dir, emit, enter, lawsOf, onward, other, STEP, skillOf, sudden } from './flow';
 import { startGoalKick } from './kicking';
 import { stand } from './movement';
 import { kickerOf } from './penalty';
@@ -89,6 +89,7 @@ export function settle(state: MatchState, { team, kicker, x, z, points }: Shot, 
   if (good) { state.score[team] += points === 2 ? rules.conversionPoints : rules.penaltyPoints; state.stats[type === 'conversion' ? 'conversions' : type === 'shot' ? 'penalties' : 'dropGoals'][team]++; }
   emit(state, type === 'shot' ? { type, player: kicker, good, points: 3 } : { type, player: kicker, good });
   const { scorersKickOff } = lawsOf(state), theirs = other(team); state.shot = null; state.kick = null; state.meter = null;
+  if (good && sudden(state)) { decide(state); return; }
   if (points === 2 || good) goOnWith(state, { kind: 'kickOff', team: scorersKickOff ? team : theirs, x: 0, z: 0, in: scoring.watch });
   else if (how === 'wide') goOnWith(state, { kind: 'dropOut', team: theirs, x: 0, z: dir(team) * PITCH.twentyTwo, in: scoring.watch });
   else goOnWith(state, scrumAt(theirs, x, z));
@@ -103,7 +104,7 @@ export function stepScoring(state: MatchState): void {
       scored.in = 0; scored.x = scorer.x; scored.z = scorer.z;
       Object.assign(ball, { holder: -1, last: scorer.id, state: 'dead', x: scorer.x + Math.sin(scorer.facing) * 0.45, y: handling.lies, z: scorer.z - Math.cos(scorer.facing) * 0.45, vx: 0, vy: 0, vz: 0 });
     }
-    if (state.phaseTime >= rules.tryPause) lineUpShot(state, scored.team, scored.x, 0, 2);
+    if (state.phaseTime >= rules.tryPause) { if (sudden(state)) decide(state); else lineUpShot(state, scored.team, scored.x, 0, 2); }
     return;
   }
   if (phase !== 'conversion' && phase !== 'shot' || !shot) return;

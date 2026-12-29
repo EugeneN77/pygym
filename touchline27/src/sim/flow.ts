@@ -38,10 +38,19 @@ export const holderOf = (state: MatchState): PlayerState | null => (state.ball.h
 /** The only way from one phase to the next. */
 export function enter(state: MatchState, phase: Phase): void { state.phase = phase; state.phaseTime = 0; }
 
+/** Minutes in a period of extra time. */
+export const extraMinutes = (setup: MatchSetup): number => { const { minutes, of } = lawsOf({ setup }).extra; return Math.max(1, setup.minutes * minutes / of); };
+/** Whether the next points of any kind win the match. */
+export const sudden = (state: MatchState): boolean => state.half > 2 + lawsOf(state).extra.before;
+/** Whether the match is over at the end of this period if one side is ahead. */
+export const ends = (state: MatchState): boolean => state.half === 2 || state.half >= 2 + lawsOf(state).extra.before && state.half > 2;
+/** The points that decide a match in which the next ones win. */
+export function decide(state: MatchState): void { state.lastPlay = true; state.penalty = null; endPlay(state); }
+
 /** Play has come to a stop. Ends the half if time is up, and nothing else does. A penalty is always taken, with the lineout or the kick at goal that comes of it. */
 export function endPlay(state: MatchState): void {
   if (!state.lastPlay || state.penalty) return;
   state.restart = state.next = state.setPiece = null; state.aiming = null; state.meter = null; state.landing = null; state.queued = null; state.power = 0;
-  const done = state.half === 2;
-  enter(state, done ? 'fullTime' : 'halfTime'); emit(state, { type: 'whistle', why: done ? 'fullTime' : 'halfTime' });
+  const done = ends(state) && (!state.setup.decides || state.score[0] !== state.score[1]);
+  enter(state, done ? 'fullTime' : 'halfTime'); emit(state, { type: 'whistle', why: done ? 'fullTime' : state.half === 1 ? 'halfTime' : 'extraTime' });
 }

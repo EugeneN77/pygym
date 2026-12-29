@@ -3,6 +3,7 @@ import { drops, fullPieces } from '../config/play';
 import { PITCH, rules } from '../config/rules';
 import { hypot } from '../core/math';
 import { roll, stream, type Stream } from '../core/rng';
+import { ends } from '../sim/flow';
 import { STEP } from '../sim/match';
 import { meterAt, meterOf } from '../sim/scoring';
 import type { Input, Match, Phase, Press } from '../sim/types';
@@ -29,7 +30,7 @@ function room(seen: Seen, x: number, z: number): number {
 }
 
 /** Whether a drop goal now would win or save the match. */
-const wins = ({ half, clock, score }: Match['state']): boolean => half === 2 && clock < drops.late && score[0] <= score[1] && score[1] - score[0] < rules.penaltyPoints;
+const wins = (state: Match['state']): boolean => ends(state) && state.clock < drops.late && state.score[0] <= state.score[1] && state.score[1] - state.score[0] < rules.penaltyPoints;
 
 /** Somebody who only holds the stick up while their side has the ball, lets go of it in defence, taps in rucks and kicks at goal. They never pass, and never press Tackle. */
 export const simple = (match: Match): Partial<Input> => bot(match, true);

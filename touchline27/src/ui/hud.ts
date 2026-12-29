@@ -3,6 +3,7 @@ import { Vector3, type Camera } from 'three';
 import { PITCH, rules } from '../config/rules';
 import { clamp } from '../core/math';
 import { buttonsOf } from '../sim/buttons';
+import { ends, lawsOf, sudden } from '../sim/flow';
 import { GREEN, pointerOf } from '../sim/contest';
 import { inTime } from '../sim/selection';
 import type { Match, MatchState, Phase, PieceKind, SimEvent, SquadPlayer, Team } from '../sim/types';
@@ -16,10 +17,10 @@ const PHASES: Partial<Record<Phase, string>> = { lineout: 'Lineout', scrum: 'Scr
 /** The line under the score. The distance is what the side with the ball still has to go. */
 export function statusLine(state: MatchState): string {
   const { phase, restart } = state;
-  if (phase === 'halfTime') return 'Half-time';
+  if (phase === 'halfTime') return state.half === 1 ? 'Half-time' : 'Extra time';
   if (phase === 'fullTime') return 'Full time';
   if (state.lastPlay) return 'Last play';
-  const half = state.half === 1 ? '1st half' : '2nd half', what = phase === 'restart' ? PIECES[restart?.kind ?? 'kickOff'] : PHASES[phase];
+  const half = state.half === 1 ? '1st half' : state.half === 2 ? '2nd half' : sudden(state) ? 'Next score wins' : 'Extra time', what = phase === 'restart' ? PIECES[restart?.kind ?? 'kickOff'] : PHASES[phase];
   if (what) return `${half} · ${what}`;
   const far = PITCH.halfLength + state.ball.z * (state.attacking === 0 ? 1 : -1);
   return `${half} · Phase ${state.phaseCount} · ${Math.max(0, Math.round(far))} m`;
@@ -35,7 +36,7 @@ export function promptFor(state: MatchState): string {
     case 'steal': return 'Tap Steal';
     case 'drive': return 'Tap Drive in the green';
     case 'jump': return 'Tap Jump in the green';
-    case 'kickOut': return `Tap Kick out to end the ${state.half === 1 ? 'half' : 'match'}`;
+    case 'kickOut': return `Tap Kick out to end the ${state.half === 1 ? 'half' : ends(state) && (!state.setup.decides || state.score[0] !== state.score[1]) ? 'match' : 'period'}`;
   }
   if (left?.id === 'penaltyTap' && left.enabled) return main?.enabled ? 'Tap and run, kick to touch, or go for the posts' : 'Tap and run, or kick to touch';
   if (read?.id === 'shootDrop' && read.enabled) return 'Tap Shoot in the green';
@@ -73,7 +74,7 @@ function callOf(e: SimEvent, match: Match, codes: readonly string[]): Call | nul
     case 'fiftyTwentyTwo': return { title: '50:22', more: codes[e.team], for: 1.8 };
     case 'turnover': return { title: 'Turnover', more: codes[e.team], for: 1.4 };
     case 'setPiece': return e.kind === 'conversion' || e.kind === 'kickOff' ? null : { title: PIECES[e.kind], more: codes[e.team], for: 1.8 };
-    case 'whistle': return e.why === 'halfTime' ? { title: 'Half-time', more: '', for: 2.5 } : null;
+    case 'whistle': return e.why === 'halfTime' ? { title: 'Half-time', more: '', for: 2.5 } : e.why === 'extraTime' ? { title: 'Extra time', more: match.state.half >= 2 + lawsOf(match.state).extra.before ? 'The next score wins' : match.state.half === 2 ? 'First period' : 'Second period', for: 2.5 } : null;
     default: return null;
   }
 }

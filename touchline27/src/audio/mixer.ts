@@ -63,7 +63,7 @@ export function createMixer(sounds: Record<SoundId, AudioBuffer>, { context = ne
       case 'whistle': {
         // Nobody blows for a try before the ball is down.
         let wait = 0; if (e.why === 'try') for (const t of events) if (t.type === 'try') wait = t.in + 0.25;
-        const short = e.why === 'fullTime' ? 2 : e.why === 'halfTime' ? 1 : 0; for (let i = 0; i < short; i++) play('whistleShort', LOUD.whistle, 0.1, wait + i * BLASTS);
+        const short = e.why === 'fullTime' ? 2 : e.why === 'halfTime' || e.why === 'extraTime' ? 1 : 0; for (let i = 0; i < short; i++) play('whistleShort', LOUD.whistle, 0.1, wait + i * BLASTS);
         play(e.why === 'start' || e.why === 'stoppage' ? 'whistleShort' : 'whistleLong', LOUD.whistle, 0.1, wait + short * BLASTS);
         if (e.why === 'fullTime' && score[0] !== score[1]) { const won = score[0] > score[1]; play(won ? 'roar' : 'groan', won ? LOUD.roar : LOUD.groan, 0, 1); } return;
       }

@@ -26,6 +26,8 @@ export interface MatchSetup {
   userKicks: boolean;
   /** The computer plays for the user as well. */
   autoplay?: boolean;
+  /** Somebody has to win, so that a draw leads to extra time. */
+  decides?: boolean;
 }
 
 /** Stick from −1 to 1, where y > 0 is up the screen. Buttons say whether they are held now. */
@@ -204,7 +206,8 @@ export interface MatchState {
   readonly setup: MatchSetup;
   /** Seconds since the match began. */
   time: number;
-  half: 1 | 2;
+  /** From 3 on it is a period of extra time. */
+  half: number;
   /** Seconds left in the half. */
   clock: number;
   phase: Phase;
@@ -277,7 +280,7 @@ export interface MatchState {
 
 /** What happens or is about to happen, with the seconds until it does, so that a move can start in time. */
 export type SimEvent =
-  | { type: 'whistle'; why: 'start' | 'stoppage' | 'try' | 'halfTime' | 'fullTime' }
+  | { type: 'whistle'; why: 'start' | 'stoppage' | 'try' | 'halfTime' | 'extraTime' | 'fullTime' }
   | { type: 'windUp'; player: number; kick: KickKind; launchIn: number }
   | { type: 'launch'; player: number; kick: KickKind }
   | { type: 'pass'; player: number; to: number; side: Side; long: boolean; offload: boolean; releaseIn: number; flight: number }

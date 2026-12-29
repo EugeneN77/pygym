@@ -5,7 +5,7 @@ import { timing } from '../../config/timing';
 import type { Skill } from '../../config/skill';
 import { hypot } from '../../core/math';
 import { roll, type Stream } from '../../core/rng';
-import { chance, dir, inOwn22, lawsOf, other } from '../flow';
+import { chance, dir, ends, inOwn22, lawsOf, other } from '../flow';
 import { canDrop, dropNow } from '../dropGoal';
 import { ready, startKick } from '../kicking';
 import { canRun } from '../movement';
@@ -16,7 +16,7 @@ import type { MatchState, PlayerState, Team } from '../types';
 /** With time up, somebody kicks the ball into touch, from near enough to it: when their side leads, before half-time when they are far from a try, and in the end when it is a draw. */
 export function endIt(state: MatchState, p: PlayerState): boolean {
   const ahead = state.score[p.team] - state.score[other(p.team)];
-  if (!state.lastPlay || !(ahead > 0 || state.half === 1 && p.z * dir(p.team) <= minds.lastTry || ahead === 0 && state.late > minds.settles)) return false;
+  if (!state.lastPlay || !(ahead > 0 || !ends(state) && p.z * dir(p.team) <= minds.lastTry || ahead === 0 && state.late > minds.settles)) return false;
   const side = Math.sign(p.x || 1);
   if (Math.abs(p.x) > minds.outFrom && ready(state)) startKick(state, 'punt', side, 1);
   else { const pace = canRun(p); p.go.vx = side * pace * 0.9; p.go.vz = -dir(p.team) * pace * 0.3; }
@@ -25,7 +25,7 @@ export function endIt(state: MatchState, p: PlayerState): boolean {
 
 /** Whether three points win the match near its end, and the ball is where they can be had. */
 export function wantsDrop(state: MatchState, team: Team): boolean {
-  if (!lawsOf(state).full || state.half === 1 || state.clock >= drops.late) return false;
+  if (!lawsOf(state).full || !ends(state) || state.clock >= drops.late) return false;
   const { ruck, ball } = state, ahead = state.score[team] - state.score[other(team)], { x, z } = ruck ?? ball;
   return ahead <= 0 && ahead > -rules.penaltyPoints && hypot(x, PITCH.halfLength - z * dir(team)) < drops.furthest - drops.pocketBack;
 }
@@ -54,7 +54,7 @@ export function kickAway(state: MatchState, p: PlayerState, time: number, rng: S
 
 /** What a side makes of its penalty. Late in the match the score decides, before that how near the posts and the line are. */
 export function choiceOf(state: MatchState, team: Team): Choice {
-  const ahead = state.score[team] - state.score[other(team)], posts = canChoose(state, team, 'posts'), left = PITCH.halfLength - state.penalty!.z * dir(team), last = state.half === 2 && state.clock < penalties.late;
+  const ahead = state.score[team] - state.score[other(team)], posts = canChoose(state, team, 'posts'), left = PITCH.halfLength - state.penalty!.z * dir(team), last = ends(state) && state.clock < penalties.late;
   // With a lead and no time left they only have to put it out.
   if (last && state.lastPlay && ahead > 0) return 'tap';
   if (last && ahead <= 0) return posts && ahead >= -rules.penaltyPoints ? 'posts' : 'touch';
