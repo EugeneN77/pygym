@@ -15,7 +15,7 @@ adb install app/build/outputs/apk/release/app-release.apk
 
 Release builds are signed with your machine's debug key so they can be sideloaded. Add your own signing config in `app/build.gradle.kts` before publishing. An APK signed on another machine must be uninstalled first.
 
-Runs on Android 8.0 or newer with OpenGL ES 3.0 and an up-to-date Android System WebView.
+Runs on Android 8.0 or newer with OpenGL ES 3.0 and Android System WebView 83 or newer (Play keeps this up to date).
 
 ## Controls
 

@@ -90,7 +90,7 @@ let alarm = 0;
 function mode(m) {
   document.body.dataset.mode = m; paused = m === 'pause'; $('go').textContent = { attract: 'Start game', pause: 'Resume', over: 'Play again' }[m] || ''; $('reseed').textContent = m === 'pause' ? 'End game' : 'New galaxy';
   $('pitch').textContent = m === 'pause' ? 'Paused. The invaders will wait.' : m === 'over' ? `You scored ${game.score.toLocaleString('en-US')} and reached wave ${game.wave}.` : 'Hold the carrier deck. Smash invaders with the ball, burn them with the turrets, and bring down the mothership on every fourth wave.';
-  $('best').replaceChildren(...(m === 'pause' ? [] : best().slice(0, 3)).map((b, i) => { const li = document.createElement('li'), a = document.createElement('span'), c = document.createElement('b'); a.textContent = `${i + 1}. ${b.s.toLocaleString('en-US')}`; c.textContent = 'Wave ' + b.w; li.append(a, c); return li; })); fit();
+  $('best').textContent = ''; $('best').append(...(m === 'pause' ? [] : best().slice(0, 3)).map((b, i) => { const li = document.createElement('li'), a = document.createElement('span'), c = document.createElement('b'); a.textContent = `${i + 1}. ${b.s.toLocaleString('en-US')}`; c.textContent = 'Wave ' + b.w; li.append(a, c); return li; })); fit();
 }
 function startGame() { snd.start(); snd.suspend(false); if (paused) { mode('play'); return; } game.start(); mode('play'); $('view').focus({ preventScroll: true }); }
 function pause() { if (game?.mode === 'play' && !paused) { for (const s of [-1, 1]) game.flip(s, false); game.release(); mode('pause'); snd.roll(0); } }
@@ -100,10 +100,16 @@ $('reseed').onclick = () => { if (paused) { game.toAttract(); mode('attract'); }
 
 /* ---- input: touch, keys, gamepad, jolt ---- */
 const playing = () => game?.mode === 'play' && !paused, held = new Map(), cv = $('view');
-cv.addEventListener('pointerdown', e => { e.preventDefault(); if (!playing()) return; try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ } const s = e.clientX < innerWidth / 2 ? -1 : 1; held.set(e.pointerId, { s, y: e.clientY, x: e.clientX, t: e.timeStamp }); game.flip(s, true); });
+/* If a frame stalls, Chromium cancels touches whose finger is still down. The app knows how many fingers are really on the
+   glass, so a cancelled hold is kept ("lost") until its finger lifts. */
+const fingers = () => { try { return host?.fingers?.() ?? 0; } catch { return 0; } };
+const dropLost = side => { for (const [id, h] of held) if (h.lost && (!side || h.s === side)) { held.delete(id); if (![...held.values()].some(q => q.s === h.s)) game.flip(h.s, false); } };
+let fireLost = false; const checkLost = () => { if ((fireLost || [...held.values()].some(h => h.lost)) && !fingers()) { dropLost(0); if (fireLost) { fireLost = false; game.release(); } } };
+cv.addEventListener('pointerdown', e => { e.preventDefault(); if (!playing()) return; try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ } const s = e.clientX < innerWidth / 2 ? -1 : 1; for (const [id, h] of held) if (h.lost && h.s === s) held.delete(id); held.set(e.pointerId, { s, y: e.clientY, x: e.clientX, t: e.timeStamp }); game.flip(s, true); });
 cv.addEventListener('pointermove', e => { const h = held.get(e.pointerId); if (h && !h.n && h.y - e.clientY > 64 && e.timeStamp - h.t < 260) { h.n = true; game.nudge(Math.sign(e.clientX - h.x) * 0.5, 1); } });
-const lift = e => { const h = held.get(e.pointerId); if (!h) return; held.delete(e.pointerId); if (![...held.values()].some(q => q.s === h.s)) game.flip(h.s, false); }; cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift); addEventListener('contextmenu', e => e.preventDefault());
-$('fire').addEventListener('pointerdown', e => { e.preventDefault(); if (playing()) game.press(); }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) $('fire').addEventListener(k, () => game?.release());
+const lift = e => { const h = held.get(e.pointerId); if (!h) return dropLost(e.clientX < innerWidth / 2 ? -1 : 1); held.delete(e.pointerId); if (![...held.values()].some(q => q.s === h.s)) game.flip(h.s, false); }; cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', e => { const h = held.get(e.pointerId); if (h && fingers()) h.lost = true; else lift(e); }); addEventListener('contextmenu', e => e.preventDefault());
+$('fire').addEventListener('pointerdown', e => { e.preventDefault(); fireLost = false; if (playing()) game.press(); }); $('fire').addEventListener('pointerup', () => { fireLost = false; game?.release(); });
+$('fire').addEventListener('pointercancel', () => { if (fingers()) fireLost = true; else game?.release(); }); $('fire').addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') game?.release(); });
 const KEYS = { ArrowLeft: 'L', KeyA: 'L', KeyZ: 'L', ArrowRight: 'R', KeyD: 'R', Slash: 'R', Space: 'F', ArrowDown: 'F', KeyS: 'F' };
 addEventListener('keydown', e => { const k = KEYS[e.code]; if (k && playing()) { e.preventDefault(); if (e.repeat) return; k === 'F' ? game.press() : game.flip(k === 'L' ? -1 : 1, true); return; } if (e.repeat || !game) return; if ((e.code === 'Space' || e.code === 'Enter') && !playing() && e.target.tagName !== 'BUTTON') { e.preventDefault(); startGame(); } else if (e.code === 'KeyQ') game.nudge(1, 0.4); else if (e.code === 'KeyE') game.nudge(-1, 0.4); else if (e.code === 'KeyW' || e.code === 'ArrowUp') game.nudge(0, 1); else if (e.code === 'KeyC') $('cam').click(); else if (e.code === 'KeyM') $('mute').click(); else if (e.code === 'KeyP' || e.code === 'Escape') paused ? startGame() : pause(); });
 addEventListener('keyup', e => { const k = KEYS[e.code]; if (k && game && game.mode === 'play') k === 'F' ? game.release() : game.flip(k === 'L' ? -1 : 1, false); });
@@ -125,7 +131,7 @@ function govern(raw) { ms = lerp(ms, raw, 0.08); if (lock || settle-- > 0 || raw
 function draw(dt, a) { syncTable(view, game, a, dt, time, show); moveCamera(dt, time); syncFx(game, a, dt, time); dmd.draw(game, view.sprites, dt, time); hud(); renderer.info.reset(); composer.render(dt); }
 function advance(dt) { let sc = 1; if (game.slow > 0) { game.slow -= dt; sc = 0.3; } acc += dt * sc; let n = 0; while (acc >= TICK && n++ < 14) { game.tick(TICK); acc -= TICK; } if (n >= 14) acc = 0; time += dt * sc; show = Math.max(0, show - dt); alarm = Math.max(0, alarm - dt); }
 function frame(now) {
-  requestAnimationFrame(frame); const raw = now - last, dt = clamp(raw / 1000, 0.001, 0.1); last = now; if (frozen) return; pads(); if (!paused) advance(dt); govern(raw); let v = 0; for (const b of game.world.balls) if (b.mode !== 'held' && !b.lane) v = Math.max(v, Math.hypot(b.vx, b.vy)); snd.roll(paused || !REAL() ? 0 : v); snd.mode = !REAL() || game.mode === 'over' ? 0 : game.boss ? 3 : game.multiball ? 2 : 1; draw(paused ? 0.0001 : dt, acc / TICK);
+  requestAnimationFrame(frame); const raw = Math.max(0, now - last), dt = clamp(raw / 1000, 0.001, 0.1); last = now; if (frozen) return; pads(); checkLost(); if (!paused) advance(dt); govern(raw); let v = 0; for (const b of game.world.balls) if (b.mode !== 'held' && !b.lane) v = Math.max(v, Math.hypot(b.vx, b.vy)); snd.roll(paused || !REAL() ? 0 : v); snd.mode = !REAL() || game.mode === 'over' ? 0 : game.boss ? 3 : game.multiball ? 2 : 1; draw(paused ? 0.0001 : dt, acc / TICK);
 }
 
 /** Hooks for the Android shell and for the automated checks. */

@@ -9,6 +9,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -41,6 +42,9 @@ class MainActivity : ComponentActivity() {
     private var crashes = 0
     private var lastCrash = 0L
 
+    /** Fingers on the glass. Written on the main thread, read by the page. */
+    @Volatile private var fingersDown = 0
+
     private val vibrator: Vibrator? by lazy {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             getSystemService(VibratorManager::class.java)?.defaultVibrator
@@ -72,7 +76,7 @@ class MainActivity : ComponentActivity() {
         })
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
+    @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
     private fun createWebView(load: Boolean = true) {
         pageReady = false
         val loader = WebViewAssetLoader.Builder()
@@ -88,6 +92,14 @@ class MainActivity : ComponentActivity() {
             isHorizontalScrollBarEnabled = false
             isHapticFeedbackEnabled = false
             setOnLongClickListener { true }
+            setOnTouchListener { _, e ->
+                fingersDown = when (e.actionMasked) {
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> 0
+                    MotionEvent.ACTION_POINTER_UP -> e.pointerCount - 1
+                    else -> e.pointerCount
+                }
+                false
+            }
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true               // best scores
             settings.mediaPlaybackRequiresUserGesture = false
@@ -189,6 +201,9 @@ class MainActivity : ComponentActivity() {
             val strength = if (v.hasAmplitudeControl()) amplitude.coerceIn(1, 255) else VibrationEffect.DEFAULT_AMPLITUDE
             v.vibrate(VibrationEffect.createOneShot(ms.coerceIn(1, 600).toLong(), strength))
         }
+
+        @JavascriptInterface
+        fun fingers(): Int = fingersDown
 
         @JavascriptInterface
         fun ready() = runOnUiThread {

@@ -3,7 +3,8 @@ import { CONFIG, makeRng, lerp } from './core.js';
 const { mergeGeometries } = THREE;
 
 /** Phones and tablets get lighter materials, smaller shadows and a lower resolution cap. */
-const TOUCH = matchMedia('(pointer: coarse)').matches || /[?&]touch/.test(location.search), LITE = TOUCH;
+// A phone with a mouse or stylus attached can report a fine pointer, so the Android app always counts as touch.
+const TOUCH = !!window.AndroidHost || matchMedia('(pointer: coarse)').matches || /[?&]touch/.test(location.search), LITE = TOUCH;
 const $ = id => document.getElementById(id);
 const boot = async msg => { $('bootMsg').textContent = msg; await new Promise(r => setTimeout(r, 16)); };
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -16,6 +17,11 @@ const hdr = (hex, k) => new THREE.Color(hex).multiplyScalar(k);
    7. RENDERER, SPACE AND LIGHT
    Table coordinates (x, y, height) map to world (x, height, -y).
    ========================================================================== */
+// WebViews before Chrome 99 have no roundRect.
+if (!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2); this.moveTo(x + r, y);
+  this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath();
+};
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = CONFIG.light.exposure;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.info.autoReset = false;
