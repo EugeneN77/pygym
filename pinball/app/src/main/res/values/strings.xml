@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Tilt Vector</string>
+    <string name="webview_failed">The 3D graphics keep stopping on this device.\n\nUpdating Android System WebView in the Play Store usually fixes it. Tap to try again.</string>
 </resources>

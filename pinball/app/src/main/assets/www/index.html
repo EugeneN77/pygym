@@ -102,6 +102,17 @@ body:not([data-mode=play]) #fire{display:none}#fire:active{background:#f65c31;bo
 </div></section>
 <button id="fire" aria-label="Launch or fire">Fire</button>
 <div id="boot"><h2>Tilt Vector</h2><p id="bootMsg">Fuelling the carrier</p></div>
+<script>
+/* Runs even where the game's modules cannot, so an outdated WebView gets advice instead of an endless loading screen. */
+(function () {
+  var stuck = function () {
+    var b = document.getElementById('boot');
+    if (!/done/.test(b.className)) document.getElementById('bootMsg').textContent = 'The game could not start its 3D graphics. Updating Android System WebView and Chrome in the Play Store usually fixes it.';
+  };
+  window.addEventListener('error', stuck, true);
+  window.bootFailed = stuck;
+})();
+</script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

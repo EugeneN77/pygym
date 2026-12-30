@@ -4,10 +4,13 @@ import android.annotation.SuppressLint
 import android.content.pm.ApplicationInfo
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
@@ -15,6 +18,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.core.view.ViewCompat
@@ -34,6 +38,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
     private var insetsScript = ""
     private var pageReady = false
+    private var crashes = 0
+    private var lastCrash = 0L
 
     private val vibrator: Vibrator? by lazy {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -67,7 +73,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private fun createWebView() {
+    private fun createWebView(load: Boolean = true) {
         pageReady = false
         val loader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
@@ -98,10 +104,17 @@ class MainActivity : ComponentActivity() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
                     request.url.host != WebViewAssetLoader.DEFAULT_DOMAIN
 
-                /** If the system reclaims the renderer, start a fresh one instead of crashing. */
+                /** If the renderer dies, start a fresh one, unless it keeps crashing. */
                 override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                    val now = SystemClock.elapsedRealtime()
+                    if (detail.didCrash()) {
+                        crashes = if (now - lastCrash < CRASH_WINDOW_MS) crashes + 1 else 1
+                        lastCrash = now
+                    }
+                    (view.parent as? ViewGroup)?.removeView(view)
                     view.destroy()
-                    createWebView()
+                    createWebView(load = crashes < MAX_CRASHES)
+                    if (crashes >= MAX_CRASHES) showFailure()
                     return true
                 }
             }
@@ -117,8 +130,26 @@ class MainActivity : ComponentActivity() {
             if (pageReady) web.evaluateJavascript(insetsScript, null)
             insets
         }
-        web.loadUrl("https://${WebViewAssetLoader.DEFAULT_DOMAIN}/assets/www/index.html")
+        if (load) web.loadUrl("https://${WebViewAssetLoader.DEFAULT_DOMAIN}/assets/www/index.html")
         web.requestFocus()
+    }
+
+    /** Shown when this device's WebView cannot run the game at all. */
+    private fun showFailure() {
+        setContentView(TextView(this).apply {
+            setText(R.string.webview_failed)
+            setTextColor(getColor(R.color.cream))
+            setBackgroundColor(getColor(R.color.deck_night))
+            textSize = 18f
+            gravity = Gravity.CENTER
+            val pad = (32 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad, pad, pad)
+            setOnClickListener {
+                crashes = 0
+                web.destroy()
+                createWebView()
+            }
+        })
     }
 
     private fun hideSystemBars() {
@@ -164,5 +195,10 @@ class MainActivity : ComponentActivity() {
             pageReady = true
             if (insetsScript.isNotEmpty()) web.evaluateJavascript(insetsScript, null)
         }
+    }
+
+    private companion object {
+        const val MAX_CRASHES = 3
+        const val CRASH_WINDOW_MS = 120_000L
     }
 }

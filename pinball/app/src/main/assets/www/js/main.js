@@ -138,9 +138,13 @@ window.TV = {
   freeze(v) { frozen = v; }, step(sec, shots = 1) { for (let i = 0; i < Math.round(sec * 60); i++) { advance(1 / 60); syncTable(view, game, 1, 1 / 60, time, show); moveCamera(1 / 60, time); syncFx(game, 1, 1 / 60, time); dmd.draw(game, view.sprites, 1 / 60, time); } for (let i = 0; i < shots; i++) draw(1 / 60, 1); }, shot(n) { cam.shot = n || null; camera.up.set(0, 1, 0); if (n) camera.clearViewOffset(); else fit(); if (n) { camera.fov = 42; camera.updateProjectionMatrix(); } },
   stats() { const i = renderer.info; return { calls: i.render.calls, triangles: i.render.triangles, geometries: i.memory.geometries, textures: i.memory.textures, pixelRatio: +pr.toFixed(2), ms: +ms.toFixed(1) }; },
 };
+// If the system takes the GPU context away, the baked textures go with it. Start again from the menu once it is back.
+renderer.domElement.addEventListener('webglcontextlost', () => pause());
+renderer.domElement.addEventListener('webglcontextrestored', () => location.reload());
+
 (async () => {
   try {
     await boot('Fuelling the carrier'); await Promise.race([Promise.all(['100px Michroma', '500 20px "Barlow Semi Condensed"', '700 20px "Barlow Semi Condensed"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 3500))]);
     game = new Game(seed); game.on(onEvent); view = { bump: [0, 0, 0] }; size(); await build(); mode('attract'); draw(0.016, 1); $('boot').classList.add('done'); last = performance.now(); requestAnimationFrame(frame); window.TV.ready = true; host?.ready?.();
-  } catch (e) { console.error(e); $('bootMsg').textContent = 'This device could not start WebGL 2, which the game needs. Updating Android System WebView or Chrome usually fixes it.'; window.TV.error = String(e.stack || e); }
+  } catch (e) { console.error(e); window.bootFailed(); window.TV.error = String(e.stack || e); }
 })();
