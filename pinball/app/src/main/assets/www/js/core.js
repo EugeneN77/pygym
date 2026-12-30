@@ -29,7 +29,7 @@ const CONFIG = {
   hostiles: { baseCount: 8, perWave: 1.6, maxCount: 21, march: 0.5, marchPerWave: 0.07, fireEvery: 3.4, fireFaster: 0.86, boltSpeed: 6.2 },
   boss: { hp: 34, hpPerLevel: 14, radius: 1.15, fireEvery: 3.1, shield: 14 },
   camera: { fov: 34, fovPortrait: 27, pitchLandscape: 50, pitchPortrait: 64, follow: 0.05, shake: 1 },
-  light: { exposure: 1.02, sun: 3.4, ambient: 0.55, env: 0.75, bloom: 0.5, bloomThreshold: 1.0 },
+  light: { bloomThreshold: 1.0 },   // everything else about light belongs to the theme, in themes.js
   quality: { maxPixelRatio: 2, maxPixelRatioLite: 1.75, minPixelRatio: 0.6, targetMs: 17.5, shadows: 2048, shadowsLite: 1024 },
   audio: { master: 0.7, music: 0.32, fx: 0.9, bpm: 116 },
 };

@@ -1,14 +1,19 @@
 /* ============================================================================
    Tilt Vector. Pinball on the deck of a carrier under attack.
      core.js   config, layout, physics, rules (no rendering, runs in Node)
-     gfx.js    renderer, space, procedural textures, geometry helpers
+     themes.js palette, materials and lights of each table
+     art.js    painted artwork: playfield, plastics, backglass, posters
+     toys.js   corner toys and turrets
+     gfx.js    renderer, space, hull textures, geometry helpers
      table.js  the table, ship, hostiles and lamps
      fx.js     particles, bolts, balls, pop-ups
      ui.js     dot-matrix display and synthesised sound
      main.js   post-processing, camera, input, loop, Android bridge
    ========================================================================== */
 import { CONFIG, Game, clamp, lerp } from './core.js';
-import { THREE, TOUCH, LITE, $, boot, CALM, HOSTILE, renderer, scene, camera, root, V, buildSpace, planet } from './gfx.js';
+import { THREE, TOUCH, LITE, $, boot, CALM, look, applyTheme, HOSTILE, renderer, scene, camera, root, V, buildSpace, planet } from './gfx.js';
+import { THEMES, THEME_IDS } from './themes.js';
+import { pick, paintPoster } from './art.js';
 import { buildTable, syncTable } from './table.js';
 import { fx, pop, syncFx, ballMat } from './fx.js';
 import { Dmd, Sound, best, saveBest } from './ui.js';
@@ -16,11 +21,13 @@ import { Dmd, Sound, best, saveBest } from './ui.js';
 const host = window.AndroidHost || null;                       // present only inside the Android app
 const buzz = (ms, amp = 120) => { try { host ? host.haptic(ms, amp) : TOUCH && navigator.vibrate?.(ms); } catch { /* optional */ } };
 const wanted = /[?&]seed=(\d+)/.exec(location.search); let seed = wanted ? +wanted[1] : CONFIG.seed;
+const kept = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };   // storage can be blocked
+let theme = [(/[?&]theme=(\w+)/.exec(location.search) || [])[1], kept('tilt-vector-theme'), THEME_IDS[0]].find(k => THEMES[k]);
 if (TOUCH) document.body.dataset.touch = '';
 
 /* ---- post-processing ---- */
 const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: LITE ? 2 : 4 }), composer = new THREE.EffectComposer(renderer, target); composer.addPass(new THREE.RenderPass(scene, camera));
-const bloom = new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), CONFIG.light.bloom, 0.55, CONFIG.light.bloomThreshold); composer.addPass(bloom); composer.addPass(new THREE.OutputPass());
+const bloom = new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.55, CONFIG.light.bloomThreshold); composer.addPass(bloom); composer.addPass(new THREE.OutputPass());
 
 /* ---- camera: fit the table into whatever space the panels leave. On touch the fire button sits below the table, never over the flippers ---- */
 const cam = { mode: 'table', d: 40, dir: new THREE.Vector3(), look: new THREE.Vector3(), pos: new THREE.Vector3(), at: new THREE.Vector3(), region: null, shot: null, off: [0, 0] };
@@ -47,10 +54,18 @@ const tmpA = new THREE.Vector3();
 let view = null, game = null, paused = false, time = 0, show = 0, frozen = false; const dmd = new Dmd($('dmd')), snd = new Sound();
 const pmrem = new THREE.PMREMGenerator(renderer);
 /** One reflection probe from mid-table. It gives the chrome ball the real mural, ramps and lamps to reflect. */
-function probe() { const rt = new THREE.WebGLCubeRenderTarget(LITE ? 128 : 256, { type: THREE.HalfFloatType }), c = new THREE.CubeCamera(0.1, 400, rt); c.position.set(0, 1.5, 2.5); c.update(renderer, scene); ballMat.envMap?.dispose(); ballMat.envMap = pmrem.fromCubemap(rt.texture).texture; ballMat.needsUpdate = true; rt.dispose(); }
+function probe() { const rt = new THREE.WebGLCubeRenderTarget(LITE ? 128 : 256, { type: THREE.HalfFloatType }), c = new THREE.CubeCamera(0.1, 400, rt); c.position.set(0, 1.5, 2.5); c.update(renderer, scene); probe.rt?.dispose(); probe.rt = pmrem.fromCubemap(rt.texture); ballMat.envMap = probe.rt.texture; ballMat.needsUpdate = true; rt.texture.dispose(); rt.dispose(); }
 async function build() {
-  await boot('Charting galaxy ' + seed); buildSpace(seed); await boot('Painting the deck'); if (view?.dispose) { root.remove(view.group); view.dispose(); } view = buildTable(game); root.add(view.group); syncTable(view, game, 1, 0.016, time, 0); await boot('Polishing the ball'); renderer.info.reset(); probe();
+  await boot('Setting up ' + THEMES[theme].name); applyTheme(theme); skin(); buildSpace(seed); await boot('Painting the deck'); if (view?.dispose) { root.remove(view.group); view.dispose(); } view = buildTable(game); root.add(view.group); syncTable(view, game, 1, 0.016, time, 0); await boot('Polishing the ball'); renderer.info.reset(); probe();
 }
+
+/** Dress the panels to match the table. */
+function skin() {
+  const { T } = look, s = document.documentElement.style; for (const k in T.ui) s.setProperty('--' + k.replace(/[A-Z]/g, c => '-' + c.toLowerCase()), T.ui[k]); s.setProperty('--face', `"${T.font}"`); bloom.strength = T.light.bloom; dmd.tint = T.dmd;
+  for (const e of $('tables').children) e.setAttribute('aria-pressed', e.dataset.id === theme);
+}
+for (const id of THEME_IDS) { const e = document.createElement('button'), n = document.createElement('span'); e.dataset.id = id; n.textContent = THEMES[id].name; e.append(paintPoster(id, THEMES[id]), n); e.onclick = () => choose(id); $('tables').append(e); }
+async function choose(id) { if (id === theme || frozen) return; theme = id; kept('tilt-vector-theme', id); await reload(); }
 
 /* ---- events: every rule event fans out to display, light, sound and haptics here ---- */
 const REAL = () => game.mode === 'play' || game.mode === 'over';
@@ -59,7 +74,7 @@ function onEvent(k, d) {
   switch (k) {
     case 'score': if (d.label || d.points >= 1000) if (d.x !== undefined) pop(d.x, d.y, (d.label ? d.label + ' ' : '') + d.points.toLocaleString('en-US'), d.points >= 5000); break;
     case 'flipUp': if (d.live) B(9, 70); break;
-    case 'bumper': view.bump[d.i] = 1; fx.ring(d.x, d.y, 0.5, '#ffb040', 1.3, 0.28); fx.burst(d.x, d.y, 0.5, '#ffc870', 7, 6); fx.flash(d.x, d.y, 1.1, '#ffb040', 16); fx.shake(0.08); B(14, 150); break;
+    case 'bumper': view.bump[d.i] = 1; { const c = pick(look.T.mat.body, d.i); fx.ring(d.x, d.y, 0.5, c, 1.3, 0.28); fx.burst(d.x, d.y, 0.5, c, 7, 6); fx.flash(d.x, d.y, 1.1, c, 16); } fx.shake(0.08); B(14, 150); break;
     case 'sling': fx.burst(d.x, d.y, 0.3, '#fff0c8', 6, 7); fx.flash(d.x, d.y, 0.8, '#ffd9a0', 10); B(11, 120); break;
     case 'flipHit': if (d.v > 14) fx.burst(d.x, d.y, 0.2, '#ffe3b0', 4, 5, 40); break; case 'wall': if (d.v > 13) fx.burst(d.x, d.y, 0.3, '#ffe9c8', 4, 4, 38); break;
     case 'drop': fx.burst(d.x, d.y, 0.4, '#ffb52e', 12, 6); fx.chunks(d.x, d.y, 0.3, '#f4b63a', 5, 3); fx.flash(d.x, d.y, 1, '#ffb52e', 18); fx.shake(0.12); B(18, 180); break;
@@ -73,12 +88,12 @@ function onEvent(k, d) {
     case 'lane': fx.ring(d.x, d.y, 0.1, '#ffd27a', 0.8, 0.3); break; case 'skill': dmd.show('Skill shot', '7,500', 2, { pri: 2, blink: true, frame: true }); show = 1; B(40, 200); break; case 'mult': dmd.show('Bonus x' + d.m, 'Lanes complete', 1.7, { pri: 1 }); show = 0.6; break;
     case 'kickback': dmd.show('Kickback', '', 1.2); break; case 'kickFire': fx.burst(d.x, d.y, 0.3, '#7ff2f2', 22, 8); fx.flash(d.x, d.y, 1, '#7ff2f2', 30); fx.shake(0.2); B(40, 220); break;
     case 'launch': fx.burst(5.58, -9.3, 0.3, '#ffcf7a', 10, 5); fx.shake(0.1); B(25, 180); break; case 'nudge': fx.shake(0.5); if (d.tilt > CONFIG.rules.tiltLimit - 1.1) dmd.show('Careful', 'Close to tilt', 1, { pri: 1 }); B(30, 160); break; case 'tilt': dmd.show('Tilt', 'Flippers dead', 2.5, { pri: 4, blink: true }); B(300, 255); break;
-    case 'kill': fx.boom(d.x, d.y, d.h + 0.1, HOSTILE[d.type], d.type === 'tank' ? 1.7 : 1); if (d.by === 'ball') { fx.shake(0.13); B(16, 160); } break; case 'hurt': fx.burst(d.x, d.y, 0.7, '#ff9ac6', 6, 5); if (d.boss && d.by === 'ball') { fx.shake(0.25); fx.flash(d.x, d.y, 1.4, '#ff3c98', 26); B(24, 200); } break; case 'spark': fx.burst(d.x, d.y, 0.6, '#ffd36a', 4, 4, 40); break;
-    case 'laser': view.turrets.forEach(h => h.userData.k = 1); break; case 'deflect': fx.burst(d.x, d.y, 0.4, '#ff3c98', 10, 6); pop(d.x, d.y, 'Blocked', false); break; case 'foeFire': fx.burst(d.x, d.y, 0.4, '#ff3c98', 4, 3, 45); break;
-    case 'shieldHit': fx.ring(d.x, -8.6, 0.2, '#ff3c98', 1.6, 0.4, 2); fx.burst(d.x, -8.4, 0.3, '#ff3c98', 14, 6); fx.flash(d.x, -8.2, 1, '#ff3c98', 24); fx.shake(0.22); alarm = 0.25; B(35, 200); break; case 'stun': dmd.show('Power down', 'Shield rebooting', 1.6, { pri: 4, blink: true }); alarm = CONFIG.rules.stunTime; fx.shake(0.6); B(250, 255); break; case 'reboot': fx.ring(0, -8.2, 0.2, '#7fe0e6', 5, 0.6, 2); dmd.show('Power on', '', 0.9, { pri: 4 }); break; case 'breach': fx.boom(d.x, d.y, 0.5, '#ff2b52', 1.4); dmd.show('Hull breach', '', 1.1); break;
+    case 'kill': fx.boom(d.x, d.y, d.h + 0.1, HOSTILE[d.type], d.type === 'tank' ? 1.7 : 1); if (d.by === 'ball') { fx.shake(0.13); B(16, 160); } break; case 'hurt': fx.burst(d.x, d.y, 0.7, HOSTILE.gunner, 6, 5); if (d.boss && d.by === 'ball') { fx.shake(0.25); fx.flash(d.x, d.y, 1.4, HOSTILE.base, 26); B(24, 200); } break; case 'spark': fx.burst(d.x, d.y, 0.6, '#ffd36a', 4, 4, 40); break;
+    case 'laser': view.turrets.forEach(h => h.userData.k = 1); break; case 'deflect': fx.burst(d.x, d.y, 0.4, HOSTILE.base, 10, 6); pop(d.x, d.y, 'Blocked', false); break; case 'foeFire': fx.burst(d.x, d.y, 0.4, HOSTILE.base, 4, 3, 45); break;
+    case 'shieldHit': fx.ring(d.x, -8.6, 0.2, HOSTILE.base, 1.6, 0.4, 2); fx.burst(d.x, -8.4, 0.3, HOSTILE.base, 14, 6); fx.flash(d.x, -8.2, 1, HOSTILE.base, 24); fx.shake(0.22); alarm = 0.25; B(35, 200); break; case 'stun': dmd.show('Power down', 'Shield rebooting', 1.6, { pri: 4, blink: true }); alarm = CONFIG.rules.stunTime; fx.shake(0.6); B(250, 255); break; case 'reboot': fx.ring(0, -8.2, 0.2, '#7fe0e6', 5, 0.6, 2); dmd.show('Power on', '', 0.9, { pri: 4 }); break; case 'breach': fx.boom(d.x, d.y, 0.5, '#ff2b52', 1.4); dmd.show('Hull breach', '', 1.1); break;
     case 'wave': dmd.show('Wave ' + d.n, d.count + ' hostiles', 2.2, { pri: 1 }); break; case 'waveClear': dmd.show('Wave ' + d.n + ' clear', d.points.toLocaleString('en-US'), 2.2, { pri: 2 }); show = 1.2; break;
-    case 'boss': dmd.show('Mothership', 'Break its shield', 3.2, { pri: 3, blink: true, frame: true }); alarm = 1.2; fx.shake(0.5); B(200, 200); break; case 'shielded': view.boss.shield.material.uniforms.hit.value = 1; fx.burst(d.x, d.y, 0.6, '#ff9ac6', 5, 5); break; case 'shieldDown': dmd.show('Shield down', 'Hit the core', 2.2, { pri: 3 }); fx.ring(d.x, d.y, 0.4, '#ff3c98', 4, 0.7, 2.4); fx.burst(d.x, d.y, 0.8, '#ff9ac6', 50, 9); fx.shake(0.5); B(120, 220); break;
-    case 'bossDown': for (let i = 0; i < 7; i++) setTimeout(() => fx.boom(d.x + (Math.random() - 0.5) * 2, d.y + (Math.random() - 0.5) * 1.6, 0.6, i % 2 ? '#ff3c98' : '#ffb35a', 2.4), i * 130); fx.ring(d.x, d.y, 0.3, '#fff1cf', 9, 1.1, 3); fx.shake(1.1); show = 3; dmd.show('Mothership down', d.points.toLocaleString('en-US'), 3.6, { pri: 5, blink: true, frame: true }); B(400, 255); break;
+    case 'boss': dmd.show('Mothership', 'Break its shield', 3.2, { pri: 3, blink: true, frame: true }); alarm = 1.2; fx.shake(0.5); B(200, 200); break; case 'shielded': view.boss.shield.material.uniforms.hit.value = 1; fx.burst(d.x, d.y, 0.6, HOSTILE.gunner, 5, 5); break; case 'shieldDown': dmd.show('Shield down', 'Hit the core', 2.2, { pri: 3 }); fx.ring(d.x, d.y, 0.4, HOSTILE.base, 4, 0.7, 2.4); fx.burst(d.x, d.y, 0.8, HOSTILE.gunner, 50, 9); fx.shake(0.5); B(120, 220); break;
+    case 'bossDown': for (let i = 0; i < 7; i++) setTimeout(() => fx.boom(d.x + (Math.random() - 0.5) * 2, d.y + (Math.random() - 0.5) * 1.6, 0.6, i % 2 ? HOSTILE.base : '#ffb35a', 2.4), i * 130); fx.ring(d.x, d.y, 0.3, '#fff1cf', 9, 1.1, 3); fx.shake(1.1); show = 3; dmd.show('Mothership down', d.points.toLocaleString('en-US'), 3.6, { pri: 5, blink: true, frame: true }); B(400, 255); break;
     case 'saved': dmd.show('Ball saved', 'Relaunching', 1.6, { pri: 2 }); break; case 'extra': dmd.show('Extra ball', 'Same pilot flies again', 2, { pri: 3, blink: true }); break; case 'drain': if (d.last) { fx.shake(0.15); B(80, 140); } break;
     case 'bonus': dmd.show(d.tilted ? 'No bonus' : d.total.toLocaleString('en-US'), d.tilted ? 'Tilted' : `Bonus ${d.base.toLocaleString('en-US')} x${d.mult}`, 2.6, { pri: 4 }); break; case 'nextBall': dmd.show('Ball ' + d.ball, 'Hold to launch', 2, { pri: 1 }); break; case 'start': dmd.now = null; dmd.shown = 0; dmd.show('Launch', 'Hold and release', 2.4, { pri: 1 }); break;
     case 'over': { const rec = saveBest(d.score, d.wave); dmd.show(rec ? 'New best' : 'Game over', d.score.toLocaleString('en-US'), 9, { pri: 6, blink: rec, frame: rec }); mode('over'); break; }
@@ -89,12 +104,13 @@ let alarm = 0;
 /* ---- screens ---- */
 function mode(m) {
   document.body.dataset.mode = m; paused = m === 'pause'; $('go').textContent = { attract: 'Start game', pause: 'Resume', over: 'Play again' }[m] || ''; $('reseed').textContent = m === 'pause' ? 'End game' : 'New galaxy';
-  $('pitch').textContent = m === 'pause' ? 'Paused. The invaders will wait.' : m === 'over' ? `You scored ${game.score.toLocaleString('en-US')} and reached wave ${game.wave}.` : 'Hold the carrier deck. Smash invaders with the ball, burn them with the turrets, and bring down the mothership on every fourth wave.';
+  $('pitch').textContent = m === 'pause' ? 'Paused. The invaders will wait.' : m === 'over' ? `You scored ${game.score.toLocaleString('en-US')} and reached wave ${game.wave}.` : 'Smash invaders with the ball and bring down the mothership on every fourth wave.';
   $('best').textContent = ''; $('best').append(...(m === 'pause' ? [] : best().slice(0, 3)).map((b, i) => { const li = document.createElement('li'), a = document.createElement('span'), c = document.createElement('b'); a.textContent = `${i + 1}. ${b.s.toLocaleString('en-US')}`; c.textContent = 'Wave ' + b.w; li.append(a, c); return li; })); fit();
 }
 function startGame() { snd.start(); snd.suspend(false); if (paused) { mode('play'); return; } game.start(); mode('play'); $('view').focus({ preventScroll: true }); }
 function pause() { if (game?.mode === 'play' && !paused) { for (const s of [-1, 1]) game.flip(s, false); game.release(); mode('pause'); snd.roll(0); } }
-async function reseed(n) { seed = n ?? 1 + Math.floor(Math.random() * 99998); $('boot').classList.remove('done'); frozen = true; await boot('Charting galaxy ' + seed); game.setSeed(seed); game.toAttract(); await build(); mode('attract'); frozen = false; $('boot').classList.add('done'); }
+async function reload() { $('boot').classList.remove('done'); frozen = true; await boot('Setting up ' + THEMES[theme].name); game.setSeed(seed); game.toAttract(); await build(); mode('attract'); frozen = false; $('boot').classList.add('done'); }
+function reseed(n) { seed = n ?? 1 + Math.floor(Math.random() * 99998); return reload(); }
 $('go').onclick = startGame; $('hold').onclick = pause; $('mute').onclick = () => { snd.start(); $('mute').textContent = snd.toggle() ? 'Sound on' : 'Sound off'; }; $('cam').onclick = () => { cam.mode = cam.mode === 'table' ? 'chase' : 'table'; $('cam').textContent = cam.mode === 'table' ? 'Table view' : 'Chase view'; };
 $('reseed').onclick = () => { if (paused) { game.toAttract(); mode('attract'); } else reseed(); };
 
@@ -136,7 +152,7 @@ function frame(now) {
 
 /** Hooks for the Android shell and for the automated checks. */
 window.TV = {
-  get game() { return game; }, get view() { return view; }, __cam: camera, cam, fx, CONFIG, renderer, reseed, mode, startGame, best,
+  get game() { return game; }, get view() { return view; }, __cam: camera, cam, fx, CONFIG, renderer, reseed, choose, get theme() { return theme; }, mode, startGame, best,
   pause() { pause(); snd.suspend(true); }, resume() { if (!document.hidden) snd.suspend(false); },
   /** Android back: pause a running game, leave a paused or finished one, and report false when the app should close. */
   back() { if (playing()) { pause(); return true; } if (paused || game?.mode === 'over') { game.toAttract(); mode('attract'); return true; } return false; },
@@ -150,7 +166,7 @@ renderer.domElement.addEventListener('webglcontextrestored', () => location.relo
 
 (async () => {
   try {
-    await boot('Fuelling the carrier'); await Promise.race([Promise.all(['100px Michroma', '500 20px "Barlow Semi Condensed"', '700 20px "Barlow Semi Condensed"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 3500))]);
+    await boot('Fuelling the carrier'); await Promise.race([Promise.all(['100px Michroma', '100px Bungee', '100px "Titan One"', '500 20px "Barlow Semi Condensed"', '700 20px "Barlow Semi Condensed"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 3500))]);
     game = new Game(seed); game.on(onEvent); view = { bump: [0, 0, 0] }; size(); await build(); mode('attract'); draw(0.016, 1); $('boot').classList.add('done'); last = performance.now(); requestAnimationFrame(frame); window.TV.ready = true; host?.ready?.();
   } catch (e) { console.error(e); window.bootFailed(); window.TV.error = String(e.stack || e); }
 })();

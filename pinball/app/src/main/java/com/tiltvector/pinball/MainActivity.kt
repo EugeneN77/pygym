@@ -150,7 +150,7 @@ class MainActivity : ComponentActivity() {
     private fun showFailure() {
         setContentView(TextView(this).apply {
             setText(R.string.webview_failed)
-            setTextColor(getColor(R.color.cream))
+            setTextColor(getColor(R.color.starlight))
             setBackgroundColor(getColor(R.color.deck_night))
             textSize = 18f
             gravity = Gravity.CENTER

@@ -17,6 +17,16 @@ Release builds are signed with your machine's debug key so they can be sideloade
 
 Runs on Android 8.0 or newer with OpenGL ES 3.0 and Android System WebView 83 or newer (Play keeps this up to date).
 
+## Tables
+
+Pick one in the menu. The choice is saved. All three share the same layout, physics and rules.
+
+| Table | Look |
+|---|---|
+| Night Launch | Blue and orange neon, a rocket lifting off over a planet |
+| Comet Comic | Halftone comic-book colours, a shuttle bursting out of the page |
+| Critter Quest | Bright colour-coded lanes with a crew of cartoon aliens |
+
 ## Controls
 
 | Action | Touch | Keyboard | Gamepad |
@@ -38,9 +48,9 @@ Runs on Android 8.0 or newer with OpenGL ES 3.0 and Android System WebView 83 or
 
 ## Tuning
 
-Everything lives in `CONFIG` at the top of `app/src/main/assets/www/js/core.js`: gravity, flipper speed, plunger range, wave size, fire rates, lighting, camera and quality limits.
+Everything lives in `CONFIG` at the top of `app/src/main/assets/www/js/core.js`: gravity, flipper speed, plunger range, wave size, fire rates, camera and quality limits. Colours, materials, lighting and menu colours of each table are in `js/themes.js`; add an entry there and a painter in `js/art.js` to make a new table.
 
-`CONFIG.seed` drives the galaxy, table mural, hull, bumper cluster, invader sprites and wave shapes. **New galaxy** in the menu rolls a new one.
+`CONFIG.seed` drives the galaxy, the stars painted on the table, hull, bumper cluster, invader sprites and wave shapes. **New galaxy** in the menu rolls a new one.
 
 ## Code
 
@@ -48,7 +58,10 @@ Everything lives in `CONFIG` at the top of `app/src/main/assets/www/js/core.js`:
 |---|---|
 | `java/.../MainActivity.kt` | WebView host, full screen, haptics, cutouts, Back, pausing |
 | `assets/www/js/core.js` | Config, layout, physics, rules. No rendering, so it runs in Node |
-| `assets/www/js/gfx.js` | Renderer, space, procedural textures, geometry helpers |
+| `assets/www/js/themes.js` | The three tables: palette, materials, lights, menu colours |
+| `assets/www/js/art.js` | Painted artwork: playfield, inserts, plastics, backglass, posters |
+| `assets/www/js/toys.js` | Corner toys and turrets of each table |
+| `assets/www/js/gfx.js` | Renderer, space, hull textures, geometry helpers |
 | `assets/www/js/table.js` | Table, ship, invaders, lamps |
 | `assets/www/js/fx.js` | Particles, bolts, balls, pop-ups |
 | `assets/www/js/ui.js` | Dot-matrix display and synthesised sound |
@@ -68,8 +81,8 @@ They cover ten simulated minutes of autopilot with no lost balls, identical repl
 
 ## Performance
 
-A frame is about 90 to 135 draw calls and 150,000 triangles. On touch devices the game uses lighter materials and smaller shadows, and lowers its render resolution when frames run long.
+A frame is about 85 to 95 draw calls and 180,000 to 220,000 triangles. On touch devices the game uses lighter materials and smaller shadows, and lowers its render resolution when frames run long.
 
 ## Licences
 
-Three.js is MIT. The Michroma and Barlow Semi Condensed fonts are under the SIL Open Font License; copies are in `assets/www/fonts`.
+Three.js is MIT. The Michroma, Bungee, Titan One and Barlow Semi Condensed fonts are under the SIL Open Font License; copies are in `assets/www/fonts`.
