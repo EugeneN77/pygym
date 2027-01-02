@@ -7,7 +7,7 @@ export type SimEvent =
   | { t: 'launch'; power: number } | { t: 'field' } | { t: 'drop' } | { t: 'drain'; left: number }
   | { t: 'flip'; side: 0 | 1 } | { t: 'wall'; v: number };
 
-export interface Ball { id: number; body: RAPIER.RigidBody; col: RAPIER.Collider; layer: Layer; lane: boolean; z: number; inside: Set<string>; hole: { id: HoleId; t: number } | null; cool: number; still: number; deck: boolean }
+export interface Ball { id: number; body: RAPIER.RigidBody; col: RAPIER.Collider; layer: Layer; lane: boolean; z: number; inside: Set<string>; hole: { id: HoleId; t: number } | null; cool: number; still: number; deck: boolean; deckTime: number }
 
 const F = 1, R = 2, G = 4, B0 = 8, B1 = 16;
 const groups = (member: number, filter: number) => ((member << 16) | filter) >>> 0;
@@ -88,7 +88,7 @@ export class Sim {
   addBall(at: P = PLUNGER, lane = true, v: P = [0, 0]): Ball {
     const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(at[0], at[1]).setLinvel(v[0], v[1]).setCcdEnabled(true).setLinearDamping(0.06).setCanSleep(false));
     const col = this.world.createCollider(RAPIER.ColliderDesc.ball(BALL_R).setRestitution(0.3).setFriction(0.08).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS), body);
-    const b: Ball = { id: this.nextId++, body, col, layer: 0, lane, z: 0, inside: new Set(), hole: null, cool: 0, still: 0, deck: false };
+    const b: Ball = { id: this.nextId++, body, col, layer: 0, lane, z: 0, inside: new Set(), hole: null, cool: 0, still: 0, deck: false, deckTime: 0 };
     this.tags.set(col.handle, { t: 'ball', i: b.id });
     this.regroup(b);
     this.balls.push(b);
@@ -167,7 +167,8 @@ export class Sim {
     const key = `${o.t}${o.i}`, fresh = this.time - (this.hitCool.get(key) ?? -9) > 0.09;
     if (o.t === 'bumper') {
       const c = BUMPERS[o.i], dx = p.x - c.p[0], dy = p.y - c.p[1], l = Math.hypot(dx, dy) || 1;
-      if (!this.dead) kick(dx / l, dy / l, c.layer ? 12 : 27);
+      // Deck bumpers go quiet after a while so that a ball can never be trapped up there.
+      if (!this.dead && b.deckTime < 8) kick(dx / l, dy / l, c.layer ? 14 : 27);
       if (fresh) this.events.push({ t: 'bumper', i: o.i });
     } else if (o.t === 'sling') {
       const n = SLINGS[o.i].n;
@@ -214,6 +215,7 @@ export class Sim {
       body.setLinvel({ x: v.x * 0.3, y: Math.max(v.y, -8) }, true);
       this.events.push({ t: 'drop' });
     }
+    b.deckTime = b.layer ? b.deckTime + STEP : 0;
     const goal = b.layer ? deckHeight(p.x, p.y) : 0;
     b.z = goal >= b.z ? goal : Math.max(goal, b.z - 9 * STEP);
     for (const r of ROLLS) if (r.layer === b.layer) {

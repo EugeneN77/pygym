@@ -59,7 +59,7 @@ export interface Bumper { p: P; r: number; layer: Layer }
 export const BUMPERS: Bumper[] = [
   { p: [-1.7, 23.4], r: 0.95, layer: 0 }, { p: [1.6, 24.1], r: 0.95, layer: 0 },
   { p: [0, 20.8], r: 0.95, layer: 0 }, { p: [-6.6, 28.8], r: 0.95, layer: 0 },
-  { p: [-9.1, 12.4], r: 0.55, layer: 1 }, { p: [-6.65, 12.9], r: 0.55, layer: 1 }, { p: [-7.75, 10.9], r: 0.55, layer: 1 },
+  { p: [-9.2, 12.7], r: 0.5, layer: 1 }, { p: [-6.7, 13.1], r: 0.5, layer: 1 }, { p: [-7.9, 11.1], r: 0.5, layer: 1 },
 ];
 export const SLINGS: { a: P; b: P; n: P }[] = [
   { a: [-4.75, 7.0], b: [-3.5, 4.2], n: [0.913, 0.408] },
