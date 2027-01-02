@@ -1,2 +1,2 @@
 import { defineConfig } from 'vite';
-export default defineConfig({ base: './', build: { chunkSizeWarningLimit: 4000, assetsInlineLimit: 0 } });
+export default defineConfig({ base: './', build: { chunkSizeWarningLimit: 5000, assetsInlineLimit: 0 } });
