@@ -46,7 +46,7 @@ export class View {
     this.scene.background = nightSky();
     const sun = new THREE.DirectionalLight(0xfff0dc, 1.7); sun.position.set(-9, 26, -6); sun.target.position.set(0, 0, -16); sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 20, bottom: -20, near: 1, far: 60 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
-    const pink = new THREE.PointLight(0xff5fb0, 190, 60, 1.6), teal = new THREE.PointLight(0x46e6e0, 170, 60, 1.6); pink.position.set(-15, 17, -26); teal.position.set(15, 17, -8);
+    const pink = new THREE.PointLight(0xff5fb0, 110, 60, 1.6), teal = new THREE.PointLight(0x46e6e0, 100, 60, 1.6); pink.position.set(-15, 17, -26); teal.position.set(15, 17, -8);
     this.scene.add(sun, sun.target, pink, teal, this.flash);
     this.loader = new GLTFLoader();
     // Load embedded textures as <img>, which works under stricter page security policies than fetch().
@@ -81,7 +81,7 @@ export class View {
     this.mesh(plateGeo([[-10.1, -2.7], [10.1, -2.7], [10.1, 34.5], [-10.1, 34.5]], 0.8, 0, hole), dark);
     this.mesh(plateGeo([[7.87, 2.2], [4.3, -1.3], [4.3, -2.2], [7.87, -2.2]], 0.8, 0), dark);
     this.mesh(plateGeo([[-5.5, 13.6], [-5.45, 9.9], [-6.05, 9.15], [-8.2, 8.8], [-9.05, 8], [-9.05, 15.3], [-7.4, 16.6]], 0.8, 0), dark);
-    const rail = new THREE.MeshStandardMaterial({ color: 0x8f86a8, metalness: 0.95, roughness: 0.3 });
+    const rail = new THREE.MeshStandardMaterial({ color: 0x5a4c7c, metalness: 0.2, roughness: 0.85 });
     for (const x of [-10.5, 10.5]) { const b = this.mesh(new THREE.BoxGeometry(0.8, 2.6, 38), rail); b.position.set(x, 0.4, -16); }
     const bar = this.mesh(new THREE.BoxGeometry(21.8, 2.2, 0.8), rail); bar.position.set(0, 0.2, 3.1);
     const glass = this.mesh(new THREE.BoxGeometry(21.8, 5.9, 0.6), [dark, dark, dark, dark, new THREE.MeshBasicMaterial({ map: backglass(), color: 0xd8d8d8 }), dark] as unknown as THREE.Material); glass.position.set(0, 2.9, -35.1); glass.rotation.x = -0.12;
